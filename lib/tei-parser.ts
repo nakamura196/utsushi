@@ -1,0 +1,242 @@
+import { parseString } from 'xml2js'
+import { TEIDocument, TEIPage, TEIZone, TEILine } from '@/types/tei'
+
+export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
+  return new Promise((resolve, reject) => {
+    parseString(xmlContent, { explicitArray: false }, (err, result) => {
+      if (err) {
+        reject(err)
+        return
+      }
+
+      try {
+        const teiDoc: TEIDocument = {
+          pages: [],
+          metadata: {},
+          rawText: xmlContent
+        }
+
+        // Extract metadata
+        const teiHeader = result.TEI?.teiHeader
+        if (teiHeader) {
+          teiDoc.metadata = {
+            title: teiHeader.fileDesc?.titleStmt?.title,
+            author: teiHeader.fileDesc?.titleStmt?.author,
+            date: teiHeader.fileDesc?.publicationStmt?.date
+          }
+        }
+
+        // Extract pages and zones
+        const facsimile = result.TEI?.facsimile
+        if (facsimile) {
+          const surfaces = Array.isArray(facsimile.surface) 
+            ? facsimile.surface 
+            : [facsimile.surface].filter(Boolean)
+
+          surfaces.forEach((surface: any, index: number) => {
+            const page: TEIPage = {
+              id: surface.$?.['xml:id'] || surface.$?.id || `page-${index}`,
+              n: surface.$?.n || (index + 1).toString(),
+              zones: [],
+              lines: []
+            }
+
+            // Extract graphic URL
+            if (surface.graphic) {
+              const graphic = Array.isArray(surface.graphic) 
+                ? surface.graphic[0] 
+                : surface.graphic
+              page.graphic = {
+                url: graphic.$?.url || '',
+                width: graphic.$?.width ? parseInt(graphic.$.width.replace('px', '')) : undefined,
+                height: graphic.$?.height ? parseInt(graphic.$.height.replace('px', '')) : undefined
+              }
+            }
+
+            // Extract zones
+            if (surface.zone) {
+              const zones = Array.isArray(surface.zone) 
+                ? surface.zone 
+                : [surface.zone]
+
+              zones.forEach((zone: any) => {
+                const teiZone: TEIZone = {
+                  id: zone.$?.['xml:id'] || zone.$?.id || '',
+                  ulx: parseInt(zone.$?.ulx || '0'),
+                  uly: parseInt(zone.$?.uly || '0'),
+                  lrx: parseInt(zone.$?.lrx || '0'),
+                  lry: parseInt(zone.$?.lry || '0'),
+                  text: zone._ || zone.text || ''
+                }
+                page.zones.push(teiZone)
+              })
+            }
+
+            teiDoc.pages.push(page)
+          })
+        }
+
+        // Parse text content with page breaks and line breaks
+        const text = result.TEI?.text?.body?.p
+        if (text) {
+          let currentPageIndex = -1
+          let currentText = ''
+          
+          // Process mixed content (text nodes and elements)
+          const processContent = (content: any) => {
+            if (typeof content === 'string') {
+              currentText += content
+            } else if (Array.isArray(content)) {
+              content.forEach(processContent)
+            } else if (typeof content === 'object') {
+              if (content['#name'] === 'pb') {
+                // New page
+                currentPageIndex++
+                currentText = ''
+              } else if (content['#name'] === 'lb') {
+                // Line break
+                if (currentPageIndex >= 0 && currentPageIndex < teiDoc.pages.length) {
+                  const line: TEILine = {
+                    corresp: content.$?.corresp || '',
+                    n: content.$?.n || '',
+                    type: content.$?.type || 'line',
+                    subtype: content.$?.subtype,
+                    text: currentText.trim()
+                  }
+                  teiDoc.pages[currentPageIndex].lines.push(line)
+                  currentText = ''
+                }
+              }
+            }
+          }
+          
+          // Parse the mixed content
+          if (text._) {
+            // Text with embedded elements
+            const parts = text._
+            if (Array.isArray(parts)) {
+              parts.forEach(processContent)
+            } else {
+              processContent(parts)
+            }
+          }
+          
+          // Also process pb and lb elements
+          const elements = []
+          if (text.pb) elements.push(...(Array.isArray(text.pb) ? text.pb : [text.pb]))
+          if (text.lb) elements.push(...(Array.isArray(text.lb) ? text.lb : [text.lb]))
+          
+          // Sort elements by their position in the document
+          elements.sort((a, b) => {
+            const aNum = parseInt(a.$?.n?.split('.')[0] || '0')
+            const bNum = parseInt(b.$?.n?.split('.')[0] || '0')
+            return aNum - bNum
+          })
+          
+          // Alternative parsing approach using raw XML
+          // This is more reliable for mixed content
+          const parseTextContent = () => {
+            const pageRegex = /<pb n="(\d+)"\s*\/>/g
+            const lineRegex = /<lb corresp="([^"]+)" n="([^"]+)"(?:\s+subtype="([^"]+)")?\s+type="line"\s*\/>/g
+            
+            let pageMatches = [...xmlContent.matchAll(pageRegex)]
+            let currentPageIdx = -1
+            
+            // Split content by pages
+            pageMatches.forEach((match, idx) => {
+              const pageNum = match[1]
+              currentPageIdx = teiDoc.pages.findIndex(p => p.n === pageNum)
+              
+              if (currentPageIdx >= 0) {
+                // Get text between this page and the next
+                const startIdx = match.index! + match[0].length
+                const endIdx = idx < pageMatches.length - 1 ? pageMatches[idx + 1].index : xmlContent.indexOf('</p>')
+                const pageContent = xmlContent.substring(startIdx, endIdx)
+                
+                // Find all lines in this page
+                let lineMatches = [...pageContent.matchAll(lineRegex)]
+                lineMatches.forEach((lineMatch, lineIdx) => {
+                  const corresp = lineMatch[1]
+                  const n = lineMatch[2]
+                  const subtype = lineMatch[3]
+                  
+                  // Get text after this line break until next line break or end
+                  const lineStartIdx = lineMatch.index! + lineMatch[0].length
+                  const lineEndIdx = lineIdx < lineMatches.length - 1 
+                    ? lineMatches[lineIdx + 1].index 
+                    : pageContent.length
+                  
+                  let lineText = pageContent.substring(lineStartIdx, lineEndIdx)
+                    .replace(/<[^>]+>/g, '') // Remove any remaining tags
+                    .trim()
+                  
+                  if (lineText) {
+                    const line: TEILine = {
+                      corresp,
+                      n,
+                      type: 'line',
+                      subtype,
+                      text: lineText
+                    }
+                    teiDoc.pages[currentPageIdx].lines.push(line)
+                  }
+                })
+              }
+            })
+          }
+          
+          parseTextContent()
+        }
+        
+        resolve(teiDoc)
+      } catch (error) {
+        reject(error)
+      }
+    })
+  })
+}
+
+export function generateTEIXML(teiDoc: TEIDocument): string {
+  let xml = `<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>${teiDoc.metadata?.title || 'Untitled'}</title>
+        ${teiDoc.metadata?.author ? `<author>${teiDoc.metadata.author}</author>` : ''}
+      </titleStmt>
+      <publicationStmt>
+        ${teiDoc.metadata?.date ? `<date>${teiDoc.metadata.date}</date>` : ''}
+        <p>Generated by TEI/IIIF Editor</p>
+      </publicationStmt>
+    </fileDesc>
+  </teiHeader>
+  <facsimile>\n`
+
+  teiDoc.pages.forEach(page => {
+    xml += `    <surface xml:id="${page.id}" n="${page.n}">\n`
+    
+    if (page.graphic) {
+      xml += `      <graphic url="${page.graphic.url}"`
+      if (page.graphic.width) xml += ` width="${page.graphic.width}"`
+      if (page.graphic.height) xml += ` height="${page.graphic.height}"`
+      xml += `/>\n`
+    }
+
+    page.zones.forEach(zone => {
+      xml += `      <zone xml:id="${zone.id}" ulx="${zone.ulx}" uly="${zone.uly}" lrx="${zone.lrx}" lry="${zone.lry}"`
+      if (zone.text) {
+        xml += `>${zone.text}</zone>\n`
+      } else {
+        xml += `/>\n`
+      }
+    })
+
+    xml += `    </surface>\n`
+  })
+
+  xml += `  </facsimile>
+</TEI>`
+
+  return xml
+}
