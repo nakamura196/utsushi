@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useRef } from 'react'
 import { Rnd } from 'react-rnd'
 import { TEIZone } from '@/types/tei'
 
@@ -19,7 +19,9 @@ interface ZoneEditorProps {
 
 export default function ZoneEditor({
   zones,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   imageWidth,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   imageHeight,
   viewerScale,
   viewerOffset,

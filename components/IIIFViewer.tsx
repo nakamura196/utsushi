@@ -5,10 +5,12 @@ import { useEffect, useRef } from 'react'
 interface IIIFViewerProps {
   imageUrl: string
   id?: string
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onViewerReady?: (viewer: any) => void
 }
 
 export default function IIIFViewer({ imageUrl, id = 'openseadragon-viewer', onViewerReady }: IIIFViewerProps) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const viewerRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
 

@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from 'react'
 
 export default function TestOSD() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const viewerRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [infoJson, setInfoJson] = useState<any>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -71,15 +73,18 @@ export default function TestOSD() {
         }
       })
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       viewer.addHandler('open-failed', (event: any) => {
         console.error('Failed to load image:', event)
       })
       
       // Add tile load handlers
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       viewer.addHandler('tile-load-failed', (event: any) => {
         console.error('Tile load failed:', event.tile, event.message)
       })
       
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       viewer.addHandler('tile-loaded', (event: any) => {
         console.log('Tile loaded:', event.tile.url)
       })

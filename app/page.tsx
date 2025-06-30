@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import IIIFViewer from '@/components/IIIFViewer'
-import ZoneOverlay from '@/components/ZoneOverlay'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
 import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
 import { saveAs } from 'file-saver'
@@ -12,6 +11,7 @@ export default function Home() {
   const [currentPageIndex, setCurrentPageIndex] = useState(0)
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null)
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [viewer, setViewer] = useState<any>(null)
   const [showZones, setShowZones] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -50,6 +50,7 @@ export default function Home() {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleViewerReady = useCallback((v: any) => {
     console.log('Viewer ready:', v)
     console.log('Current page zones:', currentPage?.zones)
@@ -135,6 +136,7 @@ export default function Home() {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const handleZoneUpdate = (zoneId: string, updates: Partial<TEIZone>) => {
     if (!teiDoc || !currentPage) return
 
@@ -152,6 +154,7 @@ export default function Home() {
     })
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const handleZoneCreate = (zone: Omit<TEIZone, 'id'>) => {
     if (!teiDoc || !currentPage) return
 
@@ -172,6 +175,7 @@ export default function Home() {
     setSelectedZoneId(newZoneId)
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const handleZoneDelete = (zoneId: string) => {
     if (!teiDoc || !currentPage) return
 

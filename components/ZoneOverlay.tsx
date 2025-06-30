@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { TEIZone } from '@/types/tei'
 
 interface ZoneOverlayProps {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   viewer: any
   zones: TEIZone[]
   selectedZoneId: string | null
@@ -18,6 +19,7 @@ export default function ZoneOverlay({
   zones,
   selectedZoneId,
   onZoneSelect,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   onZoneUpdate,
   onZoneCreate,
   onZoneDelete
