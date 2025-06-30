@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import IIIFViewer from '@/components/IIIFViewer'
+import DraggableZone from '@/components/DraggableZone'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
 import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
 import { saveAs } from 'file-saver'
@@ -57,66 +58,24 @@ export default function Home() {
     setViewer(v)
   }, [currentPage])
 
-  // Handle show/hide zones
-  useEffect(() => {
-    if (!viewer || !currentPage?.zones) return
-    
-    currentPage.zones.forEach(zone => {
-      const overlay = document.getElementById(`overlay-${zone.id}`)
-      if (overlay) {
-        overlay.style.display = showZones ? 'block' : 'none'
-      }
-    })
-  }, [viewer, currentPage, showZones])
+  const [zoneOverlayKey, setZoneOverlayKey] = useState(0)
   
-  // Update overlays when page changes
+  // Force re-render of zone overlays when viewer updates
   useEffect(() => {
-    if (!viewer || !currentPage?.zones) return
+    if (!viewer) return
     
-    // Clear existing overlays
-    viewer.clearOverlays()
+    const updateOverlays = () => {
+      setZoneOverlayKey(prev => prev + 1)
+    }
     
-    // Add new overlays for current page
-    const tiledImage = viewer.world.getItemAt(0)
-    if (!tiledImage) return
+    viewer.addHandler('update-viewport', updateOverlays)
+    viewer.addHandler('animation-finish', updateOverlays)
     
-    // Get image dimensions
-    const imageSize = tiledImage.getContentSize()
-    console.log('Image dimensions from IIIF:', { width: imageSize.x, height: imageSize.y })
-    
-    currentPage.zones.forEach(zone => {
-      console.log(`Adding zone ${zone.id}:`, { ulx: zone.ulx, uly: zone.uly, lrx: zone.lrx, lry: zone.lry })
-      
-      // Convert pixel coordinates to viewport coordinates
-      const rect = tiledImage.imageToViewportRectangle(
-        zone.ulx,
-        zone.uly,
-        zone.lrx - zone.ulx,
-        zone.lry - zone.uly
-      )
-      
-      console.log(`Zone ${zone.id} viewport rect:`, rect)
-      
-      const overlay = document.createElement('div')
-      overlay.id = `overlay-${zone.id}`
-      overlay.className = 'zone-overlay'
-      overlay.style.border = zone.id === selectedZoneId ? '2px solid #3b82f6' : '2px solid #10b981'
-      overlay.style.backgroundColor = zone.id === selectedZoneId ? 'rgba(59, 130, 246, 0.3)' : 'rgba(16, 185, 129, 0.3)'
-      overlay.style.cursor = 'pointer'
-      overlay.style.pointerEvents = 'auto'
-      overlay.style.display = showZones ? 'block' : 'none'
-      
-      // Add click handler
-      overlay.onclick = () => {
-        setSelectedZoneId(zone.id)
-      }
-      
-      viewer.addOverlay({
-        element: overlay,
-        location: rect
-      })
-    })
-  }, [viewer, currentPageIndex, currentPage, showZones, selectedZoneId])
+    return () => {
+      viewer.removeHandler('update-viewport', updateOverlays)
+      viewer.removeHandler('animation-finish', updateOverlays)
+    }
+  }, [viewer])
 
   const handleLineClick = (line: TEILine) => {
     setSelectedLineId(line.corresp)
@@ -296,7 +255,7 @@ export default function Home() {
 
       {/* Right side - Image viewer */}
       <div className="flex-1 relative">
-        <div className="absolute top-4 right-4 z-20">
+        <div className="absolute top-4 right-4 z-20 space-y-2">
           <button
             onClick={() => setShowZones(!showZones)}
             className={`px-4 py-2 rounded ${
@@ -307,6 +266,14 @@ export default function Home() {
           >
             {showZones ? 'Hide Zones' : 'Show Zones'}
           </button>
+          {showZones && selectedZoneId && (
+            <button
+              onClick={() => handleZoneDelete(selectedZoneId)}
+              className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+            >
+              Delete Zone
+            </button>
+          )}
         </div>
         
         {currentPage?.graphic?.url ? (
@@ -315,6 +282,25 @@ export default function Home() {
               imageUrl={currentPage.graphic.url}
               onViewerReady={handleViewerReady}
             />
+            {/* Zone overlays */}
+            {viewer && showZones && currentPage?.zones && (
+              <div 
+                key={zoneOverlayKey}
+                className="absolute inset-0 pointer-events-none"
+                style={{ zIndex: 10 }}
+              >
+                {currentPage.zones.map(zone => (
+                  <DraggableZone
+                    key={zone.id}
+                    zone={zone}
+                    viewer={viewer}
+                    isSelected={selectedZoneId === zone.id}
+                    onSelect={setSelectedZoneId}
+                    onUpdate={handleZoneUpdate}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex items-center justify-center h-full bg-gray-100 text-gray-500">

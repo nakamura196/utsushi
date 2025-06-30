@@ -173,7 +173,7 @@ export default function ZoneEditor({
                 ? 'border-blue-500 bg-blue-200' 
                 : 'border-green-500 bg-green-200'
             } bg-opacity-30 hover:bg-opacity-50 cursor-move`}
-            onClick={(e) => {
+            onClick={(e: React.MouseEvent) => {
               e.stopPropagation()
               onZoneSelect(zone.id)
             }}

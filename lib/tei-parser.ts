@@ -142,7 +142,7 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
             const pageRegex = /<pb n="(\d+)"\s*\/>/g
             const lineRegex = /<lb corresp="([^"]+)" n="([^"]+)"(?:\s+subtype="([^"]+)")?\s+type="line"\s*\/>/g
             
-            const pageMatches = [...xmlContent.matchAll(pageRegex)]
+            const pageMatches = Array.from(xmlContent.matchAll(pageRegex))
             let currentPageIdx = -1
             
             // Split content by pages
@@ -157,7 +157,7 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
                 const pageContent = xmlContent.substring(startIdx, endIdx)
                 
                 // Find all lines in this page
-                const lineMatches = [...pageContent.matchAll(lineRegex)]
+                const lineMatches = Array.from(pageContent.matchAll(lineRegex))
                 lineMatches.forEach((lineMatch, lineIdx) => {
                   const corresp = lineMatch[1]
                   const n = lineMatch[2]
