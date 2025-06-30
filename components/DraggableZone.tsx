@@ -121,7 +121,7 @@ export default function DraggableZone({
         const deltaX = viewportMouse.x - resizeStart.x
         const deltaY = viewportMouse.y - resizeStart.y
         
-        let newRect = {
+        const newRect = {
           x: zone.ulx,
           y: zone.uly,
           width: zone.lrx - zone.ulx,
