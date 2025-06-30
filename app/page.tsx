@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
-import IIIFViewer from '@/components/IIIFViewer'
-import DraggableZone from '@/components/DraggableZone'
+import { useState, useEffect, useRef } from 'react'
+import { createOSDAnnotator } from '@annotorious/openseadragon'
+import type { OpenSeadragonAnnotator, ImageAnnotation } from '@annotorious/openseadragon'
+import '@annotorious/react/annotorious-react.css'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
 import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
 import { saveAs } from 'file-saver'
@@ -13,7 +14,9 @@ export default function Home() {
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null)
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [viewer, setViewer] = useState<any>(null)
+  const viewerRef = useRef<any>(null)
+  const annotatorRef = useRef<OpenSeadragonAnnotator | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
   const [showZones, setShowZones] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -51,31 +54,219 @@ export default function Home() {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleViewerReady = useCallback((v: any) => {
-    console.log('Viewer ready:', v)
-    console.log('Current page zones:', currentPage?.zones)
-    setViewer(v)
-  }, [currentPage])
-
-  const [zoneOverlayKey, setZoneOverlayKey] = useState(0)
-  
-  // Force re-render of zone overlays when viewer updates
+  // Initialize OpenSeadragon viewer when page changes
   useEffect(() => {
-    if (!viewer) return
-    
-    const updateOverlays = () => {
-      setZoneOverlayKey(prev => prev + 1)
+    if (!containerRef.current || !currentPage?.graphic?.url) return
+
+    // Clean up previous viewer
+    if (annotatorRef.current) {
+      annotatorRef.current.destroy()
+      annotatorRef.current = null
     }
-    
-    viewer.addHandler('update-viewport', updateOverlays)
-    viewer.addHandler('animation-finish', updateOverlays)
-    
+    if (viewerRef.current) {
+      viewerRef.current.destroy()
+      viewerRef.current = null
+    }
+
+    // Dynamically import OpenSeadragon
+    import('openseadragon').then((OpenSeadragon) => {
+      // Convert IIIF image URL to info.json URL if needed
+      let tileSource = currentPage.graphic.url
+      if (tileSource.includes('/full/full/0/default.jpg')) {
+        tileSource = tileSource.replace('/full/full/0/default.jpg', '/info.json')
+      }
+
+      // Create new viewer
+      const viewer = OpenSeadragon.default({
+        element: containerRef.current!,
+        prefixUrl: 'https://cdn.jsdelivr.net/npm/openseadragon@5.0/build/openseadragon/images/',
+        tileSources: tileSource,
+        showNavigator: true,
+        navigatorPosition: 'BOTTOM_RIGHT',
+        showRotationControl: true,
+        animationTime: 0.5,
+        minZoomLevel: 0.5,
+        maxZoomLevel: 10,
+        gestureSettingsMouse: {
+          clickToZoom: false
+        }
+      })
+
+      viewerRef.current = viewer
+
+      // Setup Annotorious when viewer is ready
+      viewer.addHandler('open', () => {
+        console.log('Viewer ready')
+        
+        // Create Annotorious instance
+        const anno = createOSDAnnotator(viewer, {
+          style: {
+            fill: '#ffff0080',
+            stroke: '#ffff00',
+            strokeWidth: 2
+          }
+        })
+
+        annotatorRef.current = anno
+
+        // Listen for annotation events
+        anno.on('createAnnotation', (annotation: ImageAnnotation) => {
+          console.log('Created annotation:', annotation)
+          handleAnnotationCreate(annotation)
+        })
+
+        anno.on('updateAnnotation', (annotation: ImageAnnotation) => {
+          console.log('Updated annotation:', annotation)
+          handleAnnotationUpdate(annotation)
+        })
+
+        anno.on('deleteAnnotation', (annotation: ImageAnnotation) => {
+          console.log('Deleted annotation:', annotation)
+          handleAnnotationDelete(annotation)
+        })
+
+        anno.on('selectionChanged', (selected: ImageAnnotation[]) => {
+          if (selected.length > 0) {
+            setSelectedZoneId(selected[0].id)
+          } else {
+            setSelectedZoneId(null)
+          }
+        })
+
+        // Load existing zones as annotations
+        if (showZones) {
+          loadZonesAsAnnotations()
+        }
+      })
+    })
+
     return () => {
-      viewer.removeHandler('update-viewport', updateOverlays)
-      viewer.removeHandler('animation-finish', updateOverlays)
+      if (annotatorRef.current) {
+        annotatorRef.current.destroy()
+        annotatorRef.current = null
+      }
+      if (viewerRef.current) {
+        viewerRef.current.destroy()
+        viewerRef.current = null
+      }
     }
-  }, [viewer])
+  }, [currentPage, currentPageIndex]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Toggle zones visibility
+  useEffect(() => {
+    if (!annotatorRef.current) return
+
+    if (showZones) {
+      loadZonesAsAnnotations()
+    } else {
+      // Clear all annotations
+      annotatorRef.current.clearAnnotations()
+    }
+  }, [showZones]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const loadZonesAsAnnotations = () => {
+    if (!annotatorRef.current || !currentPage) return
+
+    // Clear existing annotations first
+    annotatorRef.current.clearAnnotations()
+    
+    // Add zones as annotations
+    currentPage.zones.forEach(zone => {
+      const annotation = {
+        id: zone.id,
+        body: [{
+          type: 'TextualBody',
+          value: `Zone ${zone.id}`,
+          purpose: 'commenting'
+        }],
+        target: {
+          selector: {
+            type: 'FragmentSelector',
+            conformsTo: 'http://www.w3.org/TR/media-frags/',
+            value: `xywh=pixel:${zone.ulx},${zone.uly},${zone.lrx - zone.ulx},${zone.lry - zone.uly}`
+          }
+        }
+      }
+      
+      annotatorRef.current!.addAnnotation(annotation as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+    })
+  }
+
+  const handleAnnotationCreate = (annotation: ImageAnnotation) => {
+    if (!teiDoc || !currentPage) return
+
+    // Extract coordinates from the annotation
+    const selector = annotation.target.selector as any // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (selector.type === 'FragmentSelector' && selector.value) {
+      const match = selector.value.match(/xywh=pixel:(\d+),(\d+),(\d+),(\d+)/)
+      if (match) {
+        const [, x, y, w, h] = match.map(Number)
+        const newZone: TEIZone = {
+          id: annotation.id,
+          ulx: x,
+          uly: y,
+          lrx: x + w,
+          lry: y + h
+        }
+
+        setTeiDoc({
+          ...teiDoc,
+          pages: teiDoc.pages.map((page, idx) => {
+            if (idx !== currentPageIndex) return page
+            return {
+              ...page,
+              zones: [...page.zones, newZone]
+            }
+          })
+        })
+      }
+    }
+  }
+
+  const handleAnnotationUpdate = (annotation: ImageAnnotation) => {
+    if (!teiDoc || !currentPage) return
+
+    // Extract coordinates from the annotation
+    const selector = annotation.target.selector as any // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (selector.type === 'FragmentSelector' && selector.value) {
+      const match = selector.value.match(/xywh=pixel:(\d+),(\d+),(\d+),(\d+)/)
+      if (match) {
+        const [, x, y, w, h] = match.map(Number)
+        
+        setTeiDoc({
+          ...teiDoc,
+          pages: teiDoc.pages.map((page, idx) => {
+            if (idx !== currentPageIndex) return page
+            return {
+              ...page,
+              zones: page.zones.map(zone => 
+                zone.id === annotation.id 
+                  ? { ...zone, ulx: x, uly: y, lrx: x + w, lry: y + h }
+                  : zone
+              )
+            }
+          })
+        })
+      }
+    }
+  }
+
+  const handleAnnotationDelete = (annotation: ImageAnnotation) => {
+    if (!teiDoc || !currentPage) return
+
+    setTeiDoc({
+      ...teiDoc,
+      pages: teiDoc.pages.map((page, idx) => {
+        if (idx !== currentPageIndex) return page
+        return {
+          ...page,
+          zones: page.zones.filter(zone => zone.id !== annotation.id)
+        }
+      })
+    })
+    
+    setSelectedZoneId(null)
+  }
 
   const handleLineClick = (line: TEILine) => {
     setSelectedLineId(line.corresp)
@@ -83,73 +274,25 @@ export default function Home() {
     const zoneId = line.corresp.replace('#', '')
     setSelectedZoneId(zoneId)
     
-    // Optionally, pan the viewer to show the zone
-    if (viewer && currentPage) {
+    // Select in Annotorious and pan to zone
+    if (annotatorRef.current && currentPage) {
       const zone = currentPage.zones.find(z => z.id === zoneId)
       if (zone) {
-        const centerX = (zone.ulx + zone.lrx) / 2
-        const centerY = (zone.uly + zone.lry) / 2
-        const viewportPoint = viewer.viewport.imageToViewportCoordinates(centerX, centerY)
-        viewer.viewport.panTo(viewportPoint)
+        annotatorRef.current.setSelected(zoneId)
+        annotatorRef.current.fitBounds(zoneId, { padding: 50 })
       }
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const handleZoneUpdate = (zoneId: string, updates: Partial<TEIZone>) => {
-    if (!teiDoc || !currentPage) return
-
-    setTeiDoc({
-      ...teiDoc,
-      pages: teiDoc.pages.map((page, idx) => {
-        if (idx !== currentPageIndex) return page
-        return {
-          ...page,
-          zones: page.zones.map(zone => 
-            zone.id === zoneId ? { ...zone, ...updates } : zone
-          )
-        }
-      })
-    })
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const handleZoneCreate = (zone: Omit<TEIZone, 'id'>) => {
-    if (!teiDoc || !currentPage) return
-
-    const newZoneId = `zone-${currentPageIndex}-${currentPage.zones.length}`
-    const newZone: TEIZone = { ...zone, id: newZoneId }
-
-    setTeiDoc({
-      ...teiDoc,
-      pages: teiDoc.pages.map((page, idx) => {
-        if (idx !== currentPageIndex) return page
-        return {
-          ...page,
-          zones: [...page.zones, newZone]
-        }
-      })
-    })
+  const handleDeleteZone = () => {
+    if (!annotatorRef.current || !selectedZoneId) return
     
-    setSelectedZoneId(newZoneId)
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const handleZoneDelete = (zoneId: string) => {
-    if (!teiDoc || !currentPage) return
-
-    setTeiDoc({
-      ...teiDoc,
-      pages: teiDoc.pages.map((page, idx) => {
-        if (idx !== currentPageIndex) return page
-        return {
-          ...page,
-          zones: page.zones.filter(zone => zone.id !== zoneId)
-        }
-      })
-    })
-    
-    setSelectedZoneId(null)
+    // Find the annotation and delete it
+    const annotations = annotatorRef.current.getAnnotations()
+    const annotationToDelete = annotations.find((a: ImageAnnotation) => a.id === selectedZoneId)
+    if (annotationToDelete) {
+      annotatorRef.current.removeAnnotation(annotationToDelete)
+    }
   }
 
   const handleSave = () => {
@@ -268,40 +411,49 @@ export default function Home() {
           </button>
           {showZones && selectedZoneId && (
             <button
-              onClick={() => handleZoneDelete(selectedZoneId)}
+              onClick={handleDeleteZone}
               className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
             >
               Delete Zone
             </button>
           )}
         </div>
-        
-        {currentPage?.graphic?.url ? (
-          <div className="relative w-full h-full">
-            <IIIFViewer
-              imageUrl={currentPage.graphic.url}
-              onViewerReady={handleViewerReady}
-            />
-            {/* Zone overlays */}
-            {viewer && showZones && currentPage?.zones && (
-              <div 
-                key={zoneOverlayKey}
-                className="absolute inset-0 pointer-events-none"
-                style={{ zIndex: 10 }}
-              >
-                {currentPage.zones.map(zone => (
-                  <DraggableZone
-                    key={zone.id}
-                    zone={zone}
-                    viewer={viewer}
-                    isSelected={selectedZoneId === zone.id}
-                    onSelect={setSelectedZoneId}
-                    onUpdate={handleZoneUpdate}
-                  />
-                ))}
-              </div>
+
+        {/* Zone list */}
+        {showZones && (
+          <div className="absolute top-4 left-4 bg-white shadow-lg rounded p-4 max-w-xs z-10">
+            <h2 className="text-lg font-bold mb-2">Zones ({currentPage?.zones.length || 0})</h2>
+            <div className="space-y-2 max-h-96 overflow-y-auto">
+              {currentPage?.zones.map((zone) => (
+                <div 
+                  key={zone.id} 
+                  className={`p-2 rounded cursor-pointer ${selectedZoneId === zone.id ? 'bg-blue-100' : 'bg-gray-50'}`}
+                  onClick={() => {
+                    setSelectedZoneId(zone.id)
+                    if (annotatorRef.current) {
+                      annotatorRef.current.setSelected(zone.id)
+                      annotatorRef.current.fitBounds(zone.id, { padding: 50 })
+                    }
+                  }}
+                >
+                  <div className="text-sm font-medium">{zone.id}</div>
+                  <div className="text-xs text-gray-600">
+                    {zone.ulx},{zone.uly} → {zone.lrx},{zone.lry}
+                  </div>
+                </div>
+              ))}
+            </div>
+            {(!currentPage?.zones || currentPage.zones.length === 0) && (
+              <p className="text-sm text-gray-500">No zones yet. Draw on the image to create one.</p>
             )}
           </div>
+        )}
+        
+        {currentPage?.graphic?.url ? (
+          <div 
+            ref={containerRef}
+            className="w-full h-full bg-gray-200"
+          />
         ) : (
           <div className="flex items-center justify-center h-full bg-gray-100 text-gray-500">
             <p>No image available for this page</p>

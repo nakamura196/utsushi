@@ -1,14 +1,20 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createOSDAnnotator } from '@annotorious/openseadragon'
+import type { OpenSeadragonAnnotator, ImageAnnotation } from '@annotorious/openseadragon'
+import '@annotorious/react/annotorious-react.css'
 
 export default function TestOSD() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const viewerRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const annotatorRef = useRef<OpenSeadragonAnnotator | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [infoJson, setInfoJson] = useState<any>(null)
   const [error, setError] = useState<string | null>(null)
+  const [annotations, setAnnotations] = useState<ImageAnnotation[]>([])
+  const [selectedAnnotation, setSelectedAnnotation] = useState<ImageAnnotation | null>(null)
 
   useEffect(() => {
     // First, try to fetch the info.json directly
@@ -52,9 +58,12 @@ export default function TestOSD() {
         animationTime: 0.5,
         minZoomLevel: 0.5,
         maxZoomLevel: 10,
-        crossOriginPolicy: 'Anonymous',
-        ajaxWithCredentials: false,
-        timeout: 30000
+        // y: 'Anonymous',
+        // ajaxWithCredentials: false,
+        // timeout: 30000,
+        gestureSettingsMouse: {
+          clickToZoom: false
+        }
       })
 
       viewerRef.current = viewer
@@ -71,31 +80,53 @@ export default function TestOSD() {
           // Get the actual source
           console.log('Source:', tiledImage.source)
         }
+
+        // Create Annotorious instance
+        const anno = createOSDAnnotator(viewer, {
+          style: {
+            fill: '#ffff0080',
+            stroke: '#ffff00',
+            strokeWidth: 2
+          }
+        })
+
+        annotatorRef.current = anno
+
+        // Listen for annotation events
+        anno.on('createAnnotation', (annotation: ImageAnnotation) => {
+          console.log('Created annotation:', annotation)
+          setAnnotations(prev => [...prev, annotation])
+        })
+
+        anno.on('updateAnnotation', (annotation: ImageAnnotation) => {
+          console.log('Updated annotation:', annotation)
+          setAnnotations(prev => prev.map(a => a.id === annotation.id ? annotation : a))
+        })
+
+        anno.on('deleteAnnotation', (annotation: ImageAnnotation) => {
+          console.log('Deleted annotation:', annotation)
+          setAnnotations(prev => prev.filter(a => a.id !== annotation.id))
+        })
+
+        anno.on('selectionChanged', (selected: ImageAnnotation[]) => {
+          setSelectedAnnotation(selected[0] || null)
+        })
+        
+        // Load existing annotations from the XML after setting up listeners
+        setTimeout(() => loadAnnotations(anno), 100)
       })
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       viewer.addHandler('open-failed', (event: any) => {
         console.error('Failed to load image:', event)
       })
-      
-      // Add tile load handlers
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      viewer.addHandler('tile-load-failed', (event: any) => {
-        console.error('Tile load failed:', event.tile, event.message)
-      })
-      
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      viewer.addHandler('tile-loaded', (event: any) => {
-        console.log('Tile loaded:', event.tile.url)
-      })
-      
-      // Add more debugging
-      viewer.addHandler('tile-drawing', () => {
-        console.log('Drawing tiles...')
-      })
     })
 
     return () => {
+      if (annotatorRef.current) {
+        annotatorRef.current.destroy()
+        annotatorRef.current = null
+      }
       if (viewerRef.current) {
         viewerRef.current.destroy()
         viewerRef.current = null
@@ -103,10 +134,62 @@ export default function TestOSD() {
     }
   }, [])
 
+  const loadAnnotations = async (anno: OpenSeadragonAnnotator) => {
+    try {
+      const response = await fetch('/177-03.xml')
+      const text = await response.text()
+      
+      // Parse XML to extract zones
+      const parser = new DOMParser()
+      const xmlDoc = parser.parseFromString(text, 'text/xml')
+      const zones = xmlDoc.querySelectorAll('zone')
+      
+      Array.from(zones).forEach((zone, index) => {
+        const ulx = parseInt(zone.getAttribute('ulx') || '0')
+        const uly = parseInt(zone.getAttribute('uly') || '0')
+        const lrx = parseInt(zone.getAttribute('lrx') || '0')
+        const lry = parseInt(zone.getAttribute('lry') || '0')
+        const xml_id = zone.getAttribute('xml:id') || `zone-${index}`
+        
+        // Try adding as a simple object without the @context
+        const annotation = {
+          id: xml_id,
+          body: [{
+            type: 'TextualBody',
+            value: `Zone ${xml_id}`,
+            purpose: 'commenting'
+          }],
+          target: {
+            selector: {
+              type: 'FragmentSelector',
+              conformsTo: 'http://www.w3.org/TR/media-frags/',
+              value: `xywh=pixel:${ulx},${uly},${lrx-ulx},${lry-uly}`
+            }
+          }
+        }
+        
+        // Add the annotation - this will trigger the createAnnotation event
+        anno.addAnnotation(annotation as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+      })
+    } catch (error) {
+      console.error('Error loading annotations:', error)
+    }
+  }
+
+  const handleAnnotationClick = (id: string) => {
+    if (annotatorRef.current) {
+      const annotation = annotations.find(a => a.id === id)
+      if (annotation) {
+        annotatorRef.current.setSelected(id)
+        annotatorRef.current.fitBounds(id, { padding: 50 })
+      }
+    }
+  }
+
   return (
     <div className="w-full h-screen flex flex-col">
       <div className="p-4 bg-gray-100 border-b">
-        <h1 className="text-xl font-bold">OpenSeadragon IIIF Test</h1>
+        <h1 className="text-xl font-bold">OpenSeadragon IIIF Test with Annotorious</h1>
         <p className="text-sm text-gray-600">
           Loading: https://img.toyobunko-lab.jp/iiif/kaken/21H04345/u-renja/177_03/177_03_0001.tif/info.json
         </p>
@@ -118,14 +201,41 @@ export default function TestOSD() {
             <p>Width: {infoJson.width} px</p>
             <p>Height: {infoJson.height} px</p>
             <p>Profile: {Array.isArray(infoJson.profile) ? infoJson.profile[0] : infoJson.profile}</p>
+            <p className="mt-2 text-blue-600">Draw rectangles on the image to create annotations!</p>
           </div>
         )}
       </div>
-      <div 
-        ref={containerRef}
-        id="test-viewer"
-        className="flex-1 bg-gray-200"
-      />
+      <div className="flex-1 relative">
+        {/* Annotation list */}
+        <div className="absolute top-4 left-4 bg-white shadow-lg rounded p-4 max-w-xs z-10">
+          <h2 className="text-lg font-bold mb-2">Annotations ({annotations.length})</h2>
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {annotations.map((annotation) => (
+              <div 
+                key={annotation.id} 
+                className={`p-2 rounded cursor-pointer ${selectedAnnotation?.id === annotation.id ? 'bg-blue-100' : 'bg-gray-50'}`}
+                onClick={() => handleAnnotationClick(annotation.id)}
+              >
+                <div className="text-sm font-medium">{annotation.id}</div>
+                {annotation.bodies?.map((body, idx) => (
+                  <div key={idx} className="text-xs text-gray-600">
+                    {body.value}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+          {annotations.length === 0 && (
+            <p className="text-sm text-gray-500">No annotations yet. Draw on the image to create one.</p>
+          )}
+        </div>
+        
+        <div 
+          ref={containerRef}
+          id="test-viewer"
+          className="w-full h-full bg-gray-200"
+        />
+      </div>
     </div>
   )
 }
