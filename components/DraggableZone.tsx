@@ -3,9 +3,6 @@
 import { useState, useCallback, useEffect } from 'react'
 import { TEIZone } from '@/types/tei'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-declare const OpenSeadragon: any
-
 interface DraggableZoneProps {
   zone: TEIZone
   viewer: any // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -66,9 +63,14 @@ export default function DraggableZone({
     const rect = getViewportRect()
     if (!rect) return
     
+    // Get window OpenSeadragon if available
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const OSD = (window as any).OpenSeadragon
+    
     if (type === 'drag') {
       setIsDragging(true)
-      const viewportMouse = viewer.viewport.windowToViewportCoordinates(new OpenSeadragon.Point(e.clientX, e.clientY))
+      const point = OSD ? new OSD.Point(e.clientX, e.clientY) : { x: e.clientX, y: e.clientY }
+      const viewportMouse = viewer.viewport.windowToViewportCoordinates(point)
       setDragStart({
         x: viewportMouse.x,
         y: viewportMouse.y,
@@ -77,7 +79,8 @@ export default function DraggableZone({
       })
     } else if (type === 'resize' && handle) {
       setIsResizing(true)
-      const viewportMouse = viewer.viewport.windowToViewportCoordinates(new OpenSeadragon.Point(e.clientX, e.clientY))
+      const point = OSD ? new OSD.Point(e.clientX, e.clientY) : { x: e.clientX, y: e.clientY }
+      const viewportMouse = viewer.viewport.windowToViewportCoordinates(point)
       setResizeStart({
         x: viewportMouse.x,
         y: viewportMouse.y,
@@ -94,9 +97,10 @@ export default function DraggableZone({
     const handleMouseMove = (e: MouseEvent) => {
       if (!viewer) return
       
-      const viewportMouse = viewer.viewport.windowToViewportCoordinates(
-        new OpenSeadragon.Point(e.clientX, e.clientY)
-      )
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const OSD = (window as any).OpenSeadragon
+      const point = OSD ? new OSD.Point(e.clientX, e.clientY) : { x: e.clientX, y: e.clientY }
+      const viewportMouse = viewer.viewport.windowToViewportCoordinates(point)
       
       if (isDragging) {
         const deltaX = viewportMouse.x - dragStart.x
@@ -186,10 +190,13 @@ export default function DraggableZone({
   if (!rect || !viewer) return null
 
   // Convert viewport rect to window coordinates for display
-  const topLeft = viewer.viewport.viewportToWindowCoordinates(new OpenSeadragon.Point(rect.x, rect.y))
-  const bottomRight = viewer.viewport.viewportToWindowCoordinates(
-    new OpenSeadragon.Point(rect.x + rect.width, rect.y + rect.height)
-  )
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const OSD = (window as any).OpenSeadragon
+  const topLeftPoint = OSD ? new OSD.Point(rect.x, rect.y) : { x: rect.x, y: rect.y }
+  const bottomRightPoint = OSD ? new OSD.Point(rect.x + rect.width, rect.y + rect.height) : { x: rect.x + rect.width, y: rect.y + rect.height }
+  
+  const topLeft = viewer.viewport.viewportToWindowCoordinates(topLeftPoint)
+  const bottomRight = viewer.viewport.viewportToWindowCoordinates(bottomRightPoint)
   
   const windowRect = {
     left: topLeft.x,

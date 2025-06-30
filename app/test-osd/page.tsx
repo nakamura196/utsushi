@@ -44,7 +44,7 @@ export default function TestOSD() {
       const viewer = OpenSeadragon.default({
         id: 'test-viewer',
         element: containerRef.current!,
-        prefixUrl: 'https://cdn.jsdelivr.net/npm/openseadragon@3.1/build/openseadragon/images/',
+        prefixUrl: 'https://cdn.jsdelivr.net/npm/openseadragon@5.0/build/openseadragon/images/',
         tileSources: 'https://img.toyobunko-lab.jp/iiif/kaken/21H04345/u-renja/177_03/177_03_0001.tif/info.json',
         showNavigator: true,
         navigatorPosition: 'BOTTOM_RIGHT',

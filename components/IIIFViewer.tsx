@@ -37,7 +37,7 @@ export default function IIIFViewer({ imageUrl, id = 'openseadragon-viewer', onVi
         const viewer = OpenSeadragon.default({
       id: id,
       element: containerRef.current!,
-      prefixUrl: 'https://cdn.jsdelivr.net/npm/openseadragon@3.1/build/openseadragon/images/',
+      prefixUrl: 'https://cdn.jsdelivr.net/npm/openseadragon@5.0/build/openseadragon/images/',
       tileSources: tileSource,
       showNavigator: true,
       navigatorPosition: 'BOTTOM_RIGHT',
