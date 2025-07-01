@@ -721,7 +721,22 @@ function HomeContent() {
     
     const xml = generateTEIXML(teiDoc)
     const blob = new Blob([xml], { type: 'text/xml;charset=utf-8' })
-    saveAs(blob, 'edited-tei.xml')
+    
+    // Generate timestamp for filename
+    const now = new Date()
+    const timestamp = now.getFullYear() +
+      String(now.getMonth() + 1).padStart(2, '0') +
+      String(now.getDate()).padStart(2, '0') +
+      '_' +
+      String(now.getHours()).padStart(2, '0') +
+      String(now.getMinutes()).padStart(2, '0') +
+      String(now.getSeconds()).padStart(2, '0')
+    
+    const filename = currentGitHubFile 
+      ? `${currentGitHubFile.path.replace('.xml', '')}_${timestamp}.xml`
+      : `edited-tei_${timestamp}.xml`
+    
+    saveAs(blob, filename)
   }
 
   const handleGitHubSave = async () => {
