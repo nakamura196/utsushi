@@ -1,4 +1,4 @@
-import { parseString } from 'xml2js'
+import { parseString, Builder } from 'xml2js'
 import { TEIDocument, TEIPage, TEIZone, TEILine } from '@/types/tei'
 
 export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
@@ -15,9 +15,13 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
           metadata: {}
         }
 
-        // Extract metadata
+        // Extract metadata and store original header
         const teiHeader = result.TEI?.teiHeader
         if (teiHeader) {
+          // Store the original header for preservation
+          teiDoc.originalHeader = teiHeader
+          
+          // Also extract simplified metadata for display
           teiDoc.metadata = {
             title: teiHeader.fileDesc?.titleStmt?.title,
             author: teiHeader.fileDesc?.titleStmt?.author,
@@ -211,7 +215,21 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
 export function generateTEIXML(teiDoc: TEIDocument): string {
   let xml = `<?xml version="1.0" encoding="UTF-8"?>
 <TEI xmlns="http://www.tei-c.org/ns/1.0">
-  <teiHeader>
+`
+  
+  // Use original header if available
+  if (teiDoc.originalHeader) {
+    const builder = new Builder({
+      renderOpts: {
+        pretty: true,
+        indent: '  '
+      },
+      headless: true
+    })
+    xml += '  ' + builder.buildObject({ teiHeader: teiDoc.originalHeader }).trim() + '\n'
+  } else {
+    // Fall back to generated header
+    xml += `  <teiHeader>
     <fileDesc>
       <titleStmt>
         <title>${teiDoc.metadata?.title || 'Untitled'}</title>
@@ -223,7 +241,10 @@ export function generateTEIXML(teiDoc: TEIDocument): string {
       </publicationStmt>
     </fileDesc>
   </teiHeader>
-  <facsimile`
+`
+  }
+  
+  xml += `  <facsimile`
   
   // Add facsimile sameAs attribute if present
   if (teiDoc.facsimileSameAs) {

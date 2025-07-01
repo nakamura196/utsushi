@@ -57,6 +57,7 @@ export interface TEIDocument {
   }
   facsimileSameAs?: string
   pages: TEIPage[]
+  originalHeader?: any // Store the original TEI header for preservation
 }
 
 export interface TEIPage {
