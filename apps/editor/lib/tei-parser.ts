@@ -244,7 +244,36 @@ export function generateTEIXML(teiDoc: TEIDocument): string {
 `
   }
   
-  xml += `  <facsimile`
+  // Generate text content first
+  xml += `  <text>
+    <body>
+      <p>\n`
+
+  // Generate text content with page breaks and line breaks
+  teiDoc.pages.forEach((page) => {
+    // Add page break
+    xml += `        <pb n="${page.n}"/>\n`
+    
+    // Add all lines for this page
+    page.lines.forEach(line => {
+      xml += `        <lb corresp="${line.corresp}" n="${line.n}" type="${line.type}"`
+      if (line.subtype) {
+        xml += ` subtype="${line.subtype}"`
+      }
+      xml += `/>`
+      
+      // Add the text content after the line break
+      if (line.text) {
+        xml += line.text
+      }
+      xml += `\n`
+    })
+  })
+
+  xml += `      </p>
+    </body>
+  </text>
+  <facsimile`
   
   // Add facsimile sameAs attribute if present
   if (teiDoc.facsimileSameAs) {
@@ -283,34 +312,6 @@ export function generateTEIXML(teiDoc: TEIDocument): string {
   })
 
   xml += `  </facsimile>
-  <text>
-    <body>
-      <p>\n`
-
-  // Generate text content with page breaks and line breaks
-  teiDoc.pages.forEach((page) => {
-    // Add page break
-    xml += `        <pb n="${page.n}"/>\n`
-    
-    // Add all lines for this page
-    page.lines.forEach(line => {
-      xml += `        <lb corresp="${line.corresp}" n="${line.n}" type="${line.type}"`
-      if (line.subtype) {
-        xml += ` subtype="${line.subtype}"`
-      }
-      xml += `/>`
-      
-      // Add the text content after the line break
-      if (line.text) {
-        xml += line.text
-      }
-      xml += `\n`
-    })
-  })
-
-  xml += `      </p>
-    </body>
-  </text>
 </TEI>`
 
   return xml
