@@ -6,20 +6,28 @@ import '@annotorious/openseadragon/annotorious-openseadragon.css'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
 import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
 import { saveAs } from 'file-saver'
+import { useSession } from 'next-auth/react'
+import { Header } from '@/components/layout/Header'
+import { Footer } from '@/components/layout/Footer'
 
 function HomeContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const { data: session } = useSession()
   const [teiDoc, setTeiDoc] = useState<TEIDocument | null>(null)
   const [currentPageIndex, setCurrentPageIndex] = useState(0)
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null)
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
+  const [currentGitHubFile, setCurrentGitHubFile] = useState<{
+    owner: string
+    repo: string
+    path: string
+  } | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const viewerRef = useRef<any>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const annotatorRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const textContainerRef = useRef<HTMLDivElement>(null)
   const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
   const [editingLineId, setEditingLineId] = useState<string | null>(null)
@@ -27,48 +35,101 @@ function HomeContent() {
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+  const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
   const isProcessingAnnotation = useRef(false)
 
   const currentPage = teiDoc?.pages[currentPageIndex]
 
-  // Update URL when page changes
+  // Update URL when page or GitHub file changes
   useEffect(() => {
-    if (teiDoc && currentPageIndex >= 0) {
+    if (teiDoc && currentPageIndex >= 0 && isInitialLoadComplete) {
       const params = new URLSearchParams(window.location.search)
       const currentPageParam = params.get('page')
       const newPageParam = (currentPageIndex + 1).toString()
       
-      // Only update if the page parameter has actually changed
+      let shouldUpdate = false
+      
+      // Update page parameter only if changed
       if (currentPageParam !== newPageParam) {
         params.set('page', newPageParam)
+        shouldUpdate = true
+      }
+      
+      // Update GitHub file parameters only if changed
+      if (currentGitHubFile) {
+        const currentOwner = params.get('gh_owner')
+        const currentRepo = params.get('gh_repo')
+        const currentPath = params.get('gh_path')
+        
+        if (currentOwner !== currentGitHubFile.owner || 
+            currentRepo !== currentGitHubFile.repo || 
+            currentPath !== currentGitHubFile.path) {
+          params.set('gh_owner', currentGitHubFile.owner)
+          params.set('gh_repo', currentGitHubFile.repo)
+          params.set('gh_path', currentGitHubFile.path)
+          shouldUpdate = true
+        }
+      } else {
+        if (params.has('gh_owner') || params.has('gh_repo') || params.has('gh_path')) {
+          params.delete('gh_owner')
+          params.delete('gh_repo')
+          params.delete('gh_path')
+          shouldUpdate = true
+        }
+      }
+      
+      // Only update URL if something actually changed
+      if (shouldUpdate) {
         router.push(`?${params.toString()}`, { scroll: false })
       }
     }
-  }, [currentPageIndex, teiDoc])
+  }, [currentPageIndex, teiDoc, currentGitHubFile, router, isInitialLoadComplete])
 
-  // Load default TEI file on mount and handle URL params
+  // Load file on mount and handle URL params
   useEffect(() => {
-    const loadDefaultFile = async () => {
-      try {
-        const response = await fetch('/177-03.xml')
-        const text = await response.text()
-        const doc = await parseTEIXML(text)
-        setTeiDoc(doc)
-        
-        // Check for page parameter in URL
-        const pageParam = searchParams.get('page')
-        if (pageParam) {
-          const pageIndex = parseInt(pageParam) - 1
-          if (!isNaN(pageIndex) && pageIndex >= 0 && pageIndex < doc.pages.length) {
-            setCurrentPageIndex(pageIndex)
+    const loadFromURL = async () => {
+      // Check for GitHub file parameters in URL
+      const ghOwner = searchParams.get('gh_owner')
+      const ghRepo = searchParams.get('gh_repo')
+      const ghPath = searchParams.get('gh_path')
+      
+      if (ghOwner && ghRepo && ghPath && session) {
+        // Load GitHub file
+        try {
+          const response = await fetch(
+            `/api/github/files?owner=${ghOwner}&repo=${ghRepo}&path=${ghPath}`
+          )
+          if (response.ok) {
+            const data = await response.json()
+            if (data.type === 'file') {
+              const content = Buffer.from(data.content.content, 'base64').toString('utf-8')
+              const doc = await parseTEIXML(content)
+              setTeiDoc(doc)
+              setCurrentGitHubFile({ owner: ghOwner, repo: ghRepo, path: ghPath })
+              
+              // Check for page parameter
+              const pageParam = searchParams.get('page')
+              if (pageParam) {
+                const pageIndex = parseInt(pageParam) - 1
+                if (!isNaN(pageIndex) && pageIndex >= 0 && pageIndex < doc.pages.length) {
+                  setCurrentPageIndex(pageIndex)
+                }
+              }
+              setIsInitialLoadComplete(true)
+              return
+            }
           }
+        } catch (error) {
+          console.error('Error loading GitHub file from URL:', error)
         }
-      } catch (error) {
-        console.error('Error loading default TEI file:', error)
       }
+      
+      // No default file loading - just set initial load complete
+      setIsInitialLoadComplete(true)
     }
-    loadDefaultFile()
-  }, [searchParams])
+    
+    loadFromURL()
+  }, [searchParams, session])
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -84,6 +145,20 @@ function HomeContent() {
     } catch (error) {
       console.error('Error parsing TEI/XML:', error)
       alert('Error parsing TEI/XML file')
+    }
+  }
+
+  const handleGitHubFileSelect = async (owner: string, repo: string, path: string, content: string) => {
+    try {
+      const doc = await parseTEIXML(content)
+      setTeiDoc(doc)
+      setCurrentPageIndex(0)
+      setSelectedZoneId(null)
+      setSelectedLineId(null)
+      setCurrentGitHubFile({ owner, repo, path })
+    } catch (error) {
+      console.error('Error parsing TEI/XML:', error)
+      alert('Error parsing TEI/XML file from GitHub')
     }
   }
 
@@ -258,7 +333,7 @@ function HomeContent() {
       
       try {
         annotatorRef.current!.addAnnotation(annotation)
-      } catch (error) {
+      } catch {
         // Silent fail - annotation may already exist
       }
     })
@@ -633,61 +708,72 @@ function HomeContent() {
     saveAs(blob, 'edited-tei.xml')
   }
 
-  return (
-    <div className="flex h-screen bg-gray-50">
-      {/* Left side - Text content */}
-      <div className="w-1/3 bg-white shadow-lg flex flex-col">
-        <div className="p-4 border-b flex items-center justify-between">
-          <h1 className="text-xl font-bold">TEI Text</h1>
-          <div className="flex items-center space-x-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xml"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
-            >
-              Load XML
-            </button>
-            {teiDoc && (
-              <button
-                onClick={handleSave}
-                className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
-              >
-                Save XML
-              </button>
-            )}
-          </div>
-        </div>
+  const handleGitHubSave = async () => {
+    if (!teiDoc || !currentGitHubFile || !session) return
+    
+    const xml = generateTEIXML(teiDoc)
+    
+    try {
+      // First, get the current file to obtain its SHA
+      const getResponse = await fetch(
+        `/api/github/files?owner=${currentGitHubFile.owner}&repo=${currentGitHubFile.repo}&path=${currentGitHubFile.path}`
+      )
+      
+      if (!getResponse.ok) {
+        throw new Error('Failed to get current file information')
+      }
+      
+      const fileData = await getResponse.json()
+      const currentSha = fileData.content?.sha
+      
+      // Now save with the SHA
+      const response = await fetch('/api/github/files', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          owner: currentGitHubFile.owner,
+          repo: currentGitHubFile.repo,
+          path: currentGitHubFile.path,
+          content: xml,
+          message: `Update ${currentGitHubFile.path}`,
+          sha: currentSha,
+        }),
+      })
 
-        {/* Page navigation */}
-        {teiDoc && (
+      if (!response.ok) {
+        throw new Error('Failed to save to GitHub')
+      }
+
+      alert('Successfully saved to GitHub!')
+    } catch (error) {
+      console.error('Error saving to GitHub:', error)
+      alert('Failed to save to GitHub')
+    }
+  }
+
+  return (
+    <div className="flex flex-col h-screen bg-gray-50">
+      {/* Header */}
+      <Header
+        currentFile={currentGitHubFile || undefined}
+        onFileUpload={handleFileUpload}
+        onGitHubFileSelect={handleGitHubFileSelect}
+        onSave={handleSave}
+        onGitHubSave={handleGitHubSave}
+        hasDocument={!!teiDoc}
+      />
+
+      {/* Main content */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Left side - Text content */}
+        <div className="w-1/3 bg-white shadow-lg flex flex-col">
           <div className="p-4 border-b bg-gray-50">
-            <div className="flex items-center justify-between">
-              <button
-                onClick={() => setCurrentPageIndex(Math.max(0, currentPageIndex - 1))}
-                disabled={currentPageIndex === 0}
-                className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-              >
-                Previous
-              </button>
-              <span className="text-sm font-medium">
-                Page {currentPageIndex + 1} / {teiDoc.pages.length}
-              </span>
-              <button
-                onClick={() => setCurrentPageIndex(Math.min(teiDoc.pages.length - 1, currentPageIndex + 1))}
-                disabled={currentPageIndex === teiDoc.pages.length - 1}
-                className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-              >
-                Next
-              </button>
-            </div>
+            <h2 className="text-lg font-semibold">TEI Text</h2>
           </div>
-        )}
+
+          {/* Text content area */}
 
         {/* Text content */}
         <div ref={textContainerRef} className="flex-1 overflow-y-auto p-6">
@@ -913,13 +999,13 @@ function HomeContent() {
             </div>
           ) : (
             <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Loading TEI document...</p>
+              <p>Please load a TEI/XML file to begin editing</p>
             </div>
           )}
+          </div>
         </div>
-      </div>
 
-      {/* Middle column - Zones list */}
+        {/* Middle column - Zones list */}
       <div className="w-1/6 bg-gray-100 border-r border-gray-300 flex flex-col">
         <div className="p-4 border-b">
           <h2 className="text-lg font-bold">Zones ({currentPage?.zones.length || 0})</h2>
@@ -1001,8 +1087,15 @@ function HomeContent() {
             <p>No image available for this page</p>
           </div>
         )}
+        </div>
       </div>
 
+      {/* Footer */}
+      <Footer
+        currentPage={currentPageIndex}
+        totalPages={teiDoc?.pages.length}
+        onPageChange={setCurrentPageIndex}
+      />
     </div>
   )
 }

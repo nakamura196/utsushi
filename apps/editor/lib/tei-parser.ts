@@ -12,8 +12,7 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
       try {
         const teiDoc: TEIDocument = {
           pages: [],
-          metadata: {},
-          rawText: xmlContent
+          metadata: {}
         }
 
         // Extract metadata
@@ -46,10 +45,10 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
               lines: [],
               // Store surface attributes
               sameAs: surface.$?.sameAs,
-              ulx: surface.$?.ulx ? parseInt(surface.$.ulx) : undefined,
-              uly: surface.$?.uly ? parseInt(surface.$.uly) : undefined,
-              lrx: surface.$?.lrx ? parseInt(surface.$.lrx) : undefined,
-              lry: surface.$?.lry ? parseInt(surface.$.lry) : undefined
+              ulx: surface.$?.ulx ? parseInt(surface.$.ulx) : 0,
+              uly: surface.$?.uly ? parseInt(surface.$.uly) : 0,
+              lrx: surface.$?.lrx ? parseInt(surface.$.lrx) : 0,
+              lry: surface.$?.lry ? parseInt(surface.$.lry) : 0
             }
 
             // Extract graphic URL
@@ -59,8 +58,8 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
                 : surface.graphic
               page.graphic = {
                 url: graphic.$?.url || '',
-                width: graphic.$?.width ? parseInt(graphic.$.width.replace('px', '')) : undefined,
-                height: graphic.$?.height ? parseInt(graphic.$.height.replace('px', '')) : undefined
+                width: graphic.$?.width ? parseInt(graphic.$.width.replace('px', '')) : 0,
+                height: graphic.$?.height ? parseInt(graphic.$.height.replace('px', '')) : 0
               }
             }
 
