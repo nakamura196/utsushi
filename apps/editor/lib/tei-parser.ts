@@ -3,6 +3,14 @@ import { TEIDocument, TEIPage, TEIZone, TEILine } from '@/types/tei'
 
 export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
   return new Promise((resolve, reject) => {
+    // Extract processing instructions before parsing
+    const processingInstructions: string[] = []
+    const xmlModelRegex = /<\?xml-model[^?]*\?>/g
+    const matches = xmlContent.match(xmlModelRegex)
+    if (matches) {
+      processingInstructions.push(...matches)
+    }
+    
     parseString(xmlContent, { explicitArray: false }, (err, result) => {
       if (err) {
         reject(err)
@@ -12,7 +20,8 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
       try {
         const teiDoc: TEIDocument = {
           pages: [],
-          metadata: {}
+          metadata: {},
+          processingInstructions
         }
 
         // Extract metadata and store original header
@@ -213,9 +222,16 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
 }
 
 export function generateTEIXML(teiDoc: TEIDocument): string {
-  let xml = `<?xml version="1.0" encoding="UTF-8"?>
-<TEI xmlns="http://www.tei-c.org/ns/1.0">
-`
+  let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`
+  
+  // Add processing instructions if available
+  if (teiDoc.processingInstructions && teiDoc.processingInstructions.length > 0) {
+    teiDoc.processingInstructions.forEach(pi => {
+      xml += pi + '\n'
+    })
+  }
+  
+  xml += `<TEI xmlns="http://www.tei-c.org/ns/1.0">\n`
   
   // Use original header if available
   if (teiDoc.originalHeader) {

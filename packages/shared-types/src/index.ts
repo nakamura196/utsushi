@@ -58,6 +58,7 @@ export interface TEIDocument {
   facsimileSameAs?: string
   pages: TEIPage[]
   originalHeader?: any // Store the original TEI header for preservation
+  processingInstructions?: string[] // Store XML processing instructions (<?xml-model ?>)
 }
 
 export interface TEIPage {
