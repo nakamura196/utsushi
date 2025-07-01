@@ -17,7 +17,7 @@ describe('TEI Parser', () => {
   </teiHeader>
   <facsimile sameAs="https://example.com/manifest">
     <surface xml:id="surface1" n="1" ulx="0" uly="0" lrx="1000" lry="1500">
-      <graphic url="https://example.com/image1.jpg" width="1000" height="1500"/>
+      <graphic url="https://example.com/image1.jpg" width="1000px" height="1500px"/>
       <zone xml:id="zone1" ulx="100" uly="100" lrx="200" lry="200"/>
       <zone xml:id="zone2" ulx="100" uly="300" lrx="200" lry="400"/>
     </surface>
@@ -64,8 +64,8 @@ describe('TEI Parser', () => {
       const doc = await parseTEIXML(sampleTEI)
       
       expect(doc.pages[0].graphic?.url).toBe('https://example.com/image1.jpg')
-      expect(doc.pages[0].graphic?.width).toBe(1000)
-      expect(doc.pages[0].graphic?.height).toBe(1500)
+      expect(doc.pages[0].graphic?.width).toBe('1000px')
+      expect(doc.pages[0].graphic?.height).toBe('1500px')
     })
 
     it('parses zones correctly', async () => {
@@ -115,8 +115,8 @@ describe('TEI Parser', () => {
           lry: 1500,
           graphic: {
             url: 'https://example.com/image.jpg',
-            width: 1000,
-            height: 1500
+            width: '1000px',
+            height: '1500px'
           },
           zones: [{
             id: 'zone1',

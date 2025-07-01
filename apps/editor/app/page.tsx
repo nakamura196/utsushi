@@ -382,8 +382,24 @@ function HomeContent() {
       }
       
       if (lrx > ulx && lry > uly) {
-        // Use the annotation's existing ID or generate a new one
-        const zoneId = annotation.id || `zone-${Date.now()}`
+        // Use the annotation's existing ID or generate a new one with zone- prefix
+        let zoneId = annotation.id
+        if (!zoneId) {
+          // Find the next available zone number
+          const existingZoneNumbers = currentPage.zones
+            .map(z => {
+              const match = z.id.match(/^zone-(\d+)$/)
+              return match ? parseInt(match[1]) : 0
+            })
+            .filter(n => n > 0)
+          
+          const nextNumber = existingZoneNumbers.length > 0 
+            ? Math.max(...existingZoneNumbers) + 1 
+            : 1
+          
+          zoneId = `zone-${nextNumber}`
+        }
+        
         const newZone: TEIZone = {
           id: zoneId,
           ulx,

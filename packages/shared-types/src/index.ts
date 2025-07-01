@@ -71,8 +71,8 @@ export interface TEIPage {
   sameAs?: string
   graphic?: {
     url: string
-    width: number
-    height: number
+    width?: string // Keep original value with px
+    height?: string // Keep original value with px
   }
   zones: TEIZone[]
   lines: TEILine[]

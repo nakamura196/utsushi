@@ -71,8 +71,8 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
                 : surface.graphic
               page.graphic = {
                 url: graphic.$?.url || '',
-                width: graphic.$?.width ? parseInt(graphic.$.width.replace('px', '')) : 0,
-                height: graphic.$?.height ? parseInt(graphic.$.height.replace('px', '')) : 0
+                width: graphic.$?.width,
+                height: graphic.$?.height
               }
             }
 
