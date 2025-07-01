@@ -430,12 +430,31 @@ function HomeContent() {
       }
       
       if (lrx > ulx && lry > uly) {
+        const newZoneId = `zone-${Date.now()}`
         const newZone: TEIZone = {
-          id: `zone-${Date.now()}`,
+          id: newZoneId,
           ulx,
           uly,
           lrx,
           lry
+        }
+
+        // Update the annotation ID to match the zone ID
+        if (annotatorRef.current && annotation.id !== newZoneId) {
+          // Remove the old annotation
+          annotatorRef.current.removeAnnotation(annotation)
+          
+          // Add new annotation with correct ID
+          const updatedAnnotation = {
+            ...annotation,
+            id: newZoneId,
+            bodies: [{
+              type: 'TextualBody',
+              value: `${currentPage.zones.length + 1}`,
+              purpose: 'tagging'
+            }]
+          }
+          annotatorRef.current.addAnnotation(updatedAnnotation)
         }
 
         setTeiDoc(prevDoc => ({
