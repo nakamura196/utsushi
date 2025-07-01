@@ -843,6 +843,7 @@ function HomeContent() {
                               <textarea
                                 value={line.text}
                                 onChange={(e) => {
+                                  e.stopPropagation()
                                   const updatedLine = { ...line, text: e.target.value }
                                   handleUpdateLineField(line, updatedLine)
                                 }}
@@ -858,6 +859,7 @@ function HomeContent() {
                                   type="text"
                                   value={line.type}
                                   onChange={(e) => {
+                                    e.stopPropagation()
                                     const updatedLine = { ...line, type: e.target.value }
                                     handleUpdateLineField(line, updatedLine)
                                   }}
@@ -873,6 +875,7 @@ function HomeContent() {
                                   type="text"
                                   value={line.subtype || ''}
                                   onChange={(e) => {
+                                    e.stopPropagation()
                                     const updatedLine = { ...line, subtype: e.target.value }
                                     handleUpdateLineField(line, updatedLine)
                                   }}
@@ -887,6 +890,7 @@ function HomeContent() {
                                 <select
                                   value={line.corresp}
                                   onChange={(e) => {
+                                    e.stopPropagation()
                                     const updatedLine = { ...line, corresp: e.target.value }
                                     handleUpdateLineField(line, updatedLine)
                                   }}
@@ -908,6 +912,7 @@ function HomeContent() {
                                   type="text"
                                   value={line.n}
                                   onChange={(e) => {
+                                    e.stopPropagation()
                                     const updatedLine = { ...line, n: e.target.value }
                                     handleUpdateLineField(line, updatedLine)
                                   }}
