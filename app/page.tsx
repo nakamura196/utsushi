@@ -44,7 +44,7 @@ function HomeContent() {
         router.push(`?${params.toString()}`, { scroll: false })
       }
     }
-  }, [currentPageIndex, teiDoc])
+  }, [currentPageIndex, teiDoc, router])
 
   // Load default TEI file on mount and handle URL params
   useEffect(() => {
@@ -258,7 +258,7 @@ function HomeContent() {
       
       try {
         annotatorRef.current!.addAnnotation(annotation)
-      } catch (error) {
+      } catch {
         // Silent fail - annotation may already exist
       }
     })
