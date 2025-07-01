@@ -27,6 +27,7 @@ function HomeContent() {
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+  const isProcessingAnnotation = useRef(false)
 
   const currentPage = teiDoc?.pages[currentPageIndex]
 
@@ -188,14 +189,6 @@ function HomeContent() {
         // Load existing zones as annotations
         // Wait for Annotorious to be fully initialized
         setTimeout(() => {
-            // Debug format for new annotations
-            const debugHandler = (newAnno: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-              console.log('=== Working annotation format ===')
-              console.log('Full annotation:', JSON.stringify(newAnno, null, 2))
-              console.log('Geometry structure:', newAnno.target?.selector?.geometry)
-            }
-            anno.on('createAnnotation', debugHandler)
-            
             loadZonesAsAnnotations()
             
             // Debug: Check annotations after loading
@@ -404,6 +397,13 @@ function HomeContent() {
   const handleAnnotationCreate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!teiDoc || !currentPage) return
 
+    // Prevent re-entry while processing
+    if (isProcessingAnnotation.current) {
+      console.log('Already processing annotation, skipping...')
+      return
+    }
+
+    isProcessingAnnotation.current = true
     console.log('handleAnnotationCreate:', annotation)
     
     // Extract coordinates from the annotation
@@ -477,14 +477,21 @@ function HomeContent() {
         }
         
         // Disable drawing mode after creating annotation
-        // Use setTimeout to ensure the operation completes
-        setTimeout(() => {
-          if (annotatorRef.current && isDrawingEnabled) {
-            annotatorRef.current.setDrawingEnabled(false)
-            setIsDrawingEnabled(false)
-            console.log('Drawing mode disabled after creating annotation')
-          }
-        }, 100)
+        // Use requestAnimationFrame to ensure DOM updates are complete
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (annotatorRef.current && isDrawingEnabled) {
+              console.log('Disabling drawing mode after annotation creation...')
+              annotatorRef.current.setDrawingEnabled(false)
+              setIsDrawingEnabled(false)
+              // Also clear selection to avoid any lingering state
+              annotatorRef.current.setSelected(null)
+              console.log('Drawing mode disabled successfully')
+            }
+            // Reset the processing flag
+            isProcessingAnnotation.current = false
+          })
+        })
       }
     }
   }
