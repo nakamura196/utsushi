@@ -1,8 +1,16 @@
-import { parseString } from 'xml2js'
+import { parseString, Builder } from 'xml2js'
 import { TEIDocument, TEIPage, TEIZone, TEILine } from '@/types/tei'
 
 export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
   return new Promise((resolve, reject) => {
+    // Extract processing instructions before parsing
+    const processingInstructions: string[] = []
+    const xmlModelRegex = /<\?xml-model[^?]*\?>/g
+    const matches = xmlContent.match(xmlModelRegex)
+    if (matches) {
+      processingInstructions.push(...matches)
+    }
+    
     parseString(xmlContent, { explicitArray: false }, (err, result) => {
       if (err) {
         reject(err)
@@ -13,12 +21,16 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
         const teiDoc: TEIDocument = {
           pages: [],
           metadata: {},
-          rawText: xmlContent
+          processingInstructions
         }
 
-        // Extract metadata
+        // Extract metadata and store original header
         const teiHeader = result.TEI?.teiHeader
         if (teiHeader) {
+          // Store the original header for preservation
+          teiDoc.originalHeader = teiHeader
+          
+          // Also extract simplified metadata for display
           teiDoc.metadata = {
             title: teiHeader.fileDesc?.titleStmt?.title,
             author: teiHeader.fileDesc?.titleStmt?.author,
@@ -46,10 +58,10 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
               lines: [],
               // Store surface attributes
               sameAs: surface.$?.sameAs,
-              ulx: surface.$?.ulx ? parseInt(surface.$.ulx) : undefined,
-              uly: surface.$?.uly ? parseInt(surface.$.uly) : undefined,
-              lrx: surface.$?.lrx ? parseInt(surface.$.lrx) : undefined,
-              lry: surface.$?.lry ? parseInt(surface.$.lry) : undefined
+              ulx: surface.$?.ulx ? parseInt(surface.$.ulx) : 0,
+              uly: surface.$?.uly ? parseInt(surface.$.uly) : 0,
+              lrx: surface.$?.lrx ? parseInt(surface.$.lrx) : 0,
+              lry: surface.$?.lry ? parseInt(surface.$.lry) : 0
             }
 
             // Extract graphic URL
@@ -59,8 +71,8 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
                 : surface.graphic
               page.graphic = {
                 url: graphic.$?.url || '',
-                width: graphic.$?.width ? parseInt(graphic.$.width.replace('px', '')) : undefined,
-                height: graphic.$?.height ? parseInt(graphic.$.height.replace('px', '')) : undefined
+                width: graphic.$?.width,
+                height: graphic.$?.height
               }
             }
 
@@ -210,9 +222,30 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
 }
 
 export function generateTEIXML(teiDoc: TEIDocument): string {
-  let xml = `<?xml version="1.0" encoding="UTF-8"?>
-<TEI xmlns="http://www.tei-c.org/ns/1.0">
-  <teiHeader>
+  let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`
+  
+  // Add processing instructions if available
+  if (teiDoc.processingInstructions && teiDoc.processingInstructions.length > 0) {
+    teiDoc.processingInstructions.forEach(pi => {
+      xml += pi + '\n'
+    })
+  }
+  
+  xml += `<TEI xmlns="http://www.tei-c.org/ns/1.0">\n`
+  
+  // Use original header if available
+  if (teiDoc.originalHeader) {
+    const builder = new Builder({
+      renderOpts: {
+        pretty: true,
+        indent: '  '
+      },
+      headless: true
+    })
+    xml += '  ' + builder.buildObject({ teiHeader: teiDoc.originalHeader }).trim() + '\n'
+  } else {
+    // Fall back to generated header
+    xml += `  <teiHeader>
     <fileDesc>
       <titleStmt>
         <title>${teiDoc.metadata?.title || 'Untitled'}</title>
@@ -224,6 +257,38 @@ export function generateTEIXML(teiDoc: TEIDocument): string {
       </publicationStmt>
     </fileDesc>
   </teiHeader>
+`
+  }
+  
+  // Generate text content first
+  xml += `  <text>
+    <body>
+      <p>\n`
+
+  // Generate text content with page breaks and line breaks
+  teiDoc.pages.forEach((page) => {
+    // Add page break
+    xml += `        <pb n="${page.n}"/>\n`
+    
+    // Add all lines for this page
+    page.lines.forEach(line => {
+      xml += `        <lb corresp="${line.corresp}" n="${line.n}" type="${line.type}"`
+      if (line.subtype) {
+        xml += ` subtype="${line.subtype}"`
+      }
+      xml += `/>`
+      
+      // Add the text content after the line break
+      if (line.text) {
+        xml += line.text
+      }
+      xml += `\n`
+    })
+  })
+
+  xml += `      </p>
+    </body>
+  </text>
   <facsimile`
   
   // Add facsimile sameAs attribute if present
@@ -263,34 +328,6 @@ export function generateTEIXML(teiDoc: TEIDocument): string {
   })
 
   xml += `  </facsimile>
-  <text>
-    <body>
-      <p>\n`
-
-  // Generate text content with page breaks and line breaks
-  teiDoc.pages.forEach((page) => {
-    // Add page break
-    xml += `        <pb n="${page.n}"/>\n`
-    
-    // Add all lines for this page
-    page.lines.forEach(line => {
-      xml += `        <lb corresp="${line.corresp}" n="${line.n}" type="${line.type}"`
-      if (line.subtype) {
-        xml += ` subtype="${line.subtype}"`
-      }
-      xml += `/>`
-      
-      // Add the text content after the line break
-      if (line.text) {
-        xml += line.text
-      }
-      xml += `\n`
-    })
-  })
-
-  xml += `      </p>
-    </body>
-  </text>
 </TEI>`
 
   return xml

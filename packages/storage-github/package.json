@@ -1,0 +1,19 @@
+{
+  "name": "@tei-iiif-editor/storage-github",
+  "version": "0.1.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tei-iiif-editor/shared-types": "workspace:*",
+    "@tei-iiif-editor/storage-core": "workspace:*",
+    "@octokit/rest": "^21.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.12",
+    "typescript": "^5.8.3"
+  }
+}

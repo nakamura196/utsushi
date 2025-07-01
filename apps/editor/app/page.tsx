@@ -6,20 +6,28 @@ import '@annotorious/openseadragon/annotorious-openseadragon.css'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
 import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
 import { saveAs } from 'file-saver'
+import { useSession } from 'next-auth/react'
+import { Header } from '@/components/layout/Header'
+import { Footer } from '@/components/layout/Footer'
 
 function HomeContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const { data: session } = useSession()
   const [teiDoc, setTeiDoc] = useState<TEIDocument | null>(null)
   const [currentPageIndex, setCurrentPageIndex] = useState(0)
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null)
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
+  const [currentGitHubFile, setCurrentGitHubFile] = useState<{
+    owner: string
+    repo: string
+    path: string
+  } | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const viewerRef = useRef<any>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const annotatorRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const textContainerRef = useRef<HTMLDivElement>(null)
   const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
   const [editingLineId, setEditingLineId] = useState<string | null>(null)
@@ -27,48 +35,101 @@ function HomeContent() {
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+  const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
   const isProcessingAnnotation = useRef(false)
 
   const currentPage = teiDoc?.pages[currentPageIndex]
 
-  // Update URL when page changes
+  // Update URL when page or GitHub file changes
   useEffect(() => {
-    if (teiDoc && currentPageIndex >= 0) {
+    if (teiDoc && currentPageIndex >= 0 && isInitialLoadComplete) {
       const params = new URLSearchParams(window.location.search)
       const currentPageParam = params.get('page')
       const newPageParam = (currentPageIndex + 1).toString()
       
-      // Only update if the page parameter has actually changed
+      let shouldUpdate = false
+      
+      // Update page parameter only if changed
       if (currentPageParam !== newPageParam) {
         params.set('page', newPageParam)
+        shouldUpdate = true
+      }
+      
+      // Update GitHub file parameters only if changed
+      if (currentGitHubFile) {
+        const currentOwner = params.get('gh_owner')
+        const currentRepo = params.get('gh_repo')
+        const currentPath = params.get('gh_path')
+        
+        if (currentOwner !== currentGitHubFile.owner || 
+            currentRepo !== currentGitHubFile.repo || 
+            currentPath !== currentGitHubFile.path) {
+          params.set('gh_owner', currentGitHubFile.owner)
+          params.set('gh_repo', currentGitHubFile.repo)
+          params.set('gh_path', currentGitHubFile.path)
+          shouldUpdate = true
+        }
+      } else {
+        if (params.has('gh_owner') || params.has('gh_repo') || params.has('gh_path')) {
+          params.delete('gh_owner')
+          params.delete('gh_repo')
+          params.delete('gh_path')
+          shouldUpdate = true
+        }
+      }
+      
+      // Only update URL if something actually changed
+      if (shouldUpdate) {
         router.push(`?${params.toString()}`, { scroll: false })
       }
     }
-  }, [currentPageIndex, teiDoc, router])
+  }, [currentPageIndex, teiDoc, currentGitHubFile, router, isInitialLoadComplete])
 
-  // Load default TEI file on mount and handle URL params
+  // Load file on mount and handle URL params
   useEffect(() => {
-    const loadDefaultFile = async () => {
-      try {
-        const response = await fetch('/177-03.xml')
-        const text = await response.text()
-        const doc = await parseTEIXML(text)
-        setTeiDoc(doc)
-        
-        // Check for page parameter in URL
-        const pageParam = searchParams.get('page')
-        if (pageParam) {
-          const pageIndex = parseInt(pageParam) - 1
-          if (!isNaN(pageIndex) && pageIndex >= 0 && pageIndex < doc.pages.length) {
-            setCurrentPageIndex(pageIndex)
+    const loadFromURL = async () => {
+      // Check for GitHub file parameters in URL
+      const ghOwner = searchParams.get('gh_owner')
+      const ghRepo = searchParams.get('gh_repo')
+      const ghPath = searchParams.get('gh_path')
+      
+      if (ghOwner && ghRepo && ghPath && session) {
+        // Load GitHub file
+        try {
+          const response = await fetch(
+            `/api/github/files?owner=${ghOwner}&repo=${ghRepo}&path=${ghPath}`
+          )
+          if (response.ok) {
+            const data = await response.json()
+            if (data.type === 'file') {
+              const content = Buffer.from(data.content.content, 'base64').toString('utf-8')
+              const doc = await parseTEIXML(content)
+              setTeiDoc(doc)
+              setCurrentGitHubFile({ owner: ghOwner, repo: ghRepo, path: ghPath })
+              
+              // Check for page parameter
+              const pageParam = searchParams.get('page')
+              if (pageParam) {
+                const pageIndex = parseInt(pageParam) - 1
+                if (!isNaN(pageIndex) && pageIndex >= 0 && pageIndex < doc.pages.length) {
+                  setCurrentPageIndex(pageIndex)
+                }
+              }
+              setIsInitialLoadComplete(true)
+              return
+            }
           }
+        } catch (error) {
+          console.error('Error loading GitHub file from URL:', error)
         }
-      } catch (error) {
-        console.error('Error loading default TEI file:', error)
       }
+      
+      // No default file loading - just set initial load complete
+      setIsInitialLoadComplete(true)
     }
-    loadDefaultFile()
-  }, [searchParams])
+    
+    loadFromURL()
+  }, [searchParams, session])
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -84,6 +145,20 @@ function HomeContent() {
     } catch (error) {
       console.error('Error parsing TEI/XML:', error)
       alert('Error parsing TEI/XML file')
+    }
+  }
+
+  const handleGitHubFileSelect = async (owner: string, repo: string, path: string, content: string) => {
+    try {
+      const doc = await parseTEIXML(content)
+      setTeiDoc(doc)
+      setCurrentPageIndex(0)
+      setSelectedZoneId(null)
+      setSelectedLineId(null)
+      setCurrentGitHubFile({ owner, repo, path })
+    } catch (error) {
+      console.error('Error parsing TEI/XML:', error)
+      alert('Error parsing TEI/XML file from GitHub')
     }
   }
 
@@ -259,8 +334,7 @@ function HomeContent() {
       try {
         annotatorRef.current!.addAnnotation(annotation)
       } catch {
-        // Silent fail - annotation may already exist
-      }
+      } 
     })
   }
 
@@ -307,8 +381,24 @@ function HomeContent() {
       }
       
       if (lrx > ulx && lry > uly) {
-        // Use the annotation's existing ID or generate a new one
-        const zoneId = annotation.id || `zone-${Date.now()}`
+        // Use the annotation's existing ID or generate a new one with zone- prefix
+        let zoneId = annotation.id
+        if (!zoneId) {
+          // Find the next available zone number
+          const existingZoneNumbers = currentPage.zones
+            .map(z => {
+              const match = z.id.match(/^zone-(\d+)$/)
+              return match ? parseInt(match[1]) : 0
+            })
+            .filter(n => n > 0)
+          
+          const nextNumber = existingZoneNumbers.length > 0 
+            ? Math.max(...existingZoneNumbers) + 1 
+            : 1
+          
+          zoneId = `zone-${nextNumber}`
+        }
+        
         const newZone: TEIZone = {
           id: zoneId,
           ulx,
@@ -630,78 +720,142 @@ function HomeContent() {
     
     const xml = generateTEIXML(teiDoc)
     const blob = new Blob([xml], { type: 'text/xml;charset=utf-8' })
-    saveAs(blob, 'edited-tei.xml')
+    
+    // Generate timestamp for filename
+    const now = new Date()
+    const timestamp = now.getFullYear() +
+      String(now.getMonth() + 1).padStart(2, '0') +
+      String(now.getDate()).padStart(2, '0') +
+      '_' +
+      String(now.getHours()).padStart(2, '0') +
+      String(now.getMinutes()).padStart(2, '0') +
+      String(now.getSeconds()).padStart(2, '0')
+    
+    const filename = currentGitHubFile 
+      ? `${currentGitHubFile.path.replace('.xml', '')}_${timestamp}.xml`
+      : `edited-tei_${timestamp}.xml`
+    
+    saveAs(blob, filename)
+  }
+
+  const handleGitHubSave = async () => {
+    if (!teiDoc || !currentGitHubFile || !session) return
+    
+    const xml = generateTEIXML(teiDoc)
+    
+    try {
+      // First, get the current file to obtain its SHA
+      const getResponse = await fetch(
+        `/api/github/files?owner=${currentGitHubFile.owner}&repo=${currentGitHubFile.repo}&path=${currentGitHubFile.path}`
+      )
+      
+      if (!getResponse.ok) {
+        throw new Error('Failed to get current file information')
+      }
+      
+      const fileData = await getResponse.json()
+      const currentSha = fileData.content?.sha
+      
+      // Now save with the SHA
+      const response = await fetch('/api/github/files', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          owner: currentGitHubFile.owner,
+          repo: currentGitHubFile.repo,
+          path: currentGitHubFile.path,
+          content: xml,
+          message: `Update ${currentGitHubFile.path}`,
+          sha: currentSha,
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to save to GitHub')
+      }
+
+      alert('Successfully saved to GitHub!')
+    } catch (error) {
+      console.error('Error saving to GitHub:', error)
+      alert('Failed to save to GitHub')
+    }
   }
 
   return (
-    <div className="flex h-screen bg-gray-50">
-      {/* Left side - Text content */}
-      <div className="w-1/3 bg-white shadow-lg flex flex-col">
-        <div className="p-4 border-b flex items-center justify-between">
-          <h1 className="text-xl font-bold">TEI Text</h1>
-          <div className="flex items-center space-x-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xml"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
-            >
-              Load XML
-            </button>
-            {teiDoc && (
-              <button
-                onClick={handleSave}
-                className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
-              >
-                Save XML
-              </button>
-            )}
-          </div>
-        </div>
+    <div className="flex flex-col h-screen bg-gray-50">
+      {/* Header */}
+      <Header
+        currentFile={currentGitHubFile || undefined}
+        onFileUpload={handleFileUpload}
+        onGitHubFileSelect={handleGitHubFileSelect}
+        onSave={handleSave}
+        onGitHubSave={handleGitHubSave}
+        hasDocument={!!teiDoc}
+      />
 
-        {/* Page navigation */}
-        {teiDoc && (
-          <div className="p-4 border-b bg-gray-50">
-            <div className="flex items-center justify-between">
-              <button
-                onClick={() => setCurrentPageIndex(Math.max(0, currentPageIndex - 1))}
-                disabled={currentPageIndex === 0}
-                className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-              >
-                Previous
-              </button>
-              <span className="text-sm font-medium">
-                Page {currentPageIndex + 1} / {teiDoc.pages.length}
-              </span>
-              <button
-                onClick={() => setCurrentPageIndex(Math.min(teiDoc.pages.length - 1, currentPageIndex + 1))}
-                disabled={currentPageIndex === teiDoc.pages.length - 1}
-                className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-              >
-                Next
-              </button>
+      {/* Main content */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Left side - Text content */}
+        <div className="w-1/3 bg-gray-50 flex flex-col">
+          <div className="bg-white m-4 rounded-lg shadow-sm border border-gray-200">
+            <div className="p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  <h2 className="text-lg font-medium text-gray-900">TEI Text</h2>
+                </div>
+                {/* Page navigation */}
+                {teiDoc && (
+                  <div className="flex items-center bg-gray-100 rounded-md p-1">
+                    <button
+                      onClick={() => setCurrentPageIndex(Math.max(0, currentPageIndex - 1))}
+                      disabled={currentPageIndex === 0}
+                      className="p-1 rounded disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white transition-colors"
+                      title="Previous Page"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                      </svg>
+                    </button>
+                    
+                    <span className="text-sm text-gray-700 font-medium px-3 min-w-[80px] text-center">
+                      {currentPageIndex + 1} / {teiDoc.pages.length}
+                    </span>
+                    
+                    <button
+                      onClick={() => setCurrentPageIndex(Math.min(teiDoc.pages.length - 1, currentPageIndex + 1))}
+                      disabled={currentPageIndex === teiDoc.pages.length - 1}
+                      className="p-1 rounded disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white transition-colors"
+                      title="Next Page"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        )}
 
-        {/* Text content */}
-        <div ref={textContainerRef} className="flex-1 overflow-y-auto p-6">
-          {currentPage ? (
-            <div className="prose max-w-none">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-semibold">Page {currentPage.n}</h2>
-                <button
-                  onClick={handleAddNewLine}
-                  className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
-                >
-                  Add Line
-                </button>
-              </div>
+          {/* Text content area */}
+          <div ref={textContainerRef} className="flex-1 overflow-y-auto px-4 pb-4">
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+              {currentPage ? (
+                <div>
+                  <div className="flex justify-between items-center mb-4 pb-3 border-b">
+                    <h3 className="text-base font-medium text-gray-700">Page {currentPage.n} Content</h3>
+                    <button
+                      onClick={handleAddNewLine}
+                      className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+                    >
+                      + Add Line
+                    </button>
+                  </div>
               <div className="space-y-2">
                 {currentPage.lines.map((line, index) => {
                   const lineKey = `${currentPageIndex}-${index}`
@@ -910,51 +1064,75 @@ function HomeContent() {
                 )
                 })}
               </div>
-            </div>
-          ) : (
-            <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Loading TEI document...</p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Middle column - Zones list */}
-      <div className="w-1/6 bg-gray-100 border-r border-gray-300 flex flex-col">
-        <div className="p-4 border-b">
-          <h2 className="text-lg font-bold">Zones ({currentPage?.zones.length || 0})</h2>
-        </div>
-        <div className="flex-1 overflow-y-auto p-4">
-          {currentPage?.zones ? (
-            <div className="space-y-2">
-              {currentPage.zones.map((zone, index) => (
-                <div 
-                  key={zone.id} 
-                  className={`p-2 rounded cursor-pointer text-sm ${
-                    selectedZoneId === zone.id ? 'bg-blue-100 border border-blue-300' : 'bg-white border border-gray-200 hover:bg-gray-50'
-                  }`}
-                  onClick={() => {
-                    setSelectedZoneId(zone.id)
-                    if (annotatorRef.current) {
-                      // Select the annotation for highlight only (no pan)
-                      annotatorRef.current.setSelected(zone.id)
-                    }
-                  }}
-                >
-                  <div className="font-medium text-xs mb-1">Zone {index + 1}</div>
                 </div>
-              ))}
+              ) : (
+                <div className="flex items-center justify-center h-32 text-gray-500">
+                  <p>Please load a TEI/XML file to begin editing</p>
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="text-sm text-gray-500">
-              No zones yet. Draw on the image to create one.
+          </div>
+        </div>
+
+        {/* Middle column - Zones list */}
+      <div className="w-1/6 bg-gray-50 flex flex-col">
+        <div className="bg-white m-4 rounded-lg shadow-sm border border-gray-200">
+          <div className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+                </svg>
+                <h2 className="text-lg font-medium text-gray-900">Zones</h2>
+              </div>
+              <span className="text-sm text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                {currentPage?.zones.length || 0}
+              </span>
             </div>
-          )}
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto px-4 pb-4">
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+            {currentPage?.zones && currentPage.zones.length > 0 ? (
+              <div className="space-y-2">
+                {currentPage.zones.map((zone, index) => (
+                  <div 
+                    key={zone.id} 
+                    className={`p-3 rounded-md cursor-pointer transition-all ${
+                      selectedZoneId === zone.id 
+                        ? 'bg-blue-50 border-2 border-blue-400 shadow-sm' 
+                        : 'bg-gray-50 border border-gray-200 hover:border-gray-300 hover:shadow-sm'
+                    }`}
+                    onClick={() => {
+                      setSelectedZoneId(zone.id)
+                      if (annotatorRef.current) {
+                        // Select the annotation for highlight only (no pan)
+                        annotatorRef.current.setSelected(zone.id)
+                      }
+                    }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-sm text-gray-700">{zone.id}</span>
+                      <span className="text-xs text-gray-500">#{index + 1}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <svg className="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+                </svg>
+                <p className="text-sm text-gray-500 mb-1">No zones yet</p>
+                <p className="text-xs text-gray-400">Draw on the image to create zones</p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Right side - Image viewer */}
-      <div className="flex-1 relative">
+      <div className="flex-1 bg-gray-100 relative">
         <div className="absolute top-4 right-4 z-20">
           <button
             onClick={() => {
@@ -1001,8 +1179,11 @@ function HomeContent() {
             <p>No image available for this page</p>
           </div>
         )}
+        </div>
       </div>
 
+      {/* Footer */}
+      <Footer />
     </div>
   )
 }

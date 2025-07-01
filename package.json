@@ -1,53 +1,18 @@
 {
-  "name": "tei-iiif-editor",
-  "version": "1.0.0",
-  "main": "index.js",
+  "name": "tei-iiif-editor-monorepo",
+  "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint",
-    "type-check": "tsc --noEmit",
-    "test": "jest",
-    "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
-  "dependencies": {
-    "@annotorious/annotorious": "^3.4.3",
-    "@annotorious/openseadragon": "^3.4.3",
-    "@annotorious/react": "^3.4.3",
-    "@tailwindcss/postcss": "^4.1.11",
-    "@types/file-saver": "^2.0.7",
-    "@types/node": "^24.0.7",
-    "@types/openseadragon": "^4.1.0",
-    "@types/react": "^19.1.8",
-    "@types/react-dom": "^19.1.6",
-    "@types/xml2js": "^0.4.14",
-    "file-saver": "^2.0.5",
-    "next": "^15.3.4",
-    "openseadragon": "^5.0.1",
-    "postcss": "^8.5.6",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "react-draggable": "^4.5.0",
-    "react-resizable": "^3.0.5",
-    "react-rnd": "^10.5.2",
-    "tailwindcss": "^4.1.11",
-    "typescript": "^5.8.3",
-    "xml2js": "^0.6.2"
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "type-check": "turbo run type-check"
   },
   "devDependencies": {
-    "@testing-library/jest-dom": "^6.6.3",
-    "@testing-library/react": "^16.3.0",
-    "@testing-library/user-event": "^14.6.1",
-    "@types/jest": "^30.0.0",
-    "eslint": "9.30.0",
-    "eslint-config-next": "15.3.4",
-    "jest": "^30.0.3",
-    "jest-environment-jsdom": "^30.0.2"
+    "turbo": "^2.3.3"
+  },
+  "packageManager": "pnpm@9.15.2",
+  "engines": {
+    "node": ">=18"
   }
 }

@@ -1,5 +1,6 @@
 import './globals.css'
 import type { Metadata } from 'next'
+import NextAuthProvider from '@/components/providers/SessionProvider'
 
 export const metadata: Metadata = {
   title: 'TEI/IIIF Editor',
@@ -13,7 +14,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ja">
-      <body>{children}</body>
+      <body>
+        <NextAuthProvider>
+          {children}
+        </NextAuthProvider>
+      </body>
     </html>
   )
 }
