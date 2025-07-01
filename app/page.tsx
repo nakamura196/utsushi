@@ -1,9 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { createOSDAnnotator } from '@annotorious/openseadragon'
-import type { OpenSeadragonAnnotator, ImageAnnotation } from '@annotorious/openseadragon'
-import '@annotorious/react/annotorious-react.css'
+import '@annotorious/openseadragon/annotorious-openseadragon.css'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
 import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
 import { saveAs } from 'file-saver'
@@ -15,10 +13,12 @@ export default function Home() {
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const viewerRef = useRef<any>(null)
-  const annotatorRef = useRef<OpenSeadragonAnnotator | null>(null)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const annotatorRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const [showZones, setShowZones] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
 
   const currentPage = teiDoc?.pages[currentPageIndex]
 
@@ -71,8 +71,8 @@ export default function Home() {
     // Dynamically import OpenSeadragon
     import('openseadragon').then((OpenSeadragon) => {
       // Convert IIIF image URL to info.json URL if needed
-      let tileSource = currentPage.graphic.url
-      if (tileSource.includes('/full/full/0/default.jpg')) {
+      let tileSource = currentPage.graphic?.url
+      if (tileSource && typeof tileSource === 'string' && tileSource.includes('/full/full/0/default.jpg')) {
         tileSource = tileSource.replace('/full/full/0/default.jpg', '/info.json')
       }
 
@@ -95,37 +95,57 @@ export default function Home() {
       viewerRef.current = viewer
 
       // Setup Annotorious when viewer is ready
-      viewer.addHandler('open', () => {
+      viewer.addHandler('open', async () => {
         console.log('Viewer ready')
         
-        // Create Annotorious instance
+        // Wait for tile to be fully loaded
+        viewer.addOnceHandler('tile-loaded', async () => {
+          console.log('First tile loaded')
+          
+          // Dynamically import Annotorious
+          const { createOSDAnnotator } = await import('@annotorious/openseadragon')
+        
+        // Create Annotorious instance with drawing disabled by default
         const anno = createOSDAnnotator(viewer, {
-          style: {
-            fill: '#ffff0080',
-            stroke: '#ffff00',
-            strokeWidth: 2
-          }
+          drawingEnabled: false
         })
 
         annotatorRef.current = anno
+        
+        // Remove forced initialization to prevent issues
+        
+        // Set custom style function with proper annotation-based styling
+        anno.setStyle(() => {
+          // Base style for all annotations
+          return {
+            fill: 'rgba(255, 255, 0, 0.4)', // Yellow with better opacity
+            stroke: '#ffff00',
+            strokeWidth: 3
+          }
+        })
+        
+        // Ensure the annotator is ready
+        console.log('Annotorious instance created:', anno)
+        
+        // Drawing mode is already enabled in constructor
 
         // Listen for annotation events
-        anno.on('createAnnotation', (annotation: ImageAnnotation) => {
+        anno.on('createAnnotation', (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
           console.log('Created annotation:', annotation)
           handleAnnotationCreate(annotation)
         })
 
-        anno.on('updateAnnotation', (annotation: ImageAnnotation) => {
+        anno.on('updateAnnotation', (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
           console.log('Updated annotation:', annotation)
           handleAnnotationUpdate(annotation)
         })
 
-        anno.on('deleteAnnotation', (annotation: ImageAnnotation) => {
+        anno.on('deleteAnnotation', (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
           console.log('Deleted annotation:', annotation)
           handleAnnotationDelete(annotation)
         })
 
-        anno.on('selectionChanged', (selected: ImageAnnotation[]) => {
+        anno.on('selectionChanged', (selected: any[]) => { // eslint-disable-line @typescript-eslint/no-explicit-any
           if (selected.length > 0) {
             setSelectedZoneId(selected[0].id)
           } else {
@@ -135,8 +155,123 @@ export default function Home() {
 
         // Load existing zones as annotations
         if (showZones) {
-          loadZonesAsAnnotations()
+          // Wait for Annotorious to be fully initialized
+          setTimeout(() => {
+            // Debug format for new annotations
+            const debugHandler = (newAnno: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+              console.log('=== Working annotation format ===')
+              console.log('Full annotation:', JSON.stringify(newAnno, null, 2))
+              console.log('Geometry structure:', newAnno.target?.selector?.geometry)
+            }
+            anno.on('createAnnotation', debugHandler)
+            
+            loadZonesAsAnnotations()
+            
+            // Debug: Check annotations after loading
+            setTimeout(() => {
+              const annotations = anno.getAnnotations()
+              console.log('Total annotations loaded:', annotations.length)
+              console.log('Annotations:', annotations)
+              
+              // Check if annotation layer exists in DOM - try multiple selectors
+              let annotationLayer = containerRef.current?.querySelector('.a9s-osd-annotationlayer')
+              if (!annotationLayer) {
+                annotationLayer = containerRef.current?.querySelector('.a9s-annotationlayer')
+              }
+              if (!annotationLayer) {
+                annotationLayer = containerRef.current?.querySelector('[class*="annotationlayer"]')
+              }
+              if (!annotationLayer) {
+                // Check for any SVG element in the container
+                const allSvgs = containerRef.current?.querySelectorAll('svg')
+                console.log('All SVG elements in container:', allSvgs?.length || 0)
+                allSvgs?.forEach((svg, i) => {
+                  console.log(`SVG ${i} class:`, svg.getAttribute('class'), 'parent class:', svg.parentElement?.getAttribute('class'))
+                })
+              }
+              
+              console.log('Annotation layer found:', !!annotationLayer)
+              
+              if (annotationLayer) {
+                console.log('Annotation layer class:', annotationLayer.getAttribute('class'))
+                console.log('Annotation layer style:', window.getComputedStyle(annotationLayer).cssText)
+                
+                // Check for SVG elements
+                const svgElements = annotationLayer.querySelectorAll('svg')
+                console.log('SVG elements found:', svgElements.length)
+                
+                // Check for annotation shapes
+                const annotationShapes = annotationLayer.querySelectorAll('.a9s-annotation')
+                console.log('Annotation shapes found:', annotationShapes.length)
+                
+                // Check for rect/polygon elements
+                const rectElements = annotationLayer.querySelectorAll('rect, polygon, path')
+                console.log('Shape elements found:', rectElements.length)
+                
+                if (rectElements.length > 0) {
+                  rectElements.forEach((el, i) => {
+                    console.log(`Shape ${i}:`, el.tagName, {
+                      fill: el.getAttribute('fill'),
+                      stroke: el.getAttribute('stroke'),
+                      style: el.getAttribute('style'),
+                      class: el.getAttribute('class')
+                    })
+                  })
+                }
+              }
+              
+              // Also check OpenSeadragon canvas
+              const osdCanvas = containerRef.current?.querySelector('.openseadragon-canvas')
+              console.log('OpenSeadragon canvas found:', !!osdCanvas)
+              if (osdCanvas) {
+                const childElements = osdCanvas.children
+                console.log('Canvas children:', childElements.length)
+                for (let i = 0; i < childElements.length; i++) {
+                  const child = childElements[i]
+                  console.log(`Child ${i}:`, child.tagName, child.className)
+                  
+                  // If it's the SVG element, check its contents
+                  if (child.tagName === 'svg' || child.tagName === 'SVG') {
+                    console.log(`SVG ${i} innerHTML:`, child.innerHTML)
+                    console.log(`SVG ${i} children count:`, child.children.length)
+                    
+                    // Check for g elements
+                    const gElements = child.querySelectorAll('g')
+                    console.log(`SVG ${i} g elements:`, gElements.length)
+                    
+                    // Try to manually check what Annotorious is doing
+                    const allElements = child.querySelectorAll('*')
+                    console.log(`SVG ${i} all child elements:`, allElements.length)
+                    allElements.forEach((el, j) => {
+                      if (j < 5) { // Only log first 5 to avoid spam
+                        console.log(`  Element ${j}:`, el.tagName, el.getAttribute('class'), el.getAttribute('id'))
+                      }
+                    })
+                  }
+                }
+              }
+              
+              // Try rendering annotations manually after a delay
+              setTimeout(() => {
+                console.log('=== Attempting to refresh annotations ===')
+                if (annotatorRef.current) {
+                  const allAnnos = annotatorRef.current.getAnnotations()
+                  console.log('Current annotations count:', allAnnos.length)
+                  
+                  // Try to re-render by toggling visibility
+                  if (allAnnos.length > 0) {
+                    annotatorRef.current.setVisible(false)
+                    setTimeout(() => {
+                      annotatorRef.current!.setVisible(true)
+                      console.log('Toggled annotation visibility')
+                    }, 100)
+                  }
+                }
+              }, 1000)
+            }, 500)
+          }, 500)
         }
+        })
       })
     })
 
@@ -150,7 +285,7 @@ export default function Home() {
         viewerRef.current = null
       }
     }
-  }, [currentPage, currentPageIndex]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentPageIndex, currentPage?.graphic?.url]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Toggle zones visibility
   useEffect(() => {
@@ -170,102 +305,216 @@ export default function Home() {
     // Clear existing annotations first
     annotatorRef.current.clearAnnotations()
     
-    // Add zones as annotations
+    // Add zones as annotations using the format that works for new annotations
     currentPage.zones.forEach(zone => {
+      // Debug: Check raw zone coordinates
+      console.log(`Zone ${zone.id} raw coordinates:`, {
+        ulx: zone.ulx,
+        uly: zone.uly,
+        lrx: zone.lrx,
+        lry: zone.lry,
+        ulxType: typeof zone.ulx,
+        ulyType: typeof zone.uly
+      })
+      
+      // Ensure coordinates are valid numbers
+      const x = Number(zone.ulx)
+      const y = Number(zone.uly) 
+      const width = Number(zone.lrx) - Number(zone.ulx)
+      const height = Number(zone.lry) - Number(zone.uly)
+      
+      console.log(`Zone ${zone.id} calculated values:`, { x, y, width, height })
+      
+      if (isNaN(x) || isNaN(y) || isNaN(width) || isNaN(height)) {
+        console.error('Invalid coordinates for zone:', zone.id, { x, y, width, height })
+        return
+      }
+      
+      if (width <= 0 || height <= 0) {
+        console.error('Invalid dimensions for zone:', zone.id, { width, height })
+        return
+      }
+      
+      // Use the working format from test page
       const annotation = {
         id: zone.id,
-        body: [{
-          type: 'TextualBody',
-          value: `Zone ${zone.id}`,
-          purpose: 'commenting'
-        }],
+        bodies: [],
         target: {
+          annotation: zone.id,
           selector: {
-            type: 'FragmentSelector',
-            conformsTo: 'http://www.w3.org/TR/media-frags/',
-            value: `xywh=pixel:${zone.ulx},${zone.uly},${zone.lrx - zone.ulx},${zone.lry - zone.uly}`
-          }
+            type: 'RECTANGLE',
+            geometry: {
+              bounds: {
+                minX: x,
+                minY: y,
+                maxX: x + width,
+                maxY: y + height
+              },
+              x: x,
+              y: y,
+              w: width,  // Use 'w' instead of 'width'
+              h: height  // Use 'h' instead of 'height'
+            }
+          },
+          creator: {
+            isGuest: true,
+            id: 'system'
+          },
+          created: new Date().toISOString()
         }
       }
       
-      annotatorRef.current!.addAnnotation(annotation as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+      console.log('Adding annotation for zone:', zone.id, annotation)
+      
+      try {
+        annotatorRef.current!.addAnnotation(annotation)
+        console.log('Successfully added annotation for zone:', zone.id)
+      } catch (error) {
+        console.error('Failed to add annotation for zone:', zone.id, error)
+      }
     })
+    
+    // Log annotation count after adding all zones
+    const allAnnotations = annotatorRef.current!.getAnnotations()
+    console.log(`Total annotations after loading all zones: ${allAnnotations.length}`)
   }
 
-  const handleAnnotationCreate = (annotation: ImageAnnotation) => {
+  const handleAnnotationCreate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!teiDoc || !currentPage) return
 
+    console.log('handleAnnotationCreate:', annotation)
+    
     // Extract coordinates from the annotation
-    const selector = annotation.target.selector as any // eslint-disable-line @typescript-eslint/no-explicit-any
-    if (selector.type === 'FragmentSelector' && selector.value) {
-      const match = selector.value.match(/xywh=pixel:(\d+),(\d+),(\d+),(\d+)/)
-      if (match) {
-        const [, x, y, w, h] = match.map(Number)
+    const selector = annotation.target?.selector
+    if (selector) {
+      let ulx = 0, uly = 0, lrx = 0, lry = 0
+      
+      // Handle RECTANGLE type (Annotorious v3 format)
+      if (selector.type === 'RECTANGLE' && selector.geometry) {
+        const geom = selector.geometry
+        ulx = Math.round(geom.x)
+        uly = Math.round(geom.y)
+        lrx = Math.round(geom.x + geom.w)
+        lry = Math.round(geom.y + geom.h)
+      }
+      // Handle RectangleSelector format (legacy)
+      else if (selector.type === 'RectangleSelector') {
+        ulx = Math.round(selector.x)
+        uly = Math.round(selector.y)
+        lrx = Math.round(selector.x + selector.width)
+        lry = Math.round(selector.y + selector.height)
+      }
+      // Handle W3C format (FragmentSelector)
+      else if (selector.type === 'FragmentSelector' && selector.value) {
+        const match = selector.value.match(/xywh=pixel:(\d+),(\d+),(\d+),(\d+)/)
+        if (match) {
+          const [, x, y, w, h] = match.map(Number)
+          ulx = x
+          uly = y
+          lrx = x + w
+          lry = y + h
+        }
+      }
+      
+      if (lrx > ulx && lry > uly) {
         const newZone: TEIZone = {
           id: annotation.id,
-          ulx: x,
-          uly: y,
-          lrx: x + w,
-          lry: y + h
+          ulx,
+          uly,
+          lrx,
+          lry
         }
 
-        setTeiDoc({
-          ...teiDoc,
-          pages: teiDoc.pages.map((page, idx) => {
+        setTeiDoc(prevDoc => ({
+          ...prevDoc!,
+          pages: prevDoc!.pages.map((page, idx) => {
             if (idx !== currentPageIndex) return page
             return {
               ...page,
               zones: [...page.zones, newZone]
             }
           })
-        })
+        }))
+        
+        console.log('Zone added to TEI document:', newZone)
       }
     }
   }
 
-  const handleAnnotationUpdate = (annotation: ImageAnnotation) => {
+  const handleAnnotationUpdate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!teiDoc || !currentPage) return
 
+    console.log('handleAnnotationUpdate:', annotation)
+    
     // Extract coordinates from the annotation
-    const selector = annotation.target.selector as any // eslint-disable-line @typescript-eslint/no-explicit-any
-    if (selector.type === 'FragmentSelector' && selector.value) {
-      const match = selector.value.match(/xywh=pixel:(\d+),(\d+),(\d+),(\d+)/)
-      if (match) {
-        const [, x, y, w, h] = match.map(Number)
-        
-        setTeiDoc({
-          ...teiDoc,
-          pages: teiDoc.pages.map((page, idx) => {
+    const selector = annotation.target?.selector
+    if (selector) {
+      let ulx = 0, uly = 0, lrx = 0, lry = 0
+      
+      // Handle RECTANGLE type (Annotorious v3 format)
+      if (selector.type === 'RECTANGLE' && selector.geometry) {
+        const geom = selector.geometry
+        ulx = Math.round(geom.x)
+        uly = Math.round(geom.y)
+        lrx = Math.round(geom.x + geom.w)
+        lry = Math.round(geom.y + geom.h)
+      }
+      // Handle RectangleSelector format (legacy)
+      else if (selector.type === 'RectangleSelector') {
+        ulx = Math.round(selector.x)
+        uly = Math.round(selector.y)
+        lrx = Math.round(selector.x + selector.width)
+        lry = Math.round(selector.y + selector.height)
+      }
+      // Handle W3C format (FragmentSelector)
+      else if (selector.type === 'FragmentSelector' && selector.value) {
+        const match = selector.value.match(/xywh=pixel:(\d+),(\d+),(\d+),(\d+)/)
+        if (match) {
+          const [, x, y, w, h] = match.map(Number)
+          ulx = x
+          uly = y
+          lrx = x + w
+          lry = y + h
+        }
+      }
+      
+      if (lrx > ulx && lry > uly) {
+        setTeiDoc(prevDoc => ({
+          ...prevDoc!,
+          pages: prevDoc!.pages.map((page, idx) => {
             if (idx !== currentPageIndex) return page
             return {
               ...page,
               zones: page.zones.map(zone => 
                 zone.id === annotation.id 
-                  ? { ...zone, ulx: x, uly: y, lrx: x + w, lry: y + h }
+                  ? { ...zone, ulx, uly, lrx, lry }
                   : zone
               )
             }
           })
-        })
+        }))
+        
+        console.log('Zone updated in TEI document:', { id: annotation.id, ulx, uly, lrx, lry })
       }
     }
   }
 
-  const handleAnnotationDelete = (annotation: ImageAnnotation) => {
+  const handleAnnotationDelete = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!teiDoc || !currentPage) return
 
-    setTeiDoc({
-      ...teiDoc,
-      pages: teiDoc.pages.map((page, idx) => {
+    setTeiDoc(prevDoc => ({
+      ...prevDoc!,
+      pages: prevDoc!.pages.map((page, idx) => {
         if (idx !== currentPageIndex) return page
         return {
           ...page,
           zones: page.zones.filter(zone => zone.id !== annotation.id)
         }
       })
-    })
+    }))
     
     setSelectedZoneId(null)
+    console.log('Zone deleted from TEI document:', annotation.id)
   }
 
   const handleLineClick = (line: TEILine) => {
@@ -274,12 +523,12 @@ export default function Home() {
     const zoneId = line.corresp.replace('#', '')
     setSelectedZoneId(zoneId)
     
-    // Select in Annotorious and pan to zone
+    // Select in Annotorious for highlight only (no pan)
     if (annotatorRef.current && currentPage) {
       const zone = currentPage.zones.find(z => z.id === zoneId)
       if (zone) {
+        // Select the annotation for highlight
         annotatorRef.current.setSelected(zoneId)
-        annotatorRef.current.fitBounds(zoneId, { padding: 50 })
       }
     }
   }
@@ -289,7 +538,7 @@ export default function Home() {
     
     // Find the annotation and delete it
     const annotations = annotatorRef.current.getAnnotations()
-    const annotationToDelete = annotations.find((a: ImageAnnotation) => a.id === selectedZoneId)
+    const annotationToDelete = annotations.find((a: any) => a.id === selectedZoneId) // eslint-disable-line @typescript-eslint/no-explicit-any
     if (annotationToDelete) {
       annotatorRef.current.removeAnnotation(annotationToDelete)
     }
@@ -306,7 +555,7 @@ export default function Home() {
   return (
     <div className="flex h-screen bg-gray-50">
       {/* Left side - Text content */}
-      <div className="w-1/2 bg-white shadow-lg flex flex-col">
+      <div className="w-1/3 bg-white shadow-lg flex flex-col">
         <div className="p-4 border-b flex items-center justify-between">
           <h1 className="text-xl font-bold">TEI Text</h1>
           <div className="flex items-center space-x-2">
@@ -396,15 +645,75 @@ export default function Home() {
         </div>
       </div>
 
+      {/* Middle column - Zones list */}
+      <div className="w-1/6 bg-gray-100 border-r border-gray-300 flex flex-col">
+        <div className="p-4 border-b">
+          <h2 className="text-lg font-bold">Zones ({currentPage?.zones.length || 0})</h2>
+        </div>
+        <div className="flex-1 overflow-y-auto p-4">
+          {showZones && currentPage?.zones ? (
+            <div className="space-y-2">
+              {currentPage.zones.map((zone) => (
+                <div 
+                  key={zone.id} 
+                  className={`p-2 rounded cursor-pointer text-sm ${
+                    selectedZoneId === zone.id ? 'bg-blue-100 border border-blue-300' : 'bg-white border border-gray-200 hover:bg-gray-50'
+                  }`}
+                  onClick={() => {
+                    setSelectedZoneId(zone.id)
+                    if (annotatorRef.current) {
+                      // Select the annotation for highlight only (no pan)
+                      annotatorRef.current.setSelected(zone.id)
+                    }
+                  }}
+                >
+                  <div className="font-medium text-xs mb-1">{zone.id}</div>
+                  <div className="text-xs text-gray-600">
+                    {zone.ulx},{zone.uly} → {zone.lrx},{zone.lry}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-sm text-gray-500">
+              {showZones ? 'No zones yet. Draw on the image to create one.' : 'Zones are hidden'}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Right side - Image viewer */}
       <div className="flex-1 relative">
-        <div className="absolute top-4 right-4 z-20 space-y-2">
+        <div className="absolute top-4 right-4 z-20">
+          <button
+            onClick={() => {
+              if (annotatorRef.current) {
+                // Toggle drawing mode
+                const newMode = !isDrawingEnabled
+                annotatorRef.current.setDrawingEnabled(newMode)
+                setIsDrawingEnabled(newMode)
+                console.log('Drawing mode:', newMode ? 'enabled' : 'disabled')
+                
+                // When disabling drawing mode, also disable selection to prevent accidental edits
+                if (!newMode) {
+                  annotatorRef.current.setSelected(null)
+                }
+              }
+            }}
+            className={`block mb-4 px-6 py-3 rounded-lg font-medium shadow-lg ${
+              isDrawingEnabled 
+                ? 'bg-green-600 text-white hover:bg-green-700' 
+                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+            }`}
+          >
+            {isDrawingEnabled ? 'Stop Drawing' : 'Draw Rectangle'}
+          </button>
           <button
             onClick={() => setShowZones(!showZones)}
-            className={`px-4 py-2 rounded ${
+            className={`block mb-4 px-6 py-3 rounded-lg font-medium shadow-lg ${
               showZones 
-                ? 'bg-blue-600 text-white' 
-                : 'bg-white text-gray-700 border border-gray-300'
+                ? 'bg-blue-600 text-white hover:bg-blue-700' 
+                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
             }`}
           >
             {showZones ? 'Hide Zones' : 'Show Zones'}
@@ -412,47 +721,20 @@ export default function Home() {
           {showZones && selectedZoneId && (
             <button
               onClick={handleDeleteZone}
-              className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+              className="block px-6 py-3 bg-red-600 text-white rounded-lg font-medium shadow-lg hover:bg-red-700"
             >
               Delete Zone
             </button>
           )}
         </div>
 
-        {/* Zone list */}
-        {showZones && (
-          <div className="absolute top-4 left-4 bg-white shadow-lg rounded p-4 max-w-xs z-10">
-            <h2 className="text-lg font-bold mb-2">Zones ({currentPage?.zones.length || 0})</h2>
-            <div className="space-y-2 max-h-96 overflow-y-auto">
-              {currentPage?.zones.map((zone) => (
-                <div 
-                  key={zone.id} 
-                  className={`p-2 rounded cursor-pointer ${selectedZoneId === zone.id ? 'bg-blue-100' : 'bg-gray-50'}`}
-                  onClick={() => {
-                    setSelectedZoneId(zone.id)
-                    if (annotatorRef.current) {
-                      annotatorRef.current.setSelected(zone.id)
-                      annotatorRef.current.fitBounds(zone.id, { padding: 50 })
-                    }
-                  }}
-                >
-                  <div className="text-sm font-medium">{zone.id}</div>
-                  <div className="text-xs text-gray-600">
-                    {zone.ulx},{zone.uly} → {zone.lrx},{zone.lry}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {(!currentPage?.zones || currentPage.zones.length === 0) && (
-              <p className="text-sm text-gray-500">No zones yet. Draw on the image to create one.</p>
-            )}
-          </div>
-        )}
+
         
         {currentPage?.graphic?.url ? (
           <div 
             ref={containerRef}
             className="w-full h-full bg-gray-200"
+            style={{ position: 'relative' }}
           />
         ) : (
           <div className="flex items-center justify-center h-full bg-gray-100 text-gray-500">

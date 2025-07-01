@@ -25,6 +25,12 @@ export interface TEIPage {
   }
   zones: TEIZone[]
   lines: TEILine[]
+  // Facsimile surface attributes
+  sameAs?: string
+  ulx?: number
+  uly?: number
+  lrx?: number
+  lry?: number
 }
 
 export interface TEIDocument {
@@ -35,4 +41,6 @@ export interface TEIDocument {
     date?: string
   }
   rawText?: string
+  // Facsimile attributes
+  facsimileSameAs?: string
 }

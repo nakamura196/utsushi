@@ -29,6 +29,10 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
         // Extract pages and zones
         const facsimile = result.TEI?.facsimile
         if (facsimile) {
+          // Store facsimile sameAs attribute
+          if (facsimile.$?.sameAs) {
+            teiDoc.facsimileSameAs = facsimile.$.sameAs
+          }
           const surfaces = Array.isArray(facsimile.surface) 
             ? facsimile.surface 
             : [facsimile.surface].filter(Boolean)
@@ -39,7 +43,13 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
               id: surface.$?.['xml:id'] || surface.$?.id || `page-${index}`,
               n: surface.$?.n || (index + 1).toString(),
               zones: [],
-              lines: []
+              lines: [],
+              // Store surface attributes
+              sameAs: surface.$?.sameAs,
+              ulx: surface.$?.ulx ? parseInt(surface.$.ulx) : undefined,
+              uly: surface.$?.uly ? parseInt(surface.$.uly) : undefined,
+              lrx: surface.$?.lrx ? parseInt(surface.$.lrx) : undefined,
+              lry: surface.$?.lry ? parseInt(surface.$.lry) : undefined
             }
 
             // Extract graphic URL
@@ -214,10 +224,24 @@ export function generateTEIXML(teiDoc: TEIDocument): string {
       </publicationStmt>
     </fileDesc>
   </teiHeader>
-  <facsimile>\n`
+  <facsimile`
+  
+  // Add facsimile sameAs attribute if present
+  if (teiDoc.facsimileSameAs) {
+    xml += ` sameAs="${teiDoc.facsimileSameAs}"`
+  }
+  xml += `>\n`
 
   teiDoc.pages.forEach(page => {
-    xml += `    <surface xml:id="${page.id}" n="${page.n}">\n`
+    xml += `    <surface`
+    
+    // Add surface attributes in the correct order
+    if (page.lrx !== undefined) xml += ` lrx="${page.lrx}"`
+    if (page.lry !== undefined) xml += ` lry="${page.lry}"`
+    if (page.sameAs) xml += ` sameAs="${page.sameAs}"`
+    if (page.ulx !== undefined) xml += ` ulx="${page.ulx}"`
+    if (page.uly !== undefined) xml += ` uly="${page.uly}"`
+    xml += ` xml:id="${page.id}" n="${page.n}">\n`
     
     if (page.graphic) {
       xml += `      <graphic url="${page.graphic.url}"`
@@ -239,6 +263,34 @@ export function generateTEIXML(teiDoc: TEIDocument): string {
   })
 
   xml += `  </facsimile>
+  <text>
+    <body>
+      <p>\n`
+
+  // Generate text content with page breaks and line breaks
+  teiDoc.pages.forEach((page) => {
+    // Add page break
+    xml += `        <pb n="${page.n}"/>\n`
+    
+    // Add all lines for this page
+    page.lines.forEach(line => {
+      xml += `        <lb corresp="${line.corresp}" n="${line.n}" type="${line.type}"`
+      if (line.subtype) {
+        xml += ` subtype="${line.subtype}"`
+      }
+      xml += `/>`
+      
+      // Add the text content after the line break
+      if (line.text) {
+        xml += line.text
+      }
+      xml += `\n`
+    })
+  })
+
+  xml += `      </p>
+    </body>
+  </text>
 </TEI>`
 
   return xml
