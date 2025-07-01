@@ -334,8 +334,7 @@ function HomeContent() {
       try {
         annotatorRef.current!.addAnnotation(annotation)
       } catch {
-        // Silent fail - annotation may already exist
-      }
+      } 
     })
   }
 
