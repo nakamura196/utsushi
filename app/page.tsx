@@ -846,19 +846,17 @@ function HomeContent() {
                             <div className="grid grid-cols-2 gap-3">
                               <div>
                                 <label className="block text-xs font-medium mb-1">Type</label>
-                                <select
+                                <input
+                                  type="text"
                                   value={line.type}
                                   onChange={(e) => {
                                     const updatedLine = { ...line, type: e.target.value }
                                     handleUpdateLineField(line, updatedLine)
                                   }}
                                   className="w-full p-1 text-sm border rounded"
+                                  placeholder="e.g. line, heading, paragraph"
                                   onClick={(e) => e.stopPropagation()}
-                                >
-                                  <option value="line">line</option>
-                                  <option value="heading">heading</option>
-                                  <option value="paragraph">paragraph</option>
-                                </select>
+                                />
                               </div>
                               
                               <div>
