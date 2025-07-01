@@ -129,11 +129,9 @@ function HomeContent() {
 
       // Setup Annotorious when viewer is ready
       viewer.addHandler('open', async () => {
-        console.log('Viewer ready')
         
         // Wait for tile to be fully loaded
         viewer.addOnceHandler('tile-loaded', async () => {
-          console.log('First tile loaded')
           
           // Dynamically import Annotorious
           const { createOSDAnnotator } = await import('@annotorious/openseadragon')
@@ -157,24 +155,19 @@ function HomeContent() {
           }
         })
         
-        // Ensure the annotator is ready
-        console.log('Annotorious instance created:', anno)
         
         // Drawing mode is already enabled in constructor
 
         // Listen for annotation events
         anno.on('createAnnotation', (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-          console.log('Created annotation:', annotation)
           handleAnnotationCreate(annotation)
         })
 
         anno.on('updateAnnotation', (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-          console.log('Updated annotation:', annotation)
           handleAnnotationUpdate(annotation)
         })
 
         anno.on('deleteAnnotation', (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-          console.log('Deleted annotation:', annotation)
           handleAnnotationDelete(annotation)
         })
 
@@ -191,108 +184,6 @@ function HomeContent() {
         setTimeout(() => {
             loadZonesAsAnnotations()
             
-            // Debug: Check annotations after loading
-            setTimeout(() => {
-              const annotations = anno.getAnnotations()
-              console.log('Total annotations loaded:', annotations.length)
-              console.log('Annotations:', annotations)
-              
-              // Check if annotation layer exists in DOM - try multiple selectors
-              let annotationLayer = containerRef.current?.querySelector('.a9s-osd-annotationlayer')
-              if (!annotationLayer) {
-                annotationLayer = containerRef.current?.querySelector('.a9s-annotationlayer')
-              }
-              if (!annotationLayer) {
-                annotationLayer = containerRef.current?.querySelector('[class*="annotationlayer"]')
-              }
-              if (!annotationLayer) {
-                // Check for any SVG element in the container
-                const allSvgs = containerRef.current?.querySelectorAll('svg')
-                console.log('All SVG elements in container:', allSvgs?.length || 0)
-                allSvgs?.forEach((svg, i) => {
-                  console.log(`SVG ${i} class:`, svg.getAttribute('class'), 'parent class:', svg.parentElement?.getAttribute('class'))
-                })
-              }
-              
-              console.log('Annotation layer found:', !!annotationLayer)
-              
-              if (annotationLayer) {
-                console.log('Annotation layer class:', annotationLayer.getAttribute('class'))
-                console.log('Annotation layer style:', window.getComputedStyle(annotationLayer).cssText)
-                
-                // Check for SVG elements
-                const svgElements = annotationLayer.querySelectorAll('svg')
-                console.log('SVG elements found:', svgElements.length)
-                
-                // Check for annotation shapes
-                const annotationShapes = annotationLayer.querySelectorAll('.a9s-annotation')
-                console.log('Annotation shapes found:', annotationShapes.length)
-                
-                // Check for rect/polygon elements
-                const rectElements = annotationLayer.querySelectorAll('rect, polygon, path')
-                console.log('Shape elements found:', rectElements.length)
-                
-                if (rectElements.length > 0) {
-                  rectElements.forEach((el, i) => {
-                    console.log(`Shape ${i}:`, el.tagName, {
-                      fill: el.getAttribute('fill'),
-                      stroke: el.getAttribute('stroke'),
-                      style: el.getAttribute('style'),
-                      class: el.getAttribute('class')
-                    })
-                  })
-                }
-              }
-              
-              // Also check OpenSeadragon canvas
-              const osdCanvas = containerRef.current?.querySelector('.openseadragon-canvas')
-              console.log('OpenSeadragon canvas found:', !!osdCanvas)
-              if (osdCanvas) {
-                const childElements = osdCanvas.children
-                console.log('Canvas children:', childElements.length)
-                for (let i = 0; i < childElements.length; i++) {
-                  const child = childElements[i]
-                  console.log(`Child ${i}:`, child.tagName, child.className)
-                  
-                  // If it's the SVG element, check its contents
-                  if (child.tagName === 'svg' || child.tagName === 'SVG') {
-                    console.log(`SVG ${i} innerHTML:`, child.innerHTML)
-                    console.log(`SVG ${i} children count:`, child.children.length)
-                    
-                    // Check for g elements
-                    const gElements = child.querySelectorAll('g')
-                    console.log(`SVG ${i} g elements:`, gElements.length)
-                    
-                    // Try to manually check what Annotorious is doing
-                    const allElements = child.querySelectorAll('*')
-                    console.log(`SVG ${i} all child elements:`, allElements.length)
-                    allElements.forEach((el, j) => {
-                      if (j < 5) { // Only log first 5 to avoid spam
-                        console.log(`  Element ${j}:`, el.tagName, el.getAttribute('class'), el.getAttribute('id'))
-                      }
-                    })
-                  }
-                }
-              }
-              
-              // Try rendering annotations manually after a delay
-              setTimeout(() => {
-                console.log('=== Attempting to refresh annotations ===')
-                if (annotatorRef.current) {
-                  const allAnnos = annotatorRef.current.getAnnotations()
-                  console.log('Current annotations count:', allAnnos.length)
-                  
-                  // Try to re-render by toggling visibility
-                  if (allAnnos.length > 0) {
-                    annotatorRef.current.setVisible(false)
-                    setTimeout(() => {
-                      annotatorRef.current!.setVisible(true)
-                      console.log('Toggled annotation visibility')
-                    }, 100)
-                  }
-                }
-              }, 1000)
-            }, 500)
         }, 500)
         })
       })
@@ -318,31 +209,17 @@ function HomeContent() {
     
     // Add zones as annotations using the format that works for new annotations
     currentPage.zones.forEach((zone, index) => {
-      // Debug: Check raw zone coordinates
-      console.log(`Zone ${zone.id} raw coordinates:`, {
-        ulx: zone.ulx,
-        uly: zone.uly,
-        lrx: zone.lrx,
-        lry: zone.lry,
-        ulxType: typeof zone.ulx,
-        ulyType: typeof zone.uly
-      })
-      
       // Ensure coordinates are valid numbers
       const x = Number(zone.ulx)
       const y = Number(zone.uly) 
       const width = Number(zone.lrx) - Number(zone.ulx)
       const height = Number(zone.lry) - Number(zone.uly)
       
-      console.log(`Zone ${zone.id} calculated values:`, { x, y, width, height })
-      
       if (isNaN(x) || isNaN(y) || isNaN(width) || isNaN(height)) {
-        console.error('Invalid coordinates for zone:', zone.id, { x, y, width, height })
         return
       }
       
       if (width <= 0 || height <= 0) {
-        console.error('Invalid dimensions for zone:', zone.id, { width, height })
         return
       }
       
@@ -379,19 +256,12 @@ function HomeContent() {
         }
       }
       
-      console.log('Adding annotation for zone:', zone.id, annotation)
-      
       try {
         annotatorRef.current!.addAnnotation(annotation)
-        console.log('Successfully added annotation for zone:', zone.id)
       } catch (error) {
-        console.error('Failed to add annotation for zone:', zone.id, error)
+        // Silent fail - annotation may already exist
       }
     })
-    
-    // Log annotation count after adding all zones
-    const allAnnotations = annotatorRef.current!.getAnnotations()
-    console.log(`Total annotations after loading all zones: ${allAnnotations.length}`)
   }
 
   const handleAnnotationCreate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -399,12 +269,10 @@ function HomeContent() {
 
     // Prevent re-entry while processing
     if (isProcessingAnnotation.current) {
-      console.log('Already processing annotation, skipping...')
       return
     }
 
     isProcessingAnnotation.current = true
-    console.log('handleAnnotationCreate:', annotation)
     
     // Extract coordinates from the annotation
     const selector = annotation.target?.selector
@@ -461,18 +329,16 @@ function HomeContent() {
           })
         }))
         
-        console.log('Zone added to TEI document:', newZone)
         
-        // Immediately disable drawing mode
-        if (annotatorRef.current && isDrawingEnabled) {
-          console.log('Disabling drawing mode immediately...')
+        // Immediately clear selection and disable drawing mode
+        if (annotatorRef.current) {
+          // Clear selection first to prevent UI flashing
+          annotatorRef.current.setSelected(null)
+          // Disable drawing mode
           annotatorRef.current.setDrawingEnabled(false)
           setIsDrawingEnabled(false)
-          console.log('Drawing mode disabled')
-        }
-        
-        // Update annotation body with zone number after disabling drawing mode
-        if (annotatorRef.current) {
+          
+          // Update annotation body with zone number after mode changes
           const updatedAnnotation = {
             ...annotation,
             bodies: [{
@@ -481,20 +347,17 @@ function HomeContent() {
               purpose: 'tagging'
             }]
           }
-          // Update after a short delay to avoid interfering with mode change
-          setTimeout(() => {
-            annotatorRef.current.updateAnnotation(annotation, updatedAnnotation)
-            isProcessingAnnotation.current = false
-          }, 50)
+          annotatorRef.current.updateAnnotation(annotation, updatedAnnotation)
         }
+        
+        // Reset the processing flag
+        isProcessingAnnotation.current = false
       }
     }
   }
 
   const handleAnnotationUpdate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!teiDoc || !currentPage) return
-
-    console.log('handleAnnotationUpdate:', annotation)
     
     // Extract coordinates from the annotation
     const selector = annotation.target?.selector
@@ -544,7 +407,6 @@ function HomeContent() {
           })
         }))
         
-        console.log('Zone updated in TEI document:', { id: annotation.id, ulx, uly, lrx, lry })
       }
     }
   }
@@ -564,7 +426,6 @@ function HomeContent() {
     }))
     
     setSelectedZoneId(null)
-    console.log('Zone deleted from TEI document:', annotation.id)
   }
 
   const handleLineClick = (line: TEILine) => {
@@ -1102,7 +963,6 @@ function HomeContent() {
                 const newMode = !isDrawingEnabled
                 annotatorRef.current.setDrawingEnabled(newMode)
                 setIsDrawingEnabled(newMode)
-                console.log('Drawing mode:', newMode ? 'enabled' : 'disabled')
                 
                 // When disabling drawing mode, also disable selection to prevent accidental edits
                 if (!newMode) {
