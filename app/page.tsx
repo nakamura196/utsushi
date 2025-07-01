@@ -20,10 +20,13 @@ function HomeContent() {
   const annotatorRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const textContainerRef = useRef<HTMLDivElement>(null)
   const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
   const [editingLineId, setEditingLineId] = useState<string | null>(null)
   const [editingText, setEditingText] = useState('')
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
 
   const currentPage = teiDoc?.pages[currentPageIndex]
 
@@ -40,7 +43,7 @@ function HomeContent() {
         router.push(`?${params.toString()}`, { scroll: false })
       }
     }
-  }, [currentPageIndex, teiDoc, router])
+  }, [currentPageIndex, teiDoc])
 
   // Load default TEI file on mount and handle URL params
   useEffect(() => {
@@ -626,6 +629,10 @@ function HomeContent() {
       text: ''
     }
 
+    // Set the expandedLineId for the new line
+    const newLineKey = `${currentPageIndex}-${currentPage.lines.length}`
+    setExpandedLineId(newLineKey)
+
     setTeiDoc(prevDoc => ({
       ...prevDoc!,
       pages: prevDoc!.pages.map((page, pageIdx) => {
@@ -636,17 +643,21 @@ function HomeContent() {
         }
       })
     }))
+
+    // Scroll to the bottom after a short delay to allow DOM update
+    setTimeout(() => {
+      if (textContainerRef.current) {
+        textContainerRef.current.scrollTop = textContainerRef.current.scrollHeight
+      }
+    }, 100)
   }
 
-  const handleEditLine = (line: TEILine) => {
-    if (!currentPage) return
-    const lineIndex = currentPage.lines.indexOf(line)
-    const lineId = line.corresp || `LINE_INDEX_${lineIndex}`
-    setExpandedLineId(expandedLineId === lineId ? null : lineId)
-  }
 
   const handleDeleteLine = (line: TEILine) => {
     if (!teiDoc || !confirm('Are you sure you want to delete this line?')) return
+
+    // Close the edit form if it's open
+    setExpandedLineId(null)
 
     setTeiDoc(prevDoc => ({
       ...prevDoc!,
@@ -664,41 +675,9 @@ function HomeContent() {
     }))
   }
 
-  const handleMoveLine = (index: number, direction: 'up' | 'down') => {
-    if (!teiDoc || !currentPage) return
 
-    const newIndex = direction === 'up' ? index - 1 : index + 1
-    if (newIndex < 0 || newIndex >= currentPage.lines.length) return
-
-    setTeiDoc(prevDoc => ({
-      ...prevDoc!,
-      pages: prevDoc!.pages.map((page, pageIdx) => {
-        if (pageIdx !== currentPageIndex) return page
-        const newLines = [...page.lines]
-        const temp = newLines[index]
-        newLines[index] = newLines[newIndex]
-        newLines[newIndex] = temp
-        return {
-          ...page,
-          lines: newLines
-        }
-      })
-    }))
-  }
-
-  const handleUpdateLineField = (originalLine: TEILine, updatedLine: TEILine) => {
-    if (!teiDoc || !currentPage) return
-
-    // Find the index of the line in the current page
-    const lineIndex = currentPage.lines.findIndex(l => {
-      if (originalLine.corresp && l.corresp) {
-        return l.corresp === originalLine.corresp
-      }
-      // For lines without corresp, compare by index
-      return currentPage.lines.indexOf(l) === currentPage.lines.indexOf(originalLine)
-    })
-
-    if (lineIndex === -1) return
+  const handleUpdateLineField = (lineIndex: number, updatedLine: TEILine) => {
+    if (!teiDoc) return
 
     setTeiDoc(prevDoc => ({
       ...prevDoc!,
@@ -712,6 +691,75 @@ function HomeContent() {
         }
       })
     }))
+  }
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    // Add visual feedback
+    e.currentTarget.classList.add('opacity-50')
+  }
+
+  const handleDragEnd = (e: React.DragEvent) => {
+    e.currentTarget.classList.remove('opacity-50')
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    setDragOverIndex(index)
+  }
+
+  const handleDragLeave = () => {
+    setDragOverIndex(null)
+  }
+
+  const handleDrop = (e: React.DragEvent, dropIndex: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === dropIndex) return
+
+    if (!teiDoc || !currentPage) return
+
+    // Update expandedLineId if the dragged line is expanded
+    let newExpandedLineId = expandedLineId
+    if (expandedLineId === `${currentPageIndex}-${draggedIndex}`) {
+      newExpandedLineId = `${currentPageIndex}-${dropIndex}`
+    } else if (expandedLineId) {
+      // Adjust expandedLineId for other lines affected by the move
+      const expandedIndex = parseInt(expandedLineId.split('-')[1])
+      if (draggedIndex < dropIndex) {
+        // Moving down
+        if (expandedIndex > draggedIndex && expandedIndex <= dropIndex) {
+          newExpandedLineId = `${currentPageIndex}-${expandedIndex - 1}`
+        }
+      } else {
+        // Moving up
+        if (expandedIndex >= dropIndex && expandedIndex < draggedIndex) {
+          newExpandedLineId = `${currentPageIndex}-${expandedIndex + 1}`
+        }
+      }
+    }
+    setExpandedLineId(newExpandedLineId)
+
+    setTeiDoc(prevDoc => ({
+      ...prevDoc!,
+      pages: prevDoc!.pages.map((page, pageIdx) => {
+        if (pageIdx !== currentPageIndex) return page
+        
+        const newLines = [...page.lines]
+        const [movedLine] = newLines.splice(draggedIndex, 1)
+        newLines.splice(dropIndex, 0, movedLine)
+        
+        return {
+          ...page,
+          lines: newLines
+        }
+      })
+    }))
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
   }
 
   const handleSave = () => {
@@ -779,7 +827,7 @@ function HomeContent() {
         )}
 
         {/* Text content */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div ref={textContainerRef} className="flex-1 overflow-y-auto p-6">
           {currentPage ? (
             <div className="prose max-w-none">
               <div className="flex justify-between items-center mb-4">
@@ -792,19 +840,29 @@ function HomeContent() {
                 </button>
               </div>
               <div className="space-y-2">
-                {currentPage.lines.map((line, index) => (
+                {currentPage.lines.map((line, index) => {
+                  const lineKey = `${currentPageIndex}-${index}`
+                  return (
                   <div
-                    key={`${line.corresp}-${index}`}
+                    key={lineKey}
                     className={`p-2 rounded cursor-pointer transition-colors ${
                       selectedLineId === line.corresp 
                         ? 'bg-blue-100 border-l-4 border-blue-500' 
                         : 'hover:bg-gray-100'
+                    } ${
+                      dragOverIndex === index 
+                        ? 'border-t-4 border-blue-400' 
+                        : ''
                     }`}
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragEnd={handleDragEnd}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDragLeave={handleDragLeave}
+                    onDrop={(e) => handleDrop(e, index)}
                     onClick={(e) => {
                       // Don't trigger click when form is expanded
-                      const lineIndex = currentPage.lines.indexOf(line)
-                      const lineId = line.corresp || `LINE_INDEX_${lineIndex}`
-                      if (expandedLineId === lineId) {
+                      if (expandedLineId === lineKey) {
                         return
                       }
                       // Don't trigger click when double-clicking
@@ -818,6 +876,11 @@ function HomeContent() {
                     }}
                   >
                     <div className="flex items-start space-x-2">
+                      <div className="cursor-move text-gray-400 hover:text-gray-600 pt-0.5" title="Drag to reorder">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
+                        </svg>
+                      </div>
                       <span className="text-xs text-gray-500 font-mono w-12">{line.n}</span>
                       <div className="flex-1">
                         {editingLineId === line.corresp ? (
@@ -858,7 +921,7 @@ function HomeContent() {
                         </div>
                         
                         {/* Inline edit form */}
-                        {expandedLineId === (line.corresp || `LINE_INDEX_${currentPage.lines.indexOf(line)}`) && (
+                        {expandedLineId === lineKey && (
                           <div 
                             className="mt-3 p-3 bg-gray-50 rounded border border-gray-200"
                             onClick={(e) => e.stopPropagation()}
@@ -870,7 +933,7 @@ function HomeContent() {
                                 onChange={(e) => {
                                   e.stopPropagation()
                                   const updatedLine = { ...line, text: e.target.value }
-                                  handleUpdateLineField(line, updatedLine)
+                                  handleUpdateLineField(index, updatedLine)
                                 }}
                                 className="w-full p-2 text-sm border rounded"
                                 rows={2}
@@ -886,7 +949,7 @@ function HomeContent() {
                                   onChange={(e) => {
                                     e.stopPropagation()
                                     const updatedLine = { ...line, type: e.target.value }
-                                    handleUpdateLineField(line, updatedLine)
+                                    handleUpdateLineField(index, updatedLine)
                                   }}
                                   className="w-full p-1 text-sm border rounded"
                                   placeholder="e.g. line, heading, paragraph"
@@ -902,7 +965,7 @@ function HomeContent() {
                                   onChange={(e) => {
                                     e.stopPropagation()
                                     const updatedLine = { ...line, subtype: e.target.value }
-                                    handleUpdateLineField(line, updatedLine)
+                                    handleUpdateLineField(index, updatedLine)
                                   }}
                                   className="w-full p-1 text-sm border rounded"
                                   placeholder="Optional"
@@ -917,7 +980,7 @@ function HomeContent() {
                                   onChange={(e) => {
                                     e.stopPropagation()
                                     const updatedLine = { ...line, corresp: e.target.value }
-                                    handleUpdateLineField(line, updatedLine)
+                                    handleUpdateLineField(index, updatedLine)
                                   }}
                                   className="w-full p-1 text-sm border rounded"
                                   onClick={(e) => e.stopPropagation()}
@@ -939,7 +1002,7 @@ function HomeContent() {
                                   onChange={(e) => {
                                     e.stopPropagation()
                                     const updatedLine = { ...line, n: e.target.value }
-                                    handleUpdateLineField(line, updatedLine)
+                                    handleUpdateLineField(index, updatedLine)
                                   }}
                                   className="w-full p-1 text-sm border rounded"
                                   onClick={(e) => e.stopPropagation()}
@@ -953,43 +1016,17 @@ function HomeContent() {
                         <button
                           onClick={(e) => {
                             e.stopPropagation()
-                            handleEditLine(line)
+                            setExpandedLineId(expandedLineId === lineKey ? null : lineKey)
                           }}
                           className="p-1 text-blue-600 hover:bg-blue-100 rounded"
-                          title={expandedLineId === (line.corresp || `LINE_INDEX_${currentPage.lines.indexOf(line)}`) ? "Close" : "Edit properties"}
+                          title={expandedLineId === lineKey ? "Close" : "Edit properties"}
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            {expandedLineId === (line.corresp || `LINE_INDEX_${currentPage.lines.indexOf(line)}`) ? (
+                            {expandedLineId === lineKey ? (
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                             ) : (
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                             )}
-                          </svg>
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleMoveLine(index, 'up')
-                          }}
-                          disabled={index === 0}
-                          className="p-1 text-gray-600 hover:bg-gray-100 rounded disabled:opacity-50"
-                          title="Move up"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                          </svg>
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleMoveLine(index, 'down')
-                          }}
-                          disabled={index === currentPage.lines.length - 1}
-                          className="p-1 text-gray-600 hover:bg-gray-100 rounded disabled:opacity-50"
-                          title="Move down"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                           </svg>
                         </button>
                         <button
@@ -1007,7 +1044,8 @@ function HomeContent() {
                       </div>
                     </div>
                   </div>
-                ))}
+                )
+                })}
               </div>
             </div>
           ) : (
