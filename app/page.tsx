@@ -30,9 +30,15 @@ function HomeContent() {
   // Update URL when page changes
   useEffect(() => {
     if (teiDoc && currentPageIndex >= 0) {
-      const params = new URLSearchParams()
-      params.set('page', (currentPageIndex + 1).toString())
-      router.push(`?${params.toString()}`)
+      const params = new URLSearchParams(window.location.search)
+      const currentPageParam = params.get('page')
+      const newPageParam = (currentPageIndex + 1).toString()
+      
+      // Only update if the page parameter has actually changed
+      if (currentPageParam !== newPageParam) {
+        params.set('page', newPageParam)
+        router.push(`?${params.toString()}`, { scroll: false })
+      }
     }
   }, [currentPageIndex, teiDoc, router])
 
@@ -626,7 +632,9 @@ function HomeContent() {
   }
 
   const handleEditLine = (line: TEILine) => {
-    const lineId = line.corresp || `LINE_INDEX_${currentPage?.lines.indexOf(line)}`
+    if (!currentPage) return
+    const lineIndex = currentPage.lines.indexOf(line)
+    const lineId = line.corresp || `LINE_INDEX_${lineIndex}`
     setExpandedLineId(expandedLineId === lineId ? null : lineId)
   }
 
@@ -672,7 +680,18 @@ function HomeContent() {
   }
 
   const handleUpdateLineField = (originalLine: TEILine, updatedLine: TEILine) => {
-    if (!teiDoc) return
+    if (!teiDoc || !currentPage) return
+
+    // Find the index of the line in the current page
+    const lineIndex = currentPage.lines.findIndex(l => {
+      if (originalLine.corresp && l.corresp) {
+        return l.corresp === originalLine.corresp
+      }
+      // For lines without corresp, compare by index
+      return currentPage.lines.indexOf(l) === currentPage.lines.indexOf(originalLine)
+    })
+
+    if (lineIndex === -1) return
 
     setTeiDoc(prevDoc => ({
       ...prevDoc!,
@@ -680,10 +699,8 @@ function HomeContent() {
         if (pageIdx !== currentPageIndex) return page
         return {
           ...page,
-          lines: page.lines.map(l => {
-            const lineId = originalLine.corresp || `LINE_INDEX_${page.lines.indexOf(originalLine)}`
-            const currentLineId = l.corresp || `LINE_INDEX_${page.lines.indexOf(l)}`
-            return currentLineId === lineId ? updatedLine : l
+          lines: page.lines.map((l, idx) => {
+            return idx === lineIndex ? updatedLine : l
           })
         }
       })
@@ -778,7 +795,8 @@ function HomeContent() {
                     }`}
                     onClick={(e) => {
                       // Don't trigger click when form is expanded
-                      const lineId = line.corresp || `LINE_INDEX_${index}`
+                      const lineIndex = currentPage.lines.indexOf(line)
+                      const lineId = line.corresp || `LINE_INDEX_${lineIndex}`
                       if (expandedLineId === lineId) {
                         return
                       }
@@ -833,7 +851,7 @@ function HomeContent() {
                         </div>
                         
                         {/* Inline edit form */}
-                        {expandedLineId === (line.corresp || `LINE_INDEX_${index}`) && (
+                        {expandedLineId === (line.corresp || `LINE_INDEX_${currentPage.lines.indexOf(line)}`) && (
                           <div 
                             className="mt-3 p-3 bg-gray-50 rounded border border-gray-200"
                             onClick={(e) => e.stopPropagation()}
@@ -931,10 +949,10 @@ function HomeContent() {
                             handleEditLine(line)
                           }}
                           className="p-1 text-blue-600 hover:bg-blue-100 rounded"
-                          title={expandedLineId === (line.corresp || `LINE_INDEX_${index}`) ? "Close" : "Edit properties"}
+                          title={expandedLineId === (line.corresp || `LINE_INDEX_${currentPage.lines.indexOf(line)}`) ? "Close" : "Edit properties"}
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            {expandedLineId === (line.corresp || `LINE_INDEX_${index}`) ? (
+                            {expandedLineId === (line.corresp || `LINE_INDEX_${currentPage.lines.indexOf(line)}`) ? (
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                             ) : (
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
