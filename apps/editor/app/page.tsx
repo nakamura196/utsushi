@@ -801,7 +801,39 @@ function HomeContent() {
         {/* Left side - Text content */}
         <div className="w-1/3 bg-white shadow-lg flex flex-col">
           <div className="p-4 border-b bg-gray-50">
-            <h2 className="text-lg font-semibold">TEI Text</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">TEI Text</h2>
+              {/* Page navigation */}
+              {teiDoc && (
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => setCurrentPageIndex(Math.max(0, currentPageIndex - 1))}
+                    disabled={currentPageIndex === 0}
+                    className="p-1.5 text-sm bg-white border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+                    title="Previous Page"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                    </svg>
+                  </button>
+                  
+                  <span className="text-sm text-gray-600 font-medium px-2">
+                    Page {currentPageIndex + 1} / {teiDoc.pages.length}
+                  </span>
+                  
+                  <button
+                    onClick={() => setCurrentPageIndex(Math.min(teiDoc.pages.length - 1, currentPageIndex + 1))}
+                    disabled={currentPageIndex === teiDoc.pages.length - 1}
+                    className="p-1.5 text-sm bg-white border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+                    title="Next Page"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Text content area */}
@@ -1122,11 +1154,7 @@ function HomeContent() {
       </div>
 
       {/* Footer */}
-      <Footer
-        currentPage={currentPageIndex}
-        totalPages={teiDoc?.pages.length}
-        onPageChange={setCurrentPageIndex}
-      />
+      <Footer />
     </div>
   )
 }
