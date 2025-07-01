@@ -463,7 +463,15 @@ function HomeContent() {
         
         console.log('Zone added to TEI document:', newZone)
         
-        // Update annotation body with zone number
+        // Immediately disable drawing mode
+        if (annotatorRef.current && isDrawingEnabled) {
+          console.log('Disabling drawing mode immediately...')
+          annotatorRef.current.setDrawingEnabled(false)
+          setIsDrawingEnabled(false)
+          console.log('Drawing mode disabled')
+        }
+        
+        // Update annotation body with zone number after disabling drawing mode
         if (annotatorRef.current) {
           const updatedAnnotation = {
             ...annotation,
@@ -473,25 +481,12 @@ function HomeContent() {
               purpose: 'tagging'
             }]
           }
-          annotatorRef.current.updateAnnotation(annotation, updatedAnnotation)
-        }
-        
-        // Disable drawing mode after creating annotation
-        // Use requestAnimationFrame to ensure DOM updates are complete
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            if (annotatorRef.current && isDrawingEnabled) {
-              console.log('Disabling drawing mode after annotation creation...')
-              annotatorRef.current.setDrawingEnabled(false)
-              setIsDrawingEnabled(false)
-              // Also clear selection to avoid any lingering state
-              annotatorRef.current.setSelected(null)
-              console.log('Drawing mode disabled successfully')
-            }
-            // Reset the processing flag
+          // Update after a short delay to avoid interfering with mode change
+          setTimeout(() => {
+            annotatorRef.current.updateAnnotation(annotation, updatedAnnotation)
             isProcessingAnnotation.current = false
-          })
-        })
+          }, 50)
+        }
       }
     }
   }
