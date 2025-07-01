@@ -1,12 +1,15 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import '@annotorious/openseadragon/annotorious-openseadragon.css'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
 import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
 import { saveAs } from 'file-saver'
 
 export default function Home() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
   const [teiDoc, setTeiDoc] = useState<TEIDocument | null>(null)
   const [currentPageIndex, setCurrentPageIndex] = useState(0)
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null)
@@ -16,13 +19,23 @@ export default function Home() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const annotatorRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const [showZones, setShowZones] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
+  const [editingLineId, setEditingLineId] = useState<string | null>(null)
+  const [editingText, setEditingText] = useState('')
 
   const currentPage = teiDoc?.pages[currentPageIndex]
 
-  // Load default TEI file on mount
+  // Update URL when page changes
+  useEffect(() => {
+    if (teiDoc && currentPageIndex >= 0) {
+      const params = new URLSearchParams()
+      params.set('page', (currentPageIndex + 1).toString())
+      router.push(`?${params.toString()}`)
+    }
+  }, [currentPageIndex, teiDoc, router])
+
+  // Load default TEI file on mount and handle URL params
   useEffect(() => {
     const loadDefaultFile = async () => {
       try {
@@ -30,12 +43,21 @@ export default function Home() {
         const text = await response.text()
         const doc = await parseTEIXML(text)
         setTeiDoc(doc)
+        
+        // Check for page parameter in URL
+        const pageParam = searchParams.get('page')
+        if (pageParam) {
+          const pageIndex = parseInt(pageParam) - 1
+          if (!isNaN(pageIndex) && pageIndex >= 0 && pageIndex < doc.pages.length) {
+            setCurrentPageIndex(pageIndex)
+          }
+        }
       } catch (error) {
         console.error('Error loading default TEI file:', error)
       }
     }
     loadDefaultFile()
-  }, [])
+  }, [searchParams])
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -154,9 +176,8 @@ export default function Home() {
         })
 
         // Load existing zones as annotations
-        if (showZones) {
-          // Wait for Annotorious to be fully initialized
-          setTimeout(() => {
+        // Wait for Annotorious to be fully initialized
+        setTimeout(() => {
             // Debug format for new annotations
             const debugHandler = (newAnno: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
               console.log('=== Working annotation format ===')
@@ -269,8 +290,7 @@ export default function Home() {
                 }
               }, 1000)
             }, 500)
-          }, 500)
-        }
+        }, 500)
         })
       })
     })
@@ -287,18 +307,6 @@ export default function Home() {
     }
   }, [currentPageIndex, currentPage?.graphic?.url]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Toggle zones visibility
-  useEffect(() => {
-    if (!annotatorRef.current) return
-
-    if (showZones) {
-      loadZonesAsAnnotations()
-    } else {
-      // Clear all annotations
-      annotatorRef.current.clearAnnotations()
-    }
-  }, [showZones]) // eslint-disable-line react-hooks/exhaustive-deps
-
   const loadZonesAsAnnotations = () => {
     if (!annotatorRef.current || !currentPage) return
 
@@ -306,7 +314,7 @@ export default function Home() {
     annotatorRef.current.clearAnnotations()
     
     // Add zones as annotations using the format that works for new annotations
-    currentPage.zones.forEach(zone => {
+    currentPage.zones.forEach((zone, index) => {
       // Debug: Check raw zone coordinates
       console.log(`Zone ${zone.id} raw coordinates:`, {
         ulx: zone.ulx,
@@ -338,7 +346,11 @@ export default function Home() {
       // Use the working format from test page
       const annotation = {
         id: zone.id,
-        bodies: [],
+        bodies: [{
+          type: 'TextualBody',
+          value: `${index + 1}`,
+          purpose: 'tagging'
+        }],
         target: {
           annotation: zone.id,
           selector: {
@@ -418,7 +430,7 @@ export default function Home() {
       
       if (lrx > ulx && lry > uly) {
         const newZone: TEIZone = {
-          id: annotation.id,
+          id: `zone-${Date.now()}`,
           ulx,
           uly,
           lrx,
@@ -544,6 +556,55 @@ export default function Home() {
     }
   }
 
+  const handleSaveLineEdit = (line: TEILine) => {
+    if (!teiDoc || editingText === line.text) {
+      setEditingLineId(null)
+      return
+    }
+
+    setTeiDoc(prevDoc => ({
+      ...prevDoc!,
+      pages: prevDoc!.pages.map((page, pageIdx) => {
+        if (pageIdx !== currentPageIndex) return page
+        return {
+          ...page,
+          lines: page.lines.map(l => {
+            // Handle lines with empty corresp by using line index
+            const lineId = line.corresp || `LINE_INDEX_${page.lines.indexOf(line)}`
+            const currentLineId = l.corresp || `LINE_INDEX_${page.lines.indexOf(l)}`
+            return currentLineId === lineId
+              ? { ...l, text: editingText }
+              : l
+          })
+        }
+      })
+    }))
+    
+    setEditingLineId(null)
+  }
+
+  const handleAddNewLine = () => {
+    if (!teiDoc || !currentPage) return
+
+    const newLine: TEILine = {
+      corresp: '',
+      n: `${currentPage.n}.${currentPage.lines.length + 1}`,
+      type: 'line',
+      text: ''
+    }
+
+    setTeiDoc(prevDoc => ({
+      ...prevDoc!,
+      pages: prevDoc!.pages.map((page, pageIdx) => {
+        if (pageIdx !== currentPageIndex) return page
+        return {
+          ...page,
+          lines: [...page.lines, newLine]
+        }
+      })
+    }))
+  }
+
   const handleSave = () => {
     if (!teiDoc) return
     
@@ -612,7 +673,15 @@ export default function Home() {
         <div className="flex-1 overflow-y-auto p-6">
           {currentPage ? (
             <div className="prose max-w-none">
-              <h2 className="text-lg font-semibold mb-4">Page {currentPage.n}</h2>
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-lg font-semibold">Page {currentPage.n}</h2>
+                <button
+                  onClick={handleAddNewLine}
+                  className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
+                >
+                  Add Line
+                </button>
+              </div>
               <div className="space-y-2">
                 {currentPage.lines.map((line, index) => (
                   <div
@@ -622,12 +691,47 @@ export default function Home() {
                         ? 'bg-blue-100 border-l-4 border-blue-500' 
                         : 'hover:bg-gray-100'
                     }`}
-                    onClick={() => handleLineClick(line)}
+                    onClick={(e) => {
+                      // Don't trigger click when double-clicking
+                      if (e.detail === 1) {
+                        setTimeout(() => {
+                          if (!editingLineId) {
+                            handleLineClick(line)
+                          }
+                        }, 200)
+                      }
+                    }}
                   >
                     <div className="flex items-start space-x-2">
                       <span className="text-xs text-gray-500 font-mono w-12">{line.n}</span>
                       <div className="flex-1">
-                        <p className="text-base leading-relaxed">{line.text}</p>
+                        {editingLineId === line.corresp ? (
+                          <input
+                            type="text"
+                            value={editingText}
+                            onChange={(e) => setEditingText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                handleSaveLineEdit(line)
+                              } else if (e.key === 'Escape') {
+                                setEditingLineId(null)
+                              }
+                            }}
+                            onBlur={() => handleSaveLineEdit(line)}
+                            className="w-full p-1 border rounded text-base"
+                            autoFocus
+                          />
+                        ) : (
+                          <p 
+                            className="text-base leading-relaxed cursor-text"
+                            onDoubleClick={() => {
+                              setEditingLineId(line.corresp)
+                              setEditingText(line.text)
+                            }}
+                          >
+                            {line.text}
+                          </p>
+                        )}
                         {line.subtype && (
                           <span className="text-xs text-gray-500 italic">({line.subtype})</span>
                         )}
@@ -651,9 +755,9 @@ export default function Home() {
           <h2 className="text-lg font-bold">Zones ({currentPage?.zones.length || 0})</h2>
         </div>
         <div className="flex-1 overflow-y-auto p-4">
-          {showZones && currentPage?.zones ? (
+          {currentPage?.zones ? (
             <div className="space-y-2">
-              {currentPage.zones.map((zone) => (
+              {currentPage.zones.map((zone, index) => (
                 <div 
                   key={zone.id} 
                   className={`p-2 rounded cursor-pointer text-sm ${
@@ -667,16 +771,13 @@ export default function Home() {
                     }
                   }}
                 >
-                  <div className="font-medium text-xs mb-1">{zone.id}</div>
-                  <div className="text-xs text-gray-600">
-                    {zone.ulx},{zone.uly} → {zone.lrx},{zone.lry}
-                  </div>
+                  <div className="font-medium text-xs mb-1">Zone {index + 1}</div>
                 </div>
               ))}
             </div>
           ) : (
             <div className="text-sm text-gray-500">
-              {showZones ? 'No zones yet. Draw on the image to create one.' : 'Zones are hidden'}
+              No zones yet. Draw on the image to create one.
             </div>
           )}
         </div>
@@ -708,17 +809,7 @@ export default function Home() {
           >
             {isDrawingEnabled ? 'Stop Drawing' : 'Draw Rectangle'}
           </button>
-          <button
-            onClick={() => setShowZones(!showZones)}
-            className={`block mb-4 px-6 py-3 rounded-lg font-medium shadow-lg ${
-              showZones 
-                ? 'bg-blue-600 text-white hover:bg-blue-700' 
-                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-            }`}
-          >
-            {showZones ? 'Hide Zones' : 'Show Zones'}
-          </button>
-          {showZones && selectedZoneId && (
+          {selectedZoneId && (
             <button
               onClick={handleDeleteZone}
               className="block px-6 py-3 bg-red-600 text-white rounded-lg font-medium shadow-lg hover:bg-red-700"
