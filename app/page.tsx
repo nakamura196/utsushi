@@ -475,6 +475,13 @@ function HomeContent() {
         }))
         
         console.log('Zone added to TEI document:', newZone)
+        
+        // Disable drawing mode after creating annotation
+        if (annotatorRef.current && isDrawingEnabled) {
+          annotatorRef.current.setDrawingEnabled(false)
+          setIsDrawingEnabled(false)
+          console.log('Drawing mode disabled after creating annotation')
+        }
       }
     }
   }
