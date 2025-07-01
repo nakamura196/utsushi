@@ -27,6 +27,7 @@ function HomeContent() {
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+  const isProgrammaticUpdate = useRef(false)
 
   const currentPage = teiDoc?.pages[currentPageIndex]
 
@@ -404,6 +405,12 @@ function HomeContent() {
   const handleAnnotationCreate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!teiDoc || !currentPage) return
 
+    // Skip if this is a programmatic update
+    if (isProgrammaticUpdate.current) {
+      isProgrammaticUpdate.current = false
+      return
+    }
+
     console.log('handleAnnotationCreate:', annotation)
     
     // Extract coordinates from the annotation
@@ -463,6 +470,8 @@ function HomeContent() {
               purpose: 'tagging'
             }]
           }
+          // Set flag to prevent re-processing this programmatic update
+          isProgrammaticUpdate.current = true
           annotatorRef.current.addAnnotation(updatedAnnotation)
         }
 
