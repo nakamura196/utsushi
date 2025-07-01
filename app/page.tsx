@@ -777,6 +777,11 @@ function HomeContent() {
                         : 'hover:bg-gray-100'
                     }`}
                     onClick={(e) => {
+                      // Don't trigger click when form is expanded
+                      const lineId = line.corresp || `LINE_INDEX_${index}`
+                      if (expandedLineId === lineId) {
+                        return
+                      }
                       // Don't trigger click when double-clicking
                       if (e.detail === 1) {
                         setTimeout(() => {
@@ -829,7 +834,10 @@ function HomeContent() {
                         
                         {/* Inline edit form */}
                         {expandedLineId === (line.corresp || `LINE_INDEX_${index}`) && (
-                          <div className="mt-3 p-3 bg-gray-50 rounded border border-gray-200">
+                          <div 
+                            className="mt-3 p-3 bg-gray-50 rounded border border-gray-200"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <div className="mb-3">
                               <label className="block text-xs font-medium mb-1">Text</label>
                               <textarea
@@ -921,7 +929,11 @@ function HomeContent() {
                           title={expandedLineId === (line.corresp || `LINE_INDEX_${index}`) ? "Close" : "Edit properties"}
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            {expandedLineId === (line.corresp || `LINE_INDEX_${index}`) ? (
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                            ) : (
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            )}
                           </svg>
                         </button>
                         <button
