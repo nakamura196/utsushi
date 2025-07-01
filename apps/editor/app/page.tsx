@@ -799,58 +799,64 @@ function HomeContent() {
       {/* Main content */}
       <div className="flex flex-1 overflow-hidden">
         {/* Left side - Text content */}
-        <div className="w-1/3 bg-white shadow-lg flex flex-col">
-          <div className="p-4 border-b bg-gray-50">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold">TEI Text</h2>
-              {/* Page navigation */}
-              {teiDoc && (
+        <div className="w-1/3 bg-gray-50 flex flex-col">
+          <div className="bg-white m-4 rounded-lg shadow-sm border border-gray-200">
+            <div className="p-4">
+              <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
-                  <button
-                    onClick={() => setCurrentPageIndex(Math.max(0, currentPageIndex - 1))}
-                    disabled={currentPageIndex === 0}
-                    className="p-1.5 text-sm bg-white border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
-                    title="Previous Page"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                    </svg>
-                  </button>
-                  
-                  <span className="text-sm text-gray-600 font-medium px-2">
-                    Page {currentPageIndex + 1} / {teiDoc.pages.length}
-                  </span>
-                  
-                  <button
-                    onClick={() => setCurrentPageIndex(Math.min(teiDoc.pages.length - 1, currentPageIndex + 1))}
-                    disabled={currentPageIndex === teiDoc.pages.length - 1}
-                    className="p-1.5 text-sm bg-white border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
-                    title="Next Page"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </button>
+                  <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  <h2 className="text-lg font-medium text-gray-900">TEI Text</h2>
                 </div>
-              )}
+                {/* Page navigation */}
+                {teiDoc && (
+                  <div className="flex items-center bg-gray-100 rounded-md p-1">
+                    <button
+                      onClick={() => setCurrentPageIndex(Math.max(0, currentPageIndex - 1))}
+                      disabled={currentPageIndex === 0}
+                      className="p-1 rounded disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white transition-colors"
+                      title="Previous Page"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                      </svg>
+                    </button>
+                    
+                    <span className="text-sm text-gray-700 font-medium px-3 min-w-[80px] text-center">
+                      {currentPageIndex + 1} / {teiDoc.pages.length}
+                    </span>
+                    
+                    <button
+                      onClick={() => setCurrentPageIndex(Math.min(teiDoc.pages.length - 1, currentPageIndex + 1))}
+                      disabled={currentPageIndex === teiDoc.pages.length - 1}
+                      className="p-1 rounded disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white transition-colors"
+                      title="Next Page"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
           {/* Text content area */}
-
-        {/* Text content */}
-        <div ref={textContainerRef} className="flex-1 overflow-y-auto p-6">
-          {currentPage ? (
-            <div className="prose max-w-none">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-semibold">Page {currentPage.n}</h2>
-                <button
-                  onClick={handleAddNewLine}
-                  className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
-                >
-                  Add Line
-                </button>
-              </div>
+          <div ref={textContainerRef} className="flex-1 overflow-y-auto px-4 pb-4">
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+              {currentPage ? (
+                <div>
+                  <div className="flex justify-between items-center mb-4 pb-3 border-b">
+                    <h3 className="text-base font-medium text-gray-700">Page {currentPage.n} Content</h3>
+                    <button
+                      onClick={handleAddNewLine}
+                      className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+                    >
+                      + Add Line
+                    </button>
+                  </div>
               <div className="space-y-2">
                 {currentPage.lines.map((line, index) => {
                   const lineKey = `${currentPageIndex}-${index}`
@@ -1059,51 +1065,75 @@ function HomeContent() {
                 )
                 })}
               </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-center h-32 text-gray-500">
+                  <p>Please load a TEI/XML file to begin editing</p>
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Please load a TEI/XML file to begin editing</p>
-            </div>
-          )}
           </div>
         </div>
 
         {/* Middle column - Zones list */}
-      <div className="w-1/6 bg-gray-100 border-r border-gray-300 flex flex-col">
-        <div className="p-4 border-b bg-gray-50">
-          <h2 className="text-lg font-semibold">Zones ({currentPage?.zones.length || 0})</h2>
+      <div className="w-1/6 bg-gray-50 flex flex-col">
+        <div className="bg-white m-4 rounded-lg shadow-sm border border-gray-200">
+          <div className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+                </svg>
+                <h2 className="text-lg font-medium text-gray-900">Zones</h2>
+              </div>
+              <span className="text-sm text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                {currentPage?.zones.length || 0}
+              </span>
+            </div>
+          </div>
         </div>
-        <div className="flex-1 overflow-y-auto p-4">
-          {currentPage?.zones ? (
-            <div className="space-y-2">
-              {currentPage.zones.map((zone, index) => (
-                <div 
-                  key={zone.id} 
-                  className={`p-2 rounded cursor-pointer text-sm ${
-                    selectedZoneId === zone.id ? 'bg-blue-100 border border-blue-300' : 'bg-white border border-gray-200 hover:bg-gray-50'
-                  }`}
-                  onClick={() => {
-                    setSelectedZoneId(zone.id)
-                    if (annotatorRef.current) {
-                      // Select the annotation for highlight only (no pan)
-                      annotatorRef.current.setSelected(zone.id)
-                    }
-                  }}
-                >
-                  <div className="font-medium text-xs mb-1">Zone {index + 1}</div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-sm text-gray-500">
-              No zones yet. Draw on the image to create one.
-            </div>
-          )}
+        <div className="flex-1 overflow-y-auto px-4 pb-4">
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+            {currentPage?.zones && currentPage.zones.length > 0 ? (
+              <div className="space-y-2">
+                {currentPage.zones.map((zone, index) => (
+                  <div 
+                    key={zone.id} 
+                    className={`p-3 rounded-md cursor-pointer transition-all ${
+                      selectedZoneId === zone.id 
+                        ? 'bg-blue-50 border-2 border-blue-400 shadow-sm' 
+                        : 'bg-gray-50 border border-gray-200 hover:border-gray-300 hover:shadow-sm'
+                    }`}
+                    onClick={() => {
+                      setSelectedZoneId(zone.id)
+                      if (annotatorRef.current) {
+                        // Select the annotation for highlight only (no pan)
+                        annotatorRef.current.setSelected(zone.id)
+                      }
+                    }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-sm text-gray-700">{zone.id}</span>
+                      <span className="text-xs text-gray-500">#{index + 1}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <svg className="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+                </svg>
+                <p className="text-sm text-gray-500 mb-1">No zones yet</p>
+                <p className="text-xs text-gray-400">Draw on the image to create zones</p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Right side - Image viewer */}
-      <div className="flex-1 relative">
+      <div className="flex-1 bg-gray-100 relative">
         <div className="absolute top-4 right-4 z-20">
           <button
             onClick={() => {
