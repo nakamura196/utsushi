@@ -23,6 +23,7 @@ export default function Home() {
   const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
   const [editingLineId, setEditingLineId] = useState<string | null>(null)
   const [editingText, setEditingText] = useState('')
+  const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
 
   const currentPage = teiDoc?.pages[currentPageIndex]
 
@@ -605,6 +606,71 @@ export default function Home() {
     }))
   }
 
+  const handleEditLine = (line: TEILine) => {
+    const lineId = line.corresp || `LINE_INDEX_${currentPage?.lines.indexOf(line)}`
+    setExpandedLineId(expandedLineId === lineId ? null : lineId)
+  }
+
+  const handleDeleteLine = (line: TEILine) => {
+    if (!teiDoc || !confirm('Are you sure you want to delete this line?')) return
+
+    setTeiDoc(prevDoc => ({
+      ...prevDoc!,
+      pages: prevDoc!.pages.map((page, pageIdx) => {
+        if (pageIdx !== currentPageIndex) return page
+        return {
+          ...page,
+          lines: page.lines.filter(l => {
+            const lineId = line.corresp || `LINE_INDEX_${page.lines.indexOf(line)}`
+            const currentLineId = l.corresp || `LINE_INDEX_${page.lines.indexOf(l)}`
+            return currentLineId !== lineId
+          })
+        }
+      })
+    }))
+  }
+
+  const handleMoveLine = (index: number, direction: 'up' | 'down') => {
+    if (!teiDoc || !currentPage) return
+
+    const newIndex = direction === 'up' ? index - 1 : index + 1
+    if (newIndex < 0 || newIndex >= currentPage.lines.length) return
+
+    setTeiDoc(prevDoc => ({
+      ...prevDoc!,
+      pages: prevDoc!.pages.map((page, pageIdx) => {
+        if (pageIdx !== currentPageIndex) return page
+        const newLines = [...page.lines]
+        const temp = newLines[index]
+        newLines[index] = newLines[newIndex]
+        newLines[newIndex] = temp
+        return {
+          ...page,
+          lines: newLines
+        }
+      })
+    }))
+  }
+
+  const handleUpdateLineField = (originalLine: TEILine, updatedLine: TEILine) => {
+    if (!teiDoc) return
+
+    setTeiDoc(prevDoc => ({
+      ...prevDoc!,
+      pages: prevDoc!.pages.map((page, pageIdx) => {
+        if (pageIdx !== currentPageIndex) return page
+        return {
+          ...page,
+          lines: page.lines.map(l => {
+            const lineId = originalLine.corresp || `LINE_INDEX_${page.lines.indexOf(originalLine)}`
+            const currentLineId = l.corresp || `LINE_INDEX_${page.lines.indexOf(l)}`
+            return currentLineId === lineId ? updatedLine : l
+          })
+        }
+      })
+    }))
+  }
+
   const handleSave = () => {
     if (!teiDoc) return
     
@@ -732,9 +798,153 @@ export default function Home() {
                             {line.text}
                           </p>
                         )}
-                        {line.subtype && (
-                          <span className="text-xs text-gray-500 italic">({line.subtype})</span>
+                        <div className="mt-1 flex items-center gap-2 text-xs">
+                          {line.subtype && (
+                            <span className="text-gray-500 italic">({line.subtype})</span>
+                          )}
+                          <span className="text-gray-400">|</span>
+                          <span className="text-gray-500">Type: {line.type}</span>
+                          <span className="text-gray-400">|</span>
+                          <span className="text-gray-500">Zone: {line.corresp || 'None'}</span>
+                        </div>
+                        
+                        {/* Inline edit form */}
+                        {expandedLineId === (line.corresp || `LINE_INDEX_${index}`) && (
+                          <div className="mt-3 p-3 bg-gray-50 rounded border border-gray-200">
+                            <div className="mb-3">
+                              <label className="block text-xs font-medium mb-1">Text</label>
+                              <textarea
+                                value={line.text}
+                                onChange={(e) => {
+                                  const updatedLine = { ...line, text: e.target.value }
+                                  handleUpdateLineField(line, updatedLine)
+                                }}
+                                className="w-full p-2 text-sm border rounded"
+                                rows={2}
+                                onClick={(e) => e.stopPropagation()}
+                              />
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-xs font-medium mb-1">Type</label>
+                                <select
+                                  value={line.type}
+                                  onChange={(e) => {
+                                    const updatedLine = { ...line, type: e.target.value }
+                                    handleUpdateLineField(line, updatedLine)
+                                  }}
+                                  className="w-full p-1 text-sm border rounded"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <option value="line">line</option>
+                                  <option value="heading">heading</option>
+                                  <option value="paragraph">paragraph</option>
+                                </select>
+                              </div>
+                              
+                              <div>
+                                <label className="block text-xs font-medium mb-1">Subtype</label>
+                                <input
+                                  type="text"
+                                  value={line.subtype || ''}
+                                  onChange={(e) => {
+                                    const updatedLine = { ...line, subtype: e.target.value }
+                                    handleUpdateLineField(line, updatedLine)
+                                  }}
+                                  className="w-full p-1 text-sm border rounded"
+                                  placeholder="Optional"
+                                  onClick={(e) => e.stopPropagation()}
+                                />
+                              </div>
+                              
+                              <div>
+                                <label className="block text-xs font-medium mb-1">Zone</label>
+                                <select
+                                  value={line.corresp}
+                                  onChange={(e) => {
+                                    const updatedLine = { ...line, corresp: e.target.value }
+                                    handleUpdateLineField(line, updatedLine)
+                                  }}
+                                  className="w-full p-1 text-sm border rounded"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <option value="">None</option>
+                                  {currentPage?.zones.map((zone, idx) => (
+                                    <option key={zone.id} value={`#${zone.id}`}>
+                                      Zone {idx + 1}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              
+                              <div>
+                                <label className="block text-xs font-medium mb-1">Line #</label>
+                                <input
+                                  type="text"
+                                  value={line.n}
+                                  onChange={(e) => {
+                                    const updatedLine = { ...line, n: e.target.value }
+                                    handleUpdateLineField(line, updatedLine)
+                                  }}
+                                  className="w-full p-1 text-sm border rounded"
+                                  onClick={(e) => e.stopPropagation()}
+                                />
+                              </div>
+                            </div>
+                          </div>
                         )}
+                      </div>
+                      <div className="flex items-center space-x-1">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleEditLine(line)
+                          }}
+                          className="p-1 text-blue-600 hover:bg-blue-100 rounded"
+                          title={expandedLineId === (line.corresp || `LINE_INDEX_${index}`) ? "Close" : "Edit properties"}
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                          </svg>
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleMoveLine(index, 'up')
+                          }}
+                          disabled={index === 0}
+                          className="p-1 text-gray-600 hover:bg-gray-100 rounded disabled:opacity-50"
+                          title="Move up"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                          </svg>
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleMoveLine(index, 'down')
+                          }}
+                          disabled={index === currentPage.lines.length - 1}
+                          className="p-1 text-gray-600 hover:bg-gray-100 rounded disabled:opacity-50"
+                          title="Move down"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                          </svg>
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleDeleteLine(line)
+                          }}
+                          className="p-1 text-red-600 hover:bg-red-100 rounded"
+                          title="Delete"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -833,6 +1043,7 @@ export default function Home() {
           </div>
         )}
       </div>
+
     </div>
   )
 }
