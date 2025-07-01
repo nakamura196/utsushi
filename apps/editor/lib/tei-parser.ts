@@ -161,51 +161,75 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
           // Alternative parsing approach using raw XML
           // This is more reliable for mixed content
           const parseTextContent = () => {
-            const pageRegex = /<pb n="(\d+)"\s*\/>/g
-            const lineRegex = /<lb corresp="([^"]+)" n="([^"]+)"(?:\s+subtype="([^"]+)")?\s+type="line"\s*\/>/g
+            // Simple regex to find page breaks
+            const pageRegex = /<pb\s+n="(\d+)"\s*\/>/g
             
-            const pageMatches = Array.from(xmlContent.matchAll(pageRegex))
-            let currentPageIdx = -1
+            // Find all lb tags and extract their attributes manually
+            const lbRegex = /<lb\s+([^>]+)\/>/g
+            const lbMatches = Array.from(xmlContent.matchAll(lbRegex))
             
-            // Split content by pages
-            pageMatches.forEach((match, idx) => {
-              const pageNum = match[1]
-              currentPageIdx = teiDoc.pages.findIndex(p => p.n === pageNum)
+            lbMatches.forEach((match) => {
+              const lbTag = match[0]
+              const lbPos = match.index!
+              const attrs = match[1]
               
-              if (currentPageIdx >= 0) {
-                // Get text between this page and the next
-                const startIdx = match.index! + match[0].length
-                const endIdx = idx < pageMatches.length - 1 ? pageMatches[idx + 1].index : xmlContent.indexOf('</p>')
-                const pageContent = xmlContent.substring(startIdx, endIdx)
+              // Extract attributes from the lb tag
+              const correspMatch = attrs.match(/corresp="([^"]*)"/)
+              const nMatch = attrs.match(/n="([^"]+)"/)
+              const typeMatch = attrs.match(/type="([^"]+)"/)
+              const subtypeMatch = attrs.match(/subtype="([^"]+)"/)
+              
+              if (!nMatch) return // Skip if no 'n' attribute
+              
+              const corresp = correspMatch ? correspMatch[1] : ''
+              const n = nMatch[1]
+              const type = typeMatch ? typeMatch[1] : 'line'
+              const subtype = subtypeMatch ? subtypeMatch[1] : undefined
+              
+              // Find which page this line belongs to
+              let pageIdx = -1
+              const pageMatches = Array.from(xmlContent.matchAll(pageRegex))
+              
+              for (let i = pageMatches.length - 1; i >= 0; i--) {
+                if (pageMatches[i].index! < lbPos) {
+                  const pageNum = pageMatches[i][1]
+                  pageIdx = teiDoc.pages.findIndex(p => p.n === pageNum)
+                  break
+                }
+              }
+              
+              if (pageIdx >= 0) {
+                // Get text after this line break
+                const lineStartIdx = lbPos + lbTag.length
                 
-                // Find all lines in this page
-                const lineMatches = Array.from(pageContent.matchAll(lineRegex))
-                lineMatches.forEach((lineMatch, lineIdx) => {
-                  const corresp = lineMatch[1]
-                  const n = lineMatch[2]
-                  const subtype = lineMatch[3]
-                  
-                  // Get text after this line break until next line break or end
-                  const lineStartIdx = lineMatch.index! + lineMatch[0].length
-                  const lineEndIdx = lineIdx < lineMatches.length - 1 
-                    ? lineMatches[lineIdx + 1].index 
-                    : pageContent.length
-                  
-                  const lineText = pageContent.substring(lineStartIdx, lineEndIdx)
-                    .replace(/<[^>]+>/g, '') // Remove any remaining tags
-                    .trim()
-                  
-                  if (lineText) {
-                    const line: TEILine = {
-                      corresp,
-                      n,
-                      type: 'line',
-                      subtype,
-                      text: lineText
-                    }
-                    teiDoc.pages[currentPageIdx].lines.push(line)
-                  }
-                })
+                // Find the end position (next lb tag or next pb tag, whichever comes first)
+                let lineEndIdx = xmlContent.indexOf('</p>', lineStartIdx)
+                if (lineEndIdx === -1) lineEndIdx = xmlContent.length
+                
+                // Check for next line break
+                const nextLbMatch = xmlContent.substring(lineStartIdx).match(/<lb\s+[^>]*\/>/)
+                if (nextLbMatch && nextLbMatch.index !== undefined) {
+                  lineEndIdx = Math.min(lineEndIdx, lineStartIdx + nextLbMatch.index)
+                }
+                
+                // Check for next page break
+                const nextPbMatch = xmlContent.substring(lineStartIdx).match(/<pb\s+[^>]*\/>/)
+                if (nextPbMatch && nextPbMatch.index !== undefined) {
+                  lineEndIdx = Math.min(lineEndIdx, lineStartIdx + nextPbMatch.index)
+                }
+                
+                const lineText = xmlContent.substring(lineStartIdx, lineEndIdx)
+                  .replace(/<[^>]+>/g, '') // Remove any remaining tags
+                  .trim()
+                
+                const line: TEILine = {
+                  corresp,
+                  n,
+                  type,
+                  subtype,
+                  text: lineText
+                }
+                teiDoc.pages[pageIdx].lines.push(line)
               }
             })
           }

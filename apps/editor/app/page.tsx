@@ -36,6 +36,7 @@ function HomeContent() {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
   const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
+  const [isSavingToGitHub, setIsSavingToGitHub] = useState(false)
   const isProcessingAnnotation = useRef(false)
 
   const currentPage = teiDoc?.pages[currentPageIndex]
@@ -93,6 +94,15 @@ function HomeContent() {
       const ghRepo = searchParams.get('gh_repo')
       const ghPath = searchParams.get('gh_path')
       
+      // Skip if we've already attempted to load this file
+      if (isInitialLoadComplete && 
+          currentGitHubFile && 
+          currentGitHubFile.owner === ghOwner && 
+          currentGitHubFile.repo === ghRepo && 
+          currentGitHubFile.path === ghPath) {
+        return
+      }
+      
       if (ghOwner && ghRepo && ghPath && session) {
         // Load GitHub file
         try {
@@ -129,6 +139,7 @@ function HomeContent() {
     }
     
     loadFromURL()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, session])
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -381,23 +392,20 @@ function HomeContent() {
       }
       
       if (lrx > ulx && lry > uly) {
-        // Use the annotation's existing ID or generate a new one with zone- prefix
-        let zoneId = annotation.id
-        if (!zoneId) {
-          // Find the next available zone number
-          const existingZoneNumbers = currentPage.zones
-            .map(z => {
-              const match = z.id.match(/^zone-(\d+)$/)
-              return match ? parseInt(match[1]) : 0
-            })
-            .filter(n => n > 0)
-          
-          const nextNumber = existingZoneNumbers.length > 0 
-            ? Math.max(...existingZoneNumbers) + 1 
-            : 1
-          
-          zoneId = `zone-${nextNumber}`
-        }
+        // Always generate a new zone- prefixed ID
+        // Find the next available zone number
+        const existingZoneNumbers = currentPage.zones
+          .map(z => {
+            const match = z.id.match(/^zone-(\d+)$/)
+            return match ? parseInt(match[1]) : 0
+          })
+          .filter(n => n > 0)
+        
+        const nextNumber = existingZoneNumbers.length > 0 
+          ? Math.max(...existingZoneNumbers) + 1 
+          : 1
+        
+        const zoneId = `zone-${nextNumber}`
         
         const newZone: TEIZone = {
           id: zoneId,
@@ -428,9 +436,10 @@ function HomeContent() {
           annotatorRef.current.setDrawingEnabled(false)
           setIsDrawingEnabled(false)
           
-          // Update annotation body with zone number after mode changes
+          // Update annotation with zone ID and body
           const updatedAnnotation = {
             ...annotation,
+            id: zoneId,
             bodies: [{
               type: 'TextualBody',
               value: `${currentPage.zones.length + 1}`,
@@ -570,6 +579,24 @@ function HomeContent() {
     }))
     
     setEditingLineId(null)
+  }
+
+  const handlePageChange = (newPageIndex: number) => {
+    // Save any pending line edits before changing page
+    if (editingLineId && currentPage) {
+      const editingLine = currentPage.lines.find(l => l.corresp === editingLineId)
+      if (editingLine) {
+        handleSaveLineEdit(editingLine)
+      }
+    }
+    
+    // Clear editing states
+    setEditingLineId(null)
+    setEditingText('')
+    setExpandedLineId(null)
+    
+    // Change page
+    setCurrentPageIndex(newPageIndex)
   }
 
   const handleAddNewLine = () => {
@@ -741,6 +768,7 @@ function HomeContent() {
   const handleGitHubSave = async () => {
     if (!teiDoc || !currentGitHubFile || !session) return
     
+    setIsSavingToGitHub(true)
     const xml = generateTEIXML(teiDoc)
     
     try {
@@ -780,6 +808,8 @@ function HomeContent() {
     } catch (error) {
       console.error('Error saving to GitHub:', error)
       alert('Failed to save to GitHub')
+    } finally {
+      setIsSavingToGitHub(false)
     }
   }
 
@@ -793,6 +823,7 @@ function HomeContent() {
         onSave={handleSave}
         onGitHubSave={handleGitHubSave}
         hasDocument={!!teiDoc}
+        isSavingToGitHub={isSavingToGitHub}
       />
 
       {/* Main content */}
@@ -812,7 +843,7 @@ function HomeContent() {
                 {teiDoc && (
                   <div className="flex items-center bg-gray-100 rounded-md p-1">
                     <button
-                      onClick={() => setCurrentPageIndex(Math.max(0, currentPageIndex - 1))}
+                      onClick={() => handlePageChange(Math.max(0, currentPageIndex - 1))}
                       disabled={currentPageIndex === 0}
                       className="p-1 rounded disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white transition-colors"
                       title="Previous Page"
@@ -827,7 +858,7 @@ function HomeContent() {
                     </span>
                     
                     <button
-                      onClick={() => setCurrentPageIndex(Math.min(teiDoc.pages.length - 1, currentPageIndex + 1))}
+                      onClick={() => handlePageChange(Math.min(teiDoc.pages.length - 1, currentPageIndex + 1))}
                       disabled={currentPageIndex === teiDoc.pages.length - 1}
                       className="p-1 rounded disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white transition-colors"
                       title="Next Page"
