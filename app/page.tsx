@@ -27,7 +27,6 @@ function HomeContent() {
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
-  const isProgrammaticUpdate = useRef(false)
 
   const currentPage = teiDoc?.pages[currentPageIndex]
 
@@ -405,12 +404,6 @@ function HomeContent() {
   const handleAnnotationCreate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!teiDoc || !currentPage) return
 
-    // Skip if this is a programmatic update
-    if (isProgrammaticUpdate.current) {
-      isProgrammaticUpdate.current = false
-      return
-    }
-
     console.log('handleAnnotationCreate:', annotation)
     
     // Extract coordinates from the annotation
@@ -446,35 +439,17 @@ function HomeContent() {
       }
       
       if (lrx > ulx && lry > uly) {
-        const newZoneId = `zone-${Date.now()}`
+        // Use the annotation's existing ID or generate a new one
+        const zoneId = annotation.id || `zone-${Date.now()}`
         const newZone: TEIZone = {
-          id: newZoneId,
+          id: zoneId,
           ulx,
           uly,
           lrx,
           lry
         }
 
-        // Update the annotation ID to match the zone ID
-        if (annotatorRef.current && annotation.id !== newZoneId) {
-          // Remove the old annotation
-          annotatorRef.current.removeAnnotation(annotation)
-          
-          // Add new annotation with correct ID
-          const updatedAnnotation = {
-            ...annotation,
-            id: newZoneId,
-            bodies: [{
-              type: 'TextualBody',
-              value: `${currentPage.zones.length + 1}`,
-              purpose: 'tagging'
-            }]
-          }
-          // Set flag to prevent re-processing this programmatic update
-          isProgrammaticUpdate.current = true
-          annotatorRef.current.addAnnotation(updatedAnnotation)
-        }
-
+        // Add zone to TEI document
         setTeiDoc(prevDoc => ({
           ...prevDoc!,
           pages: prevDoc!.pages.map((page, idx) => {
@@ -488,12 +463,28 @@ function HomeContent() {
         
         console.log('Zone added to TEI document:', newZone)
         
-        // Disable drawing mode after creating annotation
-        if (annotatorRef.current && isDrawingEnabled) {
-          annotatorRef.current.setDrawingEnabled(false)
-          setIsDrawingEnabled(false)
-          console.log('Drawing mode disabled after creating annotation')
+        // Update annotation body with zone number
+        if (annotatorRef.current) {
+          const updatedAnnotation = {
+            ...annotation,
+            bodies: [{
+              type: 'TextualBody',
+              value: `${currentPage.zones.length + 1}`,
+              purpose: 'tagging'
+            }]
+          }
+          annotatorRef.current.updateAnnotation(annotation, updatedAnnotation)
         }
+        
+        // Disable drawing mode after creating annotation
+        // Use setTimeout to ensure the operation completes
+        setTimeout(() => {
+          if (annotatorRef.current && isDrawingEnabled) {
+            annotatorRef.current.setDrawingEnabled(false)
+            setIsDrawingEnabled(false)
+            console.log('Drawing mode disabled after creating annotation')
+          }
+        }, 100)
       }
     }
   }
