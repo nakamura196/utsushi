@@ -1070,8 +1070,8 @@ function HomeContent() {
 
         {/* Middle column - Zones list */}
       <div className="w-1/6 bg-gray-100 border-r border-gray-300 flex flex-col">
-        <div className="p-4 border-b">
-          <h2 className="text-lg font-bold">Zones ({currentPage?.zones.length || 0})</h2>
+        <div className="p-4 border-b bg-gray-50">
+          <h2 className="text-lg font-semibold">Zones ({currentPage?.zones.length || 0})</h2>
         </div>
         <div className="flex-1 overflow-y-auto p-4">
           {currentPage?.zones ? (
