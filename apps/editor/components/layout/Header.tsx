@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { LoginButton } from '@/components/auth/LoginButton'
-import { GitHubFileBrowser } from '@/components/github/GitHubFileBrowser'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
@@ -15,7 +14,6 @@ interface HeaderProps {
     path: string
   }
   onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
-  onGitHubFileSelect: (owner: string, repo: string, path: string, content: string) => void
   onSave: () => void
   onGitHubSave?: () => void
   hasDocument: boolean
@@ -25,14 +23,12 @@ interface HeaderProps {
 export function Header({ 
   currentFile, 
   onFileUpload, 
-  onGitHubFileSelect, 
   onSave, 
   onGitHubSave,
   hasDocument,
   isSavingToGitHub = false
 }: HeaderProps) {
   const { data: session } = useSession()
-  const [showGitHubBrowser, setShowGitHubBrowser] = useState(false)
   const [showMobileMenu, setShowMobileMenu] = useState(false)
 
   return (
@@ -83,15 +79,6 @@ export function Header({
                 </svg>
                 Load XML
               </label>
-              
-              {session && (
-                <button
-                  onClick={() => setShowGitHubBrowser(!showGitHubBrowser)}
-                  className="px-3 py-1.5 text-sm bg-gray-900 text-white rounded hover:bg-gray-800 transition-colors"
-                >
-                  {showGitHubBrowser ? 'Close GitHub' : 'Open from GitHub'}
-                </button>
-              )}
               
               {hasDocument && (
                 <>
@@ -166,15 +153,6 @@ export function Header({
                   Load XML File
                 </label>
                 
-                {session && (
-                  <button
-                    onClick={() => setShowGitHubBrowser(!showGitHubBrowser)}
-                    className="w-full px-4 py-3 text-sm bg-gray-900 text-white rounded hover:bg-gray-800 transition-colors touch-manipulation"
-                  >
-                    {showGitHubBrowser ? 'Close GitHub Browser' : 'Open from GitHub'}
-                  </button>
-                )}
-                
                 {hasDocument && (
                   <>
                     <button
@@ -219,14 +197,6 @@ export function Header({
           </div>
         )}
 
-        {/* GitHub Browser Dropdown */}
-        {showGitHubBrowser && (
-          <div className="mt-3 pb-2">
-            <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-3 shadow-inner">
-              <GitHubFileBrowser onFileSelect={onGitHubFileSelect} />
-            </div>
-          </div>
-        )}
       </div>
     </header>
   )

@@ -13,7 +13,7 @@ interface ImageViewerProps {
 export const ImageViewer = forwardRef<HTMLDivElement, ImageViewerProps>(
   ({ isDrawingEnabled, selectedZoneId, hasImage, onToggleDrawing, onDeleteZone }, ref) => {
     return (
-      <div className="flex-1 bg-gray-100 dark:bg-gray-800 relative">
+      <div className="flex-1 bg-gray-100 dark:bg-gray-800 relative h-full">
         <div className="absolute top-2 lg:top-4 right-2 lg:right-4 z-20 flex flex-col gap-2">
           <button
             onClick={onToggleDrawing}

@@ -187,19 +187,6 @@ function HomeContent() {
     }
   }
 
-  const handleGitHubFileSelect = async (owner: string, repo: string, path: string, content: string) => {
-    try {
-      const doc = await parseTEIXML(content)
-      setTeiDoc(doc)
-      setCurrentPageIndex(0)
-      setSelectedZoneId(null)
-      setSelectedLineId(null)
-      setCurrentGitHubFile({ owner, repo, path })
-    } catch (error) {
-      console.error('Error parsing TEI/XML:', error)
-      alert('Error parsing TEI/XML file from GitHub')
-    }
-  }
 
   // Initialize OpenSeadragon viewer when page changes
   useEffect(() => {
@@ -240,6 +227,11 @@ function HomeContent() {
       })
 
       viewerRef.current = viewer
+
+      // Add error handler
+      viewer.addHandler('open-failed', (event: unknown) => {
+        console.error('Failed to open image:', event)
+      })
 
       // Setup Annotorious when viewer is ready
       viewer.addHandler('open', async () => {
@@ -874,7 +866,6 @@ function HomeContent() {
       <Header
         currentFile={currentGitHubFile || undefined}
         onFileUpload={handleFileUpload}
-        onGitHubFileSelect={handleGitHubFileSelect}
         onSave={handleSave}
         onGitHubSave={handleGitHubSave}
         hasDocument={!!teiDoc}
@@ -926,7 +917,7 @@ function HomeContent() {
         </div>
 
         {/* Right side - Image viewer */}
-        <div className="flex-1 order-1 lg:order-3 min-h-[50vh] lg:min-h-0">
+        <div className="flex-1 order-1 lg:order-3 min-h-[50vh] lg:min-h-0 flex">
           <ImageViewer
             ref={containerRef}
             isDrawingEnabled={isDrawingEnabled}
