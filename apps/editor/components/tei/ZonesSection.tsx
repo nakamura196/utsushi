@@ -14,8 +14,8 @@ export function ZonesSection({
   onZoneSelect
 }: ZonesSectionProps) {
   return (
-    <div className="bg-white dark:bg-gray-800 m-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
-      <div className="p-4">
+    <div className="bg-white dark:bg-gray-800 m-2 lg:m-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+      <div className="p-3 lg:p-4">
         <div className="flex items-center space-x-2 mb-4">
           <svg className="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
@@ -27,7 +27,7 @@ export function ZonesSection({
             {zones.map((zone, index) => (
               <div 
                 key={zone.id} 
-                className={`p-3 rounded-md cursor-pointer transition-all ${
+                className={`p-3 lg:p-3 rounded-md cursor-pointer transition-all touch-manipulation ${
                   selectedZoneId === zone.id 
                     ? 'bg-blue-50 dark:bg-blue-900/30 border-2 border-blue-400 shadow-sm' 
                     : 'bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 hover:shadow-sm'
@@ -41,8 +41,8 @@ export function ZonesSection({
             ))}
           </div>
         ) : (
-          <div className="text-center py-8">
-            <svg className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="text-center py-6 lg:py-8">
+            <svg className="w-10 h-10 lg:w-12 lg:h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
             </svg>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">No zones yet</p>

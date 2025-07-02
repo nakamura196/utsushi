@@ -882,40 +882,42 @@ function HomeContent() {
       />
 
       {/* Main content */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
         {/* Left side - Text content */}
-        <TEITextSection
-          currentPage={currentPage}
-          currentPageIndex={currentPageIndex}
-          totalPages={teiDoc?.pages.length || 0}
-          selectedLineId={selectedLineId}
-          editingLineId={editingLineId}
-          editingText={editingText}
-          expandedLineId={expandedLineId}
-          draggedIndex={draggedIndex}
-          dragOverIndex={dragOverIndex}
-          availableTypes={availableTypes}
-          availableSubtypes={availableSubtypes}
-          onPageChange={handlePageChange}
-          onAddNewLine={handleAddNewLine}
-          onLineClick={handleLineClick}
-          onLineDoubleClick={() => {}}
-          onEditingTextChange={setEditingText}
-          onSaveLineEdit={handleSaveLineEdit}
-          onUpdateLineField={handleUpdateLineField}
-          onDeleteLine={handleDeleteLine}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          setEditingLineId={setEditingLineId}
-          setEditingText={setEditingText}
-          setExpandedLineId={setExpandedLineId}
-        />
+        <div className="w-full lg:w-1/3 order-2 lg:order-1">
+          <TEITextSection
+            currentPage={currentPage}
+            currentPageIndex={currentPageIndex}
+            totalPages={teiDoc?.pages.length || 0}
+            selectedLineId={selectedLineId}
+            editingLineId={editingLineId}
+            editingText={editingText}
+            expandedLineId={expandedLineId}
+            draggedIndex={draggedIndex}
+            dragOverIndex={dragOverIndex}
+            availableTypes={availableTypes}
+            availableSubtypes={availableSubtypes}
+            onPageChange={handlePageChange}
+            onAddNewLine={handleAddNewLine}
+            onLineClick={handleLineClick}
+            onLineDoubleClick={() => {}}
+            onEditingTextChange={setEditingText}
+            onSaveLineEdit={handleSaveLineEdit}
+            onUpdateLineField={handleUpdateLineField}
+            onDeleteLine={handleDeleteLine}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            setEditingLineId={setEditingLineId}
+            setEditingText={setEditingText}
+            setExpandedLineId={setExpandedLineId}
+          />
+        </div>
 
         {/* Middle column - Zones list */}
-        <div className="w-1/6 bg-gray-50 dark:bg-gray-900 flex flex-col">
+        <div className="w-full lg:w-1/6 bg-gray-50 dark:bg-gray-900 flex flex-col order-3 lg:order-2">
           <ZonesSection
             zones={currentPage?.zones || []}
             selectedZoneId={selectedZoneId}
@@ -924,14 +926,16 @@ function HomeContent() {
         </div>
 
         {/* Right side - Image viewer */}
-        <ImageViewer
-          ref={containerRef}
-          isDrawingEnabled={isDrawingEnabled}
-          selectedZoneId={selectedZoneId}
-          hasImage={!!currentPage?.graphic?.url}
-          onToggleDrawing={handleToggleDrawing}
-          onDeleteZone={handleDeleteZone}
-        />
+        <div className="flex-1 order-1 lg:order-3 min-h-[50vh] lg:min-h-0">
+          <ImageViewer
+            ref={containerRef}
+            isDrawingEnabled={isDrawingEnabled}
+            selectedZoneId={selectedZoneId}
+            hasImage={!!currentPage?.graphic?.url}
+            onToggleDrawing={handleToggleDrawing}
+            onDeleteZone={handleDeleteZone}
+          />
+        </div>
       </div>
 
       {/* Footer */}
