@@ -181,6 +181,8 @@ function HomeContent() {
       setCurrentPageIndex(0)
       setSelectedZoneId(null)
       setSelectedLineId(null)
+      // Clear GitHub file info since this is a local file
+      setCurrentGitHubFile(null)
     } catch (error) {
       console.error('Error parsing TEI/XML:', error)
       alert('Error parsing TEI/XML file')

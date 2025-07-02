@@ -48,7 +48,6 @@ export function GitHubFileList({
       if (!response.ok) throw new Error('Failed to fetch files')
       
       const data = await response.json()
-      console.log('GitHub files API response:', data)
       
       // Handle different response formats
       let fileList = []
@@ -58,13 +57,10 @@ export function GitHubFileList({
         fileList = data.files
       } else if (data.type === 'file') {
         // Single file response - this shouldn't happen for directory listing
-        console.warn('Received single file response for directory listing')
         return
       }
       
-      console.log('Files before filter:', fileList)
       const filteredFiles = fileList.filter(fileFilter)
-      console.log('Files after filter:', filteredFiles)
       
       setFiles(filteredFiles)
       setCurrentPath(path)

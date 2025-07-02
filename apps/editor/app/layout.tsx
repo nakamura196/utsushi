@@ -6,15 +6,17 @@ import { ThemeProvider } from '@/components/providers/ThemeProvider'
 export const metadata: Metadata = {
   title: 'TEI/IIIF Editor',
   description: 'Edit TEI/XML zones with IIIF image viewer',
-  metadataBase: new URL('https://editor.example.com'), // TODO: Update with actual domain
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://editor.example.com'),
   openGraph: {
     title: 'TEI/IIIF Editor',
     description: 'Edit TEI/XML zones with IIIF image viewer',
+    siteName: 'TEI/IIIF Editor',
+    locale: 'ja_JP',
     type: 'website',
     url: '/',
     images: [
       {
-        url: '/og-image.png', // TODO: Add OG image
+        url: '/og-image.webp',
         width: 1200,
         height: 630,
         alt: 'TEI/IIIF Editor',
@@ -22,10 +24,12 @@ export const metadata: Metadata = {
     ],
   },
   twitter: {
-    card: 'summary_large_image',
+    card: 'summary',
+    site: '@tei_iiif_editor',
+    creator: '@tei_iiif_editor',
     title: 'TEI/IIIF Editor',
     description: 'Edit TEI/XML zones with IIIF image viewer',
-    images: ['/og-image.png'], // TODO: Add OG image
+    images: ['/og-image.webp'],
   },
 }
 

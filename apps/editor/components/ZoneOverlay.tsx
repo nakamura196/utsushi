@@ -28,25 +28,19 @@ export default function ZoneOverlay({
   const [isCreating, setIsCreating] = useState(false)
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null)
   const [dragEnd, setDragEnd] = useState<{ x: number; y: number } | null>(null)
-  
-  console.log('ZoneOverlay rendering with zones:', zones)
   const [, forceUpdate] = useState(0)
 
   useEffect(() => {
     if (!viewer || !overlayRef.current) return
 
-    console.log('Setting up viewer handlers, viewer:', viewer)
-
     const overlay = overlayRef.current
     const updateOverlay = () => {
       if (!viewer.container) {
-        console.error('Viewer container not found')
         return
       }
       const containerSize = viewer.container.getBoundingClientRect()
       overlay.style.width = containerSize.width + 'px'
       overlay.style.height = containerSize.height + 'px'
-      console.log('Overlay updated:', { width: containerSize.width, height: containerSize.height })
     }
 
     // Force update after a short delay to ensure viewer is ready
@@ -73,52 +67,40 @@ export default function ZoneOverlay({
 
   const imageToWindowCoords = (imageX: number, imageY: number) => {
     if (!viewer || !viewer.viewport) {
-      console.error('Viewer or viewport not available')
       return { x: 0, y: 0 }
     }
     try {
       // Get the current image from the viewer
       const tiledImage = viewer.world.getItemAt(0)
       if (!tiledImage) {
-        console.error('No tiled image found')
         return { x: 0, y: 0 }
       }
-      
-      // Get the image's natural dimensions
-      const imageSize = tiledImage.getContentSize()
-      console.log('Image size:', imageSize)
       
       // Convert pixel coordinates to viewport coordinates
       // OpenSeadragon's imageToViewportCoordinates expects coordinates in the image's coordinate system
       const viewportPoint = tiledImage.imageToViewportCoordinates(imageX, imageY)
       const windowPoint = viewer.viewport.viewportToWindowCoordinates(viewportPoint)
       
-      console.log(`Converting ${imageX},${imageY} -> viewport ${viewportPoint.x},${viewportPoint.y} -> window ${windowPoint.x},${windowPoint.y}`)
-      
       return { x: windowPoint.x, y: windowPoint.y }
-    } catch (error) {
-      console.error('Error converting coordinates:', error)
+    } catch {
       return { x: 0, y: 0 }
     }
   }
 
   const windowToImageCoords = (windowX: number, windowY: number) => {
     if (!viewer || !viewer.viewport) {
-      console.error('Viewer or viewport not available')
       return { x: 0, y: 0 }
     }
     try {
       const tiledImage = viewer.world.getItemAt(0)
       if (!tiledImage) {
-        console.error('No tiled image found')
         return { x: 0, y: 0 }
       }
       
       const viewportPoint = viewer.viewport.windowToViewportCoordinates({ x: windowX, y: windowY })
       const imagePoint = tiledImage.viewportToImageCoordinates(viewportPoint)
       return { x: Math.round(imagePoint.x), y: Math.round(imagePoint.y) }
-    } catch (error) {
-      console.error('Error converting window to image coordinates:', error)
+    } catch {
       return { x: 0, y: 0 }
     }
   }
@@ -169,13 +151,6 @@ export default function ZoneOverlay({
     const width = bottomRight.x - topLeft.x
     const height = bottomRight.y - topLeft.y
     const isSelected = zone.id === selectedZoneId
-    
-    console.log(`Rendering zone ${zone.id}:`, {
-      imageCoords: { ulx: zone.ulx, uly: zone.uly, lrx: zone.lrx, lry: zone.lry },
-      windowCoords: { topLeft, bottomRight },
-      dimensions: { width, height },
-      containerBounds: overlayRef.current?.getBoundingClientRect()
-    })
 
     return (
       <div

@@ -27,7 +27,6 @@ export async function GET(request: NextRequest) {
   })
 
   try {
-    console.log('Fetching files from GitHub:', { owner, repo, path })
     
     const { data } = await octokit.repos.getContent({
       owner,
@@ -35,7 +34,6 @@ export async function GET(request: NextRequest) {
       path
     })
 
-    console.log('GitHub API response type:', Array.isArray(data) ? 'array' : 'single file')
 
     if (!Array.isArray(data)) {
       // Single file
@@ -54,24 +52,16 @@ export async function GET(request: NextRequest) {
       sha: item.sha
     }))
     
-    console.log(`Found ${files.length} files in ${path || 'root'}`)
-    console.log('File names:', files.map(f => f.name))
     
     return NextResponse.json({
       type: 'directory',
       files
     })
   } catch (error) {
-    console.error('Error fetching files:', error)
     
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     const errorStatus = error instanceof Error && 'status' in error ? (error as Error & { status: number }).status : 500
     
-    console.error('Error details:', {
-      message: errorMessage,
-      status: errorStatus,
-      stack: error instanceof Error ? error.stack : undefined
-    })
     
     return NextResponse.json(
       { 
@@ -119,8 +109,7 @@ export async function PUT(request: NextRequest) {
       commit: data.commit,
       content: data.content
     })
-  } catch (error) {
-    console.error('Error saving file:', error)
+  } catch {
     return NextResponse.json(
       { error: 'Failed to save file' },
       { status: 500 }

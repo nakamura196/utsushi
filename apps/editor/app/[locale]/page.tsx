@@ -9,8 +9,6 @@ import { Footer } from '@/components/layout/Footer'
 export default function HomePage() {
   const t = useTranslations('HomePage')
   
-  // Debug logging
-  console.log('HomePage - useTranslations result:', t)
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
