@@ -19,15 +19,6 @@ interface GitHubFileListProps {
   className?: string
 }
 
-interface PaginationInfo {
-  page: number
-  perPage: number
-  totalFiles: number
-  totalPages: number
-  hasNext: boolean
-  hasPrev: boolean
-}
-
 export function GitHubFileList({ 
   repo, 
   onFileSelect, 
@@ -39,42 +30,33 @@ export function GitHubFileList({
   const [currentPath, setCurrentPath] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
   const [pathHistory, setPathHistory] = useState<string[]>([])
-  const [pagination, setPagination] = useState<PaginationInfo | null>(null)
-  const [currentPage, setCurrentPage] = useState(1)
-  const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [apiMethod, setApiMethod] = useState<string | null>(null)
+  const [totalFiles, setTotalFiles] = useState(0)
+  const [isTruncated, setIsTruncated] = useState(false)
+  const [isSearchMode, setIsSearchMode] = useState(false)
+  const [isSearching, setIsSearching] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchResults, setSearchResults] = useState<GitHubFile[]>([])
 
   useEffect(() => {
-    fetchFiles('', 1)
+    fetchFiles('')
     setPathHistory([])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repo])
 
-  // Debounce search to avoid too many API calls
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchQuery)
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [searchQuery])
-
-  // Refetch when search changes
-  useEffect(() => {
-    if (debouncedSearch !== undefined) {
-      fetchFiles(currentPath, 1)
+  // Handle search when user presses Enter
+  const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && searchQuery.trim()) {
+      searchFiles(searchQuery.trim())
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch])
+  }
 
-  const fetchFiles = async (path: string, page: number = 1) => {
+  const fetchFiles = async (path: string) => {
     setLoading(true)
     setError(null)
     try {
-      const searchParam = debouncedSearch ? `&search=${encodeURIComponent(debouncedSearch)}` : ''
       const response = await fetch(
-        `/api/github/files?owner=${repo.owner}&repo=${repo.name}${path ? `&path=${path}` : ''}&page=${page}&perPage=100${searchParam}`
+        `/api/github/files?owner=${repo.owner}&repo=${repo.name}${path ? `&path=${path}` : ''}`
       )
       
       if (!response.ok) throw new Error('Failed to fetch files')
@@ -83,14 +65,16 @@ export function GitHubFileList({
       
       // Handle different response formats
       let fileList = []
-      let paginationInfo = null
-      let method = null
       if (Array.isArray(data)) {
+        // Old format
         fileList = data
+        setTotalFiles(fileList.length)
+        setIsTruncated(false)
       } else if (data.files && Array.isArray(data.files)) {
+        // New format
         fileList = data.files
-        paginationInfo = data.pagination
-        method = data.method
+        setTotalFiles(data.totalFiles || fileList.length)
+        setIsTruncated(data.truncated || false)
       } else if (data.type === 'file') {
         // Single file response - this shouldn't happen for directory listing
         return
@@ -100,26 +84,50 @@ export function GitHubFileList({
       
       setFiles(filteredFiles)
       setCurrentPath(path)
-      setPagination(paginationInfo)
-      setCurrentPage(page)
-      setApiMethod(method)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
       setFiles([])
-      setPagination(null)
+      setTotalFiles(0)
+      setIsTruncated(false)
     } finally {
       setLoading(false)
     }
   }
 
+  const searchFiles = async (query: string) => {
+    setIsSearching(true)
+    setError(null)
+    try {
+      const response = await fetch(
+        `/api/github/search?owner=${repo.owner}&repo=${repo.name}&q=${encodeURIComponent(query)}&extension=xml`
+      )
+      
+      if (!response.ok) throw new Error('Failed to search files')
+      
+      const data = await response.json()
+      setSearchResults(data.files || [])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Search failed')
+      setSearchResults([])
+    } finally {
+      setIsSearching(false)
+    }
+  }
+
   const handleFileClick = (file: GitHubFile) => {
-    if (file.type === 'dir') {
+    if (file.type === 'dir' && !isSearchMode) {
       setPathHistory([...pathHistory, currentPath])
-      fetchFiles(file.path, 1)
-      setSearchQuery('') // Clear search when navigating
+      fetchFiles(file.path)
     } else {
       onFileSelect(file)
     }
+  }
+
+  const exitSearchMode = () => {
+    setIsSearchMode(false)
+    setSearchQuery('')
+    setSearchResults([])
+    setIsSearching(false)
   }
 
   const handleBackClick = () => {
@@ -127,62 +135,99 @@ export function GitHubFileList({
       const newHistory = [...pathHistory]
       const previousPath = newHistory.pop()!
       setPathHistory(newHistory)
-      fetchFiles(previousPath, 1)
-      setSearchQuery('') // Clear search when navigating
+      fetchFiles(previousPath)
     }
   }
 
-  const handlePageChange = (page: number) => {
-    fetchFiles(currentPath, page)
-  }
-
-  // Files are now filtered server-side, so we use them directly
-  const filteredFiles = files
+  // Use search results when in search mode, otherwise use directory files
+  const displayFiles = isSearchMode ? searchResults : files
 
   return (
     <div className={className}>
-      {/* Current path display */}
+      {/* Header */}
       <div className="mb-4">
-        <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          {t('filesIn')} {repo.name}
-          {currentPath && (
-            <span className="text-gray-500 dark:text-gray-400">
-              {' '}/ {currentPath}
-            </span>
-          )}
-        </h3>
-
-        {/* Search */}
-        <div className="relative">
-          <input
-            type="text"
-            placeholder="Search files..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
-          />
-          {loading && searchQuery && (
-            <div className="absolute right-2 top-2">
-              <svg className="animate-spin h-5 w-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
+        {!isSearchMode ? (
+          <>
+            {/* Directory View Header */}
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                {t('filesIn')} {repo.name}
+                {currentPath && (
+                  <span className="text-gray-500 dark:text-gray-400">
+                    {' '}/ {currentPath}
+                  </span>
+                )}
+              </h3>
+              <button
+                onClick={() => setIsSearchMode(true)}
+                className="px-3 py-1 text-sm text-gray-600 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              >
+                <svg className="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                {t('searchFiles')}
+              </button>
             </div>
-          )}
-        </div>
-        
-        {/* API Method Indicator */}
-        {apiMethod === 'tree-api' && pagination && (
-          <div className="mt-2 text-xs text-amber-600 dark:text-amber-400">
-            Using enhanced API for large directory ({pagination.totalFiles} total files)
-          </div>
+            
+            {/* Directory Info */}
+            {isTruncated && (
+              <div className="text-xs text-amber-600 dark:text-amber-400">
+                Showing first 1,000 of {totalFiles.toLocaleString()} files
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {/* Search Mode Header */}
+            <div className="flex items-center gap-2 mb-2">
+              <button
+                onClick={exitSearchMode}
+                className="p-1 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+              <div className="flex-1 relative">
+                <input
+                  type="text"
+                  placeholder={t('searchPlaceholder')}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={handleSearch}
+                  className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
+                  autoFocus
+                />
+                {isSearching && (
+                  <div className="absolute right-2 top-2">
+                    <svg className="animate-spin h-5 w-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                  </div>
+                )}
+              </div>
+            </div>
+            
+            {/* Search Info */}
+            {searchResults.length > 0 && (
+              <div className="text-xs text-gray-600 dark:text-gray-400">
+                Found {searchResults.length} files matching &quot;{searchQuery}&quot;
+              </div>
+            )}
+            {searchQuery && !isSearching && searchResults.length === 0 && (
+              <div className="text-xs text-gray-600 dark:text-gray-400">
+                No files found. Press Enter to search.
+              </div>
+            )}
+          </>
         )}
       </div>
 
       {/* File list */}
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md overflow-hidden">
-        {/* Back button */}
-        {currentPath && (
+        {/* Back button - only show in directory mode */}
+        {!isSearchMode && currentPath && (
           <button
             onClick={handleBackClick}
             className="w-full text-left p-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors border-b border-gray-200 dark:border-gray-700"
@@ -196,22 +241,20 @@ export function GitHubFileList({
           </button>
         )}
         
-        {loading ? (
+        {loading && !isSearchMode ? (
           <div className="p-4 text-center text-gray-500">{t('loadingFiles')}</div>
         ) : error ? (
           <div className="p-4 text-center text-red-500">{error}</div>
-        ) : filteredFiles.length === 0 ? (
+        ) : displayFiles.length === 0 ? (
           <div className="p-4 text-center text-gray-500">
-            {searchQuery ? `No files found matching "${searchQuery}"` : t('noFilesFound')}
-            {searchQuery && pagination && pagination.totalFiles > 0 && (
-              <div className="mt-2 text-sm">
-                Try adjusting your search terms
-              </div>
-            )}
+            {isSearchMode ? 
+              (searchQuery ? t('searchNoResults') : t('searchEmpty')) : 
+              t('noFilesFound')
+            }
           </div>
         ) : (
           <div className="divide-y divide-gray-200 dark:divide-gray-700 max-h-96 overflow-y-auto">
-            {filteredFiles.map((file) => (
+            {displayFiles.map((file) => (
               <button
                 key={file.path}
                 onClick={() => handleFileClick(file)}
@@ -228,13 +271,20 @@ export function GitHubFileList({
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
                     )}
-                    <span className="text-sm font-medium text-gray-900 dark:text-white">
-                      {file.name}
-                    </span>
+                    <div>
+                      <span className="text-sm font-medium text-gray-900 dark:text-white">
+                        {file.name}
+                      </span>
+                      {isSearchMode && file.path && (
+                        <div className="text-xs text-gray-500 dark:text-gray-400">
+                          {file.path}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   {file.type === 'file' && (
                     <span className="text-xs text-blue-600 dark:text-blue-400">
-                      {file.size ? `${(file.size / 1024).toFixed(1)} KB` : 'Select'}
+                      {file.size && file.size > 0 ? `${(file.size / 1024).toFixed(1)} KB` : 'Select'}
                     </span>
                   )}
                 </div>
@@ -244,37 +294,6 @@ export function GitHubFileList({
         )}
       </div>
 
-      {/* Results count */}
-      {!loading && !error && filteredFiles.length > 0 && searchQuery && (
-        <div className="mt-2 text-xs text-gray-500 dark:text-gray-400 text-right">
-          Showing {filteredFiles.length} of {files.length} files
-        </div>
-      )}
-
-      {/* Pagination */}
-      {!loading && !error && pagination && pagination.totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between">
-          <div className="text-sm text-gray-500 dark:text-gray-400">
-            {t('page')} {pagination.page} {t('of')} {pagination.totalPages} ({pagination.totalFiles} {t('files')})
-          </div>
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={() => handlePageChange(currentPage - 1)}
-              disabled={!pagination.hasPrev}
-              className="px-3 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-            >
-              {t('previous')}
-            </button>
-            <button
-              onClick={() => handlePageChange(currentPage + 1)}
-              disabled={!pagination.hasNext}
-              className="px-3 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-            >
-              {t('next')}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

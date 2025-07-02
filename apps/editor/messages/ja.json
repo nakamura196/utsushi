@@ -62,7 +62,11 @@
     "of": "/",
     "files": "ファイル",
     "previous": "前へ",
-    "next": "次へ"
+    "next": "次へ",
+    "searchFiles": "ファイル検索",
+    "searchPlaceholder": "リポジトリ内のファイルを検索...",
+    "searchNoResults": "Enterキーで検索",
+    "searchEmpty": "検索語を入力してください"
   },
   "Editor": {
     "loadXML": "XMLを読み込む",

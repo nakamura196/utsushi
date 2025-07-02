@@ -15,9 +15,6 @@ export async function GET(request: NextRequest) {
   const owner = searchParams.get('owner')
   const repo = searchParams.get('repo')
   const path = searchParams.get('path') || ''
-  const page = parseInt(searchParams.get('page') || '1')
-  const perPage = parseInt(searchParams.get('perPage') || '100')
-  const search = searchParams.get('search') || ''
 
   if (!owner || !repo) {
     return NextResponse.json(
@@ -47,40 +44,20 @@ export async function GET(request: NextRequest) {
         })
       }
 
-      // Directory listing with pagination
-      let files = data.map(item => ({
+      // Directory listing (GitHub limits to 1000 items)
+      const files = data.map(item => ({
         name: item.name,
         path: item.path,
         type: item.type,
         size: item.size,
         sha: item.sha
       }))
-
-      // Apply search filter if provided
-      if (search) {
-        files = files.filter(file => 
-          file.name.toLowerCase().includes(search.toLowerCase())
-        )
-      }
-
-      const totalFiles = files.length
-      const totalPages = Math.ceil(totalFiles / perPage)
-      const startIndex = (page - 1) * perPage
-      const endIndex = startIndex + perPage
-
-      files = files.slice(startIndex, endIndex)
       
       return NextResponse.json({
         type: 'directory',
         files,
-        pagination: {
-          page,
-          perPage,
-          totalFiles,
-          totalPages,
-          hasNext: page < totalPages,
-          hasPrev: page > 1
-        },
+        totalFiles: files.length,
+        truncated: false,
         method: 'contents-api'
       })
     } catch (contentsError: unknown) {
@@ -88,34 +65,16 @@ export async function GET(request: NextRequest) {
       const error = contentsError as Error & { status?: number; message?: string }
       if (error.status === 403 || error.message?.includes('too many files')) {
         const treeAPI = new GitHubTreeAPI(session.accessToken)
-        let allFiles = await treeAPI.getFiles(owner, repo, path, false)
+        const allFiles = await treeAPI.getFiles(owner, repo, path, false)
         
-        // Apply search filter if provided
-        if (search) {
-          allFiles = allFiles.filter(file => 
-            file.name.toLowerCase().includes(search.toLowerCase())
-          )
-        }
-        
-        // Apply pagination
-        const totalFiles = allFiles.length
-        const totalPages = Math.ceil(totalFiles / perPage)
-        const startIndex = (page - 1) * perPage
-        const endIndex = startIndex + perPage
-        
-        const paginatedFiles = allFiles.slice(startIndex, endIndex)
+        // Limit to first 1000 files like GitHub does
+        const files = allFiles.slice(0, 1000)
         
         return NextResponse.json({
           type: 'directory',
-          files: paginatedFiles,
-          pagination: {
-            page,
-            perPage,
-            totalFiles,
-            totalPages,
-            hasNext: page < totalPages,
-            hasPrev: page > 1
-          },
+          files,
+          totalFiles: allFiles.length,
+          truncated: allFiles.length > 1000,
           method: 'tree-api'
         })
       }

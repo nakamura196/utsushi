@@ -62,7 +62,11 @@
     "of": "of",
     "files": "files",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "searchFiles": "Search files",
+    "searchPlaceholder": "Search for files in this repository...",
+    "searchNoResults": "Press Enter to search",
+    "searchEmpty": "Type to search for files"
   },
   "Editor": {
     "loadXML": "Load XML",
