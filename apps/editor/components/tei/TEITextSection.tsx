@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useRef, useEffect } from 'react'
 import { TEIPage, TEILine } from '@/types/tei'
 import { LineEditForm } from './LineEditForm'
 
@@ -62,6 +62,19 @@ export function TEITextSection({
   setExpandedLineId
 }: TEITextSectionProps) {
   const textContainerRef = useRef<HTMLDivElement>(null)
+
+  // Auto-scroll to newly expanded line
+  useEffect(() => {
+    if (expandedLineId && textContainerRef.current) {
+      // Small delay to ensure DOM is updated
+      setTimeout(() => {
+        const expandedElement = textContainerRef.current?.querySelector(`[data-line-key="${expandedLineId}"]`)
+        if (expandedElement) {
+          expandedElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+        }
+      }, 100)
+    }
+  }, [expandedLineId])
 
   return (
     <div className="w-full flex flex-col h-full overflow-hidden">
@@ -133,6 +146,7 @@ export function TEITextSection({
                   return (
                     <div
                       key={lineKey}
+                      data-line-key={lineKey}
                       className={`p-3 lg:p-2 rounded cursor-pointer transition-colors touch-manipulation ${
                         selectedLineId === line.corresp 
                           ? 'bg-blue-100 dark:bg-blue-900/30 border-l-4 border-blue-500' 
