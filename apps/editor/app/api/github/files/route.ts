@@ -22,6 +22,23 @@ export async function GET(request: NextRequest) {
     )
   }
 
+  // Validate owner and repo parameters to prevent injection attacks
+  const validGitHubName = /^[a-zA-Z0-9._-]+$/
+  if (!validGitHubName.test(owner) || !validGitHubName.test(repo)) {
+    return NextResponse.json(
+      { error: 'Invalid owner or repository name' },
+      { status: 400 }
+    )
+  }
+
+  // Validate path to prevent directory traversal attacks
+  if (path.includes('..') || path.includes('//') || path.startsWith('/')) {
+    return NextResponse.json(
+      { error: 'Invalid path parameter' },
+      { status: 400 }
+    )
+  }
+
   const octokit = new Octokit({
     auth: session.accessToken
   })
@@ -75,6 +92,31 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json(
       { error: 'Missing required fields' },
       { status: 400 }
+    )
+  }
+
+  // Validate owner and repo parameters to prevent injection attacks
+  const validGitHubName = /^[a-zA-Z0-9._-]+$/
+  if (!validGitHubName.test(owner) || !validGitHubName.test(repo)) {
+    return NextResponse.json(
+      { error: 'Invalid owner or repository name' },
+      { status: 400 }
+    )
+  }
+
+  // Validate path to prevent directory traversal attacks
+  if (path.includes('..') || path.includes('//') || path.startsWith('/')) {
+    return NextResponse.json(
+      { error: 'Invalid path parameter' },
+      { status: 400 }
+    )
+  }
+
+  // Validate content size to prevent excessively large uploads
+  if (content.length > 50 * 1024 * 1024) { // 50MB limit
+    return NextResponse.json(
+      { error: 'File content too large' },
+      { status: 413 }
     )
   }
 

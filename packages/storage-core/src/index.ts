@@ -49,9 +49,11 @@ export abstract class BaseStorageProvider implements StorageProvider {
 
 // Utility functions
 export function isFile(item: StorageFile | StorageFolder): item is StorageFile {
-  return 'content' in item || ('size' in item && item.size !== undefined)
+  // A file is determined by the absence of children property and presence of size/content
+  return !('children' in item) && ('size' in item || 'content' in item)
 }
 
 export function isFolder(item: StorageFile | StorageFolder): item is StorageFolder {
-  return 'children' in item || (!('content' in item) && !('size' in item))
+  // A folder is determined by the presence of children property
+  return 'children' in item
 }

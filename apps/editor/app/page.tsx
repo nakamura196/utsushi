@@ -359,99 +359,104 @@ function HomeContent() {
 
     isProcessingAnnotation.current = true
     
-    // Extract coordinates from the annotation
-    const selector = annotation.target?.selector
-    if (selector) {
-      let ulx = 0, uly = 0, lrx = 0, lry = 0
-      
-      // Handle RECTANGLE type (Annotorious v3 format)
-      if (selector.type === 'RECTANGLE' && selector.geometry) {
-        const geom = selector.geometry
-        ulx = Math.round(geom.x)
-        uly = Math.round(geom.y)
-        lrx = Math.round(geom.x + geom.w)
-        lry = Math.round(geom.y + geom.h)
-      }
-      // Handle RectangleSelector format (legacy)
-      else if (selector.type === 'RectangleSelector') {
-        ulx = Math.round(selector.x)
-        uly = Math.round(selector.y)
-        lrx = Math.round(selector.x + selector.width)
-        lry = Math.round(selector.y + selector.height)
-      }
-      // Handle W3C format (FragmentSelector)
-      else if (selector.type === 'FragmentSelector' && selector.value) {
-        const match = selector.value.match(/xywh=pixel:(\d+),(\d+),(\d+),(\d+)/)
-        if (match) {
-          const [, x, y, w, h] = match.map(Number)
-          ulx = x
-          uly = y
-          lrx = x + w
-          lry = y + h
+    try {
+      // Extract coordinates from the annotation
+      const selector = annotation.target?.selector
+      if (selector) {
+        let ulx = 0, uly = 0, lrx = 0, lry = 0
+        
+        // Handle RECTANGLE type (Annotorious v3 format)
+        if (selector.type === 'RECTANGLE' && selector.geometry) {
+          const geom = selector.geometry
+          ulx = Math.round(geom.x)
+          uly = Math.round(geom.y)
+          lrx = Math.round(geom.x + geom.w)
+          lry = Math.round(geom.y + geom.h)
         }
-      }
-      
-      if (lrx > ulx && lry > uly) {
-        // Always generate a new zone- prefixed ID
-        // Find the next available zone number
-        const existingZoneNumbers = currentPage.zones
-          .map(z => {
-            const match = z.id.match(/^zone-(\d+)$/)
-            return match ? parseInt(match[1]) : 0
-          })
-          .filter(n => n > 0)
-        
-        const nextNumber = existingZoneNumbers.length > 0 
-          ? Math.max(...existingZoneNumbers) + 1 
-          : 1
-        
-        const zoneId = `zone-${nextNumber}`
-        
-        const newZone: TEIZone = {
-          id: zoneId,
-          ulx,
-          uly,
-          lrx,
-          lry
+        // Handle RectangleSelector format (legacy)
+        else if (selector.type === 'RectangleSelector') {
+          ulx = Math.round(selector.x)
+          uly = Math.round(selector.y)
+          lrx = Math.round(selector.x + selector.width)
+          lry = Math.round(selector.y + selector.height)
         }
-
-        // Add zone to TEI document
-        setTeiDoc(prevDoc => ({
-          ...prevDoc!,
-          pages: prevDoc!.pages.map((page, idx) => {
-            if (idx !== currentPageIndex) return page
-            return {
-              ...page,
-              zones: [...page.zones, newZone]
-            }
-          })
-        }))
-        
-        
-        // Immediately clear selection and disable drawing mode
-        if (annotatorRef.current) {
-          // Clear selection first to prevent UI flashing
-          annotatorRef.current.setSelected(null)
-          // Disable drawing mode
-          annotatorRef.current.setDrawingEnabled(false)
-          setIsDrawingEnabled(false)
-          
-          // Update annotation with zone ID and body
-          const updatedAnnotation = {
-            ...annotation,
-            id: zoneId,
-            bodies: [{
-              type: 'TextualBody',
-              value: `${currentPage.zones.length + 1}`,
-              purpose: 'tagging'
-            }]
+        // Handle W3C format (FragmentSelector)
+        else if (selector.type === 'FragmentSelector' && selector.value) {
+          const match = selector.value.match(/xywh=pixel:(\d+),(\d+),(\d+),(\d+)/)
+          if (match) {
+            const [, x, y, w, h] = match.map(Number)
+            ulx = x
+            uly = y
+            lrx = x + w
+            lry = y + h
           }
-          annotatorRef.current.updateAnnotation(annotation, updatedAnnotation)
         }
         
-        // Reset the processing flag
-        isProcessingAnnotation.current = false
+        if (lrx > ulx && lry > uly) {
+          // Always generate a new zone- prefixed ID
+          // Find the next available zone number efficiently
+          let maxNumber = 0
+          for (const zone of currentPage.zones) {
+            if (zone.id.startsWith('zone-')) {
+              const numPart = zone.id.slice(5) // Remove 'zone-' prefix
+              const num = parseInt(numPart, 10)
+              if (!isNaN(num) && num > maxNumber) {
+                maxNumber = num
+              }
+            }
+          }
+          
+          const nextNumber = maxNumber + 1
+          
+          const zoneId = `zone-${nextNumber}`
+          
+          const newZone: TEIZone = {
+            id: zoneId,
+            ulx,
+            uly,
+            lrx,
+            lry
+          }
+
+          // Add zone to TEI document
+          setTeiDoc(prevDoc => ({
+            ...prevDoc!,
+            pages: prevDoc!.pages.map((page, idx) => {
+              if (idx !== currentPageIndex) return page
+              return {
+                ...page,
+                zones: [...page.zones, newZone]
+              }
+            })
+          }))
+          
+          // Immediately clear selection and disable drawing mode
+          if (annotatorRef.current) {
+            // Clear selection first to prevent UI flashing
+            annotatorRef.current.setSelected(null)
+            // Disable drawing mode
+            annotatorRef.current.setDrawingEnabled(false)
+            setIsDrawingEnabled(false)
+            
+            // Update annotation with zone ID and body
+            const updatedAnnotation = {
+              ...annotation,
+              id: zoneId,
+              bodies: [{
+                type: 'TextualBody',
+                value: `${currentPage.zones.length + 1}`,
+                purpose: 'tagging'
+              }]
+            }
+            annotatorRef.current.updateAnnotation(annotation, updatedAnnotation)
+          }
+        }
       }
+    } catch (error) {
+      console.error('Error creating annotation:', error)
+    } finally {
+      // Always reset the processing flag, even if an error occurs
+      isProcessingAnnotation.current = false
     }
   }
 
