@@ -1,16 +1,16 @@
 import type { Metadata } from 'next'
 
 interface Props {
-  params: {
+  params: Promise<{
     owner: string
     repo: string
     path: string[]
-  }
+  }>
 }
 
 // Generate metadata dynamically based on TEI file content
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { owner, repo, path } = params
+  const { owner, repo, path } = await params
   const filePath = path.join('/')
 
   try {
@@ -78,7 +78,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function TEIEditorPage({ params }: Props) {
-  const { owner, repo, path } = params
+  const { owner, repo, path } = await params
   const filePath = path.join('/')
   
   // Redirect to main editor with query params
