@@ -57,7 +57,12 @@
     "filesIn": "ファイル一覧：",
     "back": "戻る",
     "edit": "編集",
-    "updated": "更新日"
+    "updated": "更新日",
+    "page": "ページ",
+    "of": "/",
+    "files": "ファイル",
+    "previous": "前へ",
+    "next": "次へ"
   },
   "Editor": {
     "loadXML": "XMLを読み込む",

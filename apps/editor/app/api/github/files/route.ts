@@ -14,6 +14,8 @@ export async function GET(request: NextRequest) {
   const owner = searchParams.get('owner')
   const repo = searchParams.get('repo')
   const path = searchParams.get('path') || ''
+  const page = parseInt(searchParams.get('page') || '1')
+  const perPage = parseInt(searchParams.get('perPage') || '100')
 
   if (!owner || !repo) {
     return NextResponse.json(
@@ -43,19 +45,34 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    // Directory listing
-    const files = data.map(item => ({
-      name: item.name,
-      path: item.path,
-      type: item.type,
-      size: item.size,
-      sha: item.sha
-    }))
+    // Directory listing with pagination
+    const totalFiles = data.length
+    const totalPages = Math.ceil(totalFiles / perPage)
+    const startIndex = (page - 1) * perPage
+    const endIndex = startIndex + perPage
+
+    const files = data
+      .slice(startIndex, endIndex)
+      .map(item => ({
+        name: item.name,
+        path: item.path,
+        type: item.type,
+        size: item.size,
+        sha: item.sha
+      }))
     
     
     return NextResponse.json({
       type: 'directory',
-      files
+      files,
+      pagination: {
+        page,
+        perPage,
+        totalFiles,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1
+      }
     })
   } catch (error) {
     

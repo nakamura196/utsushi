@@ -57,7 +57,12 @@
     "filesIn": "Files in",
     "back": "Back",
     "edit": "Edit",
-    "updated": "Updated"
+    "updated": "Updated",
+    "page": "Page",
+    "of": "of",
+    "files": "files",
+    "previous": "Previous",
+    "next": "Next"
   },
   "Editor": {
     "loadXML": "Load XML",

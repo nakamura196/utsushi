@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
+import { useTranslations } from 'next-intl'
 import { GitHubRepo } from './GitHubRepoList'
 
 export interface GitHubFile {
@@ -18,31 +19,43 @@ interface GitHubFileListProps {
   className?: string
 }
 
+interface PaginationInfo {
+  page: number
+  perPage: number
+  totalFiles: number
+  totalPages: number
+  hasNext: boolean
+  hasPrev: boolean
+}
+
 export function GitHubFileList({ 
   repo, 
   onFileSelect, 
   fileFilter = (file) => file.type === 'dir' || file.name.toLowerCase().endsWith('.xml'),
   className 
 }: GitHubFileListProps) {
+  const t = useTranslations('GitHubBrowser')
   const [files, setFiles] = useState<GitHubFile[]>([])
   const [currentPath, setCurrentPath] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [pathHistory, setPathHistory] = useState<string[]>([])
+  const [pagination, setPagination] = useState<PaginationInfo | null>(null)
+  const [currentPage, setCurrentPage] = useState(1)
 
   useEffect(() => {
-    fetchFiles('')
+    fetchFiles('', 1)
     setPathHistory([])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repo])
 
-  const fetchFiles = async (path: string) => {
+  const fetchFiles = async (path: string, page: number = 1) => {
     setLoading(true)
     setError(null)
     try {
       const response = await fetch(
-        `/api/github/files?owner=${repo.owner}&repo=${repo.name}${path ? `&path=${path}` : ''}`
+        `/api/github/files?owner=${repo.owner}&repo=${repo.name}${path ? `&path=${path}` : ''}&page=${page}&perPage=100`
       )
       
       if (!response.ok) throw new Error('Failed to fetch files')
@@ -51,10 +64,12 @@ export function GitHubFileList({
       
       // Handle different response formats
       let fileList = []
+      let paginationInfo = null
       if (Array.isArray(data)) {
         fileList = data
       } else if (data.files && Array.isArray(data.files)) {
         fileList = data.files
+        paginationInfo = data.pagination
       } else if (data.type === 'file') {
         // Single file response - this shouldn't happen for directory listing
         return
@@ -64,9 +79,12 @@ export function GitHubFileList({
       
       setFiles(filteredFiles)
       setCurrentPath(path)
+      setPagination(paginationInfo)
+      setCurrentPage(page)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
       setFiles([])
+      setPagination(null)
     } finally {
       setLoading(false)
     }
@@ -75,7 +93,7 @@ export function GitHubFileList({
   const handleFileClick = (file: GitHubFile) => {
     if (file.type === 'dir') {
       setPathHistory([...pathHistory, currentPath])
-      fetchFiles(file.path)
+      fetchFiles(file.path, 1)
       setSearchQuery('') // Clear search when navigating
     } else {
       onFileSelect(file)
@@ -87,9 +105,13 @@ export function GitHubFileList({
       const newHistory = [...pathHistory]
       const previousPath = newHistory.pop()!
       setPathHistory(newHistory)
-      fetchFiles(previousPath)
+      fetchFiles(previousPath, 1)
       setSearchQuery('') // Clear search when navigating
     }
+  }
+
+  const handlePageChange = (page: number) => {
+    fetchFiles(currentPath, page)
   }
 
   // Filter files based on search
@@ -107,7 +129,7 @@ export function GitHubFileList({
       {/* Current path display */}
       <div className="mb-4">
         <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Files in {repo.name}
+          {t('filesIn')} {repo.name}
           {currentPath && (
             <span className="text-gray-500 dark:text-gray-400">
               {' '}/ {currentPath}
@@ -137,18 +159,18 @@ export function GitHubFileList({
               <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
               </svg>
-              Back
+              {t('back')}
             </div>
           </button>
         )}
         
         {loading ? (
-          <div className="p-4 text-center text-gray-500">Loading files...</div>
+          <div className="p-4 text-center text-gray-500">{t('loadingFiles')}</div>
         ) : error ? (
           <div className="p-4 text-center text-red-500">{error}</div>
         ) : filteredFiles.length === 0 ? (
           <div className="p-4 text-center text-gray-500">
-            {searchQuery ? 'No files found matching your search' : 'No XML files found in this directory'}
+            {searchQuery ? 'No files found matching your search' : t('noFilesFound')}
           </div>
         ) : (
           <div className="divide-y divide-gray-200 dark:divide-gray-700 max-h-96 overflow-y-auto">
@@ -189,6 +211,31 @@ export function GitHubFileList({
       {!loading && !error && filteredFiles.length > 0 && searchQuery && (
         <div className="mt-2 text-xs text-gray-500 dark:text-gray-400 text-right">
           Showing {filteredFiles.length} of {files.length} files
+        </div>
+      )}
+
+      {/* Pagination */}
+      {!loading && !error && pagination && pagination.totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-between">
+          <div className="text-sm text-gray-500 dark:text-gray-400">
+            {t('page')} {pagination.page} {t('of')} {pagination.totalPages} ({pagination.totalFiles} {t('files')})
+          </div>
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => handlePageChange(currentPage - 1)}
+              disabled={!pagination.hasPrev}
+              className="px-3 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            >
+              {t('previous')}
+            </button>
+            <button
+              onClick={() => handlePageChange(currentPage + 1)}
+              disabled={!pagination.hasNext}
+              className="px-3 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            >
+              {t('next')}
+            </button>
+          </div>
         </div>
       )}
     </div>
