@@ -17,12 +17,13 @@ export interface GitHubRepo {
 interface GitHubRepoListProps {
   onRepoSelect: (repo: GitHubRepo) => void
   selectedRepoId?: number
+  selectedRepoFullName?: string
   className?: string
 }
 
 type SortOption = 'updated' | 'name' | 'created'
 
-export function GitHubRepoList({ onRepoSelect, selectedRepoId, className }: GitHubRepoListProps) {
+export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullName, className }: GitHubRepoListProps) {
   const { data: session } = useSession()
   const [repos, setRepos] = useState<GitHubRepo[]>([])
   const [loading, setLoading] = useState(false)
@@ -36,6 +37,16 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, className }: GitH
       fetchRepos()
     }
   }, [session])
+
+  // Select repo from URL when repos are loaded
+  useEffect(() => {
+    if (selectedRepoFullName && repos.length > 0) {
+      const matchingRepo = repos.find(r => `${r.owner}/${r.name}` === selectedRepoFullName)
+      if (matchingRepo && matchingRepo.id !== selectedRepoId) {
+        onRepoSelect(matchingRepo)
+      }
+    }
+  }, [repos, selectedRepoFullName, selectedRepoId, onRepoSelect])
 
   const fetchRepos = async () => {
     setLoading(true)
@@ -135,7 +146,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, className }: GitH
                 key={repo.id}
                 onClick={() => onRepoSelect(repo)}
                 className={`w-full text-left p-4 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${
-                  selectedRepoId === repo.id ? 'bg-blue-50 dark:bg-blue-900/20' : ''
+                  selectedRepoId === repo.id || (selectedRepoFullName && selectedRepoFullName === `${repo.owner}/${repo.name}`) ? 'bg-blue-50 dark:bg-blue-900/20' : ''
                 }`}
               >
                 <div className="flex items-start justify-between">

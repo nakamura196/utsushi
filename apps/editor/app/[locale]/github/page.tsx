@@ -1,19 +1,57 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from '@/src/i18n/navigation'
+import { useSearchParams } from 'next/navigation'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
 import { Footer } from '@/components/layout/Footer'
 import { useTranslations } from 'next-intl'
 import { GitHubRepoList, GitHubRepo } from '@/components/github/GitHubRepoList'
 import { GitHubFileList, GitHubFile } from '@/components/github/GitHubFileList'
 
-export default function GitHubBrowser() {
+function GitHubBrowserContent() {
   const { data: session } = useSession()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const t = useTranslations('GitHubBrowser')
   const [selectedRepo, setSelectedRepo] = useState<GitHubRepo | null>(null)
+
+  // Load selected repo from URL on mount
+  useEffect(() => {
+    const owner = searchParams.get('owner')
+    const repo = searchParams.get('repo')
+    
+    if (owner && repo && session) {
+      // Set temporary repo object - will be replaced when repo list loads
+      setSelectedRepo({
+        id: 0, // Temporary ID, will be updated when repo list loads
+        name: repo,
+        fullName: `${owner}/${repo}`,
+        owner: owner,
+        defaultBranch: 'main',
+        description: null,
+        private: false,
+        updatedAt: new Date().toISOString()
+      })
+    }
+  }, [searchParams, session])
+
+  // Update URL when repo is selected
+  const handleRepoSelect = (repo: GitHubRepo | null) => {
+    setSelectedRepo(repo)
+    
+    if (repo) {
+      // Update URL with selected repo
+      const params = new URLSearchParams(window.location.search)
+      params.set('owner', repo.owner)
+      params.set('repo', repo.name)
+      router.push(`/github?${params.toString()}`)
+    } else {
+      // Clear URL params if no repo selected
+      router.push('/github')
+    }
+  }
 
   const handleFileSelect = (file: GitHubFile) => {
     if (!selectedRepo || file.type !== 'file') return
@@ -54,8 +92,9 @@ export default function GitHubBrowser() {
               {t('yourRepositories')}
             </h2>
             <GitHubRepoList
-              onRepoSelect={setSelectedRepo}
+              onRepoSelect={handleRepoSelect}
               selectedRepoId={selectedRepo?.id}
+              selectedRepoFullName={selectedRepo ? `${selectedRepo.owner}/${selectedRepo.name}` : undefined}
             />
           </div>
 
@@ -73,5 +112,13 @@ export default function GitHubBrowser() {
 
       <Footer />
     </div>
+  )
+}
+
+export default function GitHubBrowser() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center h-screen">Loading...</div>}>
+      <GitHubBrowserContent />
+    </Suspense>
   )
 }
