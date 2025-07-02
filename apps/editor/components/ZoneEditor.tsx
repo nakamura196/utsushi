@@ -100,10 +100,10 @@ export default function ZoneEditor({
       onMouseUp={handleMouseUp}
     >
       {/* Control buttons */}
-      <div className="absolute top-4 left-4 z-20 space-x-2">
+      <div className="absolute top-2 lg:top-4 left-2 lg:left-4 z-20 flex flex-col sm:flex-row gap-2">
         <button
           onClick={() => setIsCreating(!isCreating)}
-          className={`px-4 py-2 rounded ${
+          className={`px-3 lg:px-4 py-2 rounded text-sm lg:text-base touch-manipulation ${
             isCreating 
               ? 'bg-blue-600 text-white' 
               : 'bg-white text-gray-700 border border-gray-300'
@@ -114,7 +114,7 @@ export default function ZoneEditor({
         {selectedZoneId && (
           <button
             onClick={() => onZoneDelete(selectedZoneId)}
-            className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+            className="px-3 lg:px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 text-sm lg:text-base touch-manipulation"
           >
             Delete Zone
           </button>
