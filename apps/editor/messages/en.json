@@ -97,10 +97,87 @@
     "cancel": "Cancel",
     "confirm": "Confirm",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "help": "Help"
   },
   "LanguageSwitcher": {
     "switchLanguage": "Switch language",
     "currentLanguage": "Current language: {language}"
+  },
+  "HelpPage": {
+    "title": "How to Use TEI/IIIF Editor",
+    "subtitle": "Learn how to edit TEI/XML documents with the integrated IIIF image viewer",
+    "sections": {
+      "gettingStarted": {
+        "title": "Getting Started",
+        "steps": {
+          "1": {
+            "title": "Load a Document",
+            "description": "Click 'Load XML' to upload a local TEI/XML file, or sign in with GitHub to browse and open files from your repositories."
+          },
+          "2": {
+            "title": "Navigate Pages",
+            "description": "Use the page navigation controls to move between different pages of your document. The current page number is displayed in the header."
+          },
+          "3": {
+            "title": "Edit Text",
+            "description": "Click on any text line to select it. Double-click to edit the text content directly."
+          }
+        }
+      },
+      "editorFeatures": {
+        "title": "Editor Features",
+        "features": {
+          "lineManagement": {
+            "title": "Line Management",
+            "description": "Add new lines with the '+ Add Line' button. Drag and drop lines to reorder them. Click the expand icon to edit line metadata."
+          },
+          "zoneMapping": {
+            "title": "Zone Mapping",
+            "description": "Click 'Draw Rectangle' to create zones on the image. Click on a zone to select it, then link it to text lines using the zone selector."
+          },
+          "metadata": {
+            "title": "Metadata Editing",
+            "description": "Expand any line to edit its metadata including type, subtype, hand attribution, and custom attributes."
+          }
+        }
+      },
+      "imageViewer": {
+        "title": "IIIF Image Viewer",
+        "controls": {
+          "zoom": "Use mouse wheel or pinch gestures to zoom in/out",
+          "pan": "Click and drag to pan around the image",
+          "rotate": "Use the rotation control to rotate the image",
+          "fullscreen": "Toggle fullscreen mode for better visibility"
+        }
+      },
+      "github": {
+        "title": "GitHub Integration",
+        "steps": {
+          "signin": "Sign in with your GitHub account to access your repositories",
+          "browse": "Browse through your repositories and navigate to TEI/XML files",
+          "save": "Save changes back to GitHub with a commit message"
+        }
+      },
+      "keyboard": {
+        "title": "Keyboard Shortcuts",
+        "shortcuts": {
+          "save": "Ctrl/Cmd + S: Save to GitHub (when available)",
+          "escape": "Esc: Cancel current operation",
+          "delete": "Delete: Remove selected line or zone"
+        }
+      },
+      "tips": {
+        "title": "Tips & Best Practices",
+        "items": {
+          "1": "Always create zones before linking them to text lines",
+          "2": "Use descriptive commit messages when saving to GitHub",
+          "3": "Regular saves prevent data loss",
+          "4": "Use the dark mode toggle for comfortable editing in low light"
+        }
+      }
+    },
+    "backToHome": "Back to Home",
+    "openEditor": "Open Editor"
   }
 }
