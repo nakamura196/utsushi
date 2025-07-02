@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { Octokit } from '@octokit/rest'
 import { authOptions } from '@/lib/auth'
+import { GitHubTreeAPI } from '@/lib/github-tree-api'
 
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions)
@@ -16,6 +17,7 @@ export async function GET(request: NextRequest) {
   const path = searchParams.get('path') || ''
   const page = parseInt(searchParams.get('page') || '1')
   const perPage = parseInt(searchParams.get('perPage') || '100')
+  const search = searchParams.get('search') || ''
 
   if (!owner || !repo) {
     return NextResponse.json(
@@ -29,51 +31,98 @@ export async function GET(request: NextRequest) {
   })
 
   try {
-    
-    const { data } = await octokit.repos.getContent({
-      owner,
-      repo,
-      path
-    })
-
-
-    if (!Array.isArray(data)) {
-      // Single file
-      return NextResponse.json({ 
-        type: 'file',
-        content: data
+    // Try contents API first
+    try {
+      const { data } = await octokit.repos.getContent({
+        owner,
+        repo,
+        path
       })
-    }
 
-    // Directory listing with pagination
-    const totalFiles = data.length
-    const totalPages = Math.ceil(totalFiles / perPage)
-    const startIndex = (page - 1) * perPage
-    const endIndex = startIndex + perPage
+      if (!Array.isArray(data)) {
+        // Single file
+        return NextResponse.json({ 
+          type: 'file',
+          content: data
+        })
+      }
 
-    const files = data
-      .slice(startIndex, endIndex)
-      .map(item => ({
+      // Directory listing with pagination
+      let files = data.map(item => ({
         name: item.name,
         path: item.path,
         type: item.type,
         size: item.size,
         sha: item.sha
       }))
-    
-    
-    return NextResponse.json({
-      type: 'directory',
-      files,
-      pagination: {
-        page,
-        perPage,
-        totalFiles,
-        totalPages,
-        hasNext: page < totalPages,
-        hasPrev: page > 1
+
+      // Apply search filter if provided
+      if (search) {
+        files = files.filter(file => 
+          file.name.toLowerCase().includes(search.toLowerCase())
+        )
       }
-    })
+
+      const totalFiles = files.length
+      const totalPages = Math.ceil(totalFiles / perPage)
+      const startIndex = (page - 1) * perPage
+      const endIndex = startIndex + perPage
+
+      files = files.slice(startIndex, endIndex)
+      
+      return NextResponse.json({
+        type: 'directory',
+        files,
+        pagination: {
+          page,
+          perPage,
+          totalFiles,
+          totalPages,
+          hasNext: page < totalPages,
+          hasPrev: page > 1
+        },
+        method: 'contents-api'
+      })
+    } catch (contentsError: unknown) {
+      // If we get a 403 or error about too many files, use tree API
+      const error = contentsError as Error & { status?: number; message?: string }
+      if (error.status === 403 || error.message?.includes('too many files')) {
+        const treeAPI = new GitHubTreeAPI(session.accessToken)
+        let allFiles = await treeAPI.getFiles(owner, repo, path, false)
+        
+        // Apply search filter if provided
+        if (search) {
+          allFiles = allFiles.filter(file => 
+            file.name.toLowerCase().includes(search.toLowerCase())
+          )
+        }
+        
+        // Apply pagination
+        const totalFiles = allFiles.length
+        const totalPages = Math.ceil(totalFiles / perPage)
+        const startIndex = (page - 1) * perPage
+        const endIndex = startIndex + perPage
+        
+        const paginatedFiles = allFiles.slice(startIndex, endIndex)
+        
+        return NextResponse.json({
+          type: 'directory',
+          files: paginatedFiles,
+          pagination: {
+            page,
+            perPage,
+            totalFiles,
+            totalPages,
+            hasNext: page < totalPages,
+            hasPrev: page > 1
+          },
+          method: 'tree-api'
+        })
+      }
+      
+      // Re-throw if it's not a "too many files" error
+      throw contentsError
+    }
   } catch (error) {
     
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { useTranslations } from 'next-intl'
 import { GitHubRepo } from './GitHubRepoList'
 
@@ -43,6 +43,8 @@ export function GitHubFileList({
   const [pathHistory, setPathHistory] = useState<string[]>([])
   const [pagination, setPagination] = useState<PaginationInfo | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [apiMethod, setApiMethod] = useState<string | null>(null)
 
   useEffect(() => {
     fetchFiles('', 1)
@@ -50,12 +52,29 @@ export function GitHubFileList({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repo])
 
+  // Debounce search to avoid too many API calls
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  // Refetch when search changes
+  useEffect(() => {
+    if (debouncedSearch !== undefined) {
+      fetchFiles(currentPath, 1)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch])
+
   const fetchFiles = async (path: string, page: number = 1) => {
     setLoading(true)
     setError(null)
     try {
+      const searchParam = debouncedSearch ? `&search=${encodeURIComponent(debouncedSearch)}` : ''
       const response = await fetch(
-        `/api/github/files?owner=${repo.owner}&repo=${repo.name}${path ? `&path=${path}` : ''}&page=${page}&perPage=100`
+        `/api/github/files?owner=${repo.owner}&repo=${repo.name}${path ? `&path=${path}` : ''}&page=${page}&perPage=100${searchParam}`
       )
       
       if (!response.ok) throw new Error('Failed to fetch files')
@@ -65,11 +84,13 @@ export function GitHubFileList({
       // Handle different response formats
       let fileList = []
       let paginationInfo = null
+      let method = null
       if (Array.isArray(data)) {
         fileList = data
       } else if (data.files && Array.isArray(data.files)) {
         fileList = data.files
         paginationInfo = data.pagination
+        method = data.method
       } else if (data.type === 'file') {
         // Single file response - this shouldn't happen for directory listing
         return
@@ -81,6 +102,7 @@ export function GitHubFileList({
       setCurrentPath(path)
       setPagination(paginationInfo)
       setCurrentPage(page)
+      setApiMethod(method)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
       setFiles([])
@@ -114,15 +136,8 @@ export function GitHubFileList({
     fetchFiles(currentPath, page)
   }
 
-  // Filter files based on search
-  const filteredFiles = useMemo(() => {
-    if (!searchQuery) return files
-    
-    const query = searchQuery.toLowerCase()
-    return files.filter(file => 
-      file.name.toLowerCase().includes(query)
-    )
-  }, [files, searchQuery])
+  // Files are now filtered server-side, so we use them directly
+  const filteredFiles = files
 
   return (
     <div className={className}>
@@ -138,13 +153,30 @@ export function GitHubFileList({
         </h3>
 
         {/* Search */}
-        <input
-          type="text"
-          placeholder="Search files..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
-        />
+        <div className="relative">
+          <input
+            type="text"
+            placeholder="Search files..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
+          />
+          {loading && searchQuery && (
+            <div className="absolute right-2 top-2">
+              <svg className="animate-spin h-5 w-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+            </div>
+          )}
+        </div>
+        
+        {/* API Method Indicator */}
+        {apiMethod === 'tree-api' && pagination && (
+          <div className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+            Using enhanced API for large directory ({pagination.totalFiles} total files)
+          </div>
+        )}
       </div>
 
       {/* File list */}
@@ -170,7 +202,12 @@ export function GitHubFileList({
           <div className="p-4 text-center text-red-500">{error}</div>
         ) : filteredFiles.length === 0 ? (
           <div className="p-4 text-center text-gray-500">
-            {searchQuery ? 'No files found matching your search' : t('noFilesFound')}
+            {searchQuery ? `No files found matching "${searchQuery}"` : t('noFilesFound')}
+            {searchQuery && pagination && pagination.totalFiles > 0 && (
+              <div className="mt-2 text-sm">
+                Try adjusting your search terms
+              </div>
+            )}
           </div>
         ) : (
           <div className="divide-y divide-gray-200 dark:divide-gray-700 max-h-96 overflow-y-auto">
