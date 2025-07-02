@@ -1,4 +1,16 @@
 #!/usr/bin/env sh
 . "$(dirname -- "$0")/_/husky.sh"
 
-pnpm run lint && pnpm run type-check
+# Run lint check
+echo "🔍 Running lint check..."
+pnpm run lint || exit 1
+
+# Run type check
+echo "📝 Running type check..."
+pnpm run type-check || exit 1
+
+# Run tests
+echo "🧪 Running tests..."
+pnpm run test || exit 1
+
+echo "✅ All pre-commit checks passed!"

@@ -559,6 +559,13 @@ function HomeContent() {
     const zoneId = line.corresp.replace('#', '')
     setSelectedZoneId(zoneId)
     
+    // Toggle the expanded line
+    const lineIndex = currentPage?.lines.indexOf(line) ?? -1
+    if (lineIndex >= 0) {
+      const lineKey = `${currentPageIndex}-${lineIndex}`
+      setExpandedLineId(expandedLineId === lineKey ? null : lineKey)
+    }
+    
     // Select in Annotorious for highlight only (no pan)
     if (annotatorRef.current && currentPage) {
       const zone = currentPage.zones.find(z => z.id === zoneId)
@@ -862,7 +869,7 @@ function HomeContent() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50">
+    <div className="flex flex-col h-screen bg-gray-50 dark:bg-gray-900">
       {/* Header */}
       <Header
         currentFile={currentGitHubFile || undefined}
@@ -904,10 +911,11 @@ function HomeContent() {
           onDrop={handleDrop}
           setEditingLineId={setEditingLineId}
           setEditingText={setEditingText}
+          setExpandedLineId={setExpandedLineId}
         />
 
         {/* Middle column - Zones list */}
-        <div className="w-1/6 bg-gray-50 flex flex-col">
+        <div className="w-1/6 bg-gray-50 dark:bg-gray-900 flex flex-col">
           <ZonesSection
             zones={currentPage?.zones || []}
             selectedZoneId={selectedZoneId}

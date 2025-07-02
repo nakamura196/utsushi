@@ -31,6 +31,7 @@ interface TEITextSectionProps {
   onDrop: (e: React.DragEvent, index: number) => void
   setEditingLineId: (id: string | null) => void
   setEditingText: (text: string) => void
+  setExpandedLineId: (id: string | null) => void
 }
 
 export function TEITextSection({
@@ -57,28 +58,29 @@ export function TEITextSection({
   onDragLeave,
   onDrop,
   setEditingLineId,
-  setEditingText
+  setEditingText,
+  setExpandedLineId
 }: TEITextSectionProps) {
   const textContainerRef = useRef<HTMLDivElement>(null)
 
   return (
-    <div className="w-1/3 bg-gray-50 flex flex-col">
-      <div className="bg-white m-4 rounded-lg shadow-sm border border-gray-200">
+    <div className="w-1/3 bg-gray-50 dark:bg-gray-900 flex flex-col">
+      <div className="bg-white dark:bg-gray-800 m-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
         <div className="p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
-              <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
-              <h2 className="text-lg font-medium text-gray-900">TEI Text</h2>
+              <h2 className="text-lg font-medium text-gray-900 dark:text-white">TEI Text</h2>
             </div>
             {/* Page navigation */}
             {totalPages > 0 && (
-              <div className="flex items-center bg-gray-100 rounded-md p-1">
+              <div className="flex items-center bg-gray-100 dark:bg-gray-700 rounded-md p-1">
                 <button
                   onClick={() => onPageChange(Math.max(0, currentPageIndex - 1))}
                   disabled={currentPageIndex === 0}
-                  className="p-1 rounded disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white transition-colors"
+                  className="p-1 rounded disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-gray-600 transition-colors"
                   title="Previous Page"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -86,14 +88,14 @@ export function TEITextSection({
                   </svg>
                 </button>
                 
-                <span className="text-sm text-gray-700 font-medium px-3 min-w-[80px] text-center">
+                <span className="text-sm text-gray-700 dark:text-gray-300 font-medium px-3 min-w-[80px] text-center">
                   {currentPageIndex + 1} / {totalPages}
                 </span>
                 
                 <button
                   onClick={() => onPageChange(Math.min(totalPages - 1, currentPageIndex + 1))}
                   disabled={currentPageIndex === totalPages - 1}
-                  className="p-1 rounded disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white transition-colors"
+                  className="p-1 rounded disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white dark:hover:bg-gray-600 transition-colors"
                   title="Next Page"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -108,11 +110,11 @@ export function TEITextSection({
 
       {/* Text content area */}
       <div ref={textContainerRef} className="flex-1 overflow-y-auto px-4 pb-4">
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
           {currentPage ? (
             <div>
               <div className="flex justify-between items-center mb-4 pb-3 border-b">
-                <h3 className="text-base font-medium text-gray-700">Page {currentPage.n} Content</h3>
+                <h3 className="text-base font-medium text-gray-700 dark:text-gray-300">Page {currentPage.n} Content</h3>
                 <button
                   onClick={onAddNewLine}
                   className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
@@ -128,8 +130,8 @@ export function TEITextSection({
                       key={lineKey}
                       className={`p-2 rounded cursor-pointer transition-colors ${
                         selectedLineId === line.corresp 
-                          ? 'bg-blue-100 border-l-4 border-blue-500' 
-                          : 'hover:bg-gray-100'
+                          ? 'bg-blue-100 dark:bg-blue-900/30 border-l-4 border-blue-500' 
+                          : 'hover:bg-gray-100 dark:hover:bg-gray-700'
                       } ${
                         dragOverIndex === index 
                           ? 'border-t-4 border-blue-400' 
@@ -144,25 +146,21 @@ export function TEITextSection({
                       onClick={(e) => {
                         // Don't trigger click when form is expanded
                         if (expandedLineId === lineKey) {
+                          e.stopPropagation()
+                          setExpandedLineId(null)
                           return
                         }
-                        // Don't trigger click when double-clicking
-                        if (e.detail === 1) {
-                          setTimeout(() => {
-                            if (!editingLineId) {
-                              onLineClick(line)
-                            }
-                          }, 200)
-                        }
+                        // Handle single click
+                        onLineClick(line)
                       }}
                     >
                       <div className="flex items-start space-x-2">
-                        <div className="cursor-move text-gray-400 hover:text-gray-600 pt-0.5" title="Drag to reorder">
+                        <div className="cursor-move text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 pt-0.5" title="Drag to reorder">
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
                           </svg>
                         </div>
-                        <span className="text-xs text-gray-500 font-mono w-12">{line.n}</span>
+                        <span className="text-xs text-gray-500 dark:text-gray-400 font-mono w-12">{line.n}</span>
                         <div className="flex-1">
                           {editingLineId === line.corresp ? (
                             <input
@@ -177,12 +175,12 @@ export function TEITextSection({
                                 }
                               }}
                               onBlur={() => onSaveLineEdit(line)}
-                              className="w-full p-1 border rounded text-base"
+                              className="w-full p-1 border rounded text-base dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                               autoFocus
                             />
                           ) : (
                             <p 
-                              className="text-base leading-relaxed cursor-text"
+                              className="text-base leading-relaxed cursor-text dark:text-gray-200"
                               onDoubleClick={() => {
                                 setEditingLineId(line.corresp)
                                 setEditingText(line.text)
@@ -193,12 +191,12 @@ export function TEITextSection({
                           )}
                           <div className="mt-1 flex items-center gap-2 text-xs">
                             {line.subtype && (
-                              <span className="text-gray-500 italic">({line.subtype})</span>
+                              <span className="text-gray-500 dark:text-gray-400 italic">({line.subtype})</span>
                             )}
-                            <span className="text-gray-400">|</span>
-                            <span className="text-gray-500">Type: {line.type}</span>
-                            <span className="text-gray-400">|</span>
-                            <span className="text-gray-500">Zone: {line.corresp || 'None'}</span>
+                            <span className="text-gray-400 dark:text-gray-600">|</span>
+                            <span className="text-gray-500 dark:text-gray-400">Type: {line.type}</span>
+                            <span className="text-gray-400 dark:text-gray-600">|</span>
+                            <span className="text-gray-500 dark:text-gray-400">Zone: {line.corresp || 'None'}</span>
                           </div>
                           
                           {/* Inline edit form */}
@@ -223,11 +221,11 @@ export function TEITextSection({
             </div>
           ) : (
             <div className="text-center py-8">
-              <svg className="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
-              <p className="text-sm text-gray-500">No document loaded</p>
-              <p className="text-xs text-gray-400 mt-1">Upload or select a TEI/XML file to begin</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">No document loaded</p>
+              <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Upload or select a TEI/XML file to begin</p>
             </div>
           )}
         </div>
