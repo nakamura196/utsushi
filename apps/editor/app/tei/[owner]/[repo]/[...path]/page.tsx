@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const content = Buffer.from(data.content, 'base64').toString('utf-8')
     
     // Parse TEI title from XML
-    const titleMatch = content.match(/<title[^>]*>(.*?)<\/title>/s)
+    const titleMatch = content.match(/<title[^>]*>([\s\S]*?)<\/title>/)
     const title = titleMatch ? titleMatch[1].trim().replace(/\s+/g, ' ') : 'Untitled TEI Document'
     
     // Build URL for this specific file

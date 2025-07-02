@@ -61,21 +61,25 @@ export async function GET(request: NextRequest) {
       type: 'directory',
       files
     })
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching files:', error)
+    
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+    const errorStatus = error instanceof Error && 'status' in error ? (error as Error & { status: number }).status : 500
+    
     console.error('Error details:', {
-      message: error.message,
-      status: error.status,
-      stack: error.stack
+      message: errorMessage,
+      status: errorStatus,
+      stack: error instanceof Error ? error.stack : undefined
     })
     
     return NextResponse.json(
       { 
         error: 'Failed to fetch files',
-        details: error.message,
-        status: error.status 
+        details: errorMessage,
+        status: errorStatus 
       },
-      { status: error.status || 500 }
+      { status: errorStatus }
     )
   }
 }

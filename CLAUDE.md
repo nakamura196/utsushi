@@ -1,0 +1,195 @@
+# CLAUDE.md
+
+## Project Information
+
+This is a TEI/IIIF Editor monorepo built with Next.js and TypeScript. It provides a web-based editor for TEI/XML documents with IIIF image viewing capabilities.
+
+## Technology Stack
+
+- **Framework**: Next.js 15.3.4 with App Router
+- **Language**: TypeScript 5.8.3
+- **Styling**: Tailwind CSS 4.1.11 with dark mode support
+- **Package Manager**: pnpm 9.15.2
+- **Monorepo Tool**: Turborepo
+- **Node Version**: >=18
+
+## Monorepo Structure
+
+```
+/
+├── apps/
+│   └── editor/          # Main Next.js application
+├── packages/
+│   ├── shared-types/    # Shared TypeScript types
+│   ├── storage-core/    # Storage provider interfaces
+│   └── storage-github/  # GitHub storage implementation
+├── turbo.json          # Turborepo configuration
+├── pnpm-workspace.yaml # pnpm workspace configuration
+└── package.json        # Root package.json
+```
+
+## Important Commands
+
+### Development
+- `pnpm dev` - Start development server (runs turbo dev)
+- `pnpm build` - Build all packages and apps
+- `pnpm test` - Run all tests
+- `pnpm lint` - Run linting checks
+- `pnpm type-check` - Run TypeScript type checking
+
+**Note**: Before committing, ALWAYS run `pnpm lint` and `pnpm type-check`. These are enforced by Husky git hooks.
+
+### Testing (in apps/editor)
+- `pnpm test` - Run tests
+- `pnpm test:watch` - Run tests in watch mode
+- `pnpm test:coverage` - Run tests with coverage
+
+## Key Configuration Files
+
+### Next.js Configuration (`apps/editor/next.config.js`)
+- Internationalization with next-intl
+- Transpiles workspace packages
+- Allows all image domains for IIIF support
+
+### TypeScript Configuration (`apps/editor/tsconfig.json`)
+- Strict mode enabled
+- Path alias: `@/*` maps to app root
+- Target: ES2018 for compatibility
+
+### Tailwind Configuration (`apps/editor/tailwind.config.js`)
+- Dark mode: class-based
+- Content paths configured for app directory
+
+### Jest Configuration (`apps/editor/jest.config.js`)
+- Next.js integration
+- jsdom environment
+- Coverage for app/ and lib/ directories
+
+## Authentication Setup
+
+The app uses NextAuth.js v4 with GitHub OAuth provider.
+
+### Required Environment Variables
+```
+# GitHub OAuth App settings
+GITHUB_CLIENT_ID=your_github_client_id
+GITHUB_CLIENT_SECRET=your_github_client_secret
+
+# NextAuth Configuration
+NEXTAUTH_URL=http://localhost:3000  # Change for production
+NEXTAUTH_SECRET=your_random_secret_here
+
+# Optional: Base URL for metadata generation
+NEXT_PUBLIC_BASE_URL=http://localhost:3000
+```
+
+### GitHub OAuth Scopes
+- `repo` - Full repository access
+- `read:user` - Read user profile data
+
+## API Routes
+
+### `/api/auth/[...nextauth]`
+- NextAuth.js authentication endpoints
+- Handles GitHub OAuth flow
+
+### `/api/github/repos`
+- GET: List authenticated user's repositories
+- Returns: Repository list with metadata
+- Auth: Required (GitHub access token)
+
+### `/api/github/files`
+- GET: List files/directories in a GitHub repository
+  - Query params: `owner`, `repo`, `path` (optional)
+- PUT: Create or update a file in GitHub
+  - Body: `owner`, `repo`, `path`, `content`, `message`, `sha` (for updates)
+- Auth: Required (GitHub access token)
+
+## Internationalization (i18n)
+
+### Supported Locales
+- English (`en`) - default
+- Japanese (`ja`)
+
+### Configuration
+- Routing: `/src/i18n/routing.ts`
+- Messages: `/messages/en.json`, `/messages/ja.json`
+- Middleware: Handles locale detection and routing
+
+### URL Structure
+- `/` - Redirects to default locale
+- `/[locale]/` - Locale-specific routes (e.g., `/en/editor`, `/ja/editor`)
+
+## Key Features
+
+### TEI/XML Editor
+- Parse and edit TEI/XML documents
+- Zone-based editing with visual overlays
+- Line editing with metadata preservation
+- Preserves original TEI header and processing instructions
+
+### IIIF Image Viewer
+- OpenSeadragon integration
+- Annotorious for annotations
+- Zone overlay visualization
+- Drag and resize capabilities
+
+### GitHub Integration
+- Browse user repositories
+- Navigate file structure
+- Load and save TEI files
+- Commit changes with messages
+
+### Theme Support
+- Light/dark mode toggle
+- System preference detection
+- Persistent theme selection
+
+## Testing Strategy
+
+- Unit tests for TEI parser (`__tests__/tei-parser.test.ts`)
+- Jest with Testing Library for React components
+- Mock window.matchMedia for theme testing
+
+## Build and Deployment
+
+### Build Process
+1. Turborepo handles dependency graph
+2. Packages built before apps
+3. Next.js production build with optimizations
+
+### Deployment Considerations
+- Set production environment variables
+- Configure NEXTAUTH_URL for production domain
+- Ensure GitHub OAuth callback URL matches production
+
+## Development Patterns
+
+### Type Safety
+- Shared types in `@tei-iiif-editor/shared-types`
+- Strict TypeScript configuration
+- Type augmentation for NextAuth
+
+### Component Structure
+- Server components by default
+- Client components marked with 'use client'
+- Providers wrapped at layout level
+
+### State Management
+- React Context for theme and session
+- Local state for UI interactions
+- GitHub API for persistent storage
+
+## Security Notes
+
+- GitHub OAuth for authentication
+- Access tokens stored securely in JWT
+- API routes check authentication
+- CORS handled by Next.js
+
+## Performance Optimizations
+
+- Image optimization with Next.js Image
+- Code splitting with dynamic imports
+- Caching GitHub API responses
+- Turbo caching for builds

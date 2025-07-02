@@ -1,10 +1,24 @@
 'use client'
 
-import { useTheme } from '@/components/providers/ThemeProvider'
+import { useTheme } from 'next-themes'
 import { SunIcon, MoonIcon } from '@radix-ui/react-icons'
+import { useEffect, useState } from 'react'
 
 export function ThemeToggle() {
+  const [mounted, setMounted] = useState(false)
   const { theme, setTheme } = useTheme()
+
+  // useEffect only runs on the client, so now we can safely show the UI
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  if (!mounted) {
+    // Return null or a placeholder to avoid hydration mismatch
+    return (
+      <div className="p-2 w-9 h-9" />
+    )
+  }
 
   return (
     <button

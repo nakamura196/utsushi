@@ -3,6 +3,8 @@
 import { Link } from '@/src/i18n/navigation'
 import { GitHubLogoIcon } from '@radix-ui/react-icons'
 import { useTranslations } from 'next-intl'
+import { SimpleHeader } from '@/components/layout/SimpleHeader'
+import { Footer } from '@/components/layout/Footer'
 
 export default function HomePage() {
   const t = useTranslations('HomePage')
@@ -11,9 +13,13 @@ export default function HomePage() {
   console.log('HomePage - useTranslations result:', t)
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
-      {/* Hero Section */}
-      <div className="relative overflow-hidden">
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
+      <SimpleHeader />
+      
+      {/* Main content */}
+      <div className="flex-1">
+        {/* Hero Section */}
+        <div className="relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-32">
           <div className="text-center">
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 dark:text-white mb-6">
@@ -123,6 +129,9 @@ export default function HomePage() {
           </Link>
         </div>
       </div>
+      </div>
+      
+      <Footer />
     </div>
   )
 }
