@@ -1,12 +1,8 @@
 'use client'
 
-// @ts-ignore
 import { useState } from 'react'
-// @ts-ignore
 import { useParams, usePathname } from 'next/navigation'
-// @ts-ignore
 import { useRouter } from 'next/navigation'
-// @ts-ignore
 import { useTranslations } from 'next-intl'
 
 const languages = [
