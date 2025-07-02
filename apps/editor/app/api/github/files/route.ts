@@ -27,11 +27,15 @@ export async function GET(request: NextRequest) {
   })
 
   try {
+    console.log('Fetching files from GitHub:', { owner, repo, path })
+    
     const { data } = await octokit.repos.getContent({
       owner,
       repo,
       path
     })
+
+    console.log('GitHub API response type:', Array.isArray(data) ? 'array' : 'single file')
 
     if (!Array.isArray(data)) {
       // Single file
@@ -42,21 +46,36 @@ export async function GET(request: NextRequest) {
     }
 
     // Directory listing
+    const files = data.map(item => ({
+      name: item.name,
+      path: item.path,
+      type: item.type,
+      size: item.size,
+      sha: item.sha
+    }))
+    
+    console.log(`Found ${files.length} files in ${path || 'root'}`)
+    console.log('File names:', files.map(f => f.name))
+    
     return NextResponse.json({
       type: 'directory',
-      files: data.map(item => ({
-        name: item.name,
-        path: item.path,
-        type: item.type,
-        size: item.size,
-        sha: item.sha
-      }))
+      files
     })
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error fetching files:', error)
+    console.error('Error details:', {
+      message: error.message,
+      status: error.status,
+      stack: error.stack
+    })
+    
     return NextResponse.json(
-      { error: 'Failed to fetch files' },
-      { status: 500 }
+      { 
+        error: 'Failed to fetch files',
+        details: error.message,
+        status: error.status 
+      },
+      { status: error.status || 500 }
     )
   }
 }

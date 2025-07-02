@@ -1,0 +1,102 @@
+{
+  "HomePage": {
+    "title": "TEI/IIIF エディタ",
+    "subtitle": "TEI/XML文書をIIIF画像ビューアと統合して編集。デジタル人文学プロジェクトや写本翻刻に最適です。",
+    "browseGitHub": "GitHubファイルを閲覧",
+    "openEditor": "エディタを開く",
+    "features": {
+      "title": "機能",
+      "teiEditing": {
+        "title": "TEI/XML編集",
+        "description": "構文ハイライトとリアルタイム検証でTEI/XML文書を編集"
+      },
+      "iiifIntegration": {
+        "title": "IIIF統合",
+        "description": "IIIFプロトコル対応で高解像度画像の表示とアノテーション"
+      },
+      "zoneMapping": {
+        "title": "ゾーンマッピング",
+        "description": "正確な画像座標でテキストゾーンを作成・管理"
+      }
+    },
+    "howItWorks": {
+      "title": "使い方",
+      "step1": {
+        "title": "アップロードまたは接続",
+        "description": "TEI/XMLファイルをアップロードするか、GitHubリポジトリに接続"
+      },
+      "step2": {
+        "title": "表示と編集",
+        "description": "テキストコンテンツを編集し、関連するIIIF画像を並べて表示"
+      },
+      "step3": {
+        "title": "ゾーンの作成",
+        "description": "画像上に四角形を描いてテキストゾーンを作成し、テキストにリンク"
+      },
+      "step4": {
+        "title": "保存とエクスポート",
+        "description": "作業をローカルに保存するか、GitHubに変更をプッシュ"
+      }
+    },
+    "cta": {
+      "title": "編集を始める準備はできましたか？",
+      "subtitle": "今すぐデジタル人文学プロジェクトを始めましょう",
+      "button": "始める"
+    }
+  },
+  "GitHubBrowser": {
+    "title": "GitHubリポジトリブラウザ",
+    "signInRequired": "サインインが必要です",
+    "signInMessage": "リポジトリを閲覧するにはGitHubでサインインしてください",
+    "yourRepositories": "あなたのリポジトリ",
+    "loading": "読み込み中...",
+    "loadingRepos": "リポジトリを読み込み中...",
+    "loadingFiles": "ファイルを読み込み中...",
+    "noReposFound": "リポジトリが見つかりません",
+    "noFilesFound": "このディレクトリにXMLファイルが見つかりません",
+    "filesIn": "ファイル一覧：",
+    "back": "戻る",
+    "edit": "編集",
+    "updated": "更新日"
+  },
+  "Editor": {
+    "loadXML": "XMLを読み込む",
+    "openFromGitHub": "GitHubから開く",
+    "closeGitHub": "GitHubを閉じる",
+    "downloadXML": "XMLをダウンロード",
+    "saveToGitHub": "GitHubに保存",
+    "saving": "保存中...",
+    "teiText": "TEIテキスト",
+    "zones": "ゾーン",
+    "page": "ページ",
+    "pageContent": "ページ {page} の内容",
+    "addLine": "+ 行を追加",
+    "noZonesYet": "ゾーンがありません",
+    "drawToCreateZones": "画像上に描画してゾーンを作成",
+    "drawRectangle": "四角形を描画",
+    "stopDrawing": "描画を停止",
+    "deleteZone": "ゾーンを削除",
+    "noImageAvailable": "このページに画像がありません",
+    "pleaseLoadFile": "編集を開始するにはTEI/XMLファイルを読み込んでください",
+    "dragToReorder": "ドラッグして並び替え",
+    "type": "タイプ",
+    "subtype": "サブタイプ",
+    "zone": "ゾーン",
+    "line": "行番号",
+    "text": "テキスト",
+    "none": "なし",
+    "optional": "オプション",
+    "editProperties": "プロパティを編集",
+    "close": "閉じる",
+    "delete": "削除"
+  },
+  "Common": {
+    "loading": "読み込み中...",
+    "error": "エラー",
+    "save": "保存",
+    "cancel": "キャンセル",
+    "confirm": "確認",
+    "yes": "はい",
+    "no": "いいえ"
+  }
+}

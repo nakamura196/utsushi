@@ -1,0 +1,102 @@
+{
+  "HomePage": {
+    "title": "TEI/IIIF Editor",
+    "subtitle": "Edit TEI/XML documents with an integrated IIIF image viewer. Perfect for digital humanities projects and manuscript transcription.",
+    "browseGitHub": "Browse GitHub Files",
+    "openEditor": "Open Editor",
+    "features": {
+      "title": "Features",
+      "teiEditing": {
+        "title": "TEI/XML Editing",
+        "description": "Edit TEI/XML documents with syntax highlighting and real-time validation"
+      },
+      "iiifIntegration": {
+        "title": "IIIF Integration",
+        "description": "View and annotate high-resolution images with IIIF protocol support"
+      },
+      "zoneMapping": {
+        "title": "Zone Mapping",
+        "description": "Create and manage text zones with precise image coordinates"
+      }
+    },
+    "howItWorks": {
+      "title": "How It Works",
+      "step1": {
+        "title": "Upload or Connect",
+        "description": "Upload a TEI/XML file or connect to your GitHub repository"
+      },
+      "step2": {
+        "title": "View & Edit",
+        "description": "Edit text content and view associated IIIF images side by side"
+      },
+      "step3": {
+        "title": "Create Zones",
+        "description": "Draw rectangles on images to create text zones and link them to text"
+      },
+      "step4": {
+        "title": "Save & Export",
+        "description": "Save your work locally or push changes back to GitHub"
+      }
+    },
+    "cta": {
+      "title": "Ready to start editing?",
+      "subtitle": "Begin your digital humanities project today",
+      "button": "Get Started"
+    }
+  },
+  "GitHubBrowser": {
+    "title": "GitHub Repository Browser",
+    "signInRequired": "Sign in Required",
+    "signInMessage": "Please sign in with GitHub to browse your repositories",
+    "yourRepositories": "Your Repositories",
+    "loading": "Loading...",
+    "loadingRepos": "Loading repositories...",
+    "loadingFiles": "Loading files...",
+    "noReposFound": "No repositories found",
+    "noFilesFound": "No XML files found in this directory",
+    "filesIn": "Files in",
+    "back": "Back",
+    "edit": "Edit",
+    "updated": "Updated"
+  },
+  "Editor": {
+    "loadXML": "Load XML",
+    "openFromGitHub": "Open from GitHub",
+    "closeGitHub": "Close GitHub",
+    "downloadXML": "Download XML",
+    "saveToGitHub": "Save to GitHub",
+    "saving": "Saving...",
+    "teiText": "TEI Text",
+    "zones": "Zones",
+    "page": "Page",
+    "pageContent": "Page {page} Content",
+    "addLine": "+ Add Line",
+    "noZonesYet": "No zones yet",
+    "drawToCreateZones": "Draw on the image to create zones",
+    "drawRectangle": "Draw Rectangle",
+    "stopDrawing": "Stop Drawing",
+    "deleteZone": "Delete Zone",
+    "noImageAvailable": "No image available for this page",
+    "pleaseLoadFile": "Please load a TEI/XML file to begin editing",
+    "dragToReorder": "Drag to reorder",
+    "type": "Type",
+    "subtype": "Subtype",
+    "zone": "Zone",
+    "line": "Line #",
+    "text": "Text",
+    "none": "None",
+    "optional": "Optional",
+    "editProperties": "Edit properties",
+    "close": "Close",
+    "delete": "Delete"
+  },
+  "Common": {
+    "loading": "Loading...",
+    "error": "Error",
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "yes": "Yes",
+    "no": "No"
+  }
+}
