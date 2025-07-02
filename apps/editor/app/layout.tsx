@@ -3,33 +3,44 @@ import type { Metadata } from 'next'
 import NextAuthProvider from '@/components/providers/SessionProvider'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 
-export const metadata: Metadata = {
+const siteConfig = {
   title: 'TEI/IIIF Editor',
   description: 'Edit TEI/XML zones with IIIF image viewer',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://editor.example.com'),
+  url: process.env.NEXT_PUBLIC_BASE_URL || 'https://tei-iiif-editor.vercel.app',
+  ogImage: '/og-image.webp',
+  twitter: {
+    site: '@tei_iiif_editor',
+    creator: '@tei_iiif_editor',
+  },
+}
+
+export const metadata: Metadata = {
+  title: siteConfig.title,
+  description: siteConfig.description,
+  metadataBase: new URL(siteConfig.url),
   openGraph: {
-    title: 'TEI/IIIF Editor',
-    description: 'Edit TEI/XML zones with IIIF image viewer',
-    siteName: 'TEI/IIIF Editor',
+    title: siteConfig.title,
+    description: siteConfig.description,
+    siteName: siteConfig.title,
     locale: 'ja_JP',
     type: 'website',
     url: '/',
     images: [
       {
-        url: '/og-image.webp',
+        url: siteConfig.ogImage,
         width: 1200,
         height: 630,
-        alt: 'TEI/IIIF Editor',
+        alt: siteConfig.title,
       },
     ],
   },
   twitter: {
     card: 'summary',
-    site: '@tei_iiif_editor',
-    creator: '@tei_iiif_editor',
-    title: 'TEI/IIIF Editor',
-    description: 'Edit TEI/XML zones with IIIF image viewer',
-    images: ['/og-image.webp'],
+    site: siteConfig.twitter.site,
+    creator: siteConfig.twitter.creator,
+    title: siteConfig.title,
+    description: siteConfig.description,
+    images: [siteConfig.ogImage],
   },
 }
 
