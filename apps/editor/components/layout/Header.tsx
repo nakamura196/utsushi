@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react'
 import { LoginButton } from '@/components/auth/LoginButton'
 import { GitHubFileBrowser } from '@/components/github/GitHubFileBrowser'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
 
 interface HeaderProps {
@@ -117,6 +118,7 @@ export function Header({
             </div>
 
             {/* User section */}
+            <LanguageSwitcher />
             <ThemeToggle />
             <LoginButton />
           </div>

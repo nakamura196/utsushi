@@ -2,6 +2,7 @@
 
 import { LoginButton } from '@/components/auth/LoginButton'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
 
 export function SimpleHeader() {
@@ -18,6 +19,7 @@ export function SimpleHeader() {
 
           {/* Actions */}
           <div className="flex items-center space-x-3">
+            <LanguageSwitcher />
             <ThemeToggle />
             <LoginButton />
           </div>
