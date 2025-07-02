@@ -98,5 +98,9 @@
     "confirm": "確認",
     "yes": "はい",
     "no": "いいえ"
+  },
+  "LanguageSwitcher": {
+    "switchLanguage": "言語を切り替え",
+    "currentLanguage": "現在の言語: {language}"
   }
 }

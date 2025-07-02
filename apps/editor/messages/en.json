@@ -98,5 +98,9 @@
     "confirm": "Confirm",
     "yes": "Yes",
     "no": "No"
+  },
+  "LanguageSwitcher": {
+    "switchLanguage": "Switch language",
+    "currentLanguage": "Current language: {language}"
   }
 }
