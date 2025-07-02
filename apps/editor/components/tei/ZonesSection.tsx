@@ -14,16 +14,19 @@ export function ZonesSection({
   onZoneSelect
 }: ZonesSectionProps) {
   return (
-    <div className="bg-white dark:bg-gray-800 m-2 lg:m-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
-      <div className="p-3 lg:p-4">
-        <div className="flex items-center space-x-2 mb-4">
-          <svg className="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
-          </svg>
-          <h2 className="text-lg font-medium text-gray-900 dark:text-white">Zones</h2>
+    <div className="h-full flex flex-col overflow-hidden">
+      <div className="bg-white dark:bg-gray-800 m-2 lg:m-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden flex-1">
+        <div className="p-3 lg:p-4 border-b border-gray-200 dark:border-gray-700">
+          <div className="flex items-center space-x-2">
+            <svg className="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+            </svg>
+            <h2 className="text-lg font-medium text-gray-900 dark:text-white">Zones</h2>
+          </div>
         </div>
-        {zones.length > 0 ? (
-          <div className="space-y-2">
+        <div className="flex-1 overflow-y-auto p-3 lg:p-4">
+          {zones.length > 0 ? (
+            <div className="space-y-2">
             {zones.map((zone, index) => (
               <div 
                 key={zone.id} 
@@ -49,6 +52,7 @@ export function ZonesSection({
             <p className="text-xs text-gray-400 dark:text-gray-500">Draw on the image to create zones</p>
           </div>
         )}
+        </div>
       </div>
     </div>
   )

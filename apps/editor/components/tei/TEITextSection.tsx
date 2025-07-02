@@ -64,7 +64,7 @@ export function TEITextSection({
   const textContainerRef = useRef<HTMLDivElement>(null)
 
   return (
-    <div className="w-full flex flex-col h-full lg:h-auto">
+    <div className="w-full flex flex-col h-full overflow-hidden">
       <div className="bg-white dark:bg-gray-800 m-2 lg:m-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
         <div className="p-3 lg:p-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -109,20 +109,25 @@ export function TEITextSection({
       </div>
 
       {/* Text content area */}
-      <div ref={textContainerRef} className="flex-1 overflow-y-auto px-2 lg:px-4 pb-2 lg:pb-4 max-h-[40vh] lg:max-h-none">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-3 lg:p-4">
+      <div className="flex-1 flex flex-col overflow-hidden px-2 lg:px-4 pb-2 lg:pb-4">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden flex-1">
           {currentPage ? (
-            <div>
-              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-4 pb-3 border-b gap-3">
-                <h3 className="text-base font-medium text-gray-700 dark:text-gray-300">Page {currentPage.n} Content</h3>
-                <button
-                  onClick={onAddNewLine}
-                  className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors touch-manipulation self-start sm:self-auto"
-                >
-                  + Add Line
-                </button>
+            <>
+              {/* Fixed header */}
+              <div className="p-3 lg:p-4 border-b border-gray-200 dark:border-gray-700">
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+                  <h3 className="text-base font-medium text-gray-700 dark:text-gray-300">Page {currentPage.n} Content</h3>
+                  <button
+                    onClick={onAddNewLine}
+                    className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors touch-manipulation self-start sm:self-auto"
+                  >
+                    + Add Line
+                  </button>
+                </div>
               </div>
-              <div className="space-y-2">
+              {/* Scrollable content */}
+              <div ref={textContainerRef} className="flex-1 overflow-y-auto p-3 lg:p-4">
+                <div className="space-y-2">
                 {currentPage.lines.map((line, index) => {
                   const lineKey = `${currentPageIndex}-${index}`
                   return (
@@ -219,8 +224,9 @@ export function TEITextSection({
                     </div>
                   )
                 })}
+                </div>
               </div>
-            </div>
+            </>
           ) : (
             <div className="text-center py-8">
               <svg className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">

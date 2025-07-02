@@ -877,7 +877,7 @@ function HomeContent() {
       {/* Main content */}
       <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
         {/* Left side - Text content */}
-        <div className="w-full lg:w-1/3 order-2 lg:order-1">
+        <div className="w-full lg:w-1/3 order-2 lg:order-1 flex flex-col overflow-hidden">
           <TEITextSection
             currentPage={currentPage}
             currentPageIndex={currentPageIndex}
@@ -910,7 +910,7 @@ function HomeContent() {
         </div>
 
         {/* Middle column - Zones list */}
-        <div className="w-full lg:w-1/6 bg-gray-50 dark:bg-gray-900 flex flex-col order-3 lg:order-2">
+        <div className="w-full lg:w-1/6 bg-gray-50 dark:bg-gray-900 flex flex-col order-3 lg:order-2 overflow-hidden">
           <ZonesSection
             zones={currentPage?.zones || []}
             selectedZoneId={selectedZoneId}
