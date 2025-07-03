@@ -85,15 +85,22 @@ describe('TEI Parser', () => {
     it('parses lines correctly', async () => {
       const doc = await parseTEIXML(sampleTEI)
       
-      // Note: Current parser implementation reads text content between line breaks
-      // This test reflects the actual behavior of the parser
-      expect(doc.pages[0].lines).toHaveLength(1)
+      // Parser extracts text after each line break
+      expect(doc.pages[0].lines).toHaveLength(2)
+      
+      // First line
       expect(doc.pages[0].lines[0].corresp).toBe('#zone1')
       expect(doc.pages[0].lines[0].n).toBe('1')
       expect(doc.pages[0].lines[0].type).toBe('line')
       expect(doc.pages[0].lines[0].subtype).toBeUndefined()
-      // The parser currently captures all text until the next line break
-      expect(doc.pages[0].lines[0].text).toContain('First line')
+      expect(doc.pages[0].lines[0].text).toBe('First line')
+      
+      // Second line
+      expect(doc.pages[0].lines[1].corresp).toBe('#zone2')
+      expect(doc.pages[0].lines[1].n).toBe('2')
+      expect(doc.pages[0].lines[1].type).toBe('line')
+      expect(doc.pages[0].lines[1].subtype).toBe('heading')
+      expect(doc.pages[0].lines[1].text).toBe('Second line')
     })
   })
 
@@ -178,6 +185,182 @@ describe('TEI Parser', () => {
       expect(lryIndex).toBeLessThan(sameAsIndex)
       expect(sameAsIndex).toBeLessThan(ulxIndex)
       expect(ulxIndex).toBeLessThan(ulyIndex)
+    })
+  })
+  
+  describe('Edge cases and complex structures', () => {
+    it('handles pb tags with facs attribute', async () => {
+      const teiWithFacs = `<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>Test with facs</title>
+      </titleStmt>
+    </fileDesc>
+  </teiHeader>
+  <facsimile>
+    <surface ulx="0" uly="0" lrx="1050" lry="1656">
+      <graphic url="https://example.com/image.jpg"/>
+      <zone xml:id="zone-1-1" ulx="895" uly="59" lrx="931" lry="216"/>
+    </surface>
+  </facsimile>
+  <text>
+    <body>
+      <p>
+        <pb n="1" facs="https://example.com/image.jpg"/>
+        <lb n="1.1" type="line" corresp="#zone-1-1"/>Test text after line break
+      </p>
+    </body>
+  </text>
+</TEI>`
+
+      const doc = await parseTEIXML(teiWithFacs)
+      
+      expect(doc.pages).toHaveLength(1)
+      expect(doc.pages[0].lines).toHaveLength(1)
+      expect(doc.pages[0].lines[0].text).toBe('Test text after line break')
+      expect(doc.pages[0].lines[0].corresp).toBe('#zone-1-1')
+    })
+
+    it('handles empty corresp attributes', async () => {
+      const teiWithEmptyCorresp = `<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>Test empty corresp</title>
+      </titleStmt>
+    </fileDesc>
+  </teiHeader>
+  <facsimile>
+    <surface>
+      <graphic url="https://example.com/image.jpg"/>
+    </surface>
+  </facsimile>
+  <text>
+    <body>
+      <p>
+        <pb n="1"/>
+        <lb corresp="" n="1.1" type="line"/>Line with empty corresp
+        <lb n="1.2" type="line"/>Line with no corresp attribute
+      </p>
+    </body>
+  </text>
+</TEI>`
+
+      const doc = await parseTEIXML(teiWithEmptyCorresp)
+      
+      expect(doc.pages[0].lines).toHaveLength(2)
+      expect(doc.pages[0].lines[0].corresp).toBe('')
+      expect(doc.pages[0].lines[0].text).toBe('Line with empty corresp')
+      expect(doc.pages[0].lines[1].corresp).toBe('')
+      expect(doc.pages[0].lines[1].text).toBe('Line with no corresp attribute')
+    })
+
+    it('handles multiple pages', async () => {
+      const multiPageTEI = `<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>Multi-page document</title>
+      </titleStmt>
+    </fileDesc>
+  </teiHeader>
+  <facsimile>
+    <surface xml:id="page1">
+      <graphic url="https://example.com/image1.jpg"/>
+    </surface>
+    <surface xml:id="page2">
+      <graphic url="https://example.com/image2.jpg"/>
+    </surface>
+  </facsimile>
+  <text>
+    <body>
+      <p>
+        <pb n="1"/>
+        <lb n="1.1" type="line"/>Page 1 Line 1
+        <lb n="1.2" type="line"/>Page 1 Line 2
+        <pb n="2"/>
+        <lb n="2.1" type="line"/>Page 2 Line 1
+        <lb n="2.2" type="line"/>Page 2 Line 2
+      </p>
+    </body>
+  </text>
+</TEI>`
+
+      const doc = await parseTEIXML(multiPageTEI)
+      
+      expect(doc.pages).toHaveLength(2)
+      expect(doc.pages[0].lines).toHaveLength(2)
+      expect(doc.pages[0].lines[0].text).toBe('Page 1 Line 1')
+      expect(doc.pages[0].lines[1].text).toBe('Page 1 Line 2')
+      expect(doc.pages[1].lines).toHaveLength(2)
+      expect(doc.pages[1].lines[0].text).toBe('Page 2 Line 1')
+      expect(doc.pages[1].lines[1].text).toBe('Page 2 Line 2')
+    })
+
+    it('handles processing instructions', async () => {
+      const teiWithPI = `<?xml version="1.0" encoding="UTF-8"?>
+<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>
+<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng" type="application/xml" schematypens="http://purl.oclc.org/dsdl/schematron"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>Test with PIs</title>
+      </titleStmt>
+    </fileDesc>
+  </teiHeader>
+  <text>
+    <body>
+      <p>Test content</p>
+    </body>
+  </text>
+</TEI>`
+
+      const doc = await parseTEIXML(teiWithPI)
+      
+      expect(doc.processingInstructions).toHaveLength(2)
+      expect(doc.processingInstructions?.[0]).toContain('xml-model')
+      expect(doc.processingInstructions?.[1]).toContain('xml-model')
+    })
+
+    it('preserves original header when generating XML', async () => {
+      const teiWithComplexHeader = `<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>Complex Header</title>
+        <respStmt>
+          <resp>Automated Transcription</resp>
+          <name ref="https://example.com">OCR Application</name>
+        </respStmt>
+      </titleStmt>
+      <publicationStmt>
+        <p>Converted from IIIF Manifest</p>
+      </publicationStmt>
+      <sourceDesc>
+        <p>https://example.com/manifest.json</p>
+      </sourceDesc>
+    </fileDesc>
+  </teiHeader>
+  <text>
+    <body>
+      <p>Content</p>
+    </body>
+  </text>
+</TEI>`
+
+      const doc = await parseTEIXML(teiWithComplexHeader)
+      const generatedXML = generateTEIXML(doc)
+      
+      expect(generatedXML).toContain('<respStmt>')
+      expect(generatedXML).toContain('<resp>Automated Transcription</resp>')
+      expect(generatedXML).toContain('<name ref="https://example.com">OCR Application</name>')
+      expect(generatedXML).toContain('<sourceDesc>')
     })
   })
 })

@@ -161,8 +161,8 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
           // Alternative parsing approach using raw XML
           // This is more reliable for mixed content
           const parseTextContent = () => {
-            // Simple regex to find page breaks
-            const pageRegex = /<pb\s+n="(\d+)"\s*\/>/g
+            // Simple regex to find page breaks (handle various attribute orders)
+            const pageRegex = /<pb\s+[^>]*n="(\d+)"[^>]*\/>/g
             
             // Find all lb tags and extract their attributes manually
             const lbRegex = /<lb\s+([^>]+)\/>/g
@@ -194,8 +194,18 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
                 if (pageMatches[i].index! < lbPos) {
                   const pageNum = pageMatches[i][1]
                   pageIdx = teiDoc.pages.findIndex(p => p.n === pageNum)
+                  if (pageIdx === -1) {
+                    // If not found by exact match, try to find by numeric value
+                    const pageNumInt = parseInt(pageNum)
+                    pageIdx = teiDoc.pages.findIndex(p => parseInt(p.n) === pageNumInt)
+                  }
                   break
                 }
+              }
+              
+              // If no page found before this line, default to first page
+              if (pageIdx === -1 && teiDoc.pages.length > 0) {
+                pageIdx = 0
               }
               
               if (pageIdx >= 0) {

@@ -208,8 +208,15 @@ function HomeContent() {
     import('openseadragon').then((OpenSeadragon) => {
       // Convert IIIF image URL to info.json URL if needed
       let tileSource = currentPage.graphic?.url
-      if (tileSource && typeof tileSource === 'string' && tileSource.includes('/full/full/0/default.jpg')) {
-        tileSource = tileSource.replace('/full/full/0/default.jpg', '/info.json')
+      if (tileSource && typeof tileSource === 'string') {
+        // IIIF Image API pattern: {scheme}://{server}{/prefix}/{identifier}/{region}/{size}/{rotation}/{quality}.{format}
+        // Match common IIIF patterns like /full/full/0/default.jpg or /full/max/0/default.jpg
+        const iiifPattern = /\/(?:full|square|(?:\d+,\d+,\d+,\d+)|(?:pct:\d+(?:\.\d+)?,\d+(?:\.\d+)?,\d+(?:\.\d+)?,\d+(?:\.\d+)?))\/(?:full|max|(?:\d+,)|(?:,\d+)|(?:pct:\d+(?:\.\d+)?)|(?:!\d+,\d+)|(?:\d+,\d+))\/(?:!?\d+(?:\.\d+)?)\/(?:default|color|gray|bitonal)\.(?:jpg|jpeg|png|tif|tiff|webp)$/i
+        
+        if (iiifPattern.test(tileSource)) {
+          // Replace the IIIF parameters with info.json
+          tileSource = tileSource.replace(iiifPattern, '/info.json')
+        }
       }
 
       // Create new viewer

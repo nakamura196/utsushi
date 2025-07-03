@@ -11,6 +11,7 @@ const customJestConfig = {
   testEnvironment: 'jest-environment-jsdom',
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',
+    '^@/components/ui/LanguageSwitcher$': '<rootDir>/__mocks__/components/ui/LanguageSwitcher',
   },
   globals: {
     'ts-jest': {
@@ -26,6 +27,9 @@ const customJestConfig = {
     'lib/**/*.{js,jsx,ts,tsx}',
     '!**/*.d.ts',
     '!**/node_modules/**',
+  ],
+  transformIgnorePatterns: [
+    'node_modules/(?!(next-intl|use-intl)/)',
   ],
 }
 

@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 
 interface ComboboxInputProps {
+  id?: string
   value: string
   onChange: (value: string) => void
   options: string[]
@@ -12,6 +13,7 @@ interface ComboboxInputProps {
 }
 
 export function ComboboxInput({
+  id,
   value,
   onChange,
   options,
@@ -68,6 +70,7 @@ export function ComboboxInput({
     <div ref={wrapperRef} className="relative">
       <input
         ref={inputRef}
+        id={id}
         type="text"
         value={inputValue}
         onChange={handleInputChange}

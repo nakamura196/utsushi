@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { TEIZone } from '@/types/tei'
 
 interface ZonesSectionProps {
@@ -13,6 +14,17 @@ export function ZonesSection({
   selectedZoneId,
   onZoneSelect
 }: ZonesSectionProps) {
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  
+  // Auto-scroll to selected zone
+  useEffect(() => {
+    if (selectedZoneId && scrollContainerRef.current) {
+      const selectedElement = scrollContainerRef.current.querySelector(`[data-zone-id="${selectedZoneId}"]`)
+      if (selectedElement) {
+        selectedElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      }
+    }
+  }, [selectedZoneId])
   return (
     <div className="h-full flex flex-col overflow-hidden">
       <div className="bg-white dark:bg-gray-800 m-2 lg:m-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden flex-1">
@@ -24,12 +36,13 @@ export function ZonesSection({
             <h2 className="text-lg font-medium text-gray-900 dark:text-white">Zones</h2>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto p-3 lg:p-4">
+        <div className="flex-1 overflow-y-auto p-3 lg:p-4" ref={scrollContainerRef}>
           {zones.length > 0 ? (
             <div className="space-y-2">
             {zones.map((zone, index) => (
               <div 
-                key={zone.id} 
+                key={zone.id}
+                data-zone-id={zone.id}
                 className={`p-3 lg:p-3 rounded-md cursor-pointer transition-all touch-manipulation ${
                   selectedZoneId === zone.id 
                     ? 'bg-blue-50 dark:bg-blue-900/30 border-2 border-blue-400 shadow-sm' 

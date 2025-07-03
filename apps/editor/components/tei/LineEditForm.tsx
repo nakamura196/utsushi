@@ -30,8 +30,9 @@ export function LineEditForm({
       onClick={onClick}
     >
       <div className="mb-3">
-        <label className="block text-xs font-medium mb-2 dark:text-gray-200">Text</label>
+        <label htmlFor={`line-text-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">Text</label>
         <textarea
+          id={`line-text-${lineIndex}`}
           value={line.text}
           onChange={(e) => {
             e.stopPropagation()
@@ -45,8 +46,9 @@ export function LineEditForm({
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs font-medium mb-2 dark:text-gray-200">Type</label>
+          <label htmlFor={`line-type-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">Type</label>
           <ComboboxInput
+            id={`line-type-${lineIndex}`}
             value={line.type}
             onChange={(newValue) => {
               const updatedLine = { ...line, type: newValue }
@@ -60,8 +62,9 @@ export function LineEditForm({
         </div>
         
         <div>
-          <label className="block text-xs font-medium mb-2 dark:text-gray-200">Subtype</label>
+          <label htmlFor={`line-subtype-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">Subtype</label>
           <ComboboxInput
+            id={`line-subtype-${lineIndex}`}
             value={line.subtype || ''}
             onChange={(newValue) => {
               const updatedLine = { ...line, subtype: newValue || undefined }
@@ -75,8 +78,9 @@ export function LineEditForm({
         </div>
         
         <div>
-          <label className="block text-xs font-medium mb-2 dark:text-gray-200">Zone</label>
+          <label htmlFor={`line-zone-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">Zone</label>
           <select
+            id={`line-zone-${lineIndex}`}
             value={line.corresp}
             onChange={(e) => {
               e.stopPropagation()
@@ -96,8 +100,9 @@ export function LineEditForm({
         </div>
         
         <div>
-          <label className="block text-xs font-medium mb-2 dark:text-gray-200">Line #</label>
+          <label htmlFor={`line-number-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">Line #</label>
           <input
+            id={`line-number-${lineIndex}`}
             type="text"
             value={line.n}
             onChange={(e) => {

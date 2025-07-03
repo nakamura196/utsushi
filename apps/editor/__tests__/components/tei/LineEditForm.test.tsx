@@ -5,9 +5,10 @@ import { TEILine, TEIZone } from '@/types/tei'
 
 // Mock ComboboxInput component
 jest.mock('@/components/ui/ComboboxInput', () => ({
-  ComboboxInput: ({ value, onChange, placeholder, options, onClick }: any) => (
+  ComboboxInput: ({ id, value, onChange, placeholder, options, onClick }: any) => (
     <div>
       <input
+        id={id}
         data-testid="combobox-input"
         value={value}
         onChange={(e) => onChange(e.target.value)}

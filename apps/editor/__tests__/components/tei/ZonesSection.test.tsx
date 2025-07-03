@@ -1,0 +1,191 @@
+import '@testing-library/jest-dom'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { ZonesSection } from '@/components/tei/ZonesSection'
+import { TEIZone } from '@/types/tei'
+
+describe('ZonesSection', () => {
+  const mockZones: TEIZone[] = [
+    { id: 'zone-1', ulx: 0, uly: 0, lrx: 100, lry: 100 },
+    { id: 'zone-2', ulx: 100, uly: 0, lrx: 200, lry: 100 },
+    { id: 'zone-3', ulx: 0, uly: 100, lrx: 100, lry: 200 },
+  ]
+
+  const mockOnZoneSelect = jest.fn()
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+  })
+
+  describe('Rendering', () => {
+    it('renders zone list correctly', () => {
+      render(
+        <ZonesSection
+          zones={mockZones}
+          selectedZoneId={null}
+          onZoneSelect={mockOnZoneSelect}
+        />
+      )
+
+      expect(screen.getByText('Zones')).toBeInTheDocument()
+      expect(screen.getByText('#1')).toBeInTheDocument()
+      expect(screen.getByText('#2')).toBeInTheDocument()
+      expect(screen.getByText('#3')).toBeInTheDocument()
+    })
+
+    it('shows empty state when no zones', () => {
+      render(
+        <ZonesSection
+          zones={[]}
+          selectedZoneId={null}
+          onZoneSelect={mockOnZoneSelect}
+        />
+      )
+
+      expect(screen.getByText('No zones yet')).toBeInTheDocument()
+      expect(screen.getByText('Draw on the image to create zones')).toBeInTheDocument()
+    })
+
+    it('highlights selected zone', () => {
+      render(
+        <ZonesSection
+          zones={mockZones}
+          selectedZoneId="zone-2"
+          onZoneSelect={mockOnZoneSelect}
+        />
+      )
+
+      const zone2Element = screen.getByText('#2').parentElement
+      expect(zone2Element).toHaveClass('bg-blue-50')
+      expect(zone2Element).toHaveClass('border-blue-400')
+      
+      const zone1Element = screen.getByText('#1').parentElement
+      expect(zone1Element).toHaveClass('bg-gray-50')
+      expect(zone1Element).not.toHaveClass('border-blue-400')
+    })
+  })
+
+  describe('Interactions', () => {
+    it('calls onZoneSelect when zone is clicked', () => {
+      render(
+        <ZonesSection
+          zones={mockZones}
+          selectedZoneId={null}
+          onZoneSelect={mockOnZoneSelect}
+        />
+      )
+
+      const zone2 = screen.getByText('#2')
+      fireEvent.click(zone2)
+
+      expect(mockOnZoneSelect).toHaveBeenCalledWith('zone-2')
+    })
+
+    it('adds data-zone-id attribute for scrolling', () => {
+      render(
+        <ZonesSection
+          zones={mockZones}
+          selectedZoneId={null}
+          onZoneSelect={mockOnZoneSelect}
+        />
+      )
+
+      // data-zone-id is on the parent's parent element (the clickable div)
+      const zone1Element = screen.getByText('#1').parentElement?.parentElement
+      expect(zone1Element).toHaveAttribute('data-zone-id', 'zone-1')
+      
+      const zone2Element = screen.getByText('#2').parentElement?.parentElement
+      expect(zone2Element).toHaveAttribute('data-zone-id', 'zone-2')
+    })
+  })
+
+  describe('Auto-scroll functionality', () => {
+    // Mock scrollIntoView
+    const mockScrollIntoView = jest.fn()
+    
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = mockScrollIntoView
+    })
+
+    it('scrolls to selected zone when selectedZoneId changes', () => {
+      const { rerender } = render(
+        <ZonesSection
+          zones={mockZones}
+          selectedZoneId={null}
+          onZoneSelect={mockOnZoneSelect}
+        />
+      )
+
+      // Select zone-2
+      rerender(
+        <ZonesSection
+          zones={mockZones}
+          selectedZoneId="zone-2"
+          onZoneSelect={mockOnZoneSelect}
+        />
+      )
+
+      expect(mockScrollIntoView).toHaveBeenCalledWith({
+        behavior: 'smooth',
+        block: 'nearest'
+      })
+    })
+
+    it('does not scroll when selectedZoneId is null', () => {
+      render(
+        <ZonesSection
+          zones={mockZones}
+          selectedZoneId={null}
+          onZoneSelect={mockOnZoneSelect}
+        />
+      )
+
+      expect(mockScrollIntoView).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Responsive design', () => {
+    it('applies proper responsive classes', () => {
+      render(
+        <ZonesSection
+          zones={mockZones}
+          selectedZoneId={null}
+          onZoneSelect={mockOnZoneSelect}
+        />
+      )
+
+      // Check for responsive margin classes
+      const container = screen.getByText('Zones').closest('.bg-white')
+      expect(container).toHaveClass('m-2', 'lg:m-4')
+      
+      // Check for responsive padding classes
+      const header = screen.getByText('Zones').parentElement?.parentElement
+      expect(header).toHaveClass('p-3', 'lg:p-4')
+    })
+  })
+
+  describe('Overflow handling', () => {
+    it('makes zone list scrollable', () => {
+      // Create many zones to test overflow
+      const manyZones = Array.from({ length: 20 }, (_, i) => ({
+        id: `zone-${i}`,
+        ulx: i * 10,
+        uly: i * 10,
+        lrx: (i + 1) * 10,
+        lry: (i + 1) * 10,
+      }))
+
+      render(
+        <ZonesSection
+          zones={manyZones}
+          selectedZoneId={null}
+          onZoneSelect={mockOnZoneSelect}
+        />
+      )
+
+      // Find the scrollable container
+      const scrollContainer = screen.getByText('#1').closest('.overflow-y-auto')
+      expect(scrollContainer).toBeInTheDocument()
+      expect(scrollContainer).toHaveClass('overflow-y-auto')
+    })
+  })
+})
