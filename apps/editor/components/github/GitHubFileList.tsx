@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
+import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { GitHubRepo } from './GitHubRepoList'
 
 export interface GitHubFile {
@@ -26,6 +27,10 @@ export function GitHubFileList({
   className 
 }: GitHubFileListProps) {
   const t = useTranslations('GitHubBrowser')
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  
   const [files, setFiles] = useState<GitHubFile[]>([])
   const [currentPath, setCurrentPath] = useState('')
   const [loading, setLoading] = useState(false)
@@ -37,10 +42,56 @@ export function GitHubFileList({
   const [isSearching, setIsSearching] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<GitHubFile[]>([])
+  const [isInitialized, setIsInitialized] = useState(false)
+
+  // Update URL with search query
+  const updateURL = (query: string) => {
+    const params = new URLSearchParams(searchParams)
+    if (query) {
+      params.set('search', query)
+    } else {
+      params.delete('search')
+    }
+    router.replace(`${pathname}?${params.toString()}`)
+  }
+
+  const searchFiles = useCallback(async (query: string) => {
+    setIsSearching(true)
+    setError(null)
+    try {
+      const response = await fetch(
+        `/api/github/search?owner=${repo.owner}&repo=${repo.name}&q=${encodeURIComponent(query)}&extension=xml`
+      )
+      
+      if (!response.ok) throw new Error('Failed to search files')
+      
+      const data = await response.json()
+      setSearchResults(data.files || [])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Search failed')
+      setSearchResults([])
+    } finally {
+      setIsSearching(false)
+    }
+  }, [repo.owner, repo.name])
+
+  // Initialize from URL parameters
+  useEffect(() => {
+    const urlSearch = searchParams.get('search')
+    if (urlSearch && !isInitialized) {
+      setSearchQuery(urlSearch)
+      setIsSearchMode(true)
+      searchFiles(urlSearch)
+      setIsInitialized(true)
+    }
+  }, [searchParams, isInitialized, searchFiles])
 
   useEffect(() => {
-    fetchFiles('')
-    setPathHistory([])
+    if (!isInitialized) {
+      fetchFiles('')
+      setPathHistory([])
+      setIsInitialized(true)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repo])
 
@@ -48,6 +99,7 @@ export function GitHubFileList({
   const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && searchQuery.trim()) {
       searchFiles(searchQuery.trim())
+      updateURL(searchQuery.trim())
     }
   }
 
@@ -94,26 +146,6 @@ export function GitHubFileList({
     }
   }
 
-  const searchFiles = async (query: string) => {
-    setIsSearching(true)
-    setError(null)
-    try {
-      const response = await fetch(
-        `/api/github/search?owner=${repo.owner}&repo=${repo.name}&q=${encodeURIComponent(query)}&extension=xml`
-      )
-      
-      if (!response.ok) throw new Error('Failed to search files')
-      
-      const data = await response.json()
-      setSearchResults(data.files || [])
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Search failed')
-      setSearchResults([])
-    } finally {
-      setIsSearching(false)
-    }
-  }
-
   const handleFileClick = (file: GitHubFile) => {
     if (file.type === 'dir' && !isSearchMode) {
       setPathHistory([...pathHistory, currentPath])
@@ -128,6 +160,7 @@ export function GitHubFileList({
     setSearchQuery('')
     setSearchResults([])
     setIsSearching(false)
+    updateURL('') // Clear search from URL
   }
 
   const handleBackClick = () => {
@@ -159,7 +192,14 @@ export function GitHubFileList({
                 )}
               </h3>
               <button
-                onClick={() => setIsSearchMode(true)}
+                onClick={() => {
+                  setIsSearchMode(true)
+                  // Keep existing search query from URL if any
+                  const urlSearch = searchParams.get('search')
+                  if (urlSearch) {
+                    setSearchQuery(urlSearch)
+                  }
+                }}
                 className="px-3 py-1 text-sm text-gray-600 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
               >
                 <svg className="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">

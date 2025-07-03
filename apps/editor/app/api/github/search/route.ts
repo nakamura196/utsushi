@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
-import { Octokit } from '@octokit/rest'
 import { authOptions } from '@/lib/auth'
+import { GitHubTreeAPI } from '@/lib/github-tree-api'
 
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions)
@@ -23,38 +23,31 @@ export async function GET(request: NextRequest) {
     )
   }
 
-  const octokit = new Octokit({
-    auth: session.accessToken
-  })
-
   try {
-    // Use GitHub's code search API
-    // Search for files in the repository with the query
-    const searchQuery = `${query} in:path repo:${owner}/${repo} extension:${extension}`
+    // GitHub's search API doesn't support partial filename matching well
+    // So we'll use the tree API to get all files and filter locally
+    const treeAPI = new GitHubTreeAPI(session.accessToken)
+    const allFiles = await treeAPI.getFiles(owner, repo, '', true) // recursive
     
-    const { data } = await octokit.search.code({
-      q: searchQuery,
-      per_page: 100, // Maximum allowed
-      sort: 'indexed',
-      order: 'desc'
+    // Filter files by extension and query
+    const filteredFiles = allFiles.filter(file => {
+      if (file.type !== 'file') return false
+      if (!file.name.toLowerCase().endsWith(`.${extension}`)) return false
+      
+      // Check if query matches filename or path (partial match)
+      const searchLower = query.toLowerCase()
+      return file.name.toLowerCase().includes(searchLower) || 
+             file.path.toLowerCase().includes(searchLower)
     })
-
-    // Transform search results to match our file format
-    const files = data.items.map(item => ({
-      name: item.name,
-      path: item.path,
-      type: 'file' as const,
-      size: 0, // GitHub search API doesn't return file size
-      sha: item.sha,
-      html_url: item.html_url,
-      repository: item.repository.name
-    }))
+    
+    // Limit results to 100 to match GitHub's limit
+    const limitedFiles = filteredFiles.slice(0, 100)
 
     return NextResponse.json({
-      files,
-      totalCount: data.total_count,
-      incomplete: data.incomplete_results,
-      query: searchQuery
+      files: limitedFiles,
+      totalCount: filteredFiles.length,
+      incomplete: false,
+      query: query
     })
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
