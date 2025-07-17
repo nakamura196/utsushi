@@ -31,6 +31,7 @@
     "@types/react-dom": "^19.1.6",
     "@types/xml2js": "^0.4.14",
     "file-saver": "^2.0.5",
+    "lucide-react": "^0.525.0",
     "next": "^15.3.4",
     "next-auth": "^4.24.10",
     "next-intl": "^4.3.3",

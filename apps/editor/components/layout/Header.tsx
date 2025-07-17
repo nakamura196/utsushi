@@ -6,6 +6,7 @@ import { LoginButton } from '@/components/auth/LoginButton'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
+import { ExternalLink } from 'lucide-react'
 
 interface HeaderProps {
   currentFile?: {
@@ -41,10 +42,21 @@ export function Header({
               TEI/IIIF Editor
             </Link>
             {currentFile && (
-              <div className="text-sm text-gray-600 dark:text-gray-400 hidden sm:block truncate">
-                <span className="font-medium">{currentFile.repo}</span>
-                <span className="mx-1">/</span>
-                <span className="truncate">{currentFile.path}</span>
+              <div className="text-sm text-gray-600 dark:text-gray-400 hidden sm:flex items-center gap-2">
+                <div className="truncate">
+                  <span className="font-medium">{currentFile.repo}</span>
+                  <span className="mx-1">/</span>
+                  <span className="truncate">{currentFile.path}</span>
+                </div>
+                <a
+                  href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/main/${currentFile.path}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
+                  title="View on GitHub"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                </a>
               </div>
             )}
           </div>
@@ -129,8 +141,21 @@ export function Header({
               {/* Current file info */}
               {currentFile && (
                 <div className="text-sm text-gray-600 dark:text-gray-400 bg-gray-50 dark:bg-gray-700 p-2 rounded">
-                  <div className="font-medium">{currentFile.repo}</div>
-                  <div className="text-xs truncate">{currentFile.path}</div>
+                  <div className="flex items-center justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium">{currentFile.repo}</div>
+                      <div className="text-xs truncate">{currentFile.path}</div>
+                    </div>
+                    <a
+                      href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/main/${currentFile.path}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ml-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
+                      title="View on GitHub"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  </div>
                 </div>
               )}
               
