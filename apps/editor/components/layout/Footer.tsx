@@ -7,7 +7,7 @@ export function Footer() {
         <div className="flex items-center justify-center">
           {/* Status/Info */}
           <div className="text-xs text-gray-500">
-            TEI/IIIF Editor v1.0.0
+            TEI/OCR Editor v1.0.0
           </div>
         </div>
       </div>

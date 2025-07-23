@@ -21,10 +21,10 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-32">
           <div className="text-center">
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 dark:text-white mb-6">
-              {t('title') || 'TEI/IIIF Editor'}
+              {t('title') || 'TEI/OCR Editor'}
             </h1>
             <p className="text-xl text-gray-600 dark:text-gray-300 mb-8 max-w-3xl mx-auto">
-              {t('subtitle') || 'Edit TEI/XML documents with an integrated IIIF image viewer.'}
+              {t('subtitle') || 'Edit TEI/XML documents with an integrated OCR image viewer.'}
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link

@@ -1,16 +1,18 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { TEIZone } from '@/types/tei'
+import { TEIZone, TEILine } from '@/types/tei'
 
 interface ZonesSectionProps {
   zones: TEIZone[]
+  lines: TEILine[]
   selectedZoneId: string | null
   onZoneSelect: (zoneId: string) => void
 }
 
 export function ZonesSection({
   zones,
+  lines,
   selectedZoneId,
   onZoneSelect
 }: ZonesSectionProps) {
@@ -52,6 +54,12 @@ export function ZonesSection({
               >
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-sm text-gray-700 dark:text-gray-300">#{index + 1}</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    {(() => {
+                      const count = lines.filter(line => line.corresp === `#${zone.id}`).length
+                      return count > 0 ? `${count} line${count > 1 ? 's' : ''}` : 'No lines'
+                    })()}
+                  </span>
                 </div>
               </div>
             ))}

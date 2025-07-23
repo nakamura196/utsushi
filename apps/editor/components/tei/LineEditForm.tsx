@@ -2,6 +2,7 @@
 
 import { TEILine, TEIZone } from '@/types/tei'
 import { ComboboxInput } from '@/components/ui/ComboboxInput'
+import { useTranslations } from 'next-intl'
 
 interface LineEditFormProps {
   line: TEILine
@@ -11,6 +12,7 @@ interface LineEditFormProps {
   zones: TEIZone[]
   onUpdateLine: (lineIndex: number, updatedLine: TEILine) => void
   onDeleteLine: (line: TEILine) => void
+  onClose?: () => void
   onClick?: (e: React.MouseEvent) => void
 }
 
@@ -22,15 +24,17 @@ export function LineEditForm({
   zones,
   onUpdateLine,
   onDeleteLine,
+  onClose,
   onClick
 }: LineEditFormProps) {
+  const t = useTranslations('Editor')
   return (
     <div 
       className="mt-3 p-3 lg:p-3 bg-gray-50 dark:bg-gray-700 rounded border border-gray-200 dark:border-gray-600"
       onClick={onClick}
     >
       <div className="mb-3">
-        <label htmlFor={`line-text-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">Text</label>
+        <label htmlFor={`line-text-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('text')}</label>
         <textarea
           id={`line-text-${lineIndex}`}
           value={line.text}
@@ -46,7 +50,7 @@ export function LineEditForm({
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div>
-          <label htmlFor={`line-type-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">Type</label>
+          <label htmlFor={`line-type-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('type')}</label>
           <ComboboxInput
             id={`line-type-${lineIndex}`}
             value={line.type}
@@ -62,7 +66,7 @@ export function LineEditForm({
         </div>
         
         <div>
-          <label htmlFor={`line-subtype-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">Subtype</label>
+          <label htmlFor={`line-subtype-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('subtype')}</label>
           <ComboboxInput
             id={`line-subtype-${lineIndex}`}
             value={line.subtype || ''}
@@ -72,13 +76,13 @@ export function LineEditForm({
             }}
             options={availableSubtypes}
             className="w-full p-2 lg:p-1 text-sm border rounded dark:bg-gray-600 dark:border-gray-500 dark:text-white touch-manipulation"
-            placeholder="Optional"
+            placeholder={t('optional')}
             onClick={(e) => e.stopPropagation()}
           />
         </div>
         
         <div>
-          <label htmlFor={`line-zone-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">Zone</label>
+          <label htmlFor={`line-zone-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('zone')}</label>
           <select
             id={`line-zone-${lineIndex}`}
             value={line.corresp}
@@ -90,7 +94,7 @@ export function LineEditForm({
             className="w-full p-2 lg:p-1 text-sm border rounded dark:bg-gray-600 dark:border-gray-500 dark:text-white touch-manipulation"
             onClick={(e) => e.stopPropagation()}
           >
-            <option value="">None</option>
+            <option value="">{t('none')}</option>
             {zones.map((zone, idx) => (
               <option key={zone.id} value={`#${zone.id}`}>
                 #{idx + 1}
@@ -100,7 +104,7 @@ export function LineEditForm({
         </div>
         
         <div>
-          <label htmlFor={`line-number-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">Line #</label>
+          <label htmlFor={`line-number-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('line')}</label>
           <input
             id={`line-number-${lineIndex}`}
             type="text"
@@ -116,7 +120,7 @@ export function LineEditForm({
           />
         </div>
       </div>
-      <div className="mt-4 pt-3 border-t dark:border-gray-600 flex justify-end">
+      <div className="mt-4 pt-3 border-t dark:border-gray-600 flex justify-between">
         <button
           onClick={(e) => {
             e.stopPropagation()
@@ -124,8 +128,19 @@ export function LineEditForm({
           }}
           className="px-3 py-2 text-sm text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 touch-manipulation"
         >
-          Delete Line
+          {t('deleteLine')}
         </button>
+        {onClose && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              onClose()
+            }}
+            className="px-3 py-2 text-sm text-gray-600 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 touch-manipulation"
+          >
+            {t('close')}
+          </button>
+        )}
       </div>
     </div>
   )

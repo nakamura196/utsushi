@@ -157,8 +157,7 @@ function HomeContent() {
               return
             }
           }
-        } catch (error) {
-          console.error('Error loading GitHub file from URL:', error)
+        } catch {
         }
       }
       
@@ -183,8 +182,7 @@ function HomeContent() {
       setSelectedLineId(null)
       // Clear GitHub file info since this is a local file
       setCurrentGitHubFile(null)
-    } catch (error) {
-      console.error('Error parsing TEI/XML:', error)
+    } catch {
       alert('Error parsing TEI/XML file')
     }
   }
@@ -238,8 +236,7 @@ function HomeContent() {
       viewerRef.current = viewer
 
       // Add error handler
-      viewer.addHandler('open-failed', (event: unknown) => {
-        console.error('Failed to open image:', event)
+      viewer.addHandler('open-failed', () => {
       })
 
       // Setup Annotorious when viewer is ready
@@ -288,7 +285,9 @@ function HomeContent() {
 
         anno.on('selectionChanged', (selected: any[]) => { // eslint-disable-line @typescript-eslint/no-explicit-any
           if (selected.length > 0) {
-            setSelectedZoneId(selected[0].id)
+            const selectedAnnotation = selected[0]
+            const annotationId = selectedAnnotation.id || selectedAnnotation
+            setSelectedZoneId(annotationId)
           } else {
             setSelectedZoneId(null)
           }
@@ -464,7 +463,12 @@ function HomeContent() {
           // Update annotation with zone ID and body
           // Use last 4 characters of UUID for display
           const shortId = uuid.substring(uuid.length - 4)
-          const updatedAnnotation = {
+          
+          // Delete the original annotation and create a new one with the correct ID
+          annotatorRef.current.removeAnnotation(annotation)
+          
+          // Create new annotation with the correct ID
+          const newAnnotation = {
             ...annotation,
             id: zoneId,
             bodies: [{
@@ -473,7 +477,19 @@ function HomeContent() {
               purpose: 'tagging'
             }]
           }
-          annotatorRef.current.updateAnnotation(annotation, updatedAnnotation)
+          
+          // Add the new annotation
+          annotatorRef.current.addAnnotation(newAnnotation)
+          
+          // Force set the selected zone ID
+          setSelectedZoneId(zoneId)
+          
+          // Select the newly created annotation after a delay
+          setTimeout(() => {
+            if (annotatorRef.current) {
+              annotatorRef.current.setSelected(zoneId)
+            }
+          }, 100)
         }
         
         // Reset the processing flag
@@ -560,13 +576,6 @@ function HomeContent() {
     const zoneId = line.corresp.replace('#', '')
     setSelectedZoneId(zoneId)
     
-    // Toggle the expanded line
-    const lineIndex = currentPage?.lines.indexOf(line) ?? -1
-    if (lineIndex >= 0) {
-      const lineKey = `${currentPageIndex}-${lineIndex}`
-      setExpandedLineId(expandedLineId === lineKey ? null : lineKey)
-    }
-    
     // Select in Annotorious for highlight only (no pan)
     if (annotatorRef.current && currentPage) {
       const zone = currentPage.zones.find(z => z.id === zoneId)
@@ -593,7 +602,35 @@ function HomeContent() {
 
   const handleZoneSelect = (zoneId: string) => {
     setSelectedZoneId(zoneId)
+    
+    // Find and select the corresponding line
+    if (currentPage) {
+      const correspondingLine = currentPage.lines.find(line => 
+        line.corresp === `#${zoneId}`
+      )
+      if (correspondingLine) {
+        setSelectedLineId(correspondingLine.corresp)
+        
+        // Scroll to the selected line
+        const lineIndex = currentPage.lines.indexOf(correspondingLine)
+        if (lineIndex >= 0) {
+          const lineElement = document.getElementById(`line-${lineIndex}`)
+          if (lineElement) {
+            lineElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }
+        }
+      } else {
+        // No corresponding line found, clear the selection
+        setSelectedLineId(null)
+      }
+    }
+    
     if (annotatorRef.current) {
+      // Get all annotations to debug
+      const allAnnotations = annotatorRef.current.getAnnotations()
+      
+      allAnnotations.find((a: any) => a.id === zoneId) // eslint-disable-line @typescript-eslint/no-explicit-any
+      
       // Select the annotation for highlight only (no pan)
       annotatorRef.current.setSelected(zoneId)
     }
@@ -658,9 +695,15 @@ function HomeContent() {
   const handleAddNewLine = () => {
     if (!teiDoc || !currentPage) return
 
+    // Find the maximum line number
+    const maxLineNumber = currentPage.lines.reduce((max, line) => {
+      const lineNum = parseInt(line.n) || 0
+      return lineNum > max ? lineNum : max
+    }, -1)
+    
     const newLine: TEILine = {
       corresp: '',
-      n: `${currentPage.n}.${currentPage.lines.length + 1}`,
+      n: (maxLineNumber + 1).toString(),
       type: 'line',
       text: ''
     }
@@ -890,8 +933,6 @@ function HomeContent() {
             currentPageIndex={currentPageIndex}
             totalPages={teiDoc?.pages.length || 0}
             selectedLineId={selectedLineId}
-            editingLineId={editingLineId}
-            editingText={editingText}
             expandedLineId={expandedLineId}
             draggedIndex={draggedIndex}
             dragOverIndex={dragOverIndex}
@@ -900,9 +941,6 @@ function HomeContent() {
             onPageChange={handlePageChange}
             onAddNewLine={handleAddNewLine}
             onLineClick={handleLineClick}
-            onLineDoubleClick={() => {}}
-            onEditingTextChange={setEditingText}
-            onSaveLineEdit={handleSaveLineEdit}
             onUpdateLineField={handleUpdateLineField}
             onDeleteLine={handleDeleteLine}
             onDragStart={handleDragStart}
@@ -910,8 +948,6 @@ function HomeContent() {
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            setEditingLineId={setEditingLineId}
-            setEditingText={setEditingText}
             setExpandedLineId={setExpandedLineId}
           />
         </div>
@@ -920,6 +956,7 @@ function HomeContent() {
         <div className="w-full lg:w-1/6 bg-gray-50 dark:bg-gray-900 flex flex-col order-3 lg:order-2 overflow-hidden">
           <ZonesSection
             zones={currentPage?.zones || []}
+            lines={currentPage?.lines || []}
             selectedZoneId={selectedZoneId}
             onZoneSelect={handleZoneSelect}
           />

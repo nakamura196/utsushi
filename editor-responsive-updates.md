@@ -1,7 +1,7 @@
 # TEI Editor Responsive Design Updates
 
 ## Overview
-The TEI/IIIF Editor has been updated with comprehensive responsive design improvements to ensure optimal usability across all device sizes, from mobile phones to desktop computers.
+The TEI/OCR Editor has been updated with comprehensive responsive design improvements to ensure optimal usability across all device sizes, from mobile phones to desktop computers.
 
 ## Key Responsive Design Changes
 

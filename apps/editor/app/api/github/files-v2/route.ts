@@ -118,7 +118,6 @@ export async function GET(request: NextRequest) {
           error.message?.toLowerCase().includes('too many files') ||
           error.message?.toLowerCase().includes('this api returns blobs up to 1 mb')) {
         
-        console.log('Contents API failed, switching to tree API')
         
         // Use tree API as fallback
         const treeAPI = new GitHubTreeAPI(session.accessToken)

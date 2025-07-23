@@ -27,8 +27,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
     if (!response.ok) {
       return {
-        title: 'TEI/IIIF Editor',
-        description: 'Edit TEI/XML zones with IIIF image viewer',
+        title: 'TEI/OCR Editor',
+        description: 'Edit TEI/XML zones with OCR image viewer',
       }
     }
 
@@ -45,10 +45,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const pageUrl = `/tei/${owner}/${repo}/${filePath}`
     
     return {
-      title: `${title} - TEI/IIIF Editor`,
+      title: `${title} - TEI/OCR Editor`,
       description: `Edit "${title}" from ${owner}/${repo}`,
       openGraph: {
-        title: `${title} - TEI/IIIF Editor`,
+        title: `${title} - TEI/OCR Editor`,
         description: `Edit "${title}" from ${owner}/${repo}`,
         type: 'website',
         url: pageUrl,
@@ -63,7 +63,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       },
       twitter: {
         card: 'summary_large_image',
-        title: `${title} - TEI/IIIF Editor`,
+        title: `${title} - TEI/OCR Editor`,
         description: `Edit "${title}" from ${owner}/${repo}`,
         images: ['/og-image.png'],
       },
@@ -71,8 +71,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   } catch (error) {
     console.error('Error generating metadata:', error)
     return {
-      title: 'TEI/IIIF Editor',
-      description: 'Edit TEI/XML zones with IIIF image viewer',
+      title: 'TEI/OCR Editor',
+      description: 'Edit TEI/XML zones with OCR image viewer',
     }
   }
 }

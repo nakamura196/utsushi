@@ -177,10 +177,6 @@ export function useGitHubFiles(owner: string, repo: string, path: string) {
         setPagination(response.pagination)
         setApiMethod(response.method)
         
-        // Log if we had to fall back to tree API
-        if (response.notice) {
-          console.log(response.notice)
-        }
       } else {
         setError('Path is not a directory')
       }
@@ -262,7 +258,6 @@ export async function loadLargeFile(owner: string, repo: string, path: string) {
   try {
     // First try with path
     const content = await GitHubClient.fetchFileContent(owner, repo, path)
-    console.log(`Loaded file using ${content.method}`)
     return content.content
   } catch (error) {
     console.error('Failed to load file:', error)
@@ -277,7 +272,6 @@ export async function loadLargeFile(owner: string, repo: string, path: string) {
       const file = response.files.find(f => f.name === fileName)
       if (file) {
         const content = await GitHubClient.fetchFileContent(owner, repo, undefined, file.sha)
-        console.log(`Loaded file using ${content.method} with SHA`)
         return content.content
       }
     }

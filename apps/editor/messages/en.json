@@ -1,7 +1,7 @@
 {
   "HomePage": {
-    "title": "TEI/IIIF Editor",
-    "subtitle": "Edit TEI/XML documents with an integrated IIIF image viewer. Perfect for digital humanities projects and manuscript transcription.",
+    "title": "TEI/OCR Editor",
+    "subtitle": "Edit and proofread OCR text in TEI/XML format with an integrated image viewer. Perfect for digital humanities projects and OCR text correction.",
     "browseGitHub": "Browse GitHub Files",
     "openEditor": "Open Editor",
     "features": {
@@ -97,7 +97,8 @@
     "optional": "Optional",
     "editProperties": "Edit properties",
     "close": "Close",
-    "delete": "Delete"
+    "delete": "Delete",
+    "deleteLine": "Delete Line"
   },
   "Common": {
     "loading": "Loading...",
@@ -114,8 +115,8 @@
     "currentLanguage": "Current language: {language}"
   },
   "HelpPage": {
-    "title": "How to Use TEI/IIIF Editor",
-    "subtitle": "Learn how to edit TEI/XML documents with the integrated IIIF image viewer",
+    "title": "How to Use TEI/OCR Editor",
+    "subtitle": "Learn how to proofread and edit OCR text in TEI/XML documents with the integrated image viewer",
     "sections": {
       "gettingStarted": {
         "title": "Getting Started",

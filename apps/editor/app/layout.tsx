@@ -4,13 +4,13 @@ import NextAuthProvider from '@/components/providers/SessionProvider'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 
 const siteConfig = {
-  title: 'TEI/IIIF Editor',
-  description: 'Edit TEI/XML zones with IIIF image viewer',
-  url: process.env.NEXT_PUBLIC_BASE_URL || 'https://tei-iiif-editor.vercel.app',
+  title: 'TEI/OCR Editor',
+  description: 'Edit TEI/XML zones with OCR image viewer',
+  url: process.env.NEXT_PUBLIC_BASE_URL || 'https://tei-ocr-editor.vercel.app',
   ogImage: '/og-image.webp',
   twitter: {
-    site: '@tei_iiif_editor',
-    creator: '@tei_iiif_editor',
+    site: '@tei_ocr_editor',
+    creator: '@tei_ocr_editor',
   },
 }
 

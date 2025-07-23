@@ -2,7 +2,7 @@
 
 ## Project Information
 
-This is a TEI/IIIF Editor monorepo built with Next.js and TypeScript. It provides a web-based editor for TEI/XML documents with IIIF image viewing capabilities.
+This is a TEI/OCR Editor monorepo built with Next.js and TypeScript. It provides a web-based editor for TEI/XML documents with OCR text correction and image viewing capabilities.
 
 ## Technology Stack
 

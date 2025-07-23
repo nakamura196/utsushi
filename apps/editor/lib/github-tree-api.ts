@@ -233,7 +233,6 @@ export class GitHubTreeAPI {
       // If we get a 403 with "too many files" message, use tree API
       const err = error as Error & { status?: number; message?: string }
       if (err.status === 403 || err.message?.includes('too many files')) {
-        console.log('Directory has too many files, switching to tree API')
         const files = await this.getFiles(owner, repo, path, false)
         return { files, usedTreeApi: true }
       }

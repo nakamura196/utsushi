@@ -41,8 +41,6 @@ describe('TEITextSection', () => {
     currentPageIndex: 0,
     totalPages: 5,
     selectedLineId: null,
-    editingLineId: null,
-    editingText: '',
     expandedLineId: null,
     draggedIndex: null,
     dragOverIndex: null,
@@ -51,9 +49,6 @@ describe('TEITextSection', () => {
     onPageChange: jest.fn(),
     onAddNewLine: jest.fn(),
     onLineClick: jest.fn(),
-    onLineDoubleClick: jest.fn(),
-    onEditingTextChange: jest.fn(),
-    onSaveLineEdit: jest.fn(),
     onUpdateLineField: jest.fn(),
     onDeleteLine: jest.fn(),
     onDragStart: jest.fn(),
@@ -61,8 +56,6 @@ describe('TEITextSection', () => {
     onDragOver: jest.fn(),
     onDragLeave: jest.fn(),
     onDrop: jest.fn(),
-    setEditingLineId: jest.fn(),
-    setEditingText: jest.fn(),
     setExpandedLineId: jest.fn()
   }
 
@@ -132,51 +125,7 @@ describe('TEITextSection', () => {
     })
   })
 
-  describe('Text Editing', () => {
-    it('shows input field when editingLineId matches', () => {
-      render(<TEITextSection {...mockProps} editingLineId="#zone-1" editingText="Editing text" />)
-      
-      const input = screen.getByDisplayValue('Editing text')
-      expect(input).toBeInTheDocument()
-    })
-
-    it('calls onEditingTextChange when typing in edit mode', () => {
-      render(<TEITextSection {...mockProps} editingLineId="#zone-1" editingText="Editing text" />)
-      
-      const input = screen.getByDisplayValue('Editing text')
-      fireEvent.change(input, { target: { value: 'New text' } })
-      
-      expect(mockProps.onEditingTextChange).toHaveBeenCalledWith('New text')
-    })
-
-    it('saves edit when pressing Enter', () => {
-      render(<TEITextSection {...mockProps} editingLineId="#zone-1" editingText="Editing text" />)
-      
-      const input = screen.getByDisplayValue('Editing text')
-      fireEvent.keyDown(input, { key: 'Enter' })
-      
-      expect(mockProps.onSaveLineEdit).toHaveBeenCalledWith(mockProps.currentPage!.lines[0])
-    })
-
-    it('cancels edit when pressing Escape', () => {
-      render(<TEITextSection {...mockProps} editingLineId="#zone-1" editingText="Editing text" />)
-      
-      const input = screen.getByDisplayValue('Editing text')
-      fireEvent.keyDown(input, { key: 'Escape' })
-      
-      expect(mockProps.setEditingLineId).toHaveBeenCalledWith(null)
-    })
-
-    it('enters edit mode on double click', () => {
-      render(<TEITextSection {...mockProps} />)
-      
-      const textElement = screen.getByText('First line of text')
-      fireEvent.doubleClick(textElement)
-      
-      expect(mockProps.setEditingLineId).toHaveBeenCalledWith('#zone-1')
-      expect(mockProps.setEditingText).toHaveBeenCalledWith('First line of text')
-    })
-  })
+  // Text Editing tests removed - inline editing functionality has been removed
 
   describe('Page Navigation', () => {
     it('navigates to previous page', () => {
@@ -258,8 +207,9 @@ describe('TEITextSection', () => {
     it('displays zone information', () => {
       render(<TEITextSection {...mockProps} />)
       
-      expect(screen.getByText('Zone: #zone-1')).toBeInTheDocument()
-      expect(screen.getByText('Zone: #zone-2')).toBeInTheDocument()
+      // Zone display now shows sequential numbers
+      expect(screen.getByText('Zone: #1')).toBeInTheDocument()
+      expect(screen.getByText('Zone: #2')).toBeInTheDocument()
     })
   })
 

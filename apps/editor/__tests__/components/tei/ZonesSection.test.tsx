@@ -20,6 +20,7 @@ describe('ZonesSection', () => {
     it('renders zone list correctly', () => {
       render(
         <ZonesSection
+          lines={[]}
           zones={mockZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
@@ -35,6 +36,7 @@ describe('ZonesSection', () => {
     it('shows empty state when no zones', () => {
       render(
         <ZonesSection
+          lines={[]}
           zones={[]}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
@@ -48,6 +50,7 @@ describe('ZonesSection', () => {
     it('highlights selected zone', () => {
       render(
         <ZonesSection
+          lines={[]}
           zones={mockZones}
           selectedZoneId="zone-2"
           onZoneSelect={mockOnZoneSelect}
@@ -68,6 +71,7 @@ describe('ZonesSection', () => {
     it('calls onZoneSelect when zone is clicked', () => {
       render(
         <ZonesSection
+          lines={[]}
           zones={mockZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
@@ -83,6 +87,7 @@ describe('ZonesSection', () => {
     it('adds data-zone-id attribute for scrolling', () => {
       render(
         <ZonesSection
+          lines={[]}
           zones={mockZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
@@ -109,6 +114,7 @@ describe('ZonesSection', () => {
     it('scrolls to selected zone when selectedZoneId changes', () => {
       const { rerender } = render(
         <ZonesSection
+          lines={[]}
           zones={mockZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
@@ -118,6 +124,7 @@ describe('ZonesSection', () => {
       // Select zone-2
       rerender(
         <ZonesSection
+          lines={[]}
           zones={mockZones}
           selectedZoneId="zone-2"
           onZoneSelect={mockOnZoneSelect}
@@ -133,6 +140,7 @@ describe('ZonesSection', () => {
     it('does not scroll when selectedZoneId is null', () => {
       render(
         <ZonesSection
+          lines={[]}
           zones={mockZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
@@ -147,6 +155,7 @@ describe('ZonesSection', () => {
     it('applies proper responsive classes', () => {
       render(
         <ZonesSection
+          lines={[]}
           zones={mockZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
@@ -176,6 +185,7 @@ describe('ZonesSection', () => {
 
       render(
         <ZonesSection
+          lines={[]}
           zones={manyZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}

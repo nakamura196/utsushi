@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { LoginButton } from '@/components/auth/LoginButton'
+import { UserDropdown } from '@/components/auth/UserDropdown'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
@@ -38,21 +39,21 @@ export function Header({
         <div className="flex items-center justify-between">
           {/* Logo and Title */}
           <div className="flex items-center space-x-2 lg:space-x-4 min-w-0 flex-1">
-            <Link href="/" className="text-lg lg:text-xl font-bold text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap">
-              TEI/IIIF Editor
+            <Link href="/" className="text-lg lg:text-xl font-bold text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap flex-shrink-0">
+              TEI/OCR Editor
             </Link>
             {currentFile && (
-              <div className="text-sm text-gray-600 dark:text-gray-400 hidden sm:flex items-center gap-2">
-                <div className="truncate">
-                  <span className="font-medium">{currentFile.repo}</span>
-                  <span className="mx-1">/</span>
+              <div className="text-sm text-gray-600 dark:text-gray-400 hidden sm:flex items-center gap-2 min-w-0 overflow-hidden">
+                <div className="flex items-center min-w-0">
+                  <span className="font-medium flex-shrink-0">{currentFile.repo}</span>
+                  <span className="mx-1 flex-shrink-0">/</span>
                   <span className="truncate">{currentFile.path}</span>
                 </div>
                 <a
                   href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/main/${currentFile.path}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
+                  className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors flex-shrink-0"
                   title="View on GitHub"
                 >
                   <ExternalLink className="w-4 h-4" />
@@ -128,9 +129,11 @@ export function Header({
             </div>
 
             {/* User section */}
-            <LanguageSwitcher />
-            <ThemeToggle />
-            <LoginButton />
+            <div className="flex items-center gap-2">
+              <LanguageSwitcher />
+              <ThemeToggle />
+              {session ? <UserDropdown /> : <LoginButton />}
+            </div>
           </div>
         </div>
 
@@ -215,8 +218,11 @@ export function Header({
 
               {/* User controls */}
               <div className="flex items-center justify-between pt-2 border-t border-gray-200 dark:border-gray-700">
-                <ThemeToggle />
-                <LoginButton />
+                <div className="flex items-center gap-2">
+                  <LanguageSwitcher />
+                  <ThemeToggle />
+                </div>
+                {session ? <UserDropdown /> : <LoginButton />}
               </div>
             </div>
           </div>

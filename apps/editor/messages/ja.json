@@ -1,7 +1,7 @@
 {
   "HomePage": {
-    "title": "TEI/IIIF エディタ",
-    "subtitle": "TEI/XML文書をIIIF画像ビューアと統合して編集。デジタル人文学プロジェクトや写本翻刻に最適です。",
+    "title": "TEIを用いたOCRテキスト校正ツール",
+    "subtitle": "TEIを用いたOCRテキスト校正ツール",
     "browseGitHub": "GitHubファイルを閲覧",
     "openEditor": "エディタを開く",
     "features": {
@@ -40,7 +40,7 @@
     },
     "cta": {
       "title": "編集を始める準備はできましたか？",
-      "subtitle": "今すぐデジタル人文学プロジェクトを始めましょう",
+      "subtitle": "GitHubのファイルを閲覧して編集対象のファイルを選択しよう",
       "button": "始める"
     }
   },
@@ -97,7 +97,8 @@
     "optional": "オプション",
     "editProperties": "プロパティを編集",
     "close": "閉じる",
-    "delete": "削除"
+    "delete": "削除",
+    "deleteLine": "行を削除"
   },
   "Common": {
     "loading": "読み込み中...",
@@ -114,8 +115,8 @@
     "currentLanguage": "現在の言語: {language}"
   },
   "HelpPage": {
-    "title": "TEI/IIIF エディタの使い方",
-    "subtitle": "統合されたIIIF画像ビューアを使用してTEI/XML文書を編集する方法を学びます",
+    "title": "TEI/OCR エディタの使い方",
+    "subtitle": "統合された画像ビューアを使用してTEI/XML文書のOCRテキストを校正する方法を学びます",
     "sections": {
       "gettingStarted": {
         "title": "はじめに",
