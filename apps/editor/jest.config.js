@@ -12,6 +12,9 @@ const customJestConfig = {
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',
     '^@/components/ui/LanguageSwitcher$': '<rootDir>/__mocks__/components/ui/LanguageSwitcher',
+    '^next/server$': '<rootDir>/__mocks__/next/server',
+    '^lucide-react$': '<rootDir>/__mocks__/lucide-react',
+    '^next-intl$': '<rootDir>/__mocks__/next-intl',
   },
   globals: {
     'ts-jest': {

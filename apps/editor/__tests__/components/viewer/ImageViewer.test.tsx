@@ -36,25 +36,25 @@ describe('ImageViewer', () => {
   it('renders no image message when hasImage is false', () => {
     render(<ImageViewer {...mockProps} hasImage={false} />)
     
-    expect(screen.getByText('No image available for this page')).toBeInTheDocument()
+    expect(screen.getByText('noImageAvailable')).toBeInTheDocument()
   })
 
   it('shows Draw Rectangle button when drawing is disabled', () => {
     render(<ImageViewer {...mockProps} isDrawingEnabled={false} />)
     
-    expect(screen.getByText('Draw Rectangle')).toBeInTheDocument()
+    expect(screen.getByText('drawRectangle')).toBeInTheDocument()
   })
 
   it('shows Stop Drawing button when drawing is enabled', () => {
     render(<ImageViewer {...mockProps} isDrawingEnabled={true} />)
     
-    expect(screen.getByText('Stop Drawing')).toBeInTheDocument()
+    expect(screen.getByText('stopDrawing')).toBeInTheDocument()
   })
 
   it('shows Delete Zone button when a zone is selected', () => {
     render(<ImageViewer {...mockProps} selectedZoneId="zone-1" />)
     
-    expect(screen.getByText('Delete Zone')).toBeInTheDocument()
+    expect(screen.getByText('deleteZone')).toBeInTheDocument()
   })
 
   it('does not show Delete Zone button when no zone is selected', () => {

@@ -57,11 +57,12 @@ describe('ZonesSection', () => {
         />
       )
 
-      const zone2Element = screen.getByText('#2').parentElement
+      // Zone element is the parent of the parent due to nested structure
+      const zone2Element = screen.getByText('#2').parentElement?.parentElement
       expect(zone2Element).toHaveClass('bg-blue-50')
       expect(zone2Element).toHaveClass('border-blue-400')
       
-      const zone1Element = screen.getByText('#1').parentElement
+      const zone1Element = screen.getByText('#1').parentElement?.parentElement
       expect(zone1Element).toHaveClass('bg-gray-50')
       expect(zone1Element).not.toHaveClass('border-blue-400')
     })
