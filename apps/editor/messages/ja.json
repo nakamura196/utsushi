@@ -1,6 +1,6 @@
 {
   "HomePage": {
-    "title": "TEIを用いたOCRテキスト校正ツール",
+    "title": "TEI/OCR Editor",
     "subtitle": "TEIを用いたOCRテキスト校正ツール",
     "browseGitHub": "GitHubファイルを閲覧",
     "openEditor": "エディタを開く",
@@ -66,7 +66,30 @@
     "searchFiles": "ファイル検索",
     "searchPlaceholder": "リポジトリ内のファイルを検索...",
     "searchNoResults": "Enterキーで検索",
-    "searchEmpty": "検索語を入力してください"
+    "searchEmpty": "検索語を入力してください",
+    "selectDirectory": "このディレクトリを選択",
+    "noDirectories": "ディレクトリが見つかりません",
+    "createNewFile": "新規ファイル作成",
+    "repositories": "リポジトリ"
+  },
+  "CreateFile": {
+    "title": "新規TEI/XMLファイル作成",
+    "fileName": "ファイル名",
+    "content": "コンテンツ",
+    "uploadFile": "クリックしてTEI/XMLファイルをアップロード",
+    "or": "または",
+    "pasteContent": "TEI/XMLコンテンツを貼り付けてください...",
+    "invalidTeiFile": "無効なTEI/XMLファイルです。ファイル形式を確認してください。",
+    "invalidTeiContent": "無効なTEI/XMLコンテンツです。形式を確認してください。",
+    "noContentError": "ファイルをアップロードするかコンテンツを貼り付けてください。",
+    "selectLocation": "保存場所を選択",
+    "selectLocationDescription": "ファイルを保存するリポジトリとディレクトリを選択してください。",
+    "selectedLocation": "選択した場所",
+    "cancel": "キャンセル",
+    "back": "戻る",
+    "next": "次へ",
+    "create": "ファイルを作成",
+    "creating": "作成中..."
   },
   "Editor": {
     "loadXML": "XMLを読み込む",
@@ -98,7 +121,17 @@
     "editProperties": "プロパティを編集",
     "close": "閉じる",
     "delete": "削除",
-    "deleteLine": "行を削除"
+    "deleteLine": "行を削除",
+    "errorParsingFile": "TEI/XMLファイルの解析エラー",
+    "confirmDeleteLine": "この行を削除してもよろしいですか？",
+    "successfullySavedToGitHub": "GitHubに正常に保存されました！",
+    "failedToSaveToGitHub": "GitHubへの保存に失敗しました",
+    "pageOf": "{current} / {total} ページ",
+    "pageNumber": "ページ {number}",
+    "lineCount": "{count} 行",
+    "updateFileCommitMessage": "{path} を更新",
+    "loadXMLFile": "XMLファイルを読み込む",
+    "savingToGitHub": "GitHubに保存中..."
   },
   "Common": {
     "loading": "読み込み中...",

@@ -91,7 +91,7 @@ export function TEITextSection({
                   </svg>
                 </button>
                 <span className="text-gray-600 dark:text-gray-400">
-                  Page {currentPageIndex + 1} of {totalPages}
+                  {t('pageOf', { current: currentPageIndex + 1, total: totalPages })}
                 </span>
                 <button
                   onClick={() => onPageChange(Math.min(totalPages - 1, currentPageIndex + 1))}
@@ -118,10 +118,10 @@ export function TEITextSection({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-base font-medium text-gray-900 dark:text-white">
-                    Page {currentPage.n}
+                    {t('pageNumber', { number: currentPage.n })}
                   </h3>
                   <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                    {currentPage.lines.length} lines
+                    {t('lineCount', { count: currentPage.lines.length })}
                   </p>
                 </div>
                 <button
@@ -131,7 +131,7 @@ export function TEITextSection({
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                   </svg>
-                  Add Line
+                  {t('addLine') || 'Add Line'}
                 </button>
               </div>
             </div>

@@ -66,7 +66,30 @@
     "searchFiles": "Search files",
     "searchPlaceholder": "Search for files in this repository...",
     "searchNoResults": "Press Enter to search",
-    "searchEmpty": "Type to search for files"
+    "searchEmpty": "Type to search for files",
+    "selectDirectory": "Select This Directory",
+    "noDirectories": "No directories found",
+    "createNewFile": "Create New File",
+    "repositories": "Repositories"
+  },
+  "CreateFile": {
+    "title": "Create New TEI/XML File",
+    "fileName": "File Name",
+    "content": "Content",
+    "uploadFile": "Click to upload TEI/XML file",
+    "or": "OR",
+    "pasteContent": "Paste TEI/XML content here...",
+    "invalidTeiFile": "Invalid TEI/XML file. Please check the file format.",
+    "invalidTeiContent": "Invalid TEI/XML content. Please check the format.",
+    "noContentError": "Please upload a file or paste content.",
+    "selectLocation": "Select Save Location",
+    "selectLocationDescription": "Choose a repository and directory where the file will be saved.",
+    "selectedLocation": "Selected location",
+    "cancel": "Cancel",
+    "back": "Back",
+    "next": "Next",
+    "create": "Create File",
+    "creating": "Creating..."
   },
   "Editor": {
     "loadXML": "Load XML",
@@ -98,7 +121,17 @@
     "editProperties": "Edit properties",
     "close": "Close",
     "delete": "Delete",
-    "deleteLine": "Delete Line"
+    "deleteLine": "Delete Line",
+    "errorParsingFile": "Error parsing TEI/XML file",
+    "confirmDeleteLine": "Are you sure you want to delete this line?",
+    "successfullySavedToGitHub": "Successfully saved to GitHub!",
+    "failedToSaveToGitHub": "Failed to save to GitHub",
+    "pageOf": "Page {current} of {total}",
+    "pageNumber": "Page {number}",
+    "lineCount": "{count} lines",
+    "updateFileCommitMessage": "Update {path}",
+    "loadXMLFile": "Load XML File",
+    "savingToGitHub": "Saving to GitHub..."
   },
   "Common": {
     "loading": "Loading...",

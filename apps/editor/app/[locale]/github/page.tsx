@@ -9,6 +9,7 @@ import { Footer } from '@/components/layout/Footer'
 import { useTranslations } from 'next-intl'
 import { GitHubRepoList, GitHubRepo } from '@/components/github/GitHubRepoList'
 import { GitHubFileList, GitHubFile } from '@/components/github/GitHubFileList'
+import { CreateFileDialog } from '@/components/dialogs/CreateFileDialog'
 
 function GitHubBrowserContent() {
   const { data: session } = useSession()
@@ -16,6 +17,7 @@ function GitHubBrowserContent() {
   const searchParams = useSearchParams()
   const t = useTranslations('GitHubBrowser')
   const [selectedRepo, setSelectedRepo] = useState<GitHubRepo | null>(null)
+  const [showCreateDialog, setShowCreateDialog] = useState(false)
 
   // Load selected repo from URL on mount
   useEffect(() => {
@@ -59,6 +61,11 @@ function GitHubBrowserContent() {
     router.push(`/editor?gh_owner=${selectedRepo.owner}&gh_repo=${selectedRepo.name}&gh_path=${file.path}`)
   }
 
+  const handleFileCreated = (owner: string, repo: string, path: string) => {
+    // Navigate to the editor with the newly created file
+    router.push(`/editor?gh_owner=${owner}&gh_repo=${repo}&gh_path=${path}`)
+  }
+
   if (!session) {
     return (
       <div className="min-h-screen flex flex-col">
@@ -81,9 +88,20 @@ function GitHubBrowserContent() {
       <SimpleHeader />
       
       <div className="flex-1 max-w-7xl mx-auto px-4 py-8 w-full">
-        <h1 className="text-3xl font-bold mb-8 text-gray-900 dark:text-white">
-          {t('title')}
-        </h1>
+        <div className="flex items-center justify-between mb-8">
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+            {t('title')}
+          </h1>
+          <button
+            onClick={() => setShowCreateDialog(true)}
+            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors flex items-center gap-2"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            {t('createNewFile')}
+          </button>
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Repository List */}
@@ -109,6 +127,13 @@ function GitHubBrowserContent() {
           </div>
         </div>
       </div>
+
+      {/* Create File Dialog */}
+      <CreateFileDialog
+        isOpen={showCreateDialog}
+        onClose={() => setShowCreateDialog(false)}
+        onFileCreated={handleFileCreated}
+      />
 
       <Footer />
     </div>

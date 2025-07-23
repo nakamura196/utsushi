@@ -12,11 +12,13 @@ import { TEITextSection } from '@/components/tei/TEITextSection'
 import { ZonesSection } from '@/components/tei/ZonesSection'
 import { ImageViewer } from '@/components/viewer/ImageViewer'
 import { Footer } from '@/components/layout/Footer'
+import { useTranslations } from 'next-intl'
 
 function HomeContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { data: session } = useSession()
+  const t = useTranslations('Editor')
   const [teiDoc, setTeiDoc] = useState<TEIDocument | null>(null)
   const [currentPageIndex, setCurrentPageIndex] = useState(0)
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null)
@@ -183,7 +185,7 @@ function HomeContent() {
       // Clear GitHub file info since this is a local file
       setCurrentGitHubFile(null)
     } catch {
-      alert('Error parsing TEI/XML file')
+      alert(t('errorParsingFile'))
     }
   }
 
@@ -733,7 +735,7 @@ function HomeContent() {
 
 
   const handleDeleteLine = (line: TEILine) => {
-    if (!teiDoc || !confirm('Are you sure you want to delete this line?')) return
+    if (!teiDoc || !confirm(t('confirmDeleteLine'))) return
 
     // Close the edit form if it's open
     setExpandedLineId(null)
@@ -894,7 +896,7 @@ function HomeContent() {
           repo: currentGitHubFile.repo,
           path: currentGitHubFile.path,
           content: xml,
-          message: `Update ${currentGitHubFile.path}`,
+          message: t('updateFileCommitMessage', { path: currentGitHubFile.path }),
           sha: currentSha,
         }),
       })
@@ -903,10 +905,10 @@ function HomeContent() {
         throw new Error('Failed to save to GitHub')
       }
 
-      alert('Successfully saved to GitHub!')
+      alert(t('successfullySavedToGitHub'))
     } catch (error) {
       console.error('Error saving to GitHub:', error)
-      alert('Failed to save to GitHub')
+      alert(t('failedToSaveToGitHub'))
     } finally {
       setIsSavingToGitHub(false)
     }

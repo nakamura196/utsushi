@@ -1,6 +1,7 @@
 'use client'
 
 import { forwardRef } from 'react'
+import { useTranslations } from 'next-intl'
 
 interface ImageViewerProps {
   isDrawingEnabled: boolean
@@ -12,6 +13,8 @@ interface ImageViewerProps {
 
 export const ImageViewer = forwardRef<HTMLDivElement, ImageViewerProps>(
   ({ isDrawingEnabled, selectedZoneId, hasImage, onToggleDrawing, onDeleteZone }, ref) => {
+    const t = useTranslations('Editor')
+    
     return (
       <div className="flex-1 bg-gray-100 dark:bg-gray-800 relative h-full">
         <div className="absolute top-2 lg:top-4 right-2 lg:right-4 z-20 flex flex-col gap-2">
@@ -23,14 +26,14 @@ export const ImageViewer = forwardRef<HTMLDivElement, ImageViewerProps>(
                 : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600'
             }`}
           >
-            {isDrawingEnabled ? 'Stop Drawing' : 'Draw Rectangle'}
+            {isDrawingEnabled ? (t('stopDrawing') || 'Stop Drawing') : (t('drawRectangle') || 'Draw Rectangle')}
           </button>
           {selectedZoneId && (
             <button
               onClick={onDeleteZone}
               className="px-4 lg:px-6 py-2 lg:py-3 bg-red-600 text-white rounded-lg font-medium shadow-lg hover:bg-red-700 touch-manipulation text-sm lg:text-base"
             >
-              Delete Zone
+              {t('deleteZone') || 'Delete Zone'}
             </button>
           )}
         </div>
@@ -44,7 +47,7 @@ export const ImageViewer = forwardRef<HTMLDivElement, ImageViewerProps>(
         ) : (
           <div className="flex items-center justify-center h-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 p-4">
             <div className="text-center">
-              <p className="text-sm lg:text-base">No image available for this page</p>
+              <p className="text-sm lg:text-base">{t('noImageAvailable') || 'No image available for this page'}</p>
             </div>
           </div>
         )}
