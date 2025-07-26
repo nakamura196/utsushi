@@ -8,7 +8,7 @@ import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
 import { saveAs } from 'file-saver'
 import { useSession } from 'next-auth/react'
 import { Header } from '@/components/layout/Header'
-import { TEITextSection } from '@/components/tei/TEITextSection'
+import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
 import { ZonesSection } from '@/components/tei/ZonesSection'
 import { ImageViewer } from '@/components/viewer/ImageViewer'
 import { Footer } from '@/components/layout/Footer'
@@ -38,8 +38,6 @@ function HomeContent() {
   const [editingLineId, setEditingLineId] = useState<string | null>(null)
   const [editingText, setEditingText] = useState('')
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
   const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
   const [isSavingToGitHub, setIsSavingToGitHub] = useState(false)
   const isProcessingAnnotation = useRef(false)
@@ -774,73 +772,19 @@ function HomeContent() {
     }))
   }
 
-  const handleDragStart = (e: React.DragEvent, index: number) => {
-    setDraggedIndex(index)
-    // Add visual feedback
-    e.currentTarget.classList.add('opacity-50')
-  }
-
-  const handleDragEnd = (e: React.DragEvent) => {
-    e.currentTarget.classList.remove('opacity-50')
-    setDraggedIndex(null)
-    setDragOverIndex(null)
-  }
-
-  const handleDragOver = (e: React.DragEvent, index: number) => {
-    e.preventDefault()
-    if (draggedIndex === null || draggedIndex === index) return
-    setDragOverIndex(index)
-  }
-
-  const handleDragLeave = () => {
-    setDragOverIndex(null)
-  }
-
-  const handleDrop = (e: React.DragEvent, dropIndex: number) => {
-    e.preventDefault()
-    if (draggedIndex === null || draggedIndex === dropIndex) return
-
-    if (!teiDoc || !currentPage) return
-
-    // Update expandedLineId if the dragged line is expanded
-    let newExpandedLineId = expandedLineId
-    if (expandedLineId === `${currentPageIndex}-${draggedIndex}`) {
-      newExpandedLineId = `${currentPageIndex}-${dropIndex}`
-    } else if (expandedLineId) {
-      // Adjust expandedLineId for other lines affected by the move
-      const expandedIndex = parseInt(expandedLineId.split('-')[1])
-      if (draggedIndex < dropIndex) {
-        // Moving down
-        if (expandedIndex > draggedIndex && expandedIndex <= dropIndex) {
-          newExpandedLineId = `${currentPageIndex}-${expandedIndex - 1}`
-        }
-      } else {
-        // Moving up
-        if (expandedIndex >= dropIndex && expandedIndex < draggedIndex) {
-          newExpandedLineId = `${currentPageIndex}-${expandedIndex + 1}`
-        }
-      }
-    }
-    setExpandedLineId(newExpandedLineId)
-
+  const handleReorderLines = (newLines: TEILine[]) => {
+    if (!teiDoc) return
+    
     setTeiDoc(prevDoc => ({
       ...prevDoc!,
       pages: prevDoc!.pages.map((page, pageIdx) => {
         if (pageIdx !== currentPageIndex) return page
-        
-        const newLines = [...page.lines]
-        const [movedLine] = newLines.splice(draggedIndex, 1)
-        newLines.splice(dropIndex, 0, movedLine)
-        
         return {
           ...page,
           lines: newLines
         }
       })
     }))
-
-    setDraggedIndex(null)
-    setDragOverIndex(null)
   }
 
   const handleSave = () => {
@@ -930,14 +874,12 @@ function HomeContent() {
       <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
         {/* Left side - Text content */}
         <div className="w-full lg:w-1/3 order-2 lg:order-1 flex flex-col overflow-hidden">
-          <TEITextSection
+          <TEITextSectionDnD
             currentPage={currentPage}
             currentPageIndex={currentPageIndex}
             totalPages={teiDoc?.pages.length || 0}
             selectedLineId={selectedLineId}
             expandedLineId={expandedLineId}
-            draggedIndex={draggedIndex}
-            dragOverIndex={dragOverIndex}
             availableTypes={availableTypes}
             availableSubtypes={availableSubtypes}
             onPageChange={handlePageChange}
@@ -945,11 +887,7 @@ function HomeContent() {
             onLineClick={handleLineClick}
             onUpdateLineField={handleUpdateLineField}
             onDeleteLine={handleDeleteLine}
-            onDragStart={handleDragStart}
-            onDragEnd={handleDragEnd}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
+            onReorderLines={handleReorderLines}
             setExpandedLineId={setExpandedLineId}
           />
         </div>
