@@ -16,13 +16,13 @@ import {
   DragOverEvent,
 } from '@dnd-kit/core'
 import {
-  arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { DraggableLineItem } from './DraggableLineItem'
 import { LineInsertButton } from './LineInsertButton'
+import { ActiveDropIndicator } from './DropIndicator'
 
 interface TEITextSectionProps {
   currentPage: TEIPage | undefined
@@ -64,6 +64,7 @@ export function TEITextSectionDnD({
   const [activeId, setActiveId] = useState<string | null>(null)
   const [items, setItems] = useState<string[]>([])
   const [showInsertButtons, setShowInsertButtons] = useState(true)
+  const [overId, setOverId] = useState<string | null>(null)
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -102,44 +103,46 @@ export function TEITextSectionDnD({
   }
 
   const handleDragOver = (event: DragOverEvent) => {
-    const { active, over } = event
-
-    if (active.id !== over?.id) {
-      setItems((items) => {
-        const oldIndex = items.indexOf(active.id as string)
-        const newIndex = items.indexOf(over?.id as string)
-
-        if (oldIndex !== -1 && newIndex !== -1) {
-          return arrayMove(items, oldIndex, newIndex)
-        }
-        return items
-      })
-    }
+    const { over } = event
+    setOverId(over?.id as string | null)
   }
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
     setActiveId(null)
+    setOverId(null)
     setShowInsertButtons(true)
 
-    if (active.id !== over?.id && currentPage) {
-      // Get indices from the current items array (visual order)
-      const oldIndex = items.indexOf(active.id as string)
-      const newIndex = items.indexOf(over?.id as string)
+    if (!over || active.id === over.id || !currentPage) return
+
+    const activeIndex = items.indexOf(active.id as string)
+    const overIndex = items.indexOf(over.id as string)
+    
+    if (activeIndex !== -1 && overIndex !== -1) {
+      // Remove the active item from its original position
+      const newLines = [...currentPage.lines]
+      const [movedLine] = newLines.splice(activeIndex, 1)
       
-      if (oldIndex !== -1 && newIndex !== -1) {
-        // Apply the reordering to actual lines
-        const newLines = arrayMove(currentPage.lines, oldIndex, newIndex)
-        onReorderLines(newLines)
-        
-        // Update items to reflect new order
-        const newItems = arrayMove(items, oldIndex, newIndex)
-        setItems(newItems)
-        
-        // Update expandedLineId if necessary
-        if (expandedLineId === active.id) {
-          setExpandedLineId(`${currentPageIndex}-${newIndex}`)
-        }
+      // Calculate the insertion index
+      let insertIndex = overIndex
+      if (activeIndex < overIndex) {
+        // If moving down, adjust for the removed item
+        insertIndex = overIndex
+      }
+      
+      // Insert at the new position
+      newLines.splice(insertIndex, 0, movedLine)
+      onReorderLines(newLines)
+      
+      // Update items to reflect new order
+      const newItems = [...items]
+      const [movedItem] = newItems.splice(activeIndex, 1)
+      newItems.splice(insertIndex, 0, movedItem)
+      setItems(newItems)
+      
+      // Update expandedLineId if necessary
+      if (expandedLineId === active.id) {
+        setExpandedLineId(`${currentPageIndex}-${insertIndex}`)
       }
     }
   }
@@ -238,29 +241,59 @@ export function TEITextSectionDnD({
                   items={items}
                   strategy={verticalListSortingStrategy}
                 >
-                  <div className="space-y-2">
+                  <div className="space-y-1">
+                    {/* Drop indicator at the very top */}
+                    {activeId && overId && items.indexOf(overId) === 0 && items.indexOf(activeId) !== 0 && (
+                      <ActiveDropIndicator />
+                    )}
+                    
                     {currentPage.lines.map((line, index) => {
                       const itemId = `${currentPageIndex}-${index}`
+                      const isActive = activeId === itemId
+                      const activeIndex = activeId ? items.indexOf(activeId) : -1
+                      
+                      // Show drop indicator after this item if:
+                      // 1. Something is being dragged (activeId exists)
+                      // 2. The cursor is over this item (overId === itemId)
+                      // 3. We're not dragging the same item
+                      // 4. And either:
+                      //    - We're dragging from above (activeIndex < index)
+                      //    - Or we're dragging from below and this is not the last item
+                      const showDropAfter = activeId && overId === itemId && !isActive &&
+                        (activeIndex < index || (activeIndex > index && index < currentPage.lines.length - 1))
+                      
                       return (
-                        <DraggableLineItem
-                          key={itemId}
-                          line={line}
-                          index={index}
-                          lineKey={itemId}
-                          selectedLineId={selectedLineId}
-                          expandedLineId={expandedLineId}
-                          availableTypes={availableTypes}
-                          availableSubtypes={availableSubtypes}
-                          zones={currentPage.zones}
-                          onLineClick={onLineClick}
-                          onUpdateLineField={(_, updatedLine) => onUpdateLineField(index, updatedLine)}
-                          onDeleteLine={onDeleteLine}
-                          onInsertLine={onAddNewLineAt}
-                          setExpandedLineId={setExpandedLineId}
-                          showInsertButtons={showInsertButtons}
-                        />
+                        <div key={itemId}>
+                          <DraggableLineItem
+                            line={line}
+                            index={index}
+                            lineKey={itemId}
+                            selectedLineId={selectedLineId}
+                            expandedLineId={expandedLineId}
+                            availableTypes={availableTypes}
+                            availableSubtypes={availableSubtypes}
+                            zones={currentPage.zones}
+                            onLineClick={onLineClick}
+                            onUpdateLineField={(_, updatedLine) => onUpdateLineField(index, updatedLine)}
+                            onDeleteLine={onDeleteLine}
+                            onInsertLine={onAddNewLineAt}
+                            setExpandedLineId={setExpandedLineId}
+                            showInsertButtons={showInsertButtons}
+                          />
+                          {showDropAfter && (
+                            <ActiveDropIndicator />
+                          )}
+                        </div>
                       )
                     })}
+                    
+                    {/* Drop indicator at the very bottom */}
+                    {activeId && overId && currentPage.lines.length > 0 && 
+                     items.indexOf(overId) === currentPage.lines.length - 1 && 
+                     items.indexOf(activeId) !== currentPage.lines.length - 1 && (
+                      <ActiveDropIndicator />
+                    )}
+                    
                     {showInsertButtons && currentPage.lines.length > 0 && (
                       <LineInsertButton 
                         onClick={() => onAddNewLineAt(currentPage.lines.length)} 
