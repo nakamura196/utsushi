@@ -24,6 +24,9 @@ export function SimpleHeader() {
               TEI/OCR Editor
             </Link>
             <nav className="hidden sm:flex items-center space-x-4">
+              <Link href="/documentation" className="text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                {t('documentation') || 'Documentation'}
+              </Link>
               <Link href="/help" className="text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
                 {t('help') || 'Help'}
               </Link>
@@ -52,6 +55,13 @@ export function SimpleHeader() {
         {showMobileMenu && (
           <div className="lg:hidden mt-3 pb-2 border-t border-gray-200 dark:border-gray-700 pt-3">
             <nav className="mb-4">
+              <Link 
+                href="/documentation" 
+                className="block px-2 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                onClick={() => setShowMobileMenu(false)}
+              >
+                {t('documentation') || 'Documentation'}
+              </Link>
               <Link 
                 href="/help" 
                 className="block px-2 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"

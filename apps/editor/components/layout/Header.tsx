@@ -16,7 +16,7 @@ interface HeaderProps {
     repo: string
     path: string
   }
-  onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
+  onFileUpload: () => void
   onSave: () => void
   onGitHubSave?: () => void
   hasDocument: boolean
@@ -78,22 +78,15 @@ export function Header({
           <div className="hidden lg:flex items-center space-x-3">
             {/* File operations */}
             <div className="flex items-center space-x-2 border-r pr-3">
-              <input
-                type="file"
-                accept=".xml"
-                onChange={onFileUpload}
-                className="hidden"
-                id="file-upload"
-              />
-              <label
-                htmlFor="file-upload"
+              <button
+                onClick={onFileUpload}
                 className="px-3 py-1.5 text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-gray-600 cursor-pointer transition-colors flex items-center gap-1.5"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                 </svg>
                 {t('loadXML') || 'Load XML'}
-              </label>
+              </button>
               
               {hasDocument && (
                 <>
@@ -107,7 +100,7 @@ export function Header({
                     {t('downloadXML') || 'Download XML'}
                   </button>
                   
-                  {currentFile && session && onGitHubSave && (
+                  {session && onGitHubSave && (
                     <button
                       onClick={onGitHubSave}
                       disabled={isSavingToGitHub}
@@ -166,22 +159,15 @@ export function Header({
               
               {/* File operations */}
               <div className="space-y-2">
-                <input
-                  type="file"
-                  accept=".xml"
-                  onChange={onFileUpload}
-                  className="hidden"
-                  id="mobile-file-upload"
-                />
-                <label
-                  htmlFor="mobile-file-upload"
+                <button
+                  onClick={onFileUpload}
                   className="w-full px-4 py-3 text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-gray-600 cursor-pointer transition-colors flex items-center gap-2 touch-manipulation"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                   </svg>
                   {t('loadXMLFile') || 'Load XML File'}
-                </label>
+                </button>
                 
                 {hasDocument && (
                   <>
@@ -195,7 +181,7 @@ export function Header({
                       {t('downloadXML') || 'Download XML'}
                     </button>
                     
-                    {currentFile && session && onGitHubSave && (
+                    {session && onGitHubSave && (
                       <button
                         onClick={onGitHubSave}
                         disabled={isSavingToGitHub}

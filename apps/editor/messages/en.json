@@ -139,6 +139,7 @@
     "save": "Save",
     "cancel": "Cancel",
     "confirm": "Confirm",
+    "documentation": "Documentation",
     "yes": "Yes",
     "no": "No",
     "help": "Help"
@@ -222,5 +223,122 @@
     },
     "backToHome": "Back to Home",
     "openEditor": "Open Editor"
+  },
+  "Documentation": {
+    "title": "TEI/XML Structure Documentation",
+    "introduction": {
+      "title": "Introduction",
+      "description": "This editor is designed to work with TEI (Text Encoding Initiative) XML files that follow a specific structure. The files should contain three main sections: a TEI header with metadata, a facsimile section defining image zones, and a text section containing the transcribed content."
+    },
+    "structure": {
+      "title": "Expected TEI Structure",
+      "order": "Important: The sections must appear in this order: teiHeader → text → facsimile",
+      "xml": {
+        "description": "The XML declaration and schema references ensure proper validation and compatibility with TEI standards."
+      },
+      "header": {
+        "description": "The TEI header contains metadata about the document, including title, responsibility statements for transcription and encoding, publication information, and source description."
+      },
+      "facsimile": {
+        "description": "The facsimile section defines rectangular zones on the page image. Each zone has coordinates and can be linked to text elements.",
+        "note": "Note:",
+        "noteText": "The facsimile section must come AFTER the text section. Surface elements require lrx, lry, ulx, uly attributes even if set to 0."
+      },
+      "text": {
+        "description": "The text section contains the actual transcribed content. All content is wrapped in a single <p> element with <pb> for page breaks and <lb> for line breaks.",
+        "note": "Note:",
+        "noteText": "Text content follows directly after <lb> elements. Empty lines are represented by <lb> elements without following text. The corresp attribute links to zone IDs in the facsimile section."
+      }
+    },
+    "elements": {
+      "title": "Key Elements",
+      "zone": {
+        "title": "Zone Element",
+        "description": "Defines a rectangular area on the page image:",
+        "id": "Unique identifier for the zone",
+        "upperLeft": "Upper-left corner coordinates",
+        "lowerRight": "Lower-right corner coordinates",
+        "type": "Zone type (e.g., line, title, marginalia)",
+        "subtype": "Optional subtype for further classification"
+      },
+      "pb": {
+        "title": "Page Break",
+        "description": "Marks the beginning of a new page:",
+        "number": "Page number",
+        "facs": "IIIF image URL for the page"
+      },
+      "lb": {
+        "title": "Line Break",
+        "description": "Marks the beginning of a new line:",
+        "number": "Line number",
+        "type": "Line type (e.g., line, title, annotation)",
+        "subtype": "Optional subtype",
+        "corresp": "Reference to the corresponding zone (e.g., #zone_001)"
+      }
+    },
+    "samples": {
+      "title": "Sample Files",
+      "description": "Download these sample files to see the expected structure:",
+      "japanese": "Japanese Sample (sample-tei.xml)",
+      "english": "English Sample (sample-tei-english.xml)"
+    },
+    "tips": {
+      "title": "Tips for Creating Compatible TEI Files",
+      "tip1": "Always include both facsimile and text sections for full functionality",
+      "tip2": "Use the corresp attribute to link lines to zones for visual overlay",
+      "tip3": "Zone coordinates should match the actual image dimensions",
+      "tip4": "IIIF image URLs in pb elements enable the image viewer"
+    }
+  },
+  "SaveToGitHub": {
+    "title": "Save to GitHub",
+    "selectedLocation": "Selected location",
+    "fileName": "File name",
+    "commitMessage": "Commit message",
+    "commitMessagePlaceholder": "Describe your changes",
+    "defaultCommitMessage": "Add {fileName}",
+    "back": "Back",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving...",
+    "errorLoadingRepos": "Failed to load repositories",
+    "errorLoadingFiles": "Failed to load files",
+    "errorSaving": "Failed to save file",
+    "emptyDirectory": "This directory is empty"
+  },
+  "LoadXML": {
+    "title": "Load TEI/XML File",
+    "clickToUpload": "Click to upload TEI/XML file",
+    "uploadDescription": "or drag and drop an XML file here",
+    "or": "OR",
+    "loadSample": "Load Sample File",
+    "japaneseSample": "Japanese Sample",
+    "japaneseSampleDesc": "Historical Japanese text",
+    "englishSample": "English Sample",
+    "englishSampleDesc": "Victorian letter example",
+    "pasteXML": "Paste TEI/XML content",
+    "xmlPlaceholder": "Paste your TEI/XML content here...",
+    "cancel": "Cancel",
+    "load": "Load",
+    "loading": "Loading...",
+    "noContentError": "Please upload a file, select a sample, or paste XML content",
+    "invalidXML": "Invalid XML format. Please check your content.",
+    "notTEIDocument": "The file does not appear to be a TEI document.",
+    "errorLoading": "An error occurred while loading the file.",
+    "errorLoadingSample": "Failed to load sample file"
+  },
+  "LoadOptions": {
+    "title": "Load Options",
+    "description": "Choose how you want to load the new file",
+    "currentFile": "Current file",
+    "overwrite": {
+      "title": "Replace current file",
+      "description": "Load the new content and keep the current file location for saving"
+    },
+    "loadAsNew": {
+      "title": "Load as new file",
+      "description": "Clear the current file reference and start fresh"
+    },
+    "cancel": "Cancel"
   }
 }

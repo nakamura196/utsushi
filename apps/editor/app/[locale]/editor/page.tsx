@@ -14,6 +14,9 @@ import { ImageViewer } from '@/components/viewer/ImageViewer'
 import { Footer } from '@/components/layout/Footer'
 import { useTranslations } from 'next-intl'
 import { useSnackbar } from '@/contexts/SnackbarContext'
+import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
+import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
+import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
 
 function HomeContent() {
   const router = useRouter()
@@ -42,6 +45,10 @@ function HomeContent() {
   const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
   const [isSavingToGitHub, setIsSavingToGitHub] = useState(false)
   const isProcessingAnnotation = useRef(false)
+  const [showSaveToGitHubDialog, setShowSaveToGitHubDialog] = useState(false)
+  const [localFileName, setLocalFileName] = useState<string>('')
+  const [showLoadXMLDialog, setShowLoadXMLDialog] = useState(false)
+  const [showSaveOptionsDialog, setShowSaveOptionsDialog] = useState(false)
 
   const currentPage = teiDoc?.pages[currentPageIndex]
   
@@ -170,22 +177,46 @@ function HomeContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, session])
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    const text = await file.text()
+  const handleLoadXML = async (content: string, fileName?: string) => {
     try {
-      const doc = await parseTEIXML(text)
+      const doc = await parseTEIXML(content)
       setTeiDoc(doc)
-      setCurrentPageIndex(0)
+      // Keep current page if within bounds, otherwise reset to 0
+      if (currentPageIndex >= doc.pages.length) {
+        setCurrentPageIndex(0)
+      }
       setSelectedZoneId(null)
       setSelectedLineId(null)
-      // Clear GitHub file info since this is a local file
-      setCurrentGitHubFile(null)
+      // Keep GitHub file info if exists (for overwrite)
+      // Only store filename if no GitHub file is loaded
+      if (!currentGitHubFile && fileName) {
+        setLocalFileName(fileName)
+      }
     } catch {
       showSnackbar(t('errorParsingFile'), 'error')
     }
+  }
+
+  const handleOpenLoadDialog = () => {
+    // If GitHub file is loaded, show options dialog instead
+    if (currentGitHubFile) {
+      setShowSaveOptionsDialog(true)
+    } else {
+      setShowLoadXMLDialog(true)
+    }
+  }
+
+  const handleOverwriteLoad = () => {
+    setShowSaveOptionsDialog(false)
+    setShowLoadXMLDialog(true)
+  }
+
+  const handleLoadAsNew = () => {
+    // Clear GitHub file reference to load as new file
+    setCurrentGitHubFile(null)
+    setLocalFileName('')
+    setShowSaveOptionsDialog(false)
+    setShowLoadXMLDialog(true)
   }
 
 
@@ -816,7 +847,13 @@ function HomeContent() {
   }
 
   const handleGitHubSave = async () => {
-    if (!teiDoc || !currentGitHubFile || !session) return
+    if (!teiDoc || !session) return
+    
+    // If it's a local file, show the save dialog
+    if (!currentGitHubFile) {
+      setShowSaveToGitHubDialog(true)
+      return
+    }
     
     setIsSavingToGitHub(true)
     const xml = generateTEIXML(teiDoc)
@@ -863,12 +900,45 @@ function HomeContent() {
     }
   }
 
+  const handleSaveToNewLocation = async (owner: string, repo: string, path: string, message: string) => {
+    if (!teiDoc) return
+    
+    const xml = generateTEIXML(teiDoc)
+    
+    try {
+      const response = await fetch('/api/github/files', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          owner,
+          repo,
+          path,
+          content: xml,
+          message,
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to save to GitHub')
+      }
+
+      // Update the current GitHub file reference
+      setCurrentGitHubFile({ owner, repo, path })
+      showSnackbar(t('successfullySavedToGitHub'), 'success')
+    } catch (error) {
+      console.error('Error saving to GitHub:', error)
+      throw error
+    }
+  }
+
   return (
     <div className="flex flex-col h-screen bg-gray-50 dark:bg-gray-900">
       {/* Header */}
       <Header
         currentFile={currentGitHubFile || undefined}
-        onFileUpload={handleFileUpload}
+        onFileUpload={handleOpenLoadDialog}
         onSave={handleSave}
         onGitHubSave={handleGitHubSave}
         hasDocument={!!teiDoc}
@@ -923,6 +993,30 @@ function HomeContent() {
 
       {/* Footer */}
       <Footer />
+
+      {/* Save to GitHub Dialog */}
+      <SaveToGitHubDialog
+        open={showSaveToGitHubDialog}
+        onClose={() => setShowSaveToGitHubDialog(false)}
+        onSave={handleSaveToNewLocation}
+        fileName={localFileName || 'document.xml'}
+      />
+
+      {/* Load XML Dialog */}
+      <LoadXMLDialog
+        open={showLoadXMLDialog}
+        onClose={() => setShowLoadXMLDialog(false)}
+        onLoad={handleLoadXML}
+      />
+
+      {/* Load Options Dialog */}
+      <LoadOptionsDialog
+        open={showSaveOptionsDialog}
+        onClose={() => setShowSaveOptionsDialog(false)}
+        onOverwrite={handleOverwriteLoad}
+        onLoadAsNew={handleLoadAsNew}
+        currentFilePath={currentGitHubFile ? `${currentGitHubFile.repo}/${currentGitHubFile.path}` : undefined}
+      />
     </div>
   )
 }

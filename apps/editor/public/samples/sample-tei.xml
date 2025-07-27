@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>
+<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng" type="application/xml" schematypens="http://purl.oclc.org/dsdl/schematron"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>サンプルTEI文書</title>
+        <respStmt>
+          <resp>Automated Transcription</resp>
+          <name ref="https://github.com/ndl-lab/ndlkotenocr-lite">NDL古典籍OCR-Liteアプリケーション</name>
+        </respStmt>
+        <respStmt>
+          <resp>Conversion to TEI encoding</resp>
+          <name>TEI/OCR Editor Team</name>
+        </respStmt>
+      </titleStmt>
+      <publicationStmt>
+        <p>Publication Information</p>
+      </publicationStmt>
+      <sourceDesc>
+        <p>日本の古典籍文書のサンプル</p>
+      </sourceDesc>
+    </fileDesc>
+  </teiHeader>
+  
+  <text>
+    <body>
+      <p>
+        <pb n="1" facs="https://dl.ndl.go.jp/api/iiif/2585164/R0000005/full/full/0/default.jpg"/>
+        <lb corresp="#L0000_001" n="1" type="line"/>一昼急極伺候今以気致気処へ御座候哉と成候哉
+        <lb corresp="#L0000_002" n="2" type="line"/>御座候処貴地御揃奉仕請覚重候時御座候
+        <lb corresp="#L0000_003" n="3" type="line"/>これは日本語のサンプルテキストです
+        <lb corresp="#L0000_004" n="4" type="line"/>奉存候恐々一触共有之事無御座候
+        <lb corresp="#L0000_005" n="5" type="line"/>御仕意被下候以下候貴意御膳痛可被下
+        <lb corresp="#L0000_006" n="6" type="line"/>今度被遊候御呼悲被成坐候哉
+        <lb corresp="#L0000_007" n="7" type="line"/>尚又御用も専可申候先はさ
+        <lb corresp="#L0000_008" n="8" type="line"/>兼而相願旨被候三才藤助候早速
+        <lb corresp="#L0000_009" n="9" type="line"/>被仰分忝被仰出候右は御城去翌日
+        <lb corresp="#L0000_010" n="10" type="line"/>御訴被差出候得申居え差出候間
+        <lb corresp="#L0000_011" n="11" type="line"/>順元ニ付今様は被成御覧候半と
+        <lb corresp="#L0000_012" n="12" type="line"/>奉存候依之今便ニは文略之前後
+        <lb corresp="#L0000_013" n="13" type="line"/>申上候趣を以可然御取計候は
+        <lb corresp="#L0000_014" n="14" type="line"/>奉存候一れへも遠方御労煩之方
+        <lb corresp="#L0000_015" n="15" type="line"/>との之
+        <lb corresp="#L0000_016" n="16" type="line"/>画像上のゾーンと対応付けられています
+      </p>
+    </body>
+  </text>
+  
+  <facsimile>
+    <surface lrx="8292" lry="4794" ulx="0" uly="0" xml:id="page-1" n="1">
+      <graphic url="https://dl.ndl.go.jp/api/iiif/2585164/R0000005/full/full/0/default.jpg" width="8292px" height="4794px"/>
+      <zone xml:id="L0000_001" ulx="4351" uly="889" lrx="4607" lry="3267"/>
+      <zone xml:id="L0000_002" ulx="4148" uly="905" lrx="4408" lry="3241"/>
+      <zone xml:id="L0000_003" ulx="3866" uly="914" lrx="4145" lry="3242"/>
+      <zone xml:id="L0000_004" ulx="3619" uly="902" lrx="3876" lry="3253"/>
+      <zone xml:id="L0000_005" ulx="3323" uly="894" lrx="3608" lry="3271"/>
+      <zone xml:id="L0000_006" ulx="3011" uly="902" lrx="3301" lry="3250"/>
+      <zone xml:id="L0000_007" ulx="2711" uly="888" lrx="2985" lry="3240"/>
+      <zone xml:id="L0000_008" ulx="2407" uly="885" lrx="2670" lry="3223"/>
+      <zone xml:id="L0000_009" ulx="2080" uly="881" lrx="2319" lry="3232"/>
+      <zone xml:id="L0000_010" ulx="1774" uly="890" lrx="1989" lry="3245"/>
+      <zone xml:id="L0000_011" ulx="1447" uly="895" lrx="1729" lry="3231"/>
+      <zone xml:id="L0000_012" ulx="1079" uly="884" lrx="1383" lry="3247"/>
+      <zone xml:id="L0000_013" ulx="785" uly="876" lrx="1051" lry="3291"/>
+      <zone xml:id="L0000_014" ulx="458" uly="865" lrx="702" lry="1738"/>
+      <zone xml:id="L0000_015" ulx="230" uly="798" lrx="457" lry="3340"/>
+      <zone xml:id="L0000_016" ulx="50" uly="877" lrx="195" lry="3268"/>
+    </surface>
+  </facsimile>
+</TEI>

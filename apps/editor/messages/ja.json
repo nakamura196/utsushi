@@ -139,6 +139,7 @@
     "save": "保存",
     "cancel": "キャンセル",
     "confirm": "確認",
+    "documentation": "ドキュメント",
     "yes": "はい",
     "no": "いいえ",
     "help": "使い方"
@@ -222,5 +223,122 @@
     },
     "backToHome": "ホームに戻る",
     "openEditor": "エディタを開く"
+  },
+  "Documentation": {
+    "title": "TEI/XML構造ドキュメント",
+    "introduction": {
+      "title": "はじめに",
+      "description": "このエディタは、特定の構造に従ったTEI（Text Encoding Initiative）XMLファイルで動作するように設計されています。ファイルには、メタデータを含むTEIヘッダー、画像ゾーンを定義するfacsimileセクション、転写されたコンテンツを含むtextセクションの3つの主要なセクションが含まれている必要があります。"
+    },
+    "structure": {
+      "title": "想定されるTEI構造",
+      "order": "重要：セクションは次の順序で記述する必要があります：teiHeader → text → facsimile",
+      "xml": {
+        "description": "XML宣言とスキーマ参照により、適切な検証とTEI標準との互換性が保証されます。"
+      },
+      "header": {
+        "description": "TEIヘッダーには、タイトル、転写とエンコーディングの責任表明、出版情報、ソースの説明など、文書に関するメタデータが含まれます。"
+      },
+      "facsimile": {
+        "description": "facsimileセクションは、ページ画像上の矩形ゾーンを定義します。各ゾーンには座標があり、テキスト要素にリンクできます。",
+        "note": "注意：",
+        "noteText": "facsimileセクションはtextセクションの後に配置する必要があります。surface要素にはlrx、lry、ulx、uly属性が必要です（0でも設定が必要）。"
+      },
+      "text": {
+        "description": "textセクションには実際の転写コンテンツが含まれます。すべてのコンテンツは単一のp要素内に配置され、pbでページ区切り、lbで行区切りを表します。",
+        "note": "注意：",
+        "noteText": "テキストコンテンツはlb要素の直後に続きます。空行は後続テキストのないlb要素で表現されます。corresp属性でfacsimileセクションのゾーンIDとリンクします。"
+      }
+    },
+    "elements": {
+      "title": "主要要素",
+      "zone": {
+        "title": "Zone要素",
+        "description": "ページ画像上の矩形領域を定義：",
+        "id": "ゾーンの一意の識別子",
+        "upperLeft": "左上隅の座標",
+        "lowerRight": "右下隅の座標",
+        "type": "ゾーンタイプ（例：line、title、marginalia）",
+        "subtype": "さらなる分類のためのオプションのサブタイプ"
+      },
+      "pb": {
+        "title": "ページブレーク",
+        "description": "新しいページの開始をマーク：",
+        "number": "ページ番号",
+        "facs": "ページのIIIF画像URL"
+      },
+      "lb": {
+        "title": "ラインブレーク",
+        "description": "新しい行の開始をマーク：",
+        "number": "行番号",
+        "type": "行タイプ（例：line、title、annotation）",
+        "subtype": "オプションのサブタイプ",
+        "corresp": "対応するゾーンへの参照（例：#zone_001）"
+      }
+    },
+    "samples": {
+      "title": "サンプルファイル",
+      "description": "想定される構造を確認するには、これらのサンプルファイルをダウンロードしてください：",
+      "japanese": "日本語サンプル (sample-tei.xml)",
+      "english": "英語サンプル (sample-tei-english.xml)"
+    },
+    "tips": {
+      "title": "互換性のあるTEIファイルを作成するためのヒント",
+      "tip1": "完全な機能のためには、facsimileとtextの両方のセクションを常に含めてください",
+      "tip2": "corresp属性を使用して、視覚的なオーバーレイのために行をゾーンにリンクしてください",
+      "tip3": "ゾーン座標は実際の画像寸法と一致する必要があります",
+      "tip4": "pb要素のIIIF画像URLにより画像ビューアが有効になります"
+    }
+  },
+  "SaveToGitHub": {
+    "title": "GitHubに保存",
+    "selectedLocation": "選択した場所",
+    "fileName": "ファイル名",
+    "commitMessage": "コミットメッセージ",
+    "commitMessagePlaceholder": "変更内容を説明してください",
+    "defaultCommitMessage": "{fileName}を追加",
+    "back": "戻る",
+    "cancel": "キャンセル",
+    "save": "保存",
+    "saving": "保存中...",
+    "errorLoadingRepos": "リポジトリの読み込みに失敗しました",
+    "errorLoadingFiles": "ファイルの読み込みに失敗しました",
+    "errorSaving": "ファイルの保存に失敗しました",
+    "emptyDirectory": "このディレクトリは空です"
+  },
+  "LoadXML": {
+    "title": "TEI/XMLファイルを読み込む",
+    "clickToUpload": "クリックしてTEI/XMLファイルをアップロード",
+    "uploadDescription": "またはXMLファイルをここにドラッグ＆ドロップ",
+    "or": "または",
+    "loadSample": "サンプルファイルを読み込む",
+    "japaneseSample": "日本語サンプル",
+    "japaneseSampleDesc": "日本の古文書テキスト",
+    "englishSample": "英語サンプル",
+    "englishSampleDesc": "ビクトリア朝の手紙の例",
+    "pasteXML": "TEI/XMLコンテンツを貼り付け",
+    "xmlPlaceholder": "TEI/XMLコンテンツをここに貼り付けてください...",
+    "cancel": "キャンセル",
+    "load": "読み込む",
+    "loading": "読み込み中...",
+    "noContentError": "ファイルをアップロード、サンプルを選択、またはXMLコンテンツを貼り付けてください",
+    "invalidXML": "無効なXML形式です。コンテンツを確認してください。",
+    "notTEIDocument": "このファイルはTEI文書ではないようです。",
+    "errorLoading": "ファイルの読み込み中にエラーが発生しました。",
+    "errorLoadingSample": "サンプルファイルの読み込みに失敗しました"
+  },
+  "LoadOptions": {
+    "title": "読み込みオプション",
+    "description": "新しいファイルの読み込み方法を選択してください",
+    "currentFile": "現在のファイル",
+    "overwrite": {
+      "title": "現在のファイルを置き換え",
+      "description": "新しい内容を読み込み、保存時の場所は現在のファイルを維持します"
+    },
+    "loadAsNew": {
+      "title": "新規ファイルとして読み込み",
+      "description": "現在のファイル情報をクリアして、新しくファイルを開きます"
+    },
+    "cancel": "キャンセル"
   }
 }
