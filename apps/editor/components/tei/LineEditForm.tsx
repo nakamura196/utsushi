@@ -48,7 +48,7 @@ export function LineEditForm({
           onClick={(e) => e.stopPropagation()}
         />
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         <div>
           <label htmlFor={`line-type-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('type')}</label>
           <ComboboxInput
@@ -101,23 +101,6 @@ export function LineEditForm({
               </option>
             ))}
           </select>
-        </div>
-        
-        <div>
-          <label htmlFor={`line-number-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('line')}</label>
-          <input
-            id={`line-number-${lineIndex}`}
-            type="text"
-            value={line.n}
-            onChange={(e) => {
-              e.stopPropagation()
-              const updatedLine = { ...line, n: e.target.value }
-              onUpdateLine(lineIndex, updatedLine)
-            }}
-            className="w-full p-2 lg:p-1 text-sm border rounded dark:bg-gray-600 dark:border-gray-500 dark:text-white touch-manipulation"
-            placeholder="e.g. 1.1"
-            onClick={(e) => e.stopPropagation()}
-          />
         </div>
       </div>
       <div className="mt-4 pt-3 border-t dark:border-gray-600 flex justify-between">

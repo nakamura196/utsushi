@@ -2,6 +2,7 @@ import './globals.css'
 import type { Metadata } from 'next'
 import NextAuthProvider from '@/components/providers/SessionProvider'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
+import { SnackbarProvider } from '@/contexts/SnackbarContext'
 
 const siteConfig = {
   title: 'TEI/OCR Editor',
@@ -54,7 +55,9 @@ export default function RootLayout({
       <body>
         <ThemeProvider>
           <NextAuthProvider>
-            {children}
+            <SnackbarProvider>
+              {children}
+            </SnackbarProvider>
           </NextAuthProvider>
         </ThemeProvider>
       </body>

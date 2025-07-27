@@ -102,7 +102,7 @@
     "zones": "ゾーン",
     "page": "ページ",
     "pageContent": "ページ {page} の内容",
-    "addLine": "+ 行を追加",
+    "addLine": "最後に追加",
     "noZonesYet": "ゾーンがありません",
     "drawToCreateZones": "画像上に描画してゾーンを作成",
     "drawRectangle": "四角形を描画",

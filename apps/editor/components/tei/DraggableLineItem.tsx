@@ -4,6 +4,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { TEILine, TEIZone } from '@/types/tei'
 import { LineEditForm } from './LineEditForm'
+import { LineInsertButton } from './LineInsertButton'
 import { useTranslations } from 'next-intl'
 
 interface DraggableLineItemProps {
@@ -18,7 +19,9 @@ interface DraggableLineItemProps {
   onLineClick: (line: TEILine) => void
   onUpdateLineField: (lineIndex: number, updatedLine: TEILine) => void
   onDeleteLine: (line: TEILine) => void
+  onInsertLine: (position: number) => void
   setExpandedLineId: (id: string | null) => void
+  showInsertButtons: boolean
 }
 
 export function DraggableLineItem({
@@ -33,7 +36,9 @@ export function DraggableLineItem({
   onLineClick,
   onUpdateLineField,
   onDeleteLine,
-  setExpandedLineId
+  onInsertLine,
+  setExpandedLineId,
+  showInsertButtons
 }: DraggableLineItemProps) {
   const t = useTranslations('Editor')
   
@@ -54,16 +59,24 @@ export function DraggableLineItem({
   }
 
   return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={`relative p-3 lg:p-2 rounded cursor-pointer transition-all touch-manipulation ${
-        selectedLineId === line.corresp 
-          ? 'bg-blue-100 dark:bg-blue-900/30 border-l-4 border-blue-500' 
-          : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-      } ${isDragging ? 'shadow-lg ring-2 ring-blue-500' : ''}`}
-      onClick={() => onLineClick(line)}
-    >
+    <>
+      {showInsertButtons && (
+        <LineInsertButton 
+          onClick={() => onInsertLine(index)} 
+          position="before" 
+        />
+      )}
+      <div
+        ref={setNodeRef}
+        style={style}
+        data-line-key={lineKey}
+        className={`relative p-3 lg:p-2 rounded cursor-pointer transition-all touch-manipulation ${
+          selectedLineId === line.corresp 
+            ? 'bg-blue-100 dark:bg-blue-900/30 border-l-4 border-blue-500' 
+            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+        } ${isDragging ? 'shadow-lg ring-2 ring-blue-500' : ''}`}
+        onClick={() => onLineClick(line)}
+      >
       <div className="flex items-start gap-3">
         <div 
           className="cursor-move text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-2 touch-manipulation transition-colors" 
@@ -97,8 +110,6 @@ export function DraggableLineItem({
                   return zoneIndex >= 0 ? `#${zoneIndex + 1}` : t('none')
                 })()}
               </span>
-              <span className="text-gray-400 dark:text-gray-600 hidden lg:inline">|</span>
-              <span className="text-gray-500 dark:text-gray-400">{t('line')}: {(parseInt(line.n) || 0) + 1}</span>
             </div>
             <button
               onClick={(e) => {
@@ -131,5 +142,6 @@ export function DraggableLineItem({
         </div>
       </div>
     </div>
+    </>
   )
 }

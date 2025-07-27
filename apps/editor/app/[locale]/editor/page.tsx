@@ -13,12 +13,14 @@ import { ZonesSection } from '@/components/tei/ZonesSection'
 import { ImageViewer } from '@/components/viewer/ImageViewer'
 import { Footer } from '@/components/layout/Footer'
 import { useTranslations } from 'next-intl'
+import { useSnackbar } from '@/contexts/SnackbarContext'
 
 function HomeContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { data: session } = useSession()
   const t = useTranslations('Editor')
+  const { showSnackbar } = useSnackbar()
   const [teiDoc, setTeiDoc] = useState<TEIDocument | null>(null)
   const [currentPageIndex, setCurrentPageIndex] = useState(0)
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null)
@@ -33,7 +35,6 @@ function HomeContent() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const annotatorRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const textContainerRef = useRef<HTMLDivElement>(null)
   const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
   const [editingLineId, setEditingLineId] = useState<string | null>(null)
   const [editingText, setEditingText] = useState('')
@@ -183,7 +184,7 @@ function HomeContent() {
       // Clear GitHub file info since this is a local file
       setCurrentGitHubFile(null)
     } catch {
-      alert(t('errorParsingFile'))
+      showSnackbar(t('errorParsingFile'), 'error')
     }
   }
 
@@ -694,41 +695,45 @@ function HomeContent() {
 
   const handleAddNewLine = () => {
     if (!teiDoc || !currentPage) return
+    handleAddNewLineAt(currentPage.lines.length)
+  }
 
-    // Find the maximum line number
-    const maxLineNumber = currentPage.lines.reduce((max, line) => {
-      const lineNum = parseInt(line.n) || 0
-      return lineNum > max ? lineNum : max
-    }, -1)
-    
+  const handleAddNewLineAt = (position: number) => {
+    if (!teiDoc || !currentPage) return
+
     const newLine: TEILine = {
       corresp: '',
-      n: (maxLineNumber + 1).toString(),
+      n: '', // Will be set automatically during export
       type: 'line',
       text: ''
     }
-
-    // Set the expandedLineId for the new line
-    const newLineKey = `${currentPageIndex}-${currentPage.lines.length}`
-    setExpandedLineId(newLineKey)
 
     setTeiDoc(prevDoc => ({
       ...prevDoc!,
       pages: prevDoc!.pages.map((page, pageIdx) => {
         if (pageIdx !== currentPageIndex) return page
+        
+        const newLines = [...page.lines]
+        newLines.splice(position, 0, newLine)
+        
         return {
           ...page,
-          lines: [...page.lines, newLine]
+          lines: newLines
         }
       })
     }))
 
-    // Scroll to the bottom after a short delay to allow DOM update
+    // Set the expandedLineId for the new line
+    const newLineKey = `${currentPageIndex}-${position}`
+    setExpandedLineId(newLineKey)
+
+    // Scroll to the new line after a short delay to allow DOM update
     setTimeout(() => {
-      if (textContainerRef.current) {
-        textContainerRef.current.scrollTop = textContainerRef.current.scrollHeight
+      const lineElement = document.querySelector(`[data-line-key="${newLineKey}"]`)
+      if (lineElement) {
+        lineElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
       }
-    }, 100)
+    }, 200)
   }
 
 
@@ -849,10 +854,10 @@ function HomeContent() {
         throw new Error('Failed to save to GitHub')
       }
 
-      alert(t('successfullySavedToGitHub'))
+      showSnackbar(t('successfullySavedToGitHub'), 'success')
     } catch (error) {
       console.error('Error saving to GitHub:', error)
-      alert(t('failedToSaveToGitHub'))
+      showSnackbar(t('failedToSaveToGitHub'), 'error')
     } finally {
       setIsSavingToGitHub(false)
     }
@@ -884,6 +889,7 @@ function HomeContent() {
             availableSubtypes={availableSubtypes}
             onPageChange={handlePageChange}
             onAddNewLine={handleAddNewLine}
+            onAddNewLineAt={handleAddNewLineAt}
             onLineClick={handleLineClick}
             onUpdateLineField={handleUpdateLineField}
             onDeleteLine={handleDeleteLine}

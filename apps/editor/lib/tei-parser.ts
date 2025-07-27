@@ -304,9 +304,10 @@ export function generateTEIXML(teiDoc: TEIDocument): string {
     // Add page break
     xml += `        <pb n="${page.n}"/>\n`
     
-    // Add all lines for this page
-    page.lines.forEach(line => {
-      xml += `        <lb corresp="${line.corresp}" n="${line.n}" type="${line.type}"`
+    // Add all lines for this page with automatic numbering
+    page.lines.forEach((line, index) => {
+      const lineNumber = (index + 1).toString()
+      xml += `        <lb corresp="${line.corresp}" n="${lineNumber}" type="${line.type}"`
       if (line.subtype) {
         xml += ` subtype="${line.subtype}"`
       }

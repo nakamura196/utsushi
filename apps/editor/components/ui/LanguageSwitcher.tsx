@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useParams, usePathname } from 'next/navigation'
+import { useParams, usePathname, useSearchParams } from 'next/navigation'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 
@@ -14,6 +14,7 @@ export function LanguageSwitcher() {
   const [isOpen, setIsOpen] = useState(false)
   const params = useParams()
   const pathname = usePathname()
+  const searchParams = useSearchParams()
   const router = useRouter()
   const t = useTranslations('LanguageSwitcher')
   const currentLocale = params.locale as string
@@ -26,8 +27,10 @@ export function LanguageSwitcher() {
     // Get the current path without locale
     const pathWithoutLocale = pathname.replace(`/${currentLocale}`, '') || '/'
     
-    // Navigate to the same path with the new locale
-    const newPath = `/${langCode}${pathWithoutLocale === '/' ? '' : pathWithoutLocale}`
+    // Preserve query parameters
+    const queryString = searchParams.toString()
+    const newPath = `/${langCode}${pathWithoutLocale === '/' ? '' : pathWithoutLocale}${queryString ? `?${queryString}` : ''}`
+    
     router.push(newPath)
   }
 

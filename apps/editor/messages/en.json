@@ -102,7 +102,7 @@
     "zones": "Zones",
     "page": "Page",
     "pageContent": "Page {page} Content",
-    "addLine": "+ Add Line",
+    "addLine": "Add to End",
     "noZonesYet": "No zones yet",
     "drawToCreateZones": "Draw on the image to create zones",
     "drawRectangle": "Draw Rectangle",

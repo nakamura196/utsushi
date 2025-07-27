@@ -22,6 +22,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { DraggableLineItem } from './DraggableLineItem'
+import { LineInsertButton } from './LineInsertButton'
 
 interface TEITextSectionProps {
   currentPage: TEIPage | undefined
@@ -33,6 +34,7 @@ interface TEITextSectionProps {
   availableSubtypes: string[]
   onPageChange: (pageIndex: number) => void
   onAddNewLine: () => void
+  onAddNewLineAt: (position: number) => void
   onLineClick: (line: TEILine) => void
   onUpdateLineField: (lineIndex: number, updatedLine: TEILine) => void
   onDeleteLine: (line: TEILine) => void
@@ -50,6 +52,7 @@ export function TEITextSectionDnD({
   availableSubtypes,
   onPageChange,
   onAddNewLine,
+  onAddNewLineAt,
   onLineClick,
   onUpdateLineField,
   onDeleteLine,
@@ -60,6 +63,7 @@ export function TEITextSectionDnD({
   const t = useTranslations('Editor')
   const [activeId, setActiveId] = useState<string | null>(null)
   const [items, setItems] = useState<string[]>([])
+  const [showInsertButtons, setShowInsertButtons] = useState(true)
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -93,6 +97,7 @@ export function TEITextSectionDnD({
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as string)
+    setShowInsertButtons(false)
   }
 
   const handleDragOver = (event: DragOverEvent) => {
@@ -114,6 +119,7 @@ export function TEITextSectionDnD({
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
     setActiveId(null)
+    setShowInsertButtons(true)
 
     if (active.id !== over?.id && currentPage) {
       // Get indices from the current items array (visual order)
@@ -213,7 +219,7 @@ export function TEITextSectionDnD({
                   className="px-3 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors flex items-center gap-1 touch-manipulation"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 13H5m14 0l-4 4m4-4l-4-4" />
                   </svg>
                   {t('addLine') || 'Add Line'}
                 </button>
@@ -251,10 +257,18 @@ export function TEITextSectionDnD({
                           onLineClick={onLineClick}
                           onUpdateLineField={onUpdateLineField}
                           onDeleteLine={onDeleteLine}
+                          onInsertLine={onAddNewLineAt}
                           setExpandedLineId={setExpandedLineId}
+                          showInsertButtons={showInsertButtons}
                         />
                       )
                     })}
+                    {showInsertButtons && currentPage.lines.length > 0 && (
+                      <LineInsertButton 
+                        onClick={() => onAddNewLineAt(currentPage.lines.length)} 
+                        position="after" 
+                      />
+                    )}
                   </div>
                 </SortableContext>
                 <DragOverlay>
