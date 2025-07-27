@@ -1,0 +1,21 @@
+{
+  "name": "TEI/OCR Editor",
+  "short_name": "TEI Editor",
+  "description": "Edit TEI/XML documents with OCR text correction and image viewing capabilities",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#3B82F6",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/apple-touch-icon.svg",
+      "sizes": "180x180",
+      "type": "image/svg+xml"
+    }
+  ]
+}

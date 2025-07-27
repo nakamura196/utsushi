@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <!-- Background -->
+  <rect width="180" height="180" rx="24" fill="#3B82F6"/>
+  
+  <!-- Document -->
+  <path d="M45 25h70l20 20v105c0 5.5-4.5 10-10 10H45c-5.5 0-10-4.5-10-10V35c0-5.5 4.5-10 10-10z" fill="white"/>
+  <path d="M115 25v20h20l-20-20z" fill="#E5E7EB"/>
+  
+  <!-- Text lines -->
+  <rect x="55" y="65" width="70" height="10" rx="5" fill="#3B82F6"/>
+  <rect x="55" y="85" width="55" height="10" rx="5" fill="#3B82F6"/>
+  <rect x="55" y="105" width="70" height="10" rx="5" fill="#3B82F6"/>
+  <rect x="55" y="125" width="45" height="10" rx="5" fill="#3B82F6"/>
+</svg>

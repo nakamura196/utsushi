@@ -19,6 +19,13 @@ export const metadata: Metadata = {
   title: siteConfig.title,
   description: siteConfig.description,
   metadataBase: new URL(siteConfig.url),
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-touch-icon.svg',
+  },
+  manifest: '/manifest.json',
   openGraph: {
     title: siteConfig.title,
     description: siteConfig.description,
