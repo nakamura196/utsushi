@@ -79,7 +79,7 @@ export function TEITextSectionDnD({
   // Initialize items to match current page lines
   useEffect(() => {
     if (currentPage) {
-      // Always sync items with the actual order in currentPage.lines
+      // Always create items based on current lines order
       setItems(currentPage.lines.map((_, index) => `${currentPageIndex}-${index}`))
     }
   }, [currentPage, currentPageIndex])
@@ -128,15 +128,13 @@ export function TEITextSectionDnD({
       const newIndex = items.indexOf(over?.id as string)
       
       if (oldIndex !== -1 && newIndex !== -1) {
-        // Get the current visual order of lines based on items array
-        const currentVisualOrder = items.map(itemId => {
-          const lineIndex = parseInt(itemId.split('-')[1])
-          return currentPage.lines[lineIndex]
-        })
-        
-        // Apply the reordering to the visual order
-        const newLines = arrayMove(currentVisualOrder, oldIndex, newIndex)
+        // Apply the reordering to actual lines
+        const newLines = arrayMove(currentPage.lines, oldIndex, newIndex)
         onReorderLines(newLines)
+        
+        // Update items to reflect new order
+        const newItems = arrayMove(items, oldIndex, newIndex)
+        setItems(newItems)
         
         // Update expandedLineId if necessary
         if (expandedLineId === active.id) {
@@ -241,15 +239,13 @@ export function TEITextSectionDnD({
                   strategy={verticalListSortingStrategy}
                 >
                   <div className="space-y-2">
-                    {items.map((itemId, visualIndex) => {
-                      const originalIndex = parseInt(itemId.split('-')[1])
-                      const line = currentPage.lines[originalIndex]
-                      if (!line) return null
+                    {currentPage.lines.map((line, index) => {
+                      const itemId = `${currentPageIndex}-${index}`
                       return (
                         <DraggableLineItem
                           key={itemId}
                           line={line}
-                          index={visualIndex}
+                          index={index}
                           lineKey={itemId}
                           selectedLineId={selectedLineId}
                           expandedLineId={expandedLineId}
@@ -257,7 +253,7 @@ export function TEITextSectionDnD({
                           availableSubtypes={availableSubtypes}
                           zones={currentPage.zones}
                           onLineClick={onLineClick}
-                          onUpdateLineField={(_, updatedLine) => onUpdateLineField(originalIndex, updatedLine)}
+                          onUpdateLineField={(_, updatedLine) => onUpdateLineField(index, updatedLine)}
                           onDeleteLine={onDeleteLine}
                           onInsertLine={onAddNewLineAt}
                           setExpandedLineId={setExpandedLineId}

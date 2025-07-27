@@ -774,20 +774,25 @@ function HomeContent() {
     // Close the edit form if it's open
     setExpandedLineId(null)
 
-    setTeiDoc(prevDoc => ({
-      ...prevDoc!,
-      pages: prevDoc!.pages.map((page, pageIdx) => {
-        if (pageIdx !== currentPageIndex) return page
-        return {
-          ...page,
-          lines: page.lines.filter(l => {
-            const lineId = line.corresp || `LINE_INDEX_${page.lines.indexOf(line)}`
-            const currentLineId = l.corresp || `LINE_INDEX_${page.lines.indexOf(l)}`
-            return currentLineId !== lineId
-          })
-        }
-      })
-    }))
+    // Find the index of the line to delete
+    const lineIndex = currentPage?.lines.findIndex(l => {
+      const lineId = line.corresp || `LINE_INDEX_${currentPage.lines.indexOf(line)}`
+      const currentLineId = l.corresp || `LINE_INDEX_${currentPage.lines.indexOf(l)}`
+      return currentLineId === lineId
+    })
+
+    if (lineIndex !== undefined && lineIndex >= 0) {
+      setTeiDoc(prevDoc => ({
+        ...prevDoc!,
+        pages: prevDoc!.pages.map((page, pageIdx) => {
+          if (pageIdx !== currentPageIndex) return page
+          return {
+            ...page,
+            lines: page.lines.filter((_, idx) => idx !== lineIndex)
+          }
+        })
+      }))
+    }
   }
 
 
