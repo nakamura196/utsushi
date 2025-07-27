@@ -245,9 +245,9 @@
         "noteText": "The facsimile section must come AFTER the text section. Surface elements require lrx, lry, ulx, uly attributes even if set to 0."
       },
       "text": {
-        "description": "The text section contains the actual transcribed content. All content is wrapped in a single <p> element with <pb> for page breaks and <lb> for line breaks.",
+        "description": "The text section contains the actual transcribed content. All content is wrapped in a single p element with pb for page breaks and lb for line breaks.",
         "note": "Note:",
-        "noteText": "Text content follows directly after <lb> elements. Empty lines are represented by <lb> elements without following text. The corresp attribute links to zone IDs in the facsimile section."
+        "noteText": "Text content follows directly after lb elements. Empty lines are represented by lb elements without following text. The corresp attribute links to zone IDs in the facsimile section."
       }
     },
     "elements": {
