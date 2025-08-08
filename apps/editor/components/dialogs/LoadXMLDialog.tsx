@@ -132,7 +132,7 @@ export function LoadXMLDialog({ open, onClose, onLoad }: LoadXMLDialogProps) {
             />
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="w-full p-4 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg hover:border-gray-400 dark:hover:border-gray-500 transition-colors"
+              className="w-full p-4 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg hover:border-gray-400 dark:hover:border-gray-500 transition-colors cursor-pointer"
             >
               <div className="flex flex-col items-center gap-2">
                 <Upload className="w-8 h-8 text-gray-400" />
@@ -160,7 +160,7 @@ export function LoadXMLDialog({ open, onClose, onLoad }: LoadXMLDialogProps) {
             <div className="grid grid-cols-2 gap-3">
               <button
                 onClick={() => handleSampleSelect('japanese')}
-                className={`p-3 border rounded-lg transition-colors ${
+                className={`p-3 border rounded-lg transition-colors cursor-pointer ${
                   selectedSample === 'japanese'
                     ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                     : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
@@ -174,7 +174,7 @@ export function LoadXMLDialog({ open, onClose, onLoad }: LoadXMLDialogProps) {
               </button>
               <button
                 onClick={() => handleSampleSelect('english')}
-                className={`p-3 border rounded-lg transition-colors ${
+                className={`p-3 border rounded-lg transition-colors cursor-pointer ${
                   selectedSample === 'english'
                     ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                     : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'

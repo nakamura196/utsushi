@@ -127,7 +127,7 @@ export function GitHubDirectoryBrowser({ onDirectorySelect }: GitHubDirectoryBro
               <div className="flex items-center space-x-2 text-sm">
                 <button
                   onClick={() => setSelectedRepo(null)}
-                  className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                  className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
                 >
                   {t('repositories')}
                 </button>
@@ -142,7 +142,7 @@ export function GitHubDirectoryBrowser({ onDirectorySelect }: GitHubDirectoryBro
               </div>
               <button
                 onClick={handleSelectCurrentDirectory}
-                className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700"
+                className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 cursor-pointer"
               >
                 {t('selectDirectory')}
               </button>
@@ -163,7 +163,7 @@ export function GitHubDirectoryBrowser({ onDirectorySelect }: GitHubDirectoryBro
                 {currentPath && (
                   <button
                     onClick={handleBack}
-                    className="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center space-x-2"
+                    className="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center space-x-2 cursor-pointer"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -180,7 +180,7 @@ export function GitHubDirectoryBrowser({ onDirectorySelect }: GitHubDirectoryBro
                     <button
                       key={file.path}
                       onClick={() => handleDirectoryClick(file)}
-                      className="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-between group"
+                      className="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-between group cursor-pointer"
                     >
                       <div className="flex items-center">
                         <svg className="w-4 h-4 mr-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">

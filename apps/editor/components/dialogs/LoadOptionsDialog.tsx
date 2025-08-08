@@ -48,7 +48,7 @@ export function LoadOptionsDialog({
           <div className="space-y-3">
             <button
               onClick={onOverwrite}
-              className="w-full p-4 text-left border border-gray-200 dark:border-gray-700 rounded-lg hover:border-blue-500 dark:hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors group"
+              className="w-full p-4 text-left border border-gray-200 dark:border-gray-700 rounded-lg hover:border-blue-500 dark:hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors group cursor-pointer"
             >
               <div className="flex items-start gap-3">
                 <FileInput className="w-5 h-5 mt-0.5 text-blue-600 dark:text-blue-400" />
@@ -65,7 +65,7 @@ export function LoadOptionsDialog({
 
             <button
               onClick={onLoadAsNew}
-              className="w-full p-4 text-left border border-gray-200 dark:border-gray-700 rounded-lg hover:border-green-500 dark:hover:border-green-500 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors group"
+              className="w-full p-4 text-left border border-gray-200 dark:border-gray-700 rounded-lg hover:border-green-500 dark:hover:border-green-500 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors group cursor-pointer"
             >
               <div className="flex items-start gap-3">
                 <FilePlus className="w-5 h-5 mt-0.5 text-green-600 dark:text-green-400" />

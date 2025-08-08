@@ -145,7 +145,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
               <button
                 key={repo.id}
                 onClick={() => onRepoSelect(repo)}
-                className={`w-full text-left p-4 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${
+                className={`w-full text-left p-4 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer ${
                   selectedRepoId === repo.id || (selectedRepoFullName && selectedRepoFullName === `${repo.owner}/${repo.name}`) ? 'bg-blue-50 dark:bg-blue-900/20' : ''
                 }`}
               >

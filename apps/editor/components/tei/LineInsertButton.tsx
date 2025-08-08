@@ -17,7 +17,7 @@ export function LineInsertButton({ onClick, position }: LineInsertButtonProps) {
             e.stopPropagation()
             onClick()
           }}
-          className="group px-2 py-1 text-xs bg-gray-100 dark:bg-gray-800 hover:bg-blue-100 dark:hover:bg-blue-900 rounded-full border border-gray-300 dark:border-gray-600 hover:border-blue-400 dark:hover:border-blue-600 transition-all duration-200 flex items-center gap-1"
+          className="group px-2 py-1 text-xs bg-gray-100 dark:bg-gray-800 hover:bg-blue-100 dark:hover:bg-blue-900 rounded-full border border-gray-300 dark:border-gray-600 hover:border-blue-400 dark:hover:border-blue-600 transition-all duration-200 flex items-center gap-1 cursor-pointer"
           title={position === 'before' ? 'Insert line above' : 'Insert line below'}
         >
           <Plus className="w-3 h-3 text-gray-600 dark:text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400" />

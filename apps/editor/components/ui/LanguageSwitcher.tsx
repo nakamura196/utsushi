@@ -38,7 +38,7 @@ export function LanguageSwitcher() {
     <div className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+        className="flex items-center gap-1.5 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
         aria-label={t('switchLanguage')}
         title={currentLanguage.name}
       >
@@ -60,7 +60,7 @@ export function LanguageSwitcher() {
               <button
                 key={language.code}
                 onClick={() => handleLanguageChange(language.code)}
-                className={`w-full text-left px-3 py-2 text-sm flex items-center space-x-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${
+                className={`w-full text-left px-3 py-2 text-sm flex items-center space-x-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer ${
                   currentLocale === language.code 
                     ? 'bg-gray-50 dark:bg-gray-700 text-blue-600 dark:text-blue-400' 
                     : 'text-gray-700 dark:text-gray-300'
@@ -82,7 +82,7 @@ export function LanguageSwitcher() {
       {/* クリック領域外でメニューを閉じるためのオーバーレイ */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-40"
+          className="fixed inset-0 z-40 cursor-default"
           onClick={() => setIsOpen(false)}
         />
       )}

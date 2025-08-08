@@ -20,7 +20,7 @@ export const ImageViewer = forwardRef<HTMLDivElement, ImageViewerProps>(
         <div className="absolute top-2 lg:top-4 right-2 lg:right-4 z-20 flex flex-col gap-2">
           <button
             onClick={onToggleDrawing}
-            className={`px-4 lg:px-6 py-2 lg:py-3 rounded-lg font-medium shadow-lg touch-manipulation text-sm lg:text-base ${
+            className={`px-4 lg:px-6 py-2 lg:py-3 rounded-lg font-medium shadow-lg touch-manipulation text-sm lg:text-base cursor-pointer ${
               isDrawingEnabled 
                 ? 'bg-green-600 text-white hover:bg-green-700' 
                 : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600'
@@ -31,7 +31,7 @@ export const ImageViewer = forwardRef<HTMLDivElement, ImageViewerProps>(
           {selectedZoneId && (
             <button
               onClick={onDeleteZone}
-              className="px-4 lg:px-6 py-2 lg:py-3 bg-red-600 text-white rounded-lg font-medium shadow-lg hover:bg-red-700 touch-manipulation text-sm lg:text-base"
+              className="px-4 lg:px-6 py-2 lg:py-3 bg-red-600 text-white rounded-lg font-medium shadow-lg hover:bg-red-700 touch-manipulation text-sm lg:text-base cursor-pointer"
             >
               {t('deleteZone') || 'Delete Zone'}
             </button>

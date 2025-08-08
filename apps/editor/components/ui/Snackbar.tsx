@@ -45,7 +45,7 @@ export function Snackbar({ message, type = 'info', duration = 4000, onClose }: S
         <p className="flex-1">{message}</p>
         <button
           onClick={onClose}
-          className="ml-2 hover:bg-white/20 rounded p-1 transition-colors"
+          className="ml-2 hover:bg-white/20 rounded p-1 transition-colors cursor-pointer"
           aria-label="Close notification"
         >
           <X className="w-4 h-4" />
