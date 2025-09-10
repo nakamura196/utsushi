@@ -42,7 +42,6 @@ export function GitHubFileList({
   const [isSearching, setIsSearching] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<GitHubFile[]>([])
-  const [isInitialized, setIsInitialized] = useState(false)
 
   // Update URL with search query
   const updateURL = (query: string) => {
@@ -78,22 +77,24 @@ export function GitHubFileList({
   // Initialize from URL parameters
   useEffect(() => {
     const urlSearch = searchParams.get('search')
-    if (urlSearch && !isInitialized) {
+    if (urlSearch) {
       setSearchQuery(urlSearch)
       setIsSearchMode(true)
       searchFiles(urlSearch)
-      setIsInitialized(true)
     }
-  }, [searchParams, isInitialized, searchFiles])
+  }, [searchParams, searchFiles])
 
+  // Reset and fetch files when repo changes
   useEffect(() => {
-    if (!isInitialized) {
-      fetchFiles('')
-      setPathHistory([])
-      setIsInitialized(true)
-    }
+    setCurrentPath('')
+    setPathHistory([])
+    setFiles([])
+    setSearchResults([])
+    setIsSearchMode(false)
+    setSearchQuery('')
+    fetchFiles('')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repo])
+  }, [repo.id])
 
   // Handle search when user presses Enter
   const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {

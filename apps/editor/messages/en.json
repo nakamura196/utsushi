@@ -1,4 +1,31 @@
 {
+  "github": {
+    "repoList": {
+      "search": "Search repositories...",
+      "show": "Show:",
+      "sort": "Sort:",
+      "allRepos": "All Repositories",
+      "personalOnly": "Personal Only",
+      "organizationOnly": "Organization Only",
+      "recentlyUpdated": "Recently Updated",
+      "name": "Name",
+      "createdDate": "Created Date",
+      "reposFound": "repositories found",
+      "personal": "personal",
+      "organization": "organization",
+      "reauthorizeAccess": "Re-authorize Access",
+      "noOrgReposWarning": "No organization repositories found. You may need to grant access to organization repositories. Click \"Re-authorize Access\" to update permissions.",
+      "loading": "Loading repositories...",
+      "noReposFound": "No repositories found",
+      "noReposMatchingSearch": "No repositories found matching your search",
+      "updated": "Updated:",
+      "private": "Private",
+      "organizationBadge": "Organization",
+      "showing": "Showing",
+      "of": "of",
+      "repositories": "repositories"
+    }
+  },
   "HomePage": {
     "title": "TEI/OCR Editor",
     "subtitle": "Edit and proofread OCR text in TEI/XML format with an integrated image viewer. Perfect for digital humanities projects and OCR text correction.",
@@ -201,6 +228,31 @@
           "signin": "Sign in with your GitHub account to access your repositories",
           "browse": "Browse through your repositories and navigate to TEI/XML files",
           "save": "Save changes back to GitHub with a commit message"
+        },
+        "repoList": {
+          "search": "Search repositories...",
+          "show": "Show:",
+          "sort": "Sort:",
+          "allRepos": "All Repositories",
+          "personalOnly": "Personal Only",
+          "organizationOnly": "Organization Only",
+          "recentlyUpdated": "Recently Updated",
+          "name": "Name",
+          "createdDate": "Created Date",
+          "reposFound": "repositories found",
+          "personal": "personal",
+          "organization": "organization",
+          "reauthorizeAccess": "Re-authorize Access",
+          "noOrgReposWarning": "No organization repositories found. You may need to grant access to organization repositories. Click \"Re-authorize Access\" to update permissions.",
+          "loading": "Loading repositories...",
+          "noReposFound": "No repositories found",
+          "noReposMatchingSearch": "No repositories found matching your search",
+          "updated": "Updated:",
+          "private": "Private",
+          "organizationBadge": "Organization",
+          "showing": "Showing",
+          "of": "of",
+          "repositories": "repositories"
         }
       },
       "keyboard": {

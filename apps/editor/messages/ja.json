@@ -1,4 +1,31 @@
 {
+  "github": {
+    "repoList": {
+      "search": "リポジトリを検索...",
+      "show": "表示:",
+      "sort": "並び替え:",
+      "allRepos": "すべてのリポジトリ",
+      "personalOnly": "個人のみ",
+      "organizationOnly": "組織のみ",
+      "recentlyUpdated": "最近更新された順",
+      "name": "名前",
+      "createdDate": "作成日",
+      "reposFound": "件のリポジトリが見つかりました",
+      "personal": "個人",
+      "organization": "組織",
+      "reauthorizeAccess": "アクセス権限を再承認",
+      "noOrgReposWarning": "組織のリポジトリが見つかりません。組織リポジトリへのアクセス権限の付与が必要な場合があります。「アクセス権限を再承認」をクリックして権限を更新してください。",
+      "loading": "リポジトリを読み込み中...",
+      "noReposFound": "リポジトリが見つかりません",
+      "noReposMatchingSearch": "検索条件に一致するリポジトリが見つかりません",
+      "updated": "更新日:",
+      "private": "プライベート",
+      "organizationBadge": "組織",
+      "showing": "表示中",
+      "of": "/",
+      "repositories": "リポジトリ"
+    }
+  },
   "HomePage": {
     "title": "TEI/OCR Editor",
     "subtitle": "TEIを用いたOCRテキスト校正ツール",
@@ -201,6 +228,31 @@
           "signin": "GitHubアカウントでサインインしてリポジトリにアクセス",
           "browse": "リポジトリを閲覧してTEI/XMLファイルに移動",
           "save": "コミットメッセージと共に変更をGitHubに保存"
+        },
+        "repoList": {
+          "search": "リポジトリを検索...",
+          "show": "表示:",
+          "sort": "並び替え:",
+          "allRepos": "すべてのリポジトリ",
+          "personalOnly": "個人のみ",
+          "organizationOnly": "組織のみ",
+          "recentlyUpdated": "最近更新された順",
+          "name": "名前",
+          "createdDate": "作成日",
+          "reposFound": "件のリポジトリが見つかりました",
+          "personal": "個人",
+          "organization": "組織",
+          "reauthorizeAccess": "アクセス権限を再承認",
+          "noOrgReposWarning": "組織のリポジトリが見つかりません。組織リポジトリへのアクセス権限の付与が必要な場合があります。「アクセス権限を再承認」をクリックして権限を更新してください。",
+          "loading": "リポジトリを読み込み中...",
+          "noReposFound": "リポジトリが見つかりません",
+          "noReposMatchingSearch": "検索条件に一致するリポジトリが見つかりません",
+          "updated": "更新日:",
+          "private": "プライベート",
+          "organizationBadge": "組織",
+          "showing": "表示中",
+          "of": "/",
+          "repositories": "リポジトリ"
         }
       },
       "keyboard": {

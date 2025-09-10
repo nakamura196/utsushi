@@ -8,7 +8,8 @@ export const authOptions: NextAuthOptions = {
       clientSecret: process.env.GITHUB_CLIENT_SECRET!,
       authorization: {
         params: {
-          scope: 'repo read:user'
+          scope: 'repo read:user read:org',
+          prompt: 'consent'
         }
       }
     })
