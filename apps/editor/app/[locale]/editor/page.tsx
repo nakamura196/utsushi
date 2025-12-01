@@ -125,20 +125,42 @@ function HomeContent() {
   // Load file on mount and handle URL params
   useEffect(() => {
     const loadFromURL = async () => {
+      // Check for sample parameter in URL
+      const sampleParam = searchParams.get('sample')
+      if (sampleParam && !isInitialLoadComplete) {
+        try {
+          const sampleFile = sampleParam === 'japanese'
+            ? '/samples/sample-tei.xml'
+            : '/samples/sample-tei-english.xml'
+
+          const response = await fetch(sampleFile)
+          if (response.ok) {
+            const content = await response.text()
+            const doc = await parseTEIXML(content)
+            setTeiDoc(doc)
+            setLocalFileName(sampleFile.split('/').pop() || 'sample.xml')
+            setIsInitialLoadComplete(true)
+            return
+          }
+        } catch {
+          // Fall through to other loading methods
+        }
+      }
+
       // Check for GitHub file parameters in URL
       const ghOwner = searchParams.get('gh_owner')
       const ghRepo = searchParams.get('gh_repo')
       const ghPath = searchParams.get('gh_path')
-      
+
       // Skip if we've already attempted to load this file
-      if (isInitialLoadComplete && 
-          currentGitHubFile && 
-          currentGitHubFile.owner === ghOwner && 
-          currentGitHubFile.repo === ghRepo && 
+      if (isInitialLoadComplete &&
+          currentGitHubFile &&
+          currentGitHubFile.owner === ghOwner &&
+          currentGitHubFile.repo === ghRepo &&
           currentGitHubFile.path === ghPath) {
         return
       }
-      
+
       if (ghOwner && ghRepo && ghPath && session) {
         // Load GitHub file
         try {
@@ -152,7 +174,7 @@ function HomeContent() {
               const doc = await parseTEIXML(content)
               setTeiDoc(doc)
               setCurrentGitHubFile({ owner: ghOwner, repo: ghRepo, path: ghPath })
-              
+
               // Check for page parameter
               const pageParam = searchParams.get('page')
               if (pageParam) {
@@ -168,11 +190,11 @@ function HomeContent() {
         } catch {
         }
       }
-      
+
       // No default file loading - just set initial load complete
       setIsInitialLoadComplete(true)
     }
-    
+
     loadFromURL()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, session])

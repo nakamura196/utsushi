@@ -69,6 +69,15 @@
       "title": "編集を始める準備はできましたか？",
       "subtitle": "GitHubのファイルを閲覧して編集対象のファイルを選択しよう",
       "button": "始める"
+    },
+    "samples": {
+      "tryFirst": "まずはサンプルファイルで試す:",
+      "japanese": {
+        "title": "日本語サンプル"
+      },
+      "english": {
+        "title": "英語サンプル"
+      }
     }
   },
   "GitHubBrowser": {

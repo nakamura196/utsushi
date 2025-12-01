@@ -69,6 +69,15 @@
       "title": "Ready to start editing?",
       "subtitle": "Begin your digital humanities project today",
       "button": "Get Started"
+    },
+    "samples": {
+      "tryFirst": "Or try a sample file first:",
+      "japanese": {
+        "title": "Japanese Sample"
+      },
+      "english": {
+        "title": "English Sample"
+      }
     }
   },
   "GitHubBrowser": {

@@ -26,7 +26,7 @@ export default function HomePage() {
             <p className="text-xl text-gray-600 dark:text-gray-300 mb-8 max-w-3xl mx-auto">
               {t('subtitle') || 'Edit TEI/XML documents with an integrated OCR image viewer.'}
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8">
               <Link
                 href="/github"
                 className="inline-flex items-center px-6 py-3 text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 transition-colors"
@@ -40,6 +40,33 @@ export default function HomePage() {
               >
                 {t('openEditor') || 'Open Editor'}
               </Link>
+            </div>
+
+            {/* Sample Files Links */}
+            <div className="flex flex-col items-center">
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+                {t('samples.tryFirst')}
+              </p>
+              <div className="flex flex-wrap gap-3 justify-center">
+                <Link
+                  href="/editor?sample=japanese"
+                  className="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md text-blue-600 bg-blue-50 hover:bg-blue-100 dark:text-blue-400 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 transition-colors"
+                >
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                  </svg>
+                  {t('samples.japanese.title')}
+                </Link>
+                <Link
+                  href="/editor?sample=english"
+                  className="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md text-blue-600 bg-blue-50 hover:bg-blue-100 dark:text-blue-400 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 transition-colors"
+                >
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                  </svg>
+                  {t('samples.english.title')}
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -155,3 +182,4 @@ function StepCard({ number, title, description }: { number: string; title: strin
     </div>
   )
 }
+
