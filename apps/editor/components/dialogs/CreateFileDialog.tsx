@@ -4,6 +4,7 @@ import { useState, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { GitHubDirectoryBrowser } from '@/components/github/GitHubDirectoryBrowser'
 import { parseTEIXML } from '@/lib/tei-parser'
+import { fetchGitHubAPI } from '@/lib/github-fetch'
 
 interface CreateFileDialogProps {
   isOpen: boolean
@@ -80,7 +81,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
         ? `${selectedLocation.path}/${fileName}`
         : fileName
 
-      const response = await fetch('/api/github/files', {
+      const response = await fetchGitHubAPI('/api/github/files', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -94,6 +95,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
         }),
       })
 
+      if (response.status === 401) return
       if (!response.ok) {
         const data = await response.json()
         throw new Error(data.error || 'Failed to create file')

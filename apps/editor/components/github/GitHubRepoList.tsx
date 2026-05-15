@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useSession, signIn, signOut } from 'next-auth/react'
 import { useTranslations } from 'next-intl'
+import { fetchGitHubAPI } from '@/lib/github-fetch'
 
 export interface GitHubRepo {
   id: number
@@ -57,8 +58,13 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch('/api/github/repos')
-      
+      const response = await fetchGitHubAPI('/api/github/repos')
+
+      if (response.status === 401) {
+        // fetchGitHubAPI already triggered re-auth flow
+        return
+      }
+
       if (!response.ok) {
         const errorData = await response.text()
         console.error('API Error:', response.status, errorData)

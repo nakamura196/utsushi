@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { Octokit } from '@octokit/rest'
 import { authOptions } from '@/lib/auth'
+import { tokenInvalidResponse } from '@/lib/github-api-response'
 import { GitHubTreeAPI } from '@/lib/github-tree-api'
 
 /**
@@ -151,16 +152,19 @@ export async function GET(request: NextRequest) {
       throw contentsError
     }
   } catch (error) {
+    const reauth = tokenInvalidResponse(error)
+    if (reauth) return reauth
+
     console.error('Error fetching files:', error)
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
-    const errorStatus = error instanceof Error && 'status' in error ? 
+    const errorStatus = error instanceof Error && 'status' in error ?
       (error as Error & { status: number }).status : 500
-    
+
     return NextResponse.json(
-      { 
+      {
         error: 'Failed to fetch files',
         details: errorMessage,
-        status: errorStatus 
+        status: errorStatus
       },
       { status: errorStatus }
     )
@@ -272,11 +276,14 @@ export async function POST(request: NextRequest) {
       throw contentsError
     }
   } catch (error) {
+    const reauth = tokenInvalidResponse(error)
+    if (reauth) return reauth
+
     console.error('Error fetching file content:', error)
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
-    
+
     return NextResponse.json(
-      { 
+      {
         error: 'Failed to fetch file content',
         details: errorMessage
       },

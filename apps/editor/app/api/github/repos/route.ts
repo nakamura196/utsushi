@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { Octokit } from '@octokit/rest'
 import { authOptions } from '@/lib/auth'
+import { tokenInvalidResponse } from '@/lib/github-api-response'
 
 export async function GET() {
   const session = await getServerSession(authOptions)
@@ -52,6 +53,8 @@ export async function GET() {
       }))
     })
   } catch (error) {
+    const reauth = tokenInvalidResponse(error)
+    if (reauth) return reauth
     console.error('Error fetching repositories:', error)
     return NextResponse.json(
       { error: 'Failed to fetch repositories', details: error instanceof Error ? error.message : 'Unknown error' },

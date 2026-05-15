@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useTranslations } from 'next-intl'
+import { fetchGitHubAPI } from '@/lib/github-fetch'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -55,7 +56,8 @@ export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document
     setIsLoading(true)
     setError(null)
     try {
-      const response = await fetch('/api/github/repos')
+      const response = await fetchGitHubAPI('/api/github/repos')
+      if (response.status === 401) return
       if (!response.ok) throw new Error('Failed to load repositories')
       const data = await response.json()
       // Extract repos array from the response
@@ -93,7 +95,8 @@ export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document
         ? `/api/github/files?owner=${owner}&repo=${repoName}&path=${path}`
         : `/api/github/files?owner=${owner}&repo=${repoName}`
       
-      const response = await fetch(url)
+      const response = await fetchGitHubAPI(url)
+      if (response.status === 401) return
       if (!response.ok) throw new Error('Failed to load files')
       const data = await response.json()
       

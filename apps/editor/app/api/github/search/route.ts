@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { GitHubTreeAPI } from '@/lib/github-tree-api'
+import { tokenInvalidResponse } from '@/lib/github-api-response'
 
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions)
@@ -50,6 +51,9 @@ export async function GET(request: NextRequest) {
       query: query
     })
   } catch (error) {
+    const reauth = tokenInvalidResponse(error)
+    if (reauth) return reauth
+
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     const errorStatus = error instanceof Error && 'status' in error ? (error as Error & { status: number }).status : 500
     

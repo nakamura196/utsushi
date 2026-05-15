@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { Octokit } from '@octokit/rest'
 import { authOptions } from '@/lib/auth'
 import { GitHubTreeAPI } from '@/lib/github-tree-api'
+import { tokenInvalidResponse } from '@/lib/github-api-response'
 
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions)
@@ -83,16 +84,17 @@ export async function GET(request: NextRequest) {
       throw contentsError
     }
   } catch (error) {
-    
+    const reauth = tokenInvalidResponse(error)
+    if (reauth) return reauth
+
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     const errorStatus = error instanceof Error && 'status' in error ? (error as Error & { status: number }).status : 500
-    
-    
+
     return NextResponse.json(
-      { 
+      {
         error: 'Failed to fetch files',
         details: errorMessage,
-        status: errorStatus 
+        status: errorStatus
       },
       { status: errorStatus }
     )
@@ -134,7 +136,9 @@ export async function PUT(request: NextRequest) {
       commit: data.commit,
       content: data.content
     })
-  } catch {
+  } catch (error) {
+    const reauth = tokenInvalidResponse(error)
+    if (reauth) return reauth
     return NextResponse.json(
       { error: 'Failed to save file' },
       { status: 500 }

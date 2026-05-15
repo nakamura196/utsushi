@@ -17,6 +17,7 @@ import { useSnackbar } from '@/contexts/SnackbarContext'
 import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
 import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
 import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
+import { fetchGitHubAPI } from '@/lib/github-fetch'
 
 function HomeContent() {
   const router = useRouter()
@@ -887,19 +888,20 @@ function HomeContent() {
     
     try {
       // First, get the current file to obtain its SHA
-      const getResponse = await fetch(
+      const getResponse = await fetchGitHubAPI(
         `/api/github/files?owner=${currentGitHubFile.owner}&repo=${currentGitHubFile.repo}&path=${currentGitHubFile.path}`
       )
-      
+
+      if (getResponse.status === 401) return
       if (!getResponse.ok) {
         throw new Error('Failed to get current file information')
       }
-      
+
       const fileData = await getResponse.json()
       const currentSha = fileData.content?.sha
-      
+
       // Now save with the SHA
-      const response = await fetch('/api/github/files', {
+      const response = await fetchGitHubAPI('/api/github/files', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -914,6 +916,7 @@ function HomeContent() {
         }),
       })
 
+      if (response.status === 401) return
       if (!response.ok) {
         throw new Error('Failed to save to GitHub')
       }
@@ -933,7 +936,7 @@ function HomeContent() {
     const xml = generateTEIXML(teiDoc)
     
     try {
-      const response = await fetch('/api/github/files', {
+      const response = await fetchGitHubAPI('/api/github/files', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -947,6 +950,7 @@ function HomeContent() {
         }),
       })
 
+      if (response.status === 401) return
       if (!response.ok) {
         throw new Error('Failed to save to GitHub')
       }
