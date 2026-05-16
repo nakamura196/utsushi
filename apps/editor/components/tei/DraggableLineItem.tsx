@@ -79,8 +79,8 @@ export function DraggableLineItem({
       >
       <div className="flex items-start gap-3">
         <div 
-          className="cursor-move text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-2 touch-manipulation transition-colors" 
-          title="Drag to reorder"
+          className="cursor-move text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-2 touch-manipulation transition-colors"
+          title={t('dragToReorder')}
           {...attributes}
           {...listeners}
         >

@@ -5,19 +5,24 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import '@annotorious/openseadragon/annotorious-openseadragon.css'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
 import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
-import { saveAs } from 'file-saver'
 import { useSession } from 'next-auth/react'
 import { Header } from '@/components/layout/Header'
 import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
 import { ZonesSection } from '@/components/tei/ZonesSection'
 import { ImageViewer } from '@/components/viewer/ImageViewer'
-import { Footer } from '@/components/layout/Footer'
 import { useTranslations } from 'next-intl'
 import { useSnackbar } from '@/contexts/SnackbarContext'
 import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
 import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
 import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
+import { buildTileSource, type Bundle } from '@/lib/bundle'
+import {
+  GitHubDocumentStore,
+  MemoryStore,
+  createStoreFromBundle,
+  type DocumentStore,
+} from '@/lib/document-store'
 
 function HomeContent() {
   const router = useRouter()
@@ -29,11 +34,6 @@ function HomeContent() {
   const [currentPageIndex, setCurrentPageIndex] = useState(0)
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null)
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
-  const [currentGitHubFile, setCurrentGitHubFile] = useState<{
-    owner: string
-    repo: string
-    path: string
-  } | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const viewerRef = useRef<any>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -44,14 +44,20 @@ function HomeContent() {
   const [editingText, setEditingText] = useState('')
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
   const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
-  const [isSavingToGitHub, setIsSavingToGitHub] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const isProcessingAnnotation = useRef(false)
   const [showSaveToGitHubDialog, setShowSaveToGitHubDialog] = useState(false)
   const [localFileName, setLocalFileName] = useState<string>('')
   const [showLoadXMLDialog, setShowLoadXMLDialog] = useState(false)
   const [showSaveOptionsDialog, setShowSaveOptionsDialog] = useState(false)
+  // Storage backend of the current document (local folder / zip / memory / github).
+  const [store, setStore] = useState<DocumentStore>(() => new MemoryStore())
 
   const currentPage = teiDoc?.pages[currentPageIndex]
+  // The GitHub file ref, derived from the store — the store is the single
+  // source of truth for where the document came from and where it saves.
+  const currentGitHubFile =
+    store.kind === 'github' ? (store as GitHubDocumentStore).ref : null
   
   // Collect unique types and subtypes from all pages
   const availableTypes = useMemo(() => {
@@ -138,6 +144,7 @@ function HomeContent() {
           if (response.ok) {
             const content = await response.text()
             const doc = await parseTEIXML(content)
+            setStore(new MemoryStore(sampleFile.split('/').pop() || 'sample.xml'))
             setTeiDoc(doc)
             setLocalFileName(sampleFile.split('/').pop() || 'sample.xml')
             setIsInitialLoadComplete(true)
@@ -173,8 +180,11 @@ function HomeContent() {
             if (data.type === 'file') {
               const content = Buffer.from(data.content.content, 'base64').toString('utf-8')
               const doc = await parseTEIXML(content)
+              setStore(new GitHubDocumentStore(
+                { owner: ghOwner, repo: ghRepo, path: ghPath },
+                t('updateFileCommitMessage', { path: ghPath }),
+              ))
               setTeiDoc(doc)
-              setCurrentGitHubFile({ owner: ghOwner, repo: ghRepo, path: ghPath })
 
               // Check for page parameter
               const pageParam = searchParams.get('page')
@@ -203,6 +213,11 @@ function HomeContent() {
   const handleLoadXML = async (content: string, fileName?: string) => {
     try {
       const doc = await parseTEIXML(content)
+      // An "overwrite" load keeps the GitHub association so the new content can
+      // be committed back; otherwise this is a fresh in-memory document.
+      if (store.kind !== 'github') {
+        setStore(new MemoryStore(fileName ?? 'document.xml'))
+      }
       setTeiDoc(doc)
       // Keep current page if within bounds, otherwise reset to 0
       if (currentPageIndex >= doc.pages.length) {
@@ -220,6 +235,26 @@ function HomeContent() {
     }
   }
 
+  // Load a bundle (tei.xml + images/) from a local folder or .zip archive.
+  const handleLoadBundle = async (bundle: Bundle) => {
+    try {
+      const doc = await parseTEIXML(bundle.content)
+      setStore(createStoreFromBundle(bundle))
+      setTeiDoc(doc)
+      setCurrentPageIndex(0)
+      setSelectedZoneId(null)
+      setSelectedLineId(null)
+      setLocalFileName(bundle.fileName)
+    } catch {
+      showSnackbar(t('errorParsingFile'), 'error')
+    }
+  }
+
+  // Release the store's resources (object URLs) when replaced or on unmount.
+  useEffect(() => {
+    return () => store.dispose()
+  }, [store])
+
   const handleOpenLoadDialog = () => {
     // If GitHub file is loaded, show options dialog instead
     if (currentGitHubFile) {
@@ -235,8 +270,8 @@ function HomeContent() {
   }
 
   const handleLoadAsNew = () => {
-    // Clear GitHub file reference to load as new file
-    setCurrentGitHubFile(null)
+    // Drop the GitHub association so the next load is treated as a new file.
+    setStore(new MemoryStore())
     setLocalFileName('')
     setShowSaveOptionsDialog(false)
     setShowLoadXMLDialog(true)
@@ -259,18 +294,10 @@ function HomeContent() {
 
     // Dynamically import OpenSeadragon
     import('openseadragon').then((OpenSeadragon) => {
-      // Convert IIIF image URL to info.json URL if needed
-      let tileSource = currentPage.graphic?.url
-      if (tileSource && typeof tileSource === 'string') {
-        // IIIF Image API pattern: {scheme}://{server}{/prefix}/{identifier}/{region}/{size}/{rotation}/{quality}.{format}
-        // Match common IIIF patterns like /full/full/0/default.jpg or /full/max/0/default.jpg
-        const iiifPattern = /\/(?:full|square|(?:\d+,\d+,\d+,\d+)|(?:pct:\d+(?:\.\d+)?,\d+(?:\.\d+)?,\d+(?:\.\d+)?,\d+(?:\.\d+)?))\/(?:full|max|(?:\d+,)|(?:,\d+)|(?:pct:\d+(?:\.\d+)?)|(?:!\d+,\d+)|(?:\d+,\d+))\/(?:!?\d+(?:\.\d+)?)\/(?:default|color|gray|bitonal)\.(?:jpg|jpeg|png|tif|tiff|webp)$/i
-        
-        if (iiifPattern.test(tileSource)) {
-          // Replace the IIIF parameters with info.json
-          tileSource = tileSource.replace(iiifPattern, '/info.json')
-        }
-      }
+      // Resolve the page image: a bundle/local image becomes a simple (non-tiled)
+      // image source, a IIIF Image API URL becomes its info.json tiled source.
+      const tileSource = buildTileSource(currentPage.graphic?.url, store.imageSources)
+      if (!tileSource) return
 
       // Create new viewer
       const viewer = OpenSeadragon.default({
@@ -312,14 +339,17 @@ function HomeContent() {
         
         // Remove forced initialization to prevent issues
         
-        // Set custom style function with proper annotation-based styling
-        anno.setStyle(() => {
-          // Base style for all annotations
-          return {
-            fill: 'rgba(255, 255, 0, 0.4)', // Yellow with better opacity
-            stroke: '#ffff00',
-            strokeWidth: 3
+        // Style annotations by state so the selected zone is distinguishable:
+        // blue when selected (matches the line/zone list highlight), a brighter
+        // yellow on hover, a calm yellow otherwise.
+        anno.setStyle((_annotation: unknown, state?: { selected?: boolean; hovered?: boolean }) => {
+          if (state?.selected) {
+            return { fill: 'rgba(37, 99, 235, 0.30)', stroke: '#2563eb', strokeWidth: 4 }
           }
+          if (state?.hovered) {
+            return { fill: 'rgba(234, 179, 8, 0.55)', stroke: '#ca8a04', strokeWidth: 3 }
+          }
+          return { fill: 'rgba(255, 255, 0, 0.30)', stroke: '#eab308', strokeWidth: 2 }
         })
         
         
@@ -343,8 +373,12 @@ function HomeContent() {
             const selectedAnnotation = selected[0]
             const annotationId = selectedAnnotation.id || selectedAnnotation
             setSelectedZoneId(annotationId)
+            // Highlight the matching text line too, so selecting a rectangle
+            // on the image lights up its line on the left.
+            setSelectedLineId(`#${annotationId}`)
           } else {
             setSelectedZoneId(null)
+            setSelectedLineId(null)
           }
         })
 
@@ -368,7 +402,7 @@ function HomeContent() {
         viewerRef.current = null
       }
     }
-  }, [currentPageIndex, currentPage?.graphic?.url]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentPageIndex, currentPage?.graphic?.url, store]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadZonesAsAnnotations = () => {
     if (!annotatorRef.current || !currentPage) return
@@ -392,13 +426,8 @@ function HomeContent() {
         return
       }
       
-      // Use the working format from test page
-      // Display last 4 characters of zone ID or index if not UUID format
-      let displayValue = `${index + 1}`
-      if (zone.id.startsWith('zone-') && zone.id.length > 36) {
-        // Extract last 4 characters of UUID
-        displayValue = zone.id.substring(zone.id.length - 4)
-      }
+      // Label the rectangle with its 1-based number, matching the Zones list.
+      const displayValue = `${index + 1}`
       
       const annotation = {
         id: zone.id,
@@ -515,20 +544,19 @@ function HomeContent() {
           annotatorRef.current.setDrawingEnabled(false)
           setIsDrawingEnabled(false)
           
-          // Update annotation with zone ID and body
-          // Use last 4 characters of UUID for display
-          const shortId = uuid.substring(uuid.length - 4)
-          
+          // Label the rectangle with its 1-based number, matching the Zones list.
+          const newLabel = `${(currentPage?.zones.length ?? 0) + 1}`
+
           // Delete the original annotation and create a new one with the correct ID
           annotatorRef.current.removeAnnotation(annotation)
-          
+
           // Create new annotation with the correct ID
           const newAnnotation = {
             ...annotation,
             id: zoneId,
             bodies: [{
               type: 'TextualBody',
-              value: shortId,
+              value: newLabel,
               purpose: 'tagging'
             }]
           }
@@ -611,17 +639,22 @@ function HomeContent() {
   const handleAnnotationDelete = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!teiDoc || !currentPage) return
 
+    const deletedRef = `#${annotation.id}`
     setTeiDoc(prevDoc => ({
       ...prevDoc!,
       pages: prevDoc!.pages.map((page, idx) => {
         if (idx !== currentPageIndex) return page
         return {
           ...page,
-          zones: page.zones.filter(zone => zone.id !== annotation.id)
+          zones: page.zones.filter(zone => zone.id !== annotation.id),
+          // Clear references to the deleted zone so no line dangles.
+          lines: page.lines.map(line =>
+            line.corresp === deletedRef ? { ...line, corresp: '' } : line,
+          ),
         }
       })
     }))
-    
+
     setSelectedZoneId(null)
   }
 
@@ -851,90 +884,42 @@ function HomeContent() {
     }))
   }
 
-  const handleSave = () => {
+  // Save through the active store: a GitHub file is committed, a local folder
+  // is overwritten in place, a zip / pasted document is downloaded.
+  const handleSave = async () => {
     if (!teiDoc) return
-    
-    const xml = generateTEIXML(teiDoc)
-    const blob = new Blob([xml], { type: 'text/xml;charset=utf-8' })
-    
-    // Generate timestamp for filename
-    const now = new Date()
-    const timestamp = now.getFullYear() +
-      String(now.getMonth() + 1).padStart(2, '0') +
-      String(now.getDate()).padStart(2, '0') +
-      '_' +
-      String(now.getHours()).padStart(2, '0') +
-      String(now.getMinutes()).padStart(2, '0') +
-      String(now.getSeconds()).padStart(2, '0')
-    
-    const filename = currentGitHubFile 
-      ? `${currentGitHubFile.path.replace('.xml', '')}_${timestamp}.xml`
-      : `edited-tei_${timestamp}.xml`
-    
-    saveAs(blob, filename)
+    setIsSaving(true)
+    try {
+      await store.save(generateTEIXML(teiDoc))
+      if (store.savesInPlace) {
+        showSnackbar(
+          store.kind === 'github' ? t('successfullySavedToGitHub') : t('savedToFolder'),
+          'success',
+        )
+      }
+    } catch (error) {
+      if ((error as Error)?.message === 'UNAUTHORIZED') return // re-auth in progress
+      console.error('Error saving document:', error)
+      if (store.savesInPlace) {
+        showSnackbar(
+          store.kind === 'github' ? t('failedToSaveToGitHub') : t('failedToSaveToFolder'),
+          'error',
+        )
+      }
+    } finally {
+      setIsSaving(false)
+    }
   }
 
-  const handleGitHubSave = async () => {
+  // Publish the current document to a GitHub repository (choose repo + path).
+  const handleGitHubSave = () => {
     if (!teiDoc || !session) return
-    
-    // If it's a local file, show the save dialog
-    if (!currentGitHubFile) {
-      setShowSaveToGitHubDialog(true)
-      return
-    }
-    
-    setIsSavingToGitHub(true)
-    const xml = generateTEIXML(teiDoc)
-    
-    try {
-      // First, get the current file to obtain its SHA
-      const getResponse = await fetchGitHubAPI(
-        `/api/github/files?owner=${currentGitHubFile.owner}&repo=${currentGitHubFile.repo}&path=${currentGitHubFile.path}`
-      )
-
-      if (getResponse.status === 401) return
-      if (!getResponse.ok) {
-        throw new Error('Failed to get current file information')
-      }
-
-      const fileData = await getResponse.json()
-      const currentSha = fileData.content?.sha
-
-      // Now save with the SHA
-      const response = await fetchGitHubAPI('/api/github/files', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          owner: currentGitHubFile.owner,
-          repo: currentGitHubFile.repo,
-          path: currentGitHubFile.path,
-          content: xml,
-          message: t('updateFileCommitMessage', { path: currentGitHubFile.path }),
-          sha: currentSha,
-        }),
-      })
-
-      if (response.status === 401) return
-      if (!response.ok) {
-        throw new Error('Failed to save to GitHub')
-      }
-
-      showSnackbar(t('successfullySavedToGitHub'), 'success')
-    } catch (error) {
-      console.error('Error saving to GitHub:', error)
-      showSnackbar(t('failedToSaveToGitHub'), 'error')
-    } finally {
-      setIsSavingToGitHub(false)
-    }
+    setShowSaveToGitHubDialog(true)
   }
 
   const handleSaveToNewLocation = async (owner: string, repo: string, path: string, message: string) => {
     if (!teiDoc) return
-    
-    const xml = generateTEIXML(teiDoc)
-    
+
     try {
       const response = await fetchGitHubAPI('/api/github/files', {
         method: 'PUT',
@@ -945,7 +930,7 @@ function HomeContent() {
           owner,
           repo,
           path,
-          content: xml,
+          content: generateTEIXML(teiDoc),
           message,
         }),
       })
@@ -955,8 +940,11 @@ function HomeContent() {
         throw new Error('Failed to save to GitHub')
       }
 
-      // Update the current GitHub file reference
-      setCurrentGitHubFile({ owner, repo, path })
+      // The document is now backed by this GitHub file.
+      setStore(new GitHubDocumentStore(
+        { owner, repo, path },
+        t('updateFileCommitMessage', { path }),
+      ))
       showSnackbar(t('successfullySavedToGitHub'), 'success')
     } catch (error) {
       console.error('Error saving to GitHub:', error)
@@ -973,7 +961,14 @@ function HomeContent() {
         onSave={handleSave}
         onGitHubSave={handleGitHubSave}
         hasDocument={!!teiDoc}
-        isSavingToGitHub={isSavingToGitHub}
+        isSaving={isSaving}
+        saveLabel={
+          store.kind === 'github'
+            ? t('commitToGitHub')
+            : store.savesInPlace
+              ? t('saveToFolder')
+              : t('downloadXML')
+        }
       />
 
       {/* Main content */}
@@ -1022,9 +1017,6 @@ function HomeContent() {
         </div>
       </div>
 
-      {/* Footer */}
-      <Footer />
-
       {/* Save to GitHub Dialog */}
       <SaveToGitHubDialog
         open={showSaveToGitHubDialog}
@@ -1038,6 +1030,7 @@ function HomeContent() {
         open={showLoadXMLDialog}
         onClose={() => setShowLoadXMLDialog(false)}
         onLoad={handleLoadXML}
+        onLoadBundle={handleLoadBundle}
       />
 
       {/* Load Options Dialog */}

@@ -1,0 +1,240 @@
+import { saveAs } from 'file-saver'
+import {
+  LocalFolderStore,
+  ZipStore,
+  MemoryStore,
+  GitHubDocumentStore,
+  createStoreFromBundle,
+} from '@/lib/document-store'
+import { fetchGitHubAPI } from '@/lib/github-fetch'
+import type { Bundle, FSDirHandle } from '@/lib/bundle'
+
+jest.mock('file-saver', () => ({ saveAs: jest.fn() }))
+jest.mock('@/lib/github-fetch', () => ({ fetchGitHubAPI: jest.fn() }))
+
+const mockedSaveAs = saveAs as unknown as jest.Mock
+const mockedFetch = fetchGitHubAPI as unknown as jest.Mock
+
+beforeAll(() => {
+  global.URL.revokeObjectURL = jest.fn()
+})
+
+beforeEach(() => {
+  mockedSaveAs.mockClear()
+  mockedFetch.mockReset()
+  ;(global.URL.revokeObjectURL as jest.Mock).mockClear()
+})
+
+function fakeResponse(status: number, body?: unknown): Response {
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    json: async () => body,
+  } as unknown as Response
+}
+
+// --- File System Access API fake -------------------------------------------
+
+function fakeFile(name: string, writes: string[]) {
+  return {
+    kind: 'file' as const,
+    name,
+    getFile: async () => ({ name, text: async () => '' }) as unknown as File,
+    createWritable: async () => ({
+      write: async (d: string) => {
+        writes.push(d)
+      },
+      close: async () => {},
+    }),
+  }
+}
+
+function fakeDir(name: string, children: ReturnType<typeof fakeFile>[]) {
+  return {
+    kind: 'directory' as const,
+    name,
+    values: async function* () {
+      for (const c of children) yield c
+    },
+    getDirectoryHandle: async () => {
+      throw new Error('not used')
+    },
+    getFileHandle: async (n: string) => {
+      const f = children.find((c) => c.name === n)
+      if (!f) throw new Error(`NotFoundError: ${n}`)
+      return f
+    },
+  }
+}
+
+// --- MemoryStore ------------------------------------------------------------
+
+describe('MemoryStore', () => {
+  it('is a non-in-place store with no images', () => {
+    const store = new MemoryStore()
+    expect(store.kind).toBe('memory')
+    expect(store.savesInPlace).toBe(false)
+    expect(store.imageSources.size).toBe(0)
+    expect(store.fileName).toBe('document.xml')
+  })
+
+  it('downloads on save with a timestamped filename', async () => {
+    const store = new MemoryStore('edited.xml')
+    await store.save('<TEI/>')
+    expect(mockedSaveAs).toHaveBeenCalledTimes(1)
+    const [blob, name] = mockedSaveAs.mock.calls[0]
+    expect(blob).toBeInstanceOf(Blob)
+    expect(name).toMatch(/^edited_\d{8}_\d{6}\.xml$/)
+  })
+
+  it('dispose does not throw', () => {
+    expect(() => new MemoryStore().dispose()).not.toThrow()
+  })
+})
+
+// --- ZipStore ---------------------------------------------------------------
+
+describe('ZipStore', () => {
+  it('exposes the bundle images and does not save in place', () => {
+    const images = new Map([['images/f1.png', 'blob:mock/1']])
+    const store = new ZipStore(images, 'tei.xml')
+    expect(store.kind).toBe('zip')
+    expect(store.savesInPlace).toBe(false)
+    expect(store.imageSources).toBe(images)
+  })
+
+  it('downloads on save', async () => {
+    const store = new ZipStore(new Map(), 'tei.xml')
+    await store.save('<TEI/>')
+    expect(mockedSaveAs).toHaveBeenCalledTimes(1)
+    expect(mockedSaveAs.mock.calls[0][1]).toMatch(/^tei_\d{8}_\d{6}\.xml$/)
+  })
+
+  it('revokes its object URLs on dispose', () => {
+    const store = new ZipStore(
+      new Map([
+        ['images/f1.png', 'blob:mock/1'],
+        ['f1.png', 'blob:mock/1'],
+        ['images/f2.png', 'blob:mock/2'],
+      ]),
+      'tei.xml',
+    )
+    store.dispose()
+    expect(global.URL.revokeObjectURL).toHaveBeenCalledTimes(2)
+  })
+})
+
+// --- LocalFolderStore -------------------------------------------------------
+
+describe('LocalFolderStore', () => {
+  it('saves in place by writing back to the tei file', async () => {
+    const writes: string[] = []
+    const dir = fakeDir('bundle', [fakeFile('tei.xml', writes)])
+    const store = new LocalFolderStore(
+      dir as unknown as FSDirHandle,
+      'tei.xml',
+      new Map(),
+      'tei.xml',
+    )
+    expect(store.kind).toBe('local-folder')
+    expect(store.savesInPlace).toBe(true)
+
+    await store.save('<TEI>edited</TEI>')
+    expect(writes).toEqual(['<TEI>edited</TEI>'])
+    // In-place save never triggers a download.
+    expect(mockedSaveAs).not.toHaveBeenCalled()
+  })
+
+  it('revokes its object URLs on dispose', () => {
+    const dir = fakeDir('bundle', [fakeFile('tei.xml', [])])
+    const store = new LocalFolderStore(
+      dir as unknown as FSDirHandle,
+      'tei.xml',
+      new Map([['images/f1.png', 'blob:mock/1']]),
+      'tei.xml',
+    )
+    store.dispose()
+    expect(global.URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock/1')
+  })
+})
+
+// --- GitHubDocumentStore ----------------------------------------------------
+
+describe('GitHubDocumentStore', () => {
+  const ref = { owner: 'me', repo: 'docs', path: 'tei/sample.xml' }
+
+  it('is an in-place github store with no images', () => {
+    const store = new GitHubDocumentStore(ref, 'commit message')
+    expect(store.kind).toBe('github')
+    expect(store.savesInPlace).toBe(true)
+    expect(store.imageSources.size).toBe(0)
+    expect(store.fileName).toBe('sample.xml')
+  })
+
+  it('commits by fetching the SHA then PUTting the content', async () => {
+    mockedFetch
+      .mockResolvedValueOnce(fakeResponse(200, { content: { sha: 'SHA123' } }))
+      .mockResolvedValueOnce(fakeResponse(200))
+    const store = new GitHubDocumentStore(ref, 'Update tei/sample.xml')
+
+    await store.save('<TEI>edited</TEI>')
+
+    expect(mockedFetch).toHaveBeenCalledTimes(2)
+    expect(mockedFetch.mock.calls[0][0]).toContain(
+      'owner=me&repo=docs&path=tei/sample.xml',
+    )
+    const [url, init] = mockedFetch.mock.calls[1]
+    expect(url).toBe('/api/github/files')
+    expect(init.method).toBe('PUT')
+    expect(JSON.parse(init.body)).toMatchObject({
+      owner: 'me',
+      repo: 'docs',
+      path: 'tei/sample.xml',
+      content: '<TEI>edited</TEI>',
+      message: 'Update tei/sample.xml',
+      sha: 'SHA123',
+    })
+  })
+
+  it('throws UNAUTHORIZED on a 401 response', async () => {
+    mockedFetch.mockResolvedValueOnce(fakeResponse(401))
+    const store = new GitHubDocumentStore(ref, 'msg')
+    await expect(store.save('<TEI/>')).rejects.toThrow('UNAUTHORIZED')
+  })
+
+  it('throws when the commit (PUT) fails', async () => {
+    mockedFetch
+      .mockResolvedValueOnce(fakeResponse(200, { content: { sha: 'S' } }))
+      .mockResolvedValueOnce(fakeResponse(500))
+    const store = new GitHubDocumentStore(ref, 'msg')
+    await expect(store.save('<TEI/>')).rejects.toThrow(/commit/i)
+  })
+})
+
+// --- createStoreFromBundle --------------------------------------------------
+
+describe('createStoreFromBundle', () => {
+  const baseBundle: Bundle = {
+    content: '<TEI/>',
+    fileName: 'tei.xml',
+    imageSources: new Map([['images/f1.png', 'blob:mock/1']]),
+  }
+
+  it('builds a LocalFolderStore when a directory handle is present', () => {
+    const dir = fakeDir('bundle', [fakeFile('tei.xml', [])])
+    const store = createStoreFromBundle({
+      ...baseBundle,
+      dirHandle: dir as unknown as FSDirHandle,
+      teiPath: 'tei.xml',
+    })
+    expect(store).toBeInstanceOf(LocalFolderStore)
+    expect(store.savesInPlace).toBe(true)
+  })
+
+  it('builds a ZipStore when there is no directory handle', () => {
+    const store = createStoreFromBundle(baseBundle)
+    expect(store).toBeInstanceOf(ZipStore)
+    expect(store.savesInPlace).toBe(false)
+    expect(store.imageSources).toBe(baseBundle.imageSources)
+  })
+})

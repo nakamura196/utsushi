@@ -15,11 +15,12 @@ describe('ImageViewer', () => {
   it('renders with proper height classes', () => {
     const { container } = render(<ImageViewer {...mockProps} />)
     
-    // Check that the main container has h-full class
+    // Check that the main container fills its space and is a column layout
+    // (header bar + viewer area).
     const mainContainer = container.firstChild as HTMLElement
     expect(mainContainer).toHaveClass('h-full')
     expect(mainContainer).toHaveClass('flex-1')
-    expect(mainContainer).toHaveClass('relative')
+    expect(mainContainer).toHaveClass('flex-col')
   })
 
   it('renders image container with proper classes when hasImage is true', () => {

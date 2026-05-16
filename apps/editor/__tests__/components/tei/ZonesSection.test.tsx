@@ -27,7 +27,7 @@ describe('ZonesSection', () => {
         />
       )
 
-      expect(screen.getByText('Zones')).toBeInTheDocument()
+      expect(screen.getByText('zones')).toBeInTheDocument()
       expect(screen.getByText('#1')).toBeInTheDocument()
       expect(screen.getByText('#2')).toBeInTheDocument()
       expect(screen.getByText('#3')).toBeInTheDocument()
@@ -43,8 +43,8 @@ describe('ZonesSection', () => {
         />
       )
 
-      expect(screen.getByText('No zones yet')).toBeInTheDocument()
-      expect(screen.getByText('Draw on the image to create zones')).toBeInTheDocument()
+      expect(screen.getByText('noZonesYet')).toBeInTheDocument()
+      expect(screen.getByText('drawToCreateZones')).toBeInTheDocument()
     })
 
     it('highlights selected zone', () => {
@@ -164,11 +164,11 @@ describe('ZonesSection', () => {
       )
 
       // Check for responsive margin classes
-      const container = screen.getByText('Zones').closest('.bg-white')
+      const container = screen.getByText('zones').closest('.bg-white')
       expect(container).toHaveClass('m-2', 'lg:m-4')
       
       // Check for responsive padding classes
-      const header = screen.getByText('Zones').parentElement?.parentElement
+      const header = screen.getByText('zones').parentElement?.parentElement
       expect(header).toHaveClass('p-3', 'lg:p-4')
     })
   })

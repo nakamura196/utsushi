@@ -1,25 +1,82 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useTranslations } from 'next-intl'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Loader2, Upload, FileText, BookOpen } from 'lucide-react'
+import { Loader2, Upload, FileText, BookOpen, FolderOpen, FileArchive } from 'lucide-react'
+import {
+  isFolderPickerSupported,
+  openFolderBundle,
+  openZipBundle,
+  type Bundle,
+} from '@/lib/bundle'
 
 interface LoadXMLDialogProps {
   open: boolean
   onClose: () => void
   onLoad: (content: string, fileName?: string) => void
+  onLoadBundle?: (bundle: Bundle) => void
 }
 
-export function LoadXMLDialog({ open, onClose, onLoad }: LoadXMLDialogProps) {
+export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDialogProps) {
   const t = useTranslations('LoadXML')
   const [xmlText, setXmlText] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const zipInputRef = useRef<HTMLInputElement>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [selectedSample, setSelectedSample] = useState<'japanese' | 'english' | null>(null)
+  const [folderSupported, setFolderSupported] = useState(false)
+
+  // Resolve File System Access API support on the client to avoid a
+  // server/client hydration mismatch.
+  useEffect(() => {
+    setFolderSupported(isFolderPickerSupported())
+  }, [])
+
+  const handleBundleError = (err: unknown) => {
+    const e = err as Error
+    if (e?.name === 'AbortError') return // user cancelled the picker
+    if (e?.message === 'NO_TEI_XML') {
+      setError(t('noTEIInBundle'))
+    } else {
+      console.error('Error loading bundle:', err)
+      setError(t('errorLoading'))
+    }
+  }
+
+  const handleOpenFolder = async () => {
+    setError(null)
+    setIsLoading(true)
+    try {
+      const bundle = await openFolderBundle()
+      onLoadBundle?.(bundle)
+      handleClose()
+    } catch (err) {
+      handleBundleError(err)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleZipSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setError(null)
+    setIsLoading(true)
+    try {
+      const bundle = await openZipBundle(file)
+      onLoadBundle?.(bundle)
+      handleClose()
+    } catch (err) {
+      handleBundleError(err)
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -115,12 +172,56 @@ export function LoadXMLDialog({ open, onClose, onLoad }: LoadXMLDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-[600px]">
+      <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t('title')}</DialogTitle>
         </DialogHeader>
         
         <div className="space-y-4">
+          {/* Bundle Section — a folder or .zip holding tei.xml + images/ */}
+          <div>
+            <label className="block text-sm font-medium mb-2">
+              {t('loadBundle')}
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                onClick={handleOpenFolder}
+                disabled={!folderSupported || isLoading}
+                className="p-3 border border-gray-200 dark:border-gray-700 rounded-lg transition-colors enabled:hover:border-gray-300 dark:enabled:hover:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <FolderOpen className="w-5 h-5 mx-auto mb-1 text-gray-600 dark:text-gray-400" />
+                <p className="text-sm font-medium">{t('openFolder')}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  {folderSupported ? t('openFolderDesc') : t('folderNotSupported')}
+                </p>
+              </button>
+              <button
+                onClick={() => zipInputRef.current?.click()}
+                disabled={isLoading}
+                className="p-3 border border-gray-200 dark:border-gray-700 rounded-lg transition-colors enabled:hover:border-gray-300 dark:enabled:hover:border-gray-600 disabled:opacity-50 cursor-pointer"
+              >
+                <FileArchive className="w-5 h-5 mx-auto mb-1 text-gray-600 dark:text-gray-400" />
+                <p className="text-sm font-medium">{t('openZip')}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  {t('openZipDesc')}
+                </p>
+              </button>
+            </div>
+            <input
+              ref={zipInputRef}
+              type="file"
+              accept=".zip"
+              onChange={handleZipSelect}
+              className="hidden"
+            />
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
+            <span className="text-sm text-gray-500 dark:text-gray-400">{t('or')}</span>
+            <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
+          </div>
+
           {/* File Upload Section */}
           <div>
             <input
