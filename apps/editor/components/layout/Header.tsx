@@ -7,7 +7,7 @@ import { UserDropdown } from '@/components/auth/UserDropdown'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
-import { ExternalLink, HelpCircle } from 'lucide-react'
+import { ExternalLink, HelpCircle, Github } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 interface HeaderProps {
@@ -109,8 +109,9 @@ export function Header({
                   {session && onGitHubSave && (
                     <button
                       onClick={onGitHubSave}
-                      className="px-3 py-1.5 text-sm bg-purple-600 text-white rounded hover:bg-purple-700 transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 text-sm bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
+                      <Github className="w-4 h-4" />
                       {t('saveToGitHub') || 'Save to GitHub'}
                     </button>
                   )}
@@ -187,8 +188,9 @@ export function Header({
                     {session && onGitHubSave && (
                       <button
                         onClick={onGitHubSave}
-                        className="w-full px-4 py-3 text-sm bg-purple-600 text-white rounded hover:bg-purple-700 transition-colors flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                        className="w-full px-4 py-3 text-sm bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                       >
+                        <Github className="w-5 h-5" />
                         {t('saveToGitHub') || 'Save to GitHub'}
                       </button>
                     )}

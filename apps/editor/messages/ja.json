@@ -132,7 +132,7 @@
     "openFromGitHub": "GitHubから開く",
     "closeGitHub": "GitHubを閉じる",
     "downloadXML": "XMLをダウンロード",
-    "saveToGitHub": "GitHubに保存",
+    "saveToGitHub": "GitHubに保存…",
     "saving": "保存中...",
     "teiText": "翻刻テキスト",
     "zones": "本文領域",
