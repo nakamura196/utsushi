@@ -143,6 +143,7 @@
     "addLine": "最後に追加",
     "noZonesYet": "領域がまだありません",
     "drawToCreateZones": "画像上に描画して領域を作成",
+    "loadDocumentFirst": "まず文書を読み込んでください",
     "drawRectangle": "四角形を描画",
     "stopDrawing": "描画を停止",
     "deleteZone": "ゾーンを削除",

@@ -1013,6 +1013,7 @@ function HomeContent() {
             onDeleteLine={handleDeleteLine}
             onReorderLines={handleReorderLines}
             setExpandedLineId={setExpandedLineId}
+            onLoadFile={handleOpenLoadDialog}
           />
         </div>
 
@@ -1023,6 +1024,7 @@ function HomeContent() {
             lines={currentPage?.lines || []}
             selectedZoneId={selectedZoneId}
             isDrawingEnabled={isDrawingEnabled}
+            hasDocument={!!teiDoc}
             onZoneSelect={handleZoneSelect}
             onZoneDelete={handleDeleteZone}
             onAddRegion={handleToggleDrawing}

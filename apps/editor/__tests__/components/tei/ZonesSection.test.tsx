@@ -29,6 +29,7 @@ describe('ZonesSection', () => {
           onZoneDelete={mockOnZoneDelete}
           onAddRegion={mockOnAddRegion}
           isDrawingEnabled={false}
+          hasDocument={true}
         />
       )
 
@@ -48,6 +49,7 @@ describe('ZonesSection', () => {
           onZoneDelete={mockOnZoneDelete}
           onAddRegion={mockOnAddRegion}
           isDrawingEnabled={false}
+          hasDocument={true}
         />
       )
 
@@ -65,6 +67,7 @@ describe('ZonesSection', () => {
           onZoneDelete={mockOnZoneDelete}
           onAddRegion={mockOnAddRegion}
           isDrawingEnabled={false}
+          hasDocument={true}
         />
       )
 
@@ -90,6 +93,7 @@ describe('ZonesSection', () => {
           onZoneDelete={mockOnZoneDelete}
           onAddRegion={mockOnAddRegion}
           isDrawingEnabled={false}
+          hasDocument={true}
         />
       )
 
@@ -109,6 +113,7 @@ describe('ZonesSection', () => {
           onZoneDelete={mockOnZoneDelete}
           onAddRegion={mockOnAddRegion}
           isDrawingEnabled={false}
+          hasDocument={true}
         />
       )
 
@@ -139,6 +144,7 @@ describe('ZonesSection', () => {
           onZoneDelete={mockOnZoneDelete}
           onAddRegion={mockOnAddRegion}
           isDrawingEnabled={false}
+          hasDocument={true}
         />
       )
 
@@ -152,6 +158,7 @@ describe('ZonesSection', () => {
           onZoneDelete={mockOnZoneDelete}
           onAddRegion={mockOnAddRegion}
           isDrawingEnabled={false}
+          hasDocument={true}
         />
       )
 
@@ -171,6 +178,7 @@ describe('ZonesSection', () => {
           onZoneDelete={mockOnZoneDelete}
           onAddRegion={mockOnAddRegion}
           isDrawingEnabled={false}
+          hasDocument={true}
         />
       )
 
@@ -189,6 +197,7 @@ describe('ZonesSection', () => {
           onZoneDelete={mockOnZoneDelete}
           onAddRegion={mockOnAddRegion}
           isDrawingEnabled={false}
+          hasDocument={true}
         />
       )
 
@@ -220,6 +229,7 @@ describe('ZonesSection', () => {
           onZoneDelete={mockOnZoneDelete}
           onAddRegion={mockOnAddRegion}
           isDrawingEnabled={false}
+          hasDocument={true}
         />
       )
 

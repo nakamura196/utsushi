@@ -40,6 +40,7 @@ interface TEITextSectionProps {
   onDeleteLine: (line: TEILine) => void
   onReorderLines: (newLines: TEILine[]) => void
   setExpandedLineId: (id: string | null) => void
+  onLoadFile?: () => void
 }
 
 export function TEITextSectionDnD({
@@ -57,7 +58,8 @@ export function TEITextSectionDnD({
   onUpdateLineField,
   onDeleteLine,
   onReorderLines,
-  setExpandedLineId
+  setExpandedLineId,
+  onLoadFile
 }: TEITextSectionProps) {
   const textContainerRef = useRef<HTMLDivElement>(null)
   const t = useTranslations('Editor')
@@ -313,8 +315,16 @@ export function TEITextSectionDnD({
             </div>
           </>
         ) : (
-          <div className="text-center py-8">
-            <p className="text-gray-500 dark:text-gray-400">{t('pleaseLoadFile')}</p>
+          <div className="text-center py-8 px-4">
+            <p className="text-gray-500 dark:text-gray-400 mb-3">{t('pleaseLoadFile')}</p>
+            {onLoadFile && (
+              <button
+                onClick={onLoadFile}
+                className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors cursor-pointer"
+              >
+                {t('loadXML')}
+              </button>
+            )}
           </div>
         )}
       </div>

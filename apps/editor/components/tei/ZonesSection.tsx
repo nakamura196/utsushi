@@ -9,6 +9,7 @@ interface ZonesSectionProps {
   lines: TEILine[]
   selectedZoneId: string | null
   isDrawingEnabled: boolean
+  hasDocument: boolean
   onZoneSelect: (zoneId: string) => void
   onZoneDelete: (zoneId: string) => void
   onAddRegion: () => void
@@ -19,6 +20,7 @@ export function ZonesSection({
   lines,
   selectedZoneId,
   isDrawingEnabled,
+  hasDocument,
   onZoneSelect,
   onZoneDelete,
   onAddRegion
@@ -105,8 +107,14 @@ export function ZonesSection({
             <svg className="w-10 h-10 lg:w-12 lg:h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
             </svg>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">{t('noZonesYet')}</p>
-            <p className="text-xs text-gray-400 dark:text-gray-500">{t('drawToCreateZones')}</p>
+            {hasDocument ? (
+              <>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">{t('noZonesYet')}</p>
+                <p className="text-xs text-gray-400 dark:text-gray-500">{t('drawToCreateZones')}</p>
+              </>
+            ) : (
+              <p className="text-sm text-gray-500 dark:text-gray-400">{t('loadDocumentFirst')}</p>
+            )}
           </div>
         )}
       </div>

@@ -7,7 +7,7 @@ import { UserDropdown } from '@/components/auth/UserDropdown'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, HelpCircle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 interface HeaderProps {
@@ -38,6 +38,7 @@ export function Header({
   const { data: session } = useSession()
   const [showMobileMenu, setShowMobileMenu] = useState(false)
   const t = useTranslations('Editor')
+  const tc = useTranslations('Common')
 
   return (
     <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm">
@@ -119,6 +120,13 @@ export function Header({
 
             {/* User section */}
             <div className="flex items-center gap-2">
+              <Link
+                href="/help"
+                title={tc('help')}
+                className="p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded transition-colors"
+              >
+                <HelpCircle className="w-5 h-5" />
+              </Link>
               <LanguageSwitcher />
               <ThemeToggle />
               {session ? <UserDropdown /> : <LoginButton />}
@@ -186,6 +194,14 @@ export function Header({
                     )}
                   </>
                 )}
+
+                <Link
+                  href="/help"
+                  className="w-full px-4 py-3 text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-gray-600 cursor-pointer transition-colors flex items-center gap-2 touch-manipulation"
+                >
+                  <HelpCircle className="w-5 h-5" />
+                  {tc('help')}
+                </Link>
               </div>
 
               {/* User controls */}

@@ -143,6 +143,7 @@
     "addLine": "Add to End",
     "noZonesYet": "No regions yet",
     "drawToCreateZones": "Draw on the image to create regions",
+    "loadDocumentFirst": "Load a document to begin",
     "drawRectangle": "Draw Rectangle",
     "stopDrawing": "Stop Drawing",
     "deleteZone": "Delete Zone",
