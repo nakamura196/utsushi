@@ -1,6 +1,7 @@
 'use client'
 
 import { Plus } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 
 interface LineInsertButtonProps {
   onClick: () => void
@@ -8,9 +9,12 @@ interface LineInsertButtonProps {
 }
 
 export function LineInsertButton({ onClick, position }: LineInsertButtonProps) {
+  const t = useTranslations('Editor')
   return (
     <div className={`relative ${position === 'before' ? '-mt-2 mb-2' : 'mt-2 -mb-2'}`}>
-      <div className="flex items-center gap-2 opacity-0 hover:opacity-100 transition-opacity duration-200">
+      {/* Faintly visible by default so it is discoverable on touch devices,
+          which have no hover state. */}
+      <div className="flex items-center gap-2 opacity-30 hover:opacity-100 transition-opacity duration-200">
         <div className="flex-1 h-px bg-gray-300 dark:bg-gray-600"></div>
         <button
           onClick={(e) => {
@@ -18,11 +22,11 @@ export function LineInsertButton({ onClick, position }: LineInsertButtonProps) {
             onClick()
           }}
           className="group px-2 py-1 text-xs bg-gray-100 dark:bg-gray-800 hover:bg-blue-100 dark:hover:bg-blue-900 rounded-full border border-gray-300 dark:border-gray-600 hover:border-blue-400 dark:hover:border-blue-600 transition-all duration-200 flex items-center gap-1 cursor-pointer"
-          title={position === 'before' ? 'Insert line above' : 'Insert line below'}
+          title={t('insertLine')}
         >
           <Plus className="w-3 h-3 text-gray-600 dark:text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
           <span className="text-gray-600 dark:text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400">
-            Insert line {position === 'before' ? 'above' : 'below'}
+            {t('insertLine')}
           </span>
         </button>
         <div className="flex-1 h-px bg-gray-300 dark:bg-gray-600"></div>

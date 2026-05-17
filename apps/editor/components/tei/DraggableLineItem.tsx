@@ -96,8 +96,8 @@ export function DraggableLineItem({
         style={style}
         data-line-key={lineKey}
         className={`relative p-3 lg:p-2 rounded cursor-pointer transition-all touch-manipulation ${
-          selectedLineId === line.corresp 
-            ? 'bg-blue-100 dark:bg-blue-900/30 border-l-4 border-blue-500' 
+          line.corresp && selectedLineId === line.corresp
+            ? 'bg-blue-100 dark:bg-blue-900/30 border-l-4 border-blue-500'
             : 'hover:bg-gray-100 dark:hover:bg-gray-700'
         } ${isDragging ? 'shadow-lg ring-2 ring-blue-500' : ''}`}
         onClick={() => onLineClick(line)}

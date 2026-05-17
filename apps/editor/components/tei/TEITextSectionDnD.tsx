@@ -170,31 +170,42 @@ export function TEITextSectionDnD({
               </svg>
               <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('teiText')}</h2>
             </div>
-            {/* Page info and navigation controls */}
+            {/* Page navigation + add line */}
             {currentPage && totalPages > 0 && (
-              <div className="flex items-center space-x-2 text-sm">
+              <div className="flex items-center gap-2">
+                <div className="flex items-center space-x-1 text-sm">
+                  <button
+                    onClick={() => onPageChange(Math.max(0, currentPageIndex - 1))}
+                    disabled={currentPageIndex === 0}
+                    className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                    aria-label="Previous page"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                    </svg>
+                  </button>
+                  <span className="text-gray-600 dark:text-gray-400">
+                    {t('pageOf', { current: currentPageIndex + 1, total: totalPages })}
+                  </span>
+                  <button
+                    onClick={() => onPageChange(Math.min(totalPages - 1, currentPageIndex + 1))}
+                    disabled={currentPageIndex === totalPages - 1}
+                    className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                    aria-label="Next page"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                </div>
                 <button
-                  onClick={() => onPageChange(Math.max(0, currentPageIndex - 1))}
-                  disabled={currentPageIndex === 0}
-                  className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                  aria-label="Previous page"
+                  onClick={onAddNewLine}
+                  className="px-2.5 py-1.5 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors flex items-center gap-1 touch-manipulation cursor-pointer"
                 >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 13H5m14 0l-4 4m4-4l-4-4" />
                   </svg>
-                </button>
-                <span className="text-gray-600 dark:text-gray-400">
-                  {t('pageOf', { current: currentPageIndex + 1, total: totalPages })}
-                </span>
-                <button
-                  onClick={() => onPageChange(Math.min(totalPages - 1, currentPageIndex + 1))}
-                  disabled={currentPageIndex === totalPages - 1}
-                  className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                  aria-label="Next page"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
+                  {t('addLine')}
                 </button>
               </div>
             )}
@@ -206,28 +217,6 @@ export function TEITextSectionDnD({
       <div className="flex-1 overflow-y-auto">
         {currentPage ? (
           <>
-            {/* Header section */}
-            <div className="bg-gray-50 dark:bg-gray-800/50 border-b dark:border-gray-700 px-3 lg:px-4 py-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-medium text-gray-900 dark:text-white">
-                    {t('pageNumber', { number: currentPage.n })}
-                  </h3>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                    {t('lineCount', { count: currentPage.lines.length })}
-                  </p>
-                </div>
-                <button
-                  onClick={onAddNewLine}
-                  className="px-3 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors flex items-center gap-1 touch-manipulation"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 13H5m14 0l-4 4m4-4l-4-4" />
-                  </svg>
-                  {t('addLine') || 'Add Line'}
-                </button>
-              </div>
-            </div>
             {/* Scrollable content */}
             <div ref={textContainerRef} className="flex-1 overflow-y-auto p-3 lg:p-4">
               <DndContext

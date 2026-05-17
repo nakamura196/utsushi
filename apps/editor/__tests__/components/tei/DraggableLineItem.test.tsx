@@ -5,7 +5,11 @@ import { SortableContext } from '@dnd-kit/sortable'
 import { DraggableLineItem } from '@/components/tei/DraggableLineItem'
 import { TEILine } from '@/types/tei'
 
-function renderItem(line: TEILine, onUpdateLineField = jest.fn()) {
+function renderItem(
+  line: TEILine,
+  onUpdateLineField = jest.fn(),
+  selectedLineId: string | null = null,
+) {
   render(
     <DndContext>
       <SortableContext items={['k']}>
@@ -13,7 +17,7 @@ function renderItem(line: TEILine, onUpdateLineField = jest.fn()) {
           line={line}
           index={0}
           lineKey="k"
-          selectedLineId={null}
+          selectedLineId={selectedLineId}
           expandedLineId={null}
           availableTypes={[]}
           availableSubtypes={[]}
@@ -95,5 +99,21 @@ describe('DraggableLineItem — inline editing', () => {
   it('shows a placeholder for an empty line', () => {
     renderItem({ ...baseLine, text: '' })
     expect(screen.getByText('emptyLine')).toBeInTheDocument()
+  })
+})
+
+describe('DraggableLineItem — selection highlight', () => {
+  it('highlights the line when selectedLineId matches its corresp', () => {
+    renderItem({ ...baseLine, corresp: '#z1' }, jest.fn(), '#z1')
+    const row = screen.getByText('original text').closest('[data-line-key]')
+    expect(row).toHaveClass('bg-blue-100')
+  })
+
+  it('does not highlight a corresp-less line when selectedLineId is empty', () => {
+    // Regression: an empty selectedLineId must not match every empty-corresp
+    // line and highlight them all at once.
+    renderItem({ ...baseLine, corresp: '', text: 'no-zone line' }, jest.fn(), '')
+    const row = screen.getByText('no-zone line').closest('[data-line-key]')
+    expect(row).not.toHaveClass('bg-blue-100')
   })
 })

@@ -412,20 +412,26 @@ function HomeContent() {
 
     // Clear existing annotations first
     annotatorRef.current.clearAnnotations()
-    
+
+    // Count zones we cannot render so the user is told (silent drops make the
+    // list count and the on-image rectangles disagree with no explanation).
+    let skipped = 0
+
     // Add zones as annotations using the format that works for new annotations
     currentPage.zones.forEach((zone, index) => {
       // Ensure coordinates are valid numbers
       const x = Number(zone.ulx)
-      const y = Number(zone.uly) 
+      const y = Number(zone.uly)
       const width = Number(zone.lrx) - Number(zone.ulx)
       const height = Number(zone.lry) - Number(zone.uly)
-      
+
       if (isNaN(x) || isNaN(y) || isNaN(width) || isNaN(height)) {
+        skipped++
         return
       }
-      
+
       if (width <= 0 || height <= 0) {
+        skipped++
         return
       }
       
@@ -467,8 +473,12 @@ function HomeContent() {
       try {
         annotatorRef.current!.addAnnotation(annotation)
       } catch {
-      } 
+      }
     })
+
+    if (skipped > 0) {
+      showSnackbar(t('zonesSkipped', { count: skipped }), 'error')
+    }
   }
 
   const handleAnnotationCreate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -661,10 +671,16 @@ function HomeContent() {
 
   const handleLineClick = (line: TEILine) => {
     setSelectedLineId(line.corresp)
-    // Find and select the corresponding zone
+
+    // A line with no linked zone has nothing to highlight on the image.
+    if (!line.corresp) {
+      setSelectedZoneId(null)
+      return
+    }
+
     const zoneId = line.corresp.replace('#', '')
     setSelectedZoneId(zoneId)
-    
+
     // Select in Annotorious for highlight only (no pan)
     if (annotatorRef.current && currentPage) {
       const zone = currentPage.zones.find(z => z.id === zoneId)
