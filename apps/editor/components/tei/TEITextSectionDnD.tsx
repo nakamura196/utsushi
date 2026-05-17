@@ -125,14 +125,9 @@ export function TEITextSectionDnD({
       const newLines = [...currentPage.lines]
       const [movedLine] = newLines.splice(activeIndex, 1)
       
-      // Calculate the insertion index
-      let insertIndex = overIndex
-      if (activeIndex < overIndex) {
-        // If moving down, adjust for the removed item
-        insertIndex = overIndex
-      }
-      
-      // Insert at the new position
+      // arrayMove semantics: after splicing the item out, inserting at
+      // overIndex lands it at the drop target.
+      const insertIndex = overIndex
       newLines.splice(insertIndex, 0, movedLine)
       onReorderLines(newLines)
       

@@ -40,8 +40,6 @@ function HomeContent() {
   const annotatorRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
-  const [editingLineId, setEditingLineId] = useState<string | null>(null)
-  const [editingText, setEditingText] = useState('')
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
   const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -757,48 +755,8 @@ function HomeContent() {
     }
   }
 
-  const handleSaveLineEdit = (line: TEILine) => {
-    if (!teiDoc || editingText === line.text) {
-      setEditingLineId(null)
-      return
-    }
-
-    setTeiDoc(prevDoc => ({
-      ...prevDoc!,
-      pages: prevDoc!.pages.map((page, pageIdx) => {
-        if (pageIdx !== currentPageIndex) return page
-        return {
-          ...page,
-          lines: page.lines.map(l => {
-            // Handle lines with empty corresp by using line index
-            const lineId = line.corresp || `LINE_INDEX_${page.lines.indexOf(line)}`
-            const currentLineId = l.corresp || `LINE_INDEX_${page.lines.indexOf(l)}`
-            return currentLineId === lineId
-              ? { ...l, text: editingText }
-              : l
-          })
-        }
-      })
-    }))
-    
-    setEditingLineId(null)
-  }
-
   const handlePageChange = (newPageIndex: number) => {
-    // Save any pending line edits before changing page
-    if (editingLineId && currentPage) {
-      const editingLine = currentPage.lines.find(l => l.corresp === editingLineId)
-      if (editingLine) {
-        handleSaveLineEdit(editingLine)
-      }
-    }
-    
-    // Clear editing states
-    setEditingLineId(null)
-    setEditingText('')
     setExpandedLineId(null)
-    
-    // Change page
     setCurrentPageIndex(newPageIndex)
   }
 
