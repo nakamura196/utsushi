@@ -122,6 +122,7 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
                 // Line break
                 if (currentPageIndex >= 0 && currentPageIndex < teiDoc.pages.length) {
                   const line: TEILine = {
+                    id: crypto.randomUUID(),
                     corresp: content.$?.corresp || '',
                     n: content.$?.n || '',
                     type: content.$?.type || 'line',
@@ -233,6 +234,7 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
                   .trim()
                 
                 const line: TEILine = {
+                  id: crypto.randomUUID(),
                   corresp,
                   n,
                   type,

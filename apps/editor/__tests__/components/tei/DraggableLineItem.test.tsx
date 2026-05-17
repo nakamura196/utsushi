@@ -35,7 +35,7 @@ function renderItem(
   return { onUpdateLineField }
 }
 
-const baseLine: TEILine = { corresp: '#z1', n: '1', type: 'line', text: 'original text' }
+const baseLine: TEILine = { id: 'l1', corresp: '#z1', n: '1', type: 'line', text: 'original text' }
 
 describe('DraggableLineItem — inline editing', () => {
   it('shows the line text as plain text, not an input, by default', () => {

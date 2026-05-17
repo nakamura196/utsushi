@@ -88,6 +88,9 @@ export interface TEIZone {
 }
 
 export interface TEILine {
+  /** Stable per-line handle for the editor (UI keys / drag-and-drop).
+   *  Not serialised to TEI/XML. */
+  id: string
   corresp: string
   n: string
   type: string

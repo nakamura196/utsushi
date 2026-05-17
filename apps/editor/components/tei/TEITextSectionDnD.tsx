@@ -79,11 +79,10 @@ export function TEITextSectionDnD({
     })
   )
 
-  // Initialize items to match current page lines
+  // Initialize items to match current page lines (stable per-line ids).
   useEffect(() => {
     if (currentPage) {
-      // Always create items based on current lines order
-      setItems(currentPage.lines.map((_, index) => `${currentPageIndex}-${index}`))
+      setItems(currentPage.lines.map(line => line.id))
     }
   }, [currentPage, currentPageIndex])
 
@@ -136,21 +135,13 @@ export function TEITextSectionDnD({
       const [movedItem] = newItems.splice(activeIndex, 1)
       newItems.splice(insertIndex, 0, movedItem)
       setItems(newItems)
-      
-      // Update expandedLineId if necessary
-      if (expandedLineId === active.id) {
-        setExpandedLineId(`${currentPageIndex}-${insertIndex}`)
-      }
+      // expandedLineId is a stable line id, so it survives the reorder as-is.
     }
   }
 
-  // Get the actual line based on current visual order
+  // Get the line for a stable id.
   const getLineFromId = (id: string) => {
-    if (!currentPage || !items.length) return null
-    const visualIndex = items.indexOf(id)
-    if (visualIndex === -1) return null
-    const originalIndex = parseInt(items[visualIndex].split('-')[1])
-    return currentPage.lines[originalIndex]
+    return currentPage?.lines.find(line => line.id === id) ?? null
   }
 
   const activeLine = activeId ? getLineFromId(activeId) : null
@@ -234,7 +225,7 @@ export function TEITextSectionDnD({
                     )}
                     
                     {currentPage.lines.map((line, index) => {
-                      const itemId = `${currentPageIndex}-${index}`
+                      const itemId = line.id
                       const isActive = activeId === itemId
                       const activeIndex = activeId ? items.indexOf(activeId) : -1
                       

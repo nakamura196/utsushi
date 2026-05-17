@@ -769,6 +769,7 @@ function HomeContent() {
     if (!teiDoc || !currentPage) return
 
     const newLine: TEILine = {
+      id: crypto.randomUUID(),
       corresp: '',
       n: '', // Will be set automatically during export
       type: 'line',

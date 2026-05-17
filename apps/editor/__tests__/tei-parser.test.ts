@@ -102,6 +102,14 @@ describe('TEI Parser', () => {
       expect(doc.pages[0].lines[1].subtype).toBe('heading')
       expect(doc.pages[0].lines[1].text).toBe('Second line')
     })
+
+    it('assigns a unique stable id to every line', async () => {
+      const doc = await parseTEIXML(sampleTEI)
+      const ids = doc.pages.flatMap(p => p.lines.map(l => l.id))
+      // Every line has a non-empty id, and all ids are distinct.
+      expect(ids.every(id => typeof id === 'string' && id.length > 0)).toBe(true)
+      expect(new Set(ids).size).toBe(ids.length)
+    })
   })
 
   describe('generateTEIXML', () => {
@@ -133,6 +141,7 @@ describe('TEI Parser', () => {
             lry: 200
           }],
           lines: [{
+            id: 'l1',
             corresp: '#zone1',
             n: '1',
             type: 'line',
