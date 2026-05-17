@@ -8,14 +8,20 @@ interface ZonesSectionProps {
   zones: TEIZone[]
   lines: TEILine[]
   selectedZoneId: string | null
+  isDrawingEnabled: boolean
   onZoneSelect: (zoneId: string) => void
+  onZoneDelete: (zoneId: string) => void
+  onAddRegion: () => void
 }
 
 export function ZonesSection({
   zones,
   lines,
   selectedZoneId,
-  onZoneSelect
+  isDrawingEnabled,
+  onZoneSelect,
+  onZoneDelete,
+  onAddRegion
 }: ZonesSectionProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const t = useTranslations('Editor')
@@ -29,38 +35,67 @@ export function ZonesSection({
       }
     }
   }, [selectedZoneId])
+
   return (
-    <div className="h-full flex flex-col overflow-hidden">
-      <div className="bg-white dark:bg-gray-800 m-2 lg:m-4 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden flex-1">
-        <div className="p-3 lg:p-4 border-b border-gray-200 dark:border-gray-700">
-          <div className="flex items-center space-x-2">
-            <svg className="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div className="h-full flex flex-col">
+      {/* Header — flush, matching the text and image panels */}
+      <div className="bg-white dark:bg-gray-800 shadow-sm border-b dark:border-gray-700 px-3 lg:px-4 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-2 min-w-0">
+            <svg className="w-5 h-5 text-gray-600 dark:text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
             </svg>
-            <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('zones')}</h2>
+            <h2 className="text-lg font-medium text-gray-900 dark:text-white truncate">{t('zones')}</h2>
           </div>
+          <button
+            onClick={onAddRegion}
+            className={`flex-shrink-0 text-xs px-2 py-1 rounded border transition-colors cursor-pointer ${
+              isDrawingEnabled
+                ? 'bg-green-600 text-white border-green-600 hover:bg-green-700'
+                : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+            }`}
+          >
+            {isDrawingEnabled ? t('stopDrawing') : `+ ${t('addRegion')}`}
+          </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-3 lg:p-4" ref={scrollContainerRef}>
-          {zones.length > 0 ? (
-            <div className="space-y-2">
+      </div>
+
+      {/* Zone list */}
+      <div className="flex-1 overflow-y-auto p-3 lg:p-4" ref={scrollContainerRef}>
+        {zones.length > 0 ? (
+          <div className="space-y-2">
             {zones.map((zone, index) => (
-              <div 
+              <div
                 key={zone.id}
                 data-zone-id={zone.id}
                 className={`p-3 lg:p-3 rounded-md cursor-pointer transition-all touch-manipulation ${
-                  selectedZoneId === zone.id 
-                    ? 'bg-blue-50 dark:bg-blue-900/30 border-2 border-blue-400 shadow-sm' 
+                  selectedZoneId === zone.id
+                    ? 'bg-blue-50 dark:bg-blue-900/30 border-2 border-blue-400 shadow-sm'
                     : 'bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 hover:shadow-sm'
                 }`}
                 onClick={() => onZoneSelect(zone.id)}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-sm text-gray-700 dark:text-gray-300">#{index + 1}</span>
-                  <span className="text-xs text-gray-500 dark:text-gray-400">
-                    {t('zoneLineCount', {
-                      count: lines.filter(line => line.corresp === `#${zone.id}`).length,
-                    })}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                      {t('zoneLineCount', {
+                        count: lines.filter(line => line.corresp === `#${zone.id}`).length,
+                      })}
+                    </span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onZoneDelete(zone.id)
+                      }}
+                      title={t('deleteZone')}
+                      className="p-1 -m-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded cursor-pointer transition-colors"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -74,7 +109,6 @@ export function ZonesSection({
             <p className="text-xs text-gray-400 dark:text-gray-500">{t('drawToCreateZones')}</p>
           </div>
         )}
-        </div>
       </div>
     </div>
   )

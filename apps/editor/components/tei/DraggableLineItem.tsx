@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { TEILine, TEIZone } from '@/types/tei'
@@ -41,7 +42,31 @@ export function DraggableLineItem({
   showInsertButtons
 }: DraggableLineItemProps) {
   const t = useTranslations('Editor')
-  
+
+  // Inline text editing: double-click the line to edit it in place.
+  const [isEditing, setIsEditing] = useState(false)
+  const [draft, setDraft] = useState(line.text)
+
+  const startEdit = () => {
+    setDraft(line.text)
+    setIsEditing(true)
+  }
+  const commitEdit = () => {
+    setIsEditing(false)
+    if (draft !== line.text) {
+      onUpdateLineField(index, { ...line, text: draft })
+    }
+  }
+  const handleEditKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      commitEdit()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      setIsEditing(false) // discard the draft
+    }
+  }
+
   const {
     attributes,
     listeners,
@@ -89,9 +114,33 @@ export function DraggableLineItem({
           </svg>
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-base leading-relaxed dark:text-gray-200 break-words">
-            {line.text}
-          </p>
+          {isEditing ? (
+            <textarea
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commitEdit}
+              onKeyDown={handleEditKey}
+              onClick={(e) => e.stopPropagation()}
+              rows={2}
+              className="w-full text-base leading-relaxed p-1 rounded border border-blue-400 bg-white dark:bg-gray-800 dark:text-gray-200 resize-y focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          ) : (
+            <p
+              className="text-base leading-relaxed dark:text-gray-200 break-words cursor-text"
+              title={t('doubleClickToEdit')}
+              onDoubleClick={(e) => {
+                e.stopPropagation()
+                startEdit()
+              }}
+            >
+              {line.text || (
+                <span className="text-gray-400 dark:text-gray-500 italic">
+                  {t('emptyLine')}
+                </span>
+              )}
+            </p>
+          )}
           <div className="mt-1 flex items-center justify-between">
             <div className="flex flex-wrap items-center gap-1 lg:gap-2 text-xs">
               <span className="text-gray-500 dark:text-gray-400">{t('type')}: {line.type}</span>

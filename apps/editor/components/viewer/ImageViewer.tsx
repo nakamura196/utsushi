@@ -5,16 +5,13 @@ import { useTranslations } from 'next-intl'
 
 interface ImageViewerProps {
   isDrawingEnabled: boolean
-  selectedZoneId: string | null
   hasImage: boolean
-  onToggleDrawing: () => void
-  onDeleteZone: () => void
 }
 
 export const ImageViewer = forwardRef<HTMLDivElement, ImageViewerProps>(
-  ({ isDrawingEnabled, selectedZoneId, hasImage, onToggleDrawing, onDeleteZone }, ref) => {
+  ({ isDrawingEnabled, hasImage }, ref) => {
     const t = useTranslations('Editor')
-    
+
     return (
       <div className="flex-1 flex flex-col bg-gray-100 dark:bg-gray-800 h-full">
         <div className="bg-white dark:bg-gray-800 shadow-sm border-b dark:border-gray-700 px-3 lg:px-4 py-3 flex items-center space-x-2">
@@ -23,27 +20,14 @@ export const ImageViewer = forwardRef<HTMLDivElement, ImageViewerProps>(
           </svg>
           <h2 className="text-lg font-medium text-gray-900 dark:text-white">{t('pageImage')}</h2>
         </div>
-        <div className="relative flex-1 min-h-0">
-        <div className="absolute top-2 lg:top-4 right-2 lg:right-4 z-20 flex flex-col gap-2">
-          <button
-            onClick={onToggleDrawing}
-            className={`px-4 lg:px-6 py-2 lg:py-3 rounded-lg font-medium shadow-lg touch-manipulation text-sm lg:text-base cursor-pointer ${
-              isDrawingEnabled 
-                ? 'bg-green-600 text-white hover:bg-green-700' 
-                : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600'
-            }`}
-          >
-            {isDrawingEnabled ? (t('stopDrawing') || 'Stop Drawing') : (t('drawRectangle') || 'Draw Rectangle')}
-          </button>
-          {selectedZoneId && (
-            <button
-              onClick={onDeleteZone}
-              className="px-4 lg:px-6 py-2 lg:py-3 bg-red-600 text-white rounded-lg font-medium shadow-lg hover:bg-red-700 touch-manipulation text-sm lg:text-base cursor-pointer"
-            >
-              {t('deleteZone') || 'Delete Zone'}
-            </button>
-          )}
-        </div>
+        <div className={`relative flex-1 min-h-0 ${
+          isDrawingEnabled ? 'ring-2 ring-green-500 ring-inset' : ''
+        }`}>
+        {isDrawingEnabled && (
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-green-600 text-white text-xs font-medium shadow-lg">
+            {t('drawingHint')}
+          </div>
+        )}
 
         {hasImage ? (
           <div 

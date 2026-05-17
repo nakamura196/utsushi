@@ -11,6 +11,8 @@ describe('ZonesSection', () => {
   ]
 
   const mockOnZoneSelect = jest.fn()
+  const mockOnZoneDelete = jest.fn()
+  const mockOnAddRegion = jest.fn()
 
   beforeEach(() => {
     jest.clearAllMocks()
@@ -24,6 +26,9 @@ describe('ZonesSection', () => {
           zones={mockZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
+          onZoneDelete={mockOnZoneDelete}
+          onAddRegion={mockOnAddRegion}
+          isDrawingEnabled={false}
         />
       )
 
@@ -40,6 +45,9 @@ describe('ZonesSection', () => {
           zones={[]}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
+          onZoneDelete={mockOnZoneDelete}
+          onAddRegion={mockOnAddRegion}
+          isDrawingEnabled={false}
         />
       )
 
@@ -54,6 +62,9 @@ describe('ZonesSection', () => {
           zones={mockZones}
           selectedZoneId="zone-2"
           onZoneSelect={mockOnZoneSelect}
+          onZoneDelete={mockOnZoneDelete}
+          onAddRegion={mockOnAddRegion}
+          isDrawingEnabled={false}
         />
       )
 
@@ -76,6 +87,9 @@ describe('ZonesSection', () => {
           zones={mockZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
+          onZoneDelete={mockOnZoneDelete}
+          onAddRegion={mockOnAddRegion}
+          isDrawingEnabled={false}
         />
       )
 
@@ -92,6 +106,9 @@ describe('ZonesSection', () => {
           zones={mockZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
+          onZoneDelete={mockOnZoneDelete}
+          onAddRegion={mockOnAddRegion}
+          isDrawingEnabled={false}
         />
       )
 
@@ -119,6 +136,9 @@ describe('ZonesSection', () => {
           zones={mockZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
+          onZoneDelete={mockOnZoneDelete}
+          onAddRegion={mockOnAddRegion}
+          isDrawingEnabled={false}
         />
       )
 
@@ -129,6 +149,9 @@ describe('ZonesSection', () => {
           zones={mockZones}
           selectedZoneId="zone-2"
           onZoneSelect={mockOnZoneSelect}
+          onZoneDelete={mockOnZoneDelete}
+          onAddRegion={mockOnAddRegion}
+          isDrawingEnabled={false}
         />
       )
 
@@ -145,6 +168,9 @@ describe('ZonesSection', () => {
           zones={mockZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
+          onZoneDelete={mockOnZoneDelete}
+          onAddRegion={mockOnAddRegion}
+          isDrawingEnabled={false}
         />
       )
 
@@ -153,23 +179,24 @@ describe('ZonesSection', () => {
   })
 
   describe('Responsive design', () => {
-    it('applies proper responsive classes', () => {
+    it('uses a flush header with responsive padding (no floating card)', () => {
       render(
         <ZonesSection
           lines={[]}
           zones={mockZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
+          onZoneDelete={mockOnZoneDelete}
+          onAddRegion={mockOnAddRegion}
+          isDrawingEnabled={false}
         />
       )
 
-      // Check for responsive margin classes
-      const container = screen.getByText('zones').closest('.bg-white')
-      expect(container).toHaveClass('m-2', 'lg:m-4')
-      
-      // Check for responsive padding classes
-      const header = screen.getByText('zones').parentElement?.parentElement
-      expect(header).toHaveClass('p-3', 'lg:p-4')
+      // The header bar has responsive padding, matching the other panels.
+      const header = screen.getByText('zones').closest('.border-b')
+      expect(header).toHaveClass('px-3', 'lg:px-4')
+      // The panel is flush — no floating-card margin.
+      expect(header).not.toHaveClass('m-2')
     })
   })
 
@@ -190,6 +217,9 @@ describe('ZonesSection', () => {
           zones={manyZones}
           selectedZoneId={null}
           onZoneSelect={mockOnZoneSelect}
+          onZoneDelete={mockOnZoneDelete}
+          onAddRegion={mockOnAddRegion}
+          isDrawingEnabled={false}
         />
       )
 

@@ -334,6 +334,9 @@ function HomeContent() {
         const anno = createOSDAnnotator(viewer, {
           drawingEnabled: false
         })
+        // Select the rectangle tool — without a tool, enabling drawing mode
+        // does nothing and dragging on the image cannot create a zone.
+        anno.setDrawingTool('rectangle')
 
         annotatorRef.current = anno
         
@@ -536,14 +539,12 @@ function HomeContent() {
         }))
         
         
-        // Immediately clear selection and disable drawing mode
+        // Drawing mode stays on so regions can be added continuously —
+        // the user exits by toggling "Add region" off.
         if (annotatorRef.current) {
           // Clear selection first to prevent UI flashing
           annotatorRef.current.setSelected(null)
-          // Disable drawing mode
-          annotatorRef.current.setDrawingEnabled(false)
-          setIsDrawingEnabled(false)
-          
+
           // Label the rectangle with its 1-based number, matching the Zones list.
           const newLabel = `${(currentPage?.zones.length ?? 0) + 1}`
 
@@ -724,14 +725,19 @@ function HomeContent() {
     }
   }
 
-  const handleDeleteZone = () => {
-    if (!annotatorRef.current || !selectedZoneId) return
-    
-    // Find the annotation and delete it
-    const annotations = annotatorRef.current.getAnnotations()
-    const annotationToDelete = annotations.find((a: any) => a.id === selectedZoneId) // eslint-disable-line @typescript-eslint/no-explicit-any
+  // Delete a zone — by id (from the Zones panel) or the current selection.
+  const handleDeleteZone = (zoneId?: string) => {
+    const id = zoneId ?? selectedZoneId
+    if (!id) return
+
+    const annotations = annotatorRef.current?.getAnnotations() ?? []
+    const annotationToDelete = annotations.find((a: any) => a.id === id) // eslint-disable-line @typescript-eslint/no-explicit-any
     if (annotationToDelete) {
+      // removeAnnotation fires 'deleteAnnotation' → handleAnnotationDelete.
       annotatorRef.current.removeAnnotation(annotationToDelete)
+    } else {
+      // The zone has no annotation on the canvas; update the document directly.
+      handleAnnotationDelete({ id })
     }
   }
 
@@ -994,13 +1000,16 @@ function HomeContent() {
           />
         </div>
 
-        {/* Middle column - Zones list */}
-        <div className="w-full lg:w-1/6 bg-gray-50 dark:bg-gray-900 flex flex-col order-3 lg:order-2 overflow-hidden">
+        {/* Middle column - Zones (text regions) management */}
+        <div className="w-full lg:w-1/4 bg-gray-50 dark:bg-gray-900 flex flex-col order-3 lg:order-2 overflow-hidden">
           <ZonesSection
             zones={currentPage?.zones || []}
             lines={currentPage?.lines || []}
             selectedZoneId={selectedZoneId}
+            isDrawingEnabled={isDrawingEnabled}
             onZoneSelect={handleZoneSelect}
+            onZoneDelete={handleDeleteZone}
+            onAddRegion={handleToggleDrawing}
           />
         </div>
 
@@ -1009,10 +1018,7 @@ function HomeContent() {
           <ImageViewer
             ref={containerRef}
             isDrawingEnabled={isDrawingEnabled}
-            selectedZoneId={selectedZoneId}
             hasImage={!!currentPage?.graphic?.url}
-            onToggleDrawing={handleToggleDrawing}
-            onDeleteZone={handleDeleteZone}
           />
         </div>
       </div>

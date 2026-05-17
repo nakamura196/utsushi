@@ -33,21 +33,7 @@ export function LineEditForm({
       className="mt-3 p-3 lg:p-3 bg-gray-50 dark:bg-gray-700 rounded border border-gray-200 dark:border-gray-600"
       onClick={onClick}
     >
-      <div className="mb-3">
-        <label htmlFor={`line-text-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('text')}</label>
-        <textarea
-          id={`line-text-${lineIndex}`}
-          value={line.text}
-          onChange={(e) => {
-            e.stopPropagation()
-            const updatedLine = { ...line, text: e.target.value }
-            onUpdateLine(lineIndex, updatedLine)
-          }}
-          className="w-full p-3 lg:p-2 text-sm border rounded dark:bg-gray-600 dark:border-gray-500 dark:text-white touch-manipulation"
-          rows={3}
-          onClick={(e) => e.stopPropagation()}
-        />
-      </div>
+      <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">{t('editProperties')}</p>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         <div>
           <label htmlFor={`line-type-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('type')}</label>
