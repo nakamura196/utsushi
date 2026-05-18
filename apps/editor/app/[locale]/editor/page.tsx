@@ -7,6 +7,7 @@ import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
 import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
 import { useSession } from 'next-auth/react'
 import { Header } from '@/components/layout/Header'
+import { EditorIntro } from '@/components/EditorIntro'
 import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
 import { ZonesSection } from '@/components/tei/ZonesSection'
 import { ImageViewer } from '@/components/viewer/ImageViewer'
@@ -951,6 +952,8 @@ function HomeContent() {
               : t('downloadXML')
         }
       />
+
+      <EditorIntro />
 
       {/* Main content */}
       <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">

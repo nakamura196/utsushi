@@ -144,6 +144,8 @@
     "noZonesYet": "No regions yet",
     "drawToCreateZones": "Draw on the image to create regions",
     "loadDocumentFirst": "Load a document to begin",
+    "introText": "The three panels are linked: the transcribed text (left), the text regions on the page (centre), and the page image (right). Click a line to highlight its region on the image.",
+    "dismiss": "Dismiss",
     "drawRectangle": "Draw Rectangle",
     "stopDrawing": "Stop Drawing",
     "deleteZone": "Delete Zone",

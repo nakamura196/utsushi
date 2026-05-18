@@ -144,6 +144,8 @@
     "noZonesYet": "領域がまだありません",
     "drawToCreateZones": "画像上に描画して領域を作成",
     "loadDocumentFirst": "まず文書を読み込んでください",
+    "introText": "3 つのパネルは連動しています — 翻刻テキスト(左)、画像内の領域一覧(中央)、ページ画像(右)。行をクリックすると対応する領域が画像上でハイライトされます。",
+    "dismiss": "閉じる",
     "drawRectangle": "四角形を描画",
     "stopDrawing": "描画を停止",
     "deleteZone": "ゾーンを削除",
