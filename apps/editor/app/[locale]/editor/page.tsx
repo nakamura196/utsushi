@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useMemo, Suspense } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import '@annotorious/openseadragon/annotorious-openseadragon.css'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
@@ -51,6 +51,35 @@ function HomeContent() {
   const [showSaveOptionsDialog, setShowSaveOptionsDialog] = useState(false)
   // Storage backend of the current document (local folder / zip / memory / github).
   const [store, setStore] = useState<DocumentStore>(() => new MemoryStore())
+  // Zone currently hovered from a panel — used to highlight its rectangle.
+  const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null)
+  const hoveredZoneIdRef = useRef<string | null>(null)
+  useEffect(() => {
+    hoveredZoneIdRef.current = hoveredZoneId
+  }, [hoveredZoneId])
+
+  // Annotation style: blue when selected, brighter yellow when hovered (by
+  // Annotorious or from a panel via hoveredZoneId), calm yellow otherwise.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const styleAnnotation = useCallback((annotation: any, state?: { selected?: boolean; hovered?: boolean }) => {
+    if (state?.selected) {
+      return { fill: 'rgba(37, 99, 235, 0.30)', stroke: '#2563eb', strokeWidth: 4 }
+    }
+    const linkHovered = !!annotation?.id && annotation.id === hoveredZoneIdRef.current
+    if (state?.hovered || linkHovered) {
+      return { fill: 'rgba(234, 179, 8, 0.55)', stroke: '#ca8a04', strokeWidth: 3 }
+    }
+    return { fill: 'rgba(255, 255, 0, 0.30)', stroke: '#eab308', strokeWidth: 2 }
+  }, [])
+
+  // Re-apply the annotation style when the panel-hovered zone changes.
+  useEffect(() => {
+    annotatorRef.current?.setStyle(styleAnnotation)
+  }, [hoveredZoneId, styleAnnotation])
+
+  const handleZoneHover = (zoneId: string | null) => setHoveredZoneId(zoneId)
+  const handleLineHover = (corresp: string | null) =>
+    setHoveredZoneId(corresp ? corresp.replace('#', '') : null)
 
   const currentPage = teiDoc?.pages[currentPageIndex]
   // The GitHub file ref, derived from the store — the store is the single
@@ -341,18 +370,8 @@ function HomeContent() {
         
         // Remove forced initialization to prevent issues
         
-        // Style annotations by state so the selected zone is distinguishable:
-        // blue when selected (matches the line/zone list highlight), a brighter
-        // yellow on hover, a calm yellow otherwise.
-        anno.setStyle((_annotation: unknown, state?: { selected?: boolean; hovered?: boolean }) => {
-          if (state?.selected) {
-            return { fill: 'rgba(37, 99, 235, 0.30)', stroke: '#2563eb', strokeWidth: 4 }
-          }
-          if (state?.hovered) {
-            return { fill: 'rgba(234, 179, 8, 0.55)', stroke: '#ca8a04', strokeWidth: 3 }
-          }
-          return { fill: 'rgba(255, 255, 0, 0.30)', stroke: '#eab308', strokeWidth: 2 }
-        })
+        // Style annotations by state (selected / hovered / panel-hovered).
+        anno.setStyle(styleAnnotation as Parameters<typeof anno.setStyle>[0])
         
         
         // Drawing mode is already enabled in constructor
@@ -976,6 +995,7 @@ function HomeContent() {
             onReorderLines={handleReorderLines}
             setExpandedLineId={setExpandedLineId}
             onLoadFile={handleOpenLoadDialog}
+            onLineHover={handleLineHover}
           />
         </div>
 
@@ -990,6 +1010,7 @@ function HomeContent() {
             onZoneSelect={handleZoneSelect}
             onZoneDelete={handleDeleteZone}
             onAddRegion={handleToggleDrawing}
+            onZoneHover={handleZoneHover}
           />
         </div>
 

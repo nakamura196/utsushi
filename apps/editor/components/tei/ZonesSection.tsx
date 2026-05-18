@@ -13,6 +13,7 @@ interface ZonesSectionProps {
   onZoneSelect: (zoneId: string) => void
   onZoneDelete: (zoneId: string) => void
   onAddRegion: () => void
+  onZoneHover?: (zoneId: string | null) => void
 }
 
 export function ZonesSection({
@@ -23,7 +24,8 @@ export function ZonesSection({
   hasDocument,
   onZoneSelect,
   onZoneDelete,
-  onAddRegion
+  onAddRegion,
+  onZoneHover
 }: ZonesSectionProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const t = useTranslations('Editor')
@@ -76,6 +78,8 @@ export function ZonesSection({
                     : 'bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 hover:shadow-sm'
                 }`}
                 onClick={() => onZoneSelect(zone.id)}
+                onMouseEnter={() => onZoneHover?.(zone.id)}
+                onMouseLeave={() => onZoneHover?.(null)}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-sm text-gray-700 dark:text-gray-300">#{index + 1}</span>

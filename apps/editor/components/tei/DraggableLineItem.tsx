@@ -23,6 +23,7 @@ interface DraggableLineItemProps {
   onInsertLine: (position: number) => void
   setExpandedLineId: (id: string | null) => void
   showInsertButtons: boolean
+  onLineHover?: (corresp: string | null) => void
 }
 
 export function DraggableLineItem({
@@ -39,7 +40,8 @@ export function DraggableLineItem({
   onDeleteLine,
   onInsertLine,
   setExpandedLineId,
-  showInsertButtons
+  showInsertButtons,
+  onLineHover
 }: DraggableLineItemProps) {
   const t = useTranslations('Editor')
 
@@ -101,6 +103,8 @@ export function DraggableLineItem({
             : 'hover:bg-gray-100 dark:hover:bg-gray-700'
         } ${isDragging ? 'shadow-lg ring-2 ring-blue-500' : ''}`}
         onClick={() => onLineClick(line)}
+        onMouseEnter={() => onLineHover?.(line.corresp)}
+        onMouseLeave={() => onLineHover?.(null)}
       >
       <div className="flex items-start gap-3">
         <div 

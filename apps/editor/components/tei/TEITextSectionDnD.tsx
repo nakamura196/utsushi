@@ -41,6 +41,7 @@ interface TEITextSectionProps {
   onReorderLines: (newLines: TEILine[]) => void
   setExpandedLineId: (id: string | null) => void
   onLoadFile?: () => void
+  onLineHover?: (corresp: string | null) => void
 }
 
 export function TEITextSectionDnD({
@@ -59,7 +60,8 @@ export function TEITextSectionDnD({
   onDeleteLine,
   onReorderLines,
   setExpandedLineId,
-  onLoadFile
+  onLoadFile,
+  onLineHover
 }: TEITextSectionProps) {
   const textContainerRef = useRef<HTMLDivElement>(null)
   const t = useTranslations('Editor')
@@ -256,6 +258,7 @@ export function TEITextSectionDnD({
                             onInsertLine={onAddNewLineAt}
                             setExpandedLineId={setExpandedLineId}
                             showInsertButtons={showInsertButtons}
+                            onLineHover={onLineHover}
                           />
                           {showDropAfter && (
                             <ActiveDropIndicator />
