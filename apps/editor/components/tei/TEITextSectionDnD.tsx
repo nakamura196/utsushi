@@ -88,16 +88,12 @@ export function TEITextSectionDnD({
     }
   }, [currentPage, currentPageIndex])
 
-  // Auto-scroll to newly expanded line
+  // Auto-scroll to the newly expanded line. This effect runs after React has
+  // committed the DOM, so the element already exists — no delay needed.
   useEffect(() => {
-    if (expandedLineId && textContainerRef.current) {
-      setTimeout(() => {
-        const expandedElement = textContainerRef.current?.querySelector(`[data-line-key="${expandedLineId}"]`)
-        if (expandedElement) {
-          expandedElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-        }
-      }, 100)
-    }
+    if (!expandedLineId) return
+    const el = textContainerRef.current?.querySelector(`[data-line-key="${expandedLineId}"]`)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [expandedLineId])
 
   const handleDragStart = (event: DragStartEvent) => {

@@ -403,12 +403,10 @@ function HomeContent() {
           }
         })
 
-        // Load existing zones as annotations
-        // Wait for Annotorious to be fully initialized
-        setTimeout(() => {
-            loadZonesAsAnnotations()
-            
-        }, 500)
+        // Load existing zones. The annotator is ready synchronously after
+        // createOSDAnnotator, and the image is in place (we are inside the
+        // 'tile-loaded' handler) — no delay is needed.
+        loadZonesAsAnnotations()
         })
       })
     })
@@ -595,13 +593,9 @@ function HomeContent() {
           
           // Force set the selected zone ID
           setSelectedZoneId(zoneId)
-          
-          // Select the newly created annotation after a delay
-          setTimeout(() => {
-            if (annotatorRef.current) {
-              annotatorRef.current.setSelected(zoneId)
-            }
-          }, 100)
+
+          // Select the newly created annotation — it is in the store now.
+          annotatorRef.current.setSelected(zoneId)
         }
         
         // Reset the processing flag
@@ -811,17 +805,9 @@ function HomeContent() {
       })
     }))
 
-    // Set the expandedLineId for the new line
-    const newLineKey = `${currentPageIndex}-${position}`
-    setExpandedLineId(newLineKey)
-
-    // Scroll to the new line after a short delay to allow DOM update
-    setTimeout(() => {
-      const lineElement = document.querySelector(`[data-line-key="${newLineKey}"]`)
-      if (lineElement) {
-        lineElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      }
-    }, 200)
+    // Open the new line's panel by its stable id; TEITextSectionDnD scrolls
+    // the expanded line into view.
+    setExpandedLineId(newLine.id)
   }
 
 
