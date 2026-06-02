@@ -60,7 +60,7 @@ export function FileBrowser({ onFileSelect, currentPath = '' }: FileBrowserProps
         {files.map((item) => (
           <div
             key={item.id}
-            className="p-3 hover:bg-gray-50 cursor-pointer flex items-center"
+            className="p-3 hover:bg-[var(--ds-surface)] cursor-pointer flex items-center"
             onClick={() => handleItemClick(item)}
           >
             <span className="mr-2">
@@ -68,7 +68,7 @@ export function FileBrowser({ onFileSelect, currentPath = '' }: FileBrowserProps
             </span>
             <span className="flex-1">{item.name}</span>
             {'size' in item && item.size !== undefined && (
-              <span className="text-sm text-gray-500">
+              <span className="text-sm text-[var(--ds-fg-muted)]">
                 {(item.size / 1024).toFixed(1)} KB
               </span>
             )}

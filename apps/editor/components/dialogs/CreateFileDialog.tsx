@@ -123,16 +123,16 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+      <div className="bg-[var(--ds-bg)] rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="px-6 py-4 border-b dark:border-gray-700">
+        <div className="px-6 py-4 border-b dark:border-[var(--ds-border)]">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-xl font-semibold text-[var(--ds-fg)]">
               {t('title')}
             </h2>
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:hover:text-[var(--ds-fg)]"
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -147,7 +147,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
             <div className="space-y-6">
               {/* File name input */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[var(--ds-fg)] mb-2">
                   {t('fileName')}
                 </label>
                 <input
@@ -155,19 +155,19 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
                   value={fileName}
                   onChange={(e) => setFileName(e.target.value)}
                   placeholder="document.xml"
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+                  className="w-full px-3 py-2 border border-[var(--ds-border)] rounded-md shadow-sm focus:ring-[var(--ds-ring)] focus:border-[var(--ds-primary)] dark:bg-[var(--ds-surface-2)] dark:text-white"
                 />
               </div>
 
               {/* Upload or paste content */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[var(--ds-fg)] mb-2">
                   {t('content')}
                 </label>
                 
                 <div className="space-y-4">
                   {/* File upload */}
-                  <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center">
+                  <div className="border-2 border-dashed border-[var(--ds-border)] rounded-lg p-6 text-center">
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -178,9 +178,9 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
                     />
                     <label
                       htmlFor="file-upload"
-                      className="cursor-pointer text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                      className="cursor-pointer text-[var(--ds-primary)] hover:text-[var(--ds-primary)] dark:text-[var(--ds-primary)] dark:hover:text-[var(--ds-primary)]"
                     >
-                      <svg className="w-12 h-12 mx-auto mb-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-12 h-12 mx-auto mb-4 text-[var(--ds-fg-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                       </svg>
                       <span className="text-sm">{t('uploadFile')}</span>
@@ -190,10 +190,10 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
                   {/* Or divider */}
                   <div className="relative">
                     <div className="absolute inset-0 flex items-center">
-                      <div className="w-full border-t border-gray-300 dark:border-gray-600"></div>
+                      <div className="w-full border-t border-[var(--ds-border)]"></div>
                     </div>
                     <div className="relative flex justify-center text-sm">
-                      <span className="px-2 bg-white dark:bg-gray-800 text-gray-500">{t('or')}</span>
+                      <span className="px-2 bg-[var(--ds-bg)] text-[var(--ds-fg-muted)]">{t('or')}</span>
                     </div>
                   </div>
 
@@ -203,7 +203,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
                       value={fileContent}
                       onChange={(e) => handleTextPaste(e.target.value)}
                       placeholder={t('pasteContent')}
-                      className="w-full h-64 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white font-mono text-sm"
+                      className="w-full h-64 px-3 py-2 border border-[var(--ds-border)] rounded-md shadow-sm focus:ring-[var(--ds-ring)] focus:border-[var(--ds-primary)] dark:bg-[var(--ds-surface-2)] dark:text-white font-mono text-sm"
                     />
                   </div>
                 </div>
@@ -219,23 +219,23 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
           ) : (
             <div className="space-y-4">
               <div>
-                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+                <h3 className="text-lg font-medium text-[var(--ds-fg)] mb-2">
                   {t('selectLocation')}
                 </h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                <p className="text-sm text-[var(--ds-fg-muted)] mb-4">
                   {t('selectLocationDescription')}
                 </p>
                 
                 {selectedLocation && (
-                  <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-md p-3 mb-4">
-                    <p className="text-sm text-blue-600 dark:text-blue-400">
+                  <div className="bg-[var(--ds-surface)] dark:bg-[var(--ds-surface-2)]/30 border border-[var(--ds-border)] dark:border-[var(--ds-border)] rounded-md p-3 mb-4">
+                    <p className="text-sm text-[var(--ds-primary)] dark:text-[var(--ds-primary)]">
                       {t('selectedLocation')}: {selectedLocation.owner}/{selectedLocation.repo}
                       {selectedLocation.path && `/${selectedLocation.path}`}
                     </p>
                   </div>
                 )}
 
-                <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden" style={{ height: '400px' }}>
+                <div className="border border-[var(--ds-border)] rounded-lg overflow-hidden" style={{ height: '400px' }}>
                   <GitHubDirectoryBrowser
                     onDirectorySelect={handleSelectLocation}
                   />
@@ -246,11 +246,11 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
+        <div className="px-6 py-4 border-t dark:border-[var(--ds-border)] bg-[var(--ds-surface)]">
           <div className="flex justify-between">
             <button
               onClick={step === 'input' ? onClose : handleReset}
-              className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100"
+              className="px-4 py-2 text-[var(--ds-fg)] hover:text-[var(--ds-fg)] dark:hover:text-[var(--ds-fg)]"
             >
               {step === 'input' ? t('cancel') : t('back')}
             </button>
@@ -260,7 +260,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
                 <button
                   onClick={handleNext}
                   disabled={!fileContent || !fileName}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2 bg-[var(--ds-primary)] text-white rounded-md hover:bg-[var(--ds-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {t('next')}
                 </button>
@@ -268,7 +268,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
                 <button
                   onClick={handleCreate}
                   disabled={!selectedLocation || isCreating}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2 bg-[var(--ds-primary)] text-white rounded-md hover:bg-[var(--ds-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isCreating ? t('creating') : t('create')}
                 </button>

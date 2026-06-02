@@ -1,8 +1,22 @@
 import './globals.css'
 import type { Metadata } from 'next'
+import { Noto_Sans_JP, Noto_Serif_JP } from 'next/font/google'
 import NextAuthProvider from '@/components/providers/SessionProvider'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 import { SnackbarProvider } from '@/contexts/SnackbarContext'
+
+const notoSans = Noto_Sans_JP({
+  variable: '--font-noto-sans',
+  subsets: ['latin'],
+  display: 'swap',
+})
+
+const notoSerif = Noto_Serif_JP({
+  weight: ['400', '600', '700'],
+  variable: '--font-noto-serif',
+  subsets: ['latin'],
+  display: 'swap',
+})
 
 const siteConfig = {
   title: 'TEI/OCR Editor',
@@ -58,7 +72,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="ja" suppressHydrationWarning>
+    <html lang="ja" suppressHydrationWarning className={`${notoSans.variable} ${notoSerif.variable}`}>
       <body>
         <ThemeProvider>
           <NextAuthProvider>

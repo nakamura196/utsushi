@@ -41,16 +41,16 @@ export function Header({
   const tc = useTranslations('Common')
 
   return (
-    <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm">
+    <header className="bg-[var(--ds-bg)] border-b border-[var(--ds-border)] shadow-sm">
       <div className="px-3 lg:px-4 py-3">
         <div className="flex items-center justify-between">
           {/* Logo and Title */}
           <div className="flex items-center space-x-2 lg:space-x-4 min-w-0 flex-1">
-            <Link href="/" className="text-lg lg:text-xl font-bold text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap flex-shrink-0">
+            <Link href="/" className="text-lg lg:text-xl font-bold text-[var(--ds-fg)] hover:text-[var(--ds-primary)] transition-colors whitespace-nowrap flex-shrink-0">
               TEI/OCR Editor
             </Link>
             {currentFile && (
-              <div className="text-sm text-gray-600 dark:text-gray-400 hidden sm:flex items-center gap-2 min-w-0 overflow-hidden">
+              <div className="text-sm text-[var(--ds-fg-muted)] hidden sm:flex items-center gap-2 min-w-0 overflow-hidden">
                 <div className="flex items-center min-w-0">
                   <span className="font-medium flex-shrink-0">{currentFile.repo}</span>
                   <span className="mx-1 flex-shrink-0">/</span>
@@ -60,7 +60,7 @@ export function Header({
                   href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/main/${currentFile.path}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors flex-shrink-0"
+                  className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] transition-colors flex-shrink-0"
                   title="View on GitHub"
                 >
                   <ExternalLink className="w-4 h-4" />
@@ -72,7 +72,7 @@ export function Header({
           {/* Mobile menu toggle */}
           <button
             onClick={() => setShowMobileMenu(!showMobileMenu)}
-            className="lg:hidden p-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white cursor-pointer"
+            className="lg:hidden p-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] cursor-pointer"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -85,7 +85,7 @@ export function Header({
             <div className="flex items-center space-x-2 border-r pr-3">
               <button
                 onClick={onFileUpload}
-                className="px-3 py-1.5 text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-gray-600 cursor-pointer transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 text-sm bg-[var(--ds-surface-2)] text-[var(--ds-fg)] rounded hover:bg-[var(--ds-surface-2)] cursor-pointer transition-colors flex items-center gap-1.5"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
@@ -98,7 +98,7 @@ export function Header({
                   <button
                     onClick={onSave}
                     disabled={isSaving}
-                    className="px-3 py-1.5 text-sm bg-green-600 text-white rounded hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 text-sm bg-[var(--ds-primary)] text-white rounded hover:bg-[var(--ds-primary-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -109,7 +109,7 @@ export function Header({
                   {session && onGitHubSave && (
                     <button
                       onClick={onGitHubSave}
-                      className="px-3 py-1.5 text-sm bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <Github className="w-4 h-4" />
                       {t('saveToGitHub') || 'Save to GitHub'}
@@ -124,7 +124,7 @@ export function Header({
               <Link
                 href="/help"
                 title={tc('help')}
-                className="p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded transition-colors"
+                className="p-1.5 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] rounded transition-colors"
               >
                 <HelpCircle className="w-5 h-5" />
               </Link>
@@ -137,11 +137,11 @@ export function Header({
 
         {/* Mobile menu */}
         {showMobileMenu && (
-          <div className="lg:hidden mt-3 pb-2 border-t border-gray-200 dark:border-gray-700 pt-3">
+          <div className="lg:hidden mt-3 pb-2 border-t border-[var(--ds-border)] pt-3">
             <div className="space-y-3">
               {/* Current file info */}
               {currentFile && (
-                <div className="text-sm text-gray-600 dark:text-gray-400 bg-gray-50 dark:bg-gray-700 p-2 rounded">
+                <div className="text-sm text-[var(--ds-fg-muted)] bg-[var(--ds-surface)] p-2 rounded">
                   <div className="flex items-center justify-between">
                     <div className="min-w-0 flex-1">
                       <div className="font-medium">{currentFile.repo}</div>
@@ -151,7 +151,7 @@ export function Header({
                       href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/main/${currentFile.path}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="ml-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
+                      className="ml-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] transition-colors"
                       title="View on GitHub"
                     >
                       <ExternalLink className="w-4 h-4" />
@@ -164,7 +164,7 @@ export function Header({
               <div className="space-y-2">
                 <button
                   onClick={onFileUpload}
-                  className="w-full px-4 py-3 text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-gray-600 cursor-pointer transition-colors flex items-center gap-2 touch-manipulation"
+                  className="w-full px-4 py-3 text-sm bg-[var(--ds-surface-2)] text-[var(--ds-fg)] rounded hover:bg-[var(--ds-surface-2)] cursor-pointer transition-colors flex items-center gap-2 touch-manipulation"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
@@ -177,7 +177,7 @@ export function Header({
                     <button
                       onClick={onSave}
                       disabled={isSaving}
-                      className="w-full px-4 py-3 text-sm bg-green-600 text-white rounded hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                      className="w-full px-4 py-3 text-sm bg-[var(--ds-primary)] text-white rounded hover:bg-[var(--ds-primary-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                     >
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -188,7 +188,7 @@ export function Header({
                     {session && onGitHubSave && (
                       <button
                         onClick={onGitHubSave}
-                        className="w-full px-4 py-3 text-sm bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                        className="w-full px-4 py-3 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                       >
                         <Github className="w-5 h-5" />
                         {t('saveToGitHub') || 'Save to GitHub'}
@@ -199,7 +199,7 @@ export function Header({
 
                 <Link
                   href="/help"
-                  className="w-full px-4 py-3 text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-gray-600 cursor-pointer transition-colors flex items-center gap-2 touch-manipulation"
+                  className="w-full px-4 py-3 text-sm bg-[var(--ds-surface-2)] text-[var(--ds-fg)] rounded hover:bg-[var(--ds-surface-2)] cursor-pointer transition-colors flex items-center gap-2 touch-manipulation"
                 >
                   <HelpCircle className="w-5 h-5" />
                   {tc('help')}
@@ -207,7 +207,7 @@ export function Header({
               </div>
 
               {/* User controls */}
-              <div className="flex items-center justify-between pt-2 border-t border-gray-200 dark:border-gray-700">
+              <div className="flex items-center justify-between pt-2 border-t border-[var(--ds-border)]">
                 <div className="flex items-center gap-2">
                   <LanguageSwitcher />
                   <ThemeToggle />

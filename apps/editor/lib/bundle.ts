@@ -217,6 +217,53 @@ export function buildTileSource(
   return resolved
 }
 
+// --- IIIF Image API helpers ------------------------------------------------
+// Used by the OCR feature to crop a single zone straight from a IIIF server
+// (a region request) instead of downloading the whole page and cropping in a
+// <canvas>. The same `IIIF_IMAGE_API` regex that drives tile-source building
+// is reused so detection stays consistent.
+
+/** True when `url` is a IIIF Image API *request* URL
+ *  (`…/{region}/{size}/{rotation}/{quality}.{format}`). */
+export function isIIIFImageApi(url: string): boolean {
+  return IIIF_IMAGE_API.test(url)
+}
+
+/**
+ * Derive the IIIF Image API service base (the identifier URL) from either a
+ * full image request URL or an `info.json` URL. Returns `null` when `url` is
+ * not recognisably a IIIF Image API URL.
+ *   `…/abcd/full/max/0/default.jpg` → `…/abcd`
+ *   `…/abcd/info.json`              → `…/abcd`
+ */
+export function iiifServiceBase(url: string): string | null {
+  if (IIIF_IMAGE_API.test(url)) return url.replace(IIIF_IMAGE_API, '')
+  const info = url.match(/^(.*?)\/info\.json$/i)
+  if (info) return info[1]
+  return null
+}
+
+/**
+ * Build a IIIF Image API region request URL for a pixel-space box.
+ * Coordinates are in the service's full-resolution pixel space.
+ *   `buildRegionUrl(base, 60, 76, 400, 34)` →
+ *     `${base}/60,76,400,34/full/0/default.jpg`
+ */
+export function buildRegionUrl(
+  base: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  size = 'full',
+  quality = 'default',
+  format = 'jpg',
+): string {
+  const b = base.replace(/\/$/, '')
+  const region = [x, y, w, h].map((n) => Math.round(n)).join(',')
+  return `${b}/${region}/${size}/0/${quality}.${format}`
+}
+
 /** Release object URLs held by a bundle's image map. */
 export function revokeImageSources(imageSources: Map<string, string>): void {
   for (const url of new Set(imageSources.values())) {

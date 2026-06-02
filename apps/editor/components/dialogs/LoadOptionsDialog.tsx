@@ -30,16 +30,16 @@ export function LoadOptionsDialog({
         </DialogHeader>
         
         <div className="space-y-4">
-          <p className="text-sm text-gray-600 dark:text-gray-400">
+          <p className="text-sm text-[var(--ds-fg-muted)]">
             {t('description')}
           </p>
 
           {currentFilePath && (
-            <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+            <div className="p-3 bg-[var(--ds-surface)] rounded-lg">
+              <p className="text-xs text-[var(--ds-fg-muted)] mb-1">
                 {t('currentFile')}
               </p>
-              <p className="text-sm font-mono text-gray-700 dark:text-gray-300">
+              <p className="text-sm font-mono text-[var(--ds-fg)]">
                 {currentFilePath}
               </p>
             </div>
@@ -48,15 +48,15 @@ export function LoadOptionsDialog({
           <div className="space-y-3">
             <button
               onClick={onOverwrite}
-              className="w-full p-4 text-left border border-gray-200 dark:border-gray-700 rounded-lg hover:border-blue-500 dark:hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors group cursor-pointer"
+              className="w-full p-4 text-left border border-[var(--ds-border)] rounded-lg hover:border-[var(--ds-primary)] dark:hover:border-[var(--ds-primary)] hover:bg-[var(--ds-surface)] dark:hover:bg-[var(--ds-surface-2)]/20 transition-colors group cursor-pointer"
             >
               <div className="flex items-start gap-3">
-                <FileInput className="w-5 h-5 mt-0.5 text-blue-600 dark:text-blue-400" />
+                <FileInput className="w-5 h-5 mt-0.5 text-[var(--ds-primary)] dark:text-[var(--ds-primary)]" />
                 <div className="flex-1">
-                  <h3 className="font-medium text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                  <h3 className="font-medium text-[var(--ds-fg)] group-hover:text-[var(--ds-primary)] dark:group-hover:text-[var(--ds-primary)]">
                     {t('overwrite.title')}
                   </h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                  <p className="text-sm text-[var(--ds-fg-muted)] mt-1">
                     {t('overwrite.description')}
                   </p>
                 </div>
@@ -65,15 +65,15 @@ export function LoadOptionsDialog({
 
             <button
               onClick={onLoadAsNew}
-              className="w-full p-4 text-left border border-gray-200 dark:border-gray-700 rounded-lg hover:border-green-500 dark:hover:border-green-500 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors group cursor-pointer"
+              className="w-full p-4 text-left border border-[var(--ds-border)] rounded-lg hover:border-[var(--ds-primary)] dark:hover:border-[var(--ds-primary)] hover:bg-[var(--ds-surface)] dark:hover:bg-[var(--ds-surface-2)]/20 transition-colors group cursor-pointer"
             >
               <div className="flex items-start gap-3">
-                <FilePlus className="w-5 h-5 mt-0.5 text-green-600 dark:text-green-400" />
+                <FilePlus className="w-5 h-5 mt-0.5 text-[var(--ds-primary)] dark:text-[var(--ds-primary)]" />
                 <div className="flex-1">
-                  <h3 className="font-medium text-gray-900 dark:text-white group-hover:text-green-600 dark:group-hover:text-green-400">
+                  <h3 className="font-medium text-[var(--ds-fg)] group-hover:text-[var(--ds-primary)] dark:group-hover:text-[var(--ds-primary)]">
                     {t('loadAsNew.title')}
                   </h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                  <p className="text-sm text-[var(--ds-fg-muted)] mt-1">
                     {t('loadAsNew.description')}
                   </p>
                 </div>

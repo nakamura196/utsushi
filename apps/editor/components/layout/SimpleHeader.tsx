@@ -15,19 +15,19 @@ export function SimpleHeader() {
   const [showMobileMenu, setShowMobileMenu] = useState(false)
   
   return (
-    <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm">
+    <header className="bg-[var(--ds-bg)] border-b border-[var(--ds-border)] shadow-sm">
       <div className="px-4 py-3">
         <div className="flex items-center justify-between">
           {/* Logo and Title */}
           <div className="flex items-center space-x-6">
-            <Link href="/" className="text-xl font-bold text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+            <Link href="/" className="text-xl font-bold text-[var(--ds-fg)] hover:text-[var(--ds-primary)] transition-colors">
               TEI/OCR Editor
             </Link>
             <nav className="hidden sm:flex items-center space-x-4">
-              <Link href="/documentation" className="text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+              <Link href="/documentation" className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors">
                 {t('documentation') || 'Documentation'}
               </Link>
-              <Link href="/help" className="text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+              <Link href="/help" className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors">
                 {t('help') || 'Help'}
               </Link>
             </nav>
@@ -36,7 +36,7 @@ export function SimpleHeader() {
           {/* Mobile menu toggle */}
           <button
             onClick={() => setShowMobileMenu(!showMobileMenu)}
-            className="lg:hidden p-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white cursor-pointer"
+            className="lg:hidden p-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] cursor-pointer"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -53,18 +53,18 @@ export function SimpleHeader() {
 
         {/* Mobile menu */}
         {showMobileMenu && (
-          <div className="lg:hidden mt-3 pb-2 border-t border-gray-200 dark:border-gray-700 pt-3">
+          <div className="lg:hidden mt-3 pb-2 border-t border-[var(--ds-border)] pt-3">
             <nav className="mb-4">
               <Link 
                 href="/documentation" 
-                className="block px-2 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                className="block px-2 py-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors"
                 onClick={() => setShowMobileMenu(false)}
               >
                 {t('documentation') || 'Documentation'}
               </Link>
               <Link 
                 href="/help" 
-                className="block px-2 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                className="block px-2 py-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors"
                 onClick={() => setShowMobileMenu(false)}
               >
                 {t('help') || 'Help'}

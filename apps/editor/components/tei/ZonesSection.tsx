@@ -2,7 +2,10 @@
 
 import { useEffect, useRef } from 'react'
 import { useTranslations } from 'next-intl'
+import { Loader2, ScanText } from 'lucide-react'
 import { TEIZone, TEILine } from '@/types/tei'
+import { OcrEngineSelect } from '@/components/ocr/OcrEngineSelect'
+import type { OcrEngineMeta } from '@/lib/ocr/types'
 
 interface ZonesSectionProps {
   zones: TEIZone[]
@@ -14,6 +17,16 @@ interface ZonesSectionProps {
   onZoneDelete: (zoneId: string) => void
   onAddRegion: () => void
   onZoneHover?: (zoneId: string | null) => void
+  /** Run OCR on a single zone and fill its corresponding line. */
+  onRunZoneOcr?: (zoneId: string) => void
+  /** Open the full-page OCR dialog. */
+  onOpenPageOcr?: () => void
+  /** Id of the zone currently being OCR'd (shows a spinner, disables buttons). */
+  ocrBusyZoneId?: string | null
+  /** OCR engine selection — shared by per-zone and full-page OCR. */
+  ocrEngines?: OcrEngineMeta[]
+  ocrEngineId?: string
+  onOcrEngineChange?: (id: string) => void
 }
 
 export function ZonesSection({
@@ -25,7 +38,13 @@ export function ZonesSection({
   onZoneSelect,
   onZoneDelete,
   onAddRegion,
-  onZoneHover
+  onZoneHover,
+  onRunZoneOcr,
+  onOpenPageOcr,
+  ocrBusyZoneId,
+  ocrEngines,
+  ocrEngineId,
+  onOcrEngineChange,
 }: ZonesSectionProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const t = useTranslations('Editor')
@@ -43,25 +62,53 @@ export function ZonesSection({
   return (
     <div className="h-full flex flex-col">
       {/* Header — flush, matching the text and image panels */}
-      <div className="bg-white dark:bg-gray-800 shadow-sm border-b dark:border-gray-700 px-3 lg:px-4 py-3">
+      <div className="bg-[var(--ds-bg)] shadow-sm border-b border-[var(--ds-border)] px-3 lg:px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center space-x-2 min-w-0">
-            <svg className="w-5 h-5 text-gray-600 dark:text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5 text-[var(--ds-fg-muted)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
             </svg>
-            <h2 className="text-lg font-medium text-gray-900 dark:text-white truncate">{t('zones')}</h2>
+            <h2 className="text-lg font-medium text-[var(--ds-fg)] truncate">{t('zones')}</h2>
           </div>
-          <button
-            onClick={onAddRegion}
-            className={`flex-shrink-0 text-xs px-2 py-1 rounded border transition-colors cursor-pointer ${
-              isDrawingEnabled
-                ? 'bg-green-600 text-white border-green-600 hover:bg-green-700'
-                : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
-            }`}
-          >
-            {isDrawingEnabled ? t('stopDrawing') : `+ ${t('addRegion')}`}
-          </button>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            {onOpenPageOcr && (
+              <button
+                onClick={onOpenPageOcr}
+                disabled={!hasDocument}
+                title={t('ocr.pageTitle')}
+                data-testid="page-ocr-button"
+                className="text-xs px-2 py-1 rounded border border-[var(--ds-border)] text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1"
+              >
+                <ScanText className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">{t('ocr.page')}</span>
+              </button>
+            )}
+            <button
+              onClick={onAddRegion}
+              className={`text-xs px-2 py-1 rounded border transition-colors cursor-pointer ${
+                isDrawingEnabled
+                  ? 'bg-[var(--ds-primary)] text-[var(--ds-primary-fg)] border-[var(--ds-primary)] hover:bg-[var(--ds-primary-hover)]'
+                  : 'border-[var(--ds-border)] text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)]'
+              }`}
+            >
+              {isDrawingEnabled ? t('stopDrawing') : `+ ${t('addRegion')}`}
+            </button>
+          </div>
         </div>
+
+        {/* OCR engine — shared by per-zone and full-page OCR */}
+        {ocrEngines && ocrEngines.length > 0 && ocrEngineId && onOcrEngineChange && (
+          <div className="mt-2">
+            <OcrEngineSelect
+              compact
+              id="ocr-engine-panel"
+              engines={ocrEngines}
+              engineId={ocrEngineId}
+              onChange={onOcrEngineChange}
+              disabled={!!ocrBusyZoneId}
+            />
+          </div>
+        )}
       </div>
 
       {/* Zone list */}
@@ -74,28 +121,46 @@ export function ZonesSection({
                 data-zone-id={zone.id}
                 className={`p-3 lg:p-3 rounded-md cursor-pointer transition-all touch-manipulation ${
                   selectedZoneId === zone.id
-                    ? 'bg-blue-50 dark:bg-blue-900/30 border-2 border-blue-400 shadow-sm'
-                    : 'bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 hover:shadow-sm'
+                    ? 'bg-[var(--ds-surface-2)] border-2 border-[var(--ds-primary)] shadow-sm'
+                    : 'bg-[var(--ds-surface)] border border-[var(--ds-border)] hover:border-[var(--ds-primary)] hover:shadow-sm'
                 }`}
                 onClick={() => onZoneSelect(zone.id)}
                 onMouseEnter={() => onZoneHover?.(zone.id)}
                 onMouseLeave={() => onZoneHover?.(null)}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-sm text-gray-700 dark:text-gray-300">#{index + 1}</span>
+                  <span className="font-medium text-sm text-[var(--ds-fg)]">#{index + 1}</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                    <span className="text-xs text-[var(--ds-fg-muted)]">
                       {t('zoneLineCount', {
                         count: lines.filter(line => line.corresp === `#${zone.id}`).length,
                       })}
                     </span>
+                    {onRunZoneOcr && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onRunZoneOcr(zone.id)
+                        }}
+                        disabled={!!ocrBusyZoneId}
+                        title={t('ocr.zoneTitle')}
+                        data-testid="zone-ocr-button"
+                        className="p-1 -m-1 text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] rounded cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {ocrBusyZoneId === zone.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <ScanText className="w-4 h-4" />
+                        )}
+                      </button>
+                    )}
                     <button
                       onClick={(e) => {
                         e.stopPropagation()
                         onZoneDelete(zone.id)
                       }}
                       title={t('deleteZone')}
-                      className="p-1 -m-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded cursor-pointer transition-colors"
+                      className="p-1 -m-1 text-[var(--ds-fg-muted)] hover:text-red-600 dark:hover:text-red-400 rounded cursor-pointer transition-colors"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -108,16 +173,16 @@ export function ZonesSection({
           </div>
         ) : (
           <div className="text-center py-6 lg:py-8">
-            <svg className="w-10 h-10 lg:w-12 lg:h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-10 h-10 lg:w-12 lg:h-12 text-[var(--ds-fg-muted)] mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
             </svg>
             {hasDocument ? (
               <>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">{t('noZonesYet')}</p>
-                <p className="text-xs text-gray-400 dark:text-gray-500">{t('drawToCreateZones')}</p>
+                <p className="text-sm text-[var(--ds-fg-muted)] mb-1">{t('noZonesYet')}</p>
+                <p className="text-xs text-[var(--ds-fg-muted)]">{t('drawToCreateZones')}</p>
               </>
             ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">{t('loadDocumentFirst')}</p>
+              <p className="text-sm text-[var(--ds-fg-muted)]">{t('loadDocumentFirst')}</p>
             )}
           </div>
         )}

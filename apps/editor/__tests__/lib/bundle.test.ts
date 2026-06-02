@@ -7,8 +7,15 @@ import {
   openZipBundle,
   openFolderBundle,
   writeBundleTEI,
+  isIIIFImageApi,
+  iiifServiceBase,
+  buildRegionUrl,
   type FSDirHandle,
 } from '@/lib/bundle'
+
+const IIIF_REQUEST =
+  'https://dl.ndl.go.jp/api/iiif/2585164/R0000005/full/full/0/default.jpg'
+const IIIF_BASE = 'https://dl.ndl.go.jp/api/iiif/2585164/R0000005'
 
 const TEI_XML =
   '<?xml version="1.0" encoding="UTF-8"?>\n<TEI xmlns="http://www.tei-c.org/ns/1.0"></TEI>\n'
@@ -117,6 +124,60 @@ describe('buildTileSource', () => {
   it('falls back to a string source for an extensionless URL', () => {
     expect(buildTileSource('https://example.org/iiif/abc', empty)).toBe(
       'https://example.org/iiif/abc',
+    )
+  })
+})
+
+// --- IIIF Image API helpers -------------------------------------------------
+
+describe('isIIIFImageApi', () => {
+  it('recognises a IIIF Image API request URL', () => {
+    expect(isIIIFImageApi(IIIF_REQUEST)).toBe(true)
+    expect(
+      isIIIFImageApi(
+        'https://iiif.io/api/image/3.0/example/reference/x/full/max/0/default.jpg',
+      ),
+    ).toBe(true)
+  })
+
+  it('rejects non-IIIF URLs', () => {
+    expect(isIIIFImageApi('https://example.org/images/f1.png')).toBe(false)
+    expect(isIIIFImageApi('images/f1.png')).toBe(false)
+    expect(isIIIFImageApi(`${IIIF_BASE}/info.json`)).toBe(false)
+  })
+})
+
+describe('iiifServiceBase', () => {
+  it('strips the image request suffix to the service identifier', () => {
+    expect(iiifServiceBase(IIIF_REQUEST)).toBe(IIIF_BASE)
+  })
+
+  it('strips an info.json suffix to the service identifier', () => {
+    expect(iiifServiceBase(`${IIIF_BASE}/info.json`)).toBe(IIIF_BASE)
+  })
+
+  it('returns null for a plain image url', () => {
+    expect(iiifServiceBase('https://example.org/images/f1.png')).toBeNull()
+    expect(iiifServiceBase('images/f1.png')).toBeNull()
+  })
+})
+
+describe('buildRegionUrl', () => {
+  it('builds a region request from a service base and pixel box', () => {
+    expect(buildRegionUrl(IIIF_BASE, 60, 76, 400, 34)).toBe(
+      `${IIIF_BASE}/60,76,400,34/full/0/default.jpg`,
+    )
+  })
+
+  it('rounds fractional coordinates', () => {
+    expect(buildRegionUrl(IIIF_BASE, 60.4, 75.6, 400.2, 33.9)).toBe(
+      `${IIIF_BASE}/60,76,400,34/full/0/default.jpg`,
+    )
+  })
+
+  it('tolerates a trailing slash on the base and honours overrides', () => {
+    expect(buildRegionUrl(`${IIIF_BASE}/`, 0, 0, 10, 10, 'max', 'gray', 'png')).toBe(
+      `${IIIF_BASE}/0,0,10,10/max/0/gray.png`,
     )
   })
 })

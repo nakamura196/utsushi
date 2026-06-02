@@ -73,7 +73,7 @@ function GitHubBrowserContent() {
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <h1 className="text-2xl font-bold mb-4">{t('signInRequired')}</h1>
-            <p className="text-gray-600 dark:text-gray-300">
+            <p className="text-[var(--ds-fg-muted)]">
               {t('signInMessage')}
             </p>
           </div>
@@ -84,17 +84,17 @@ function GitHubBrowserContent() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900">
+    <div className="min-h-screen flex flex-col bg-[var(--ds-surface)]">
       <SimpleHeader />
       
       <div className="flex-1 max-w-7xl mx-auto px-4 py-8 w-full">
         <div className="flex items-center justify-between mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+          <h1 className="text-3xl font-bold text-[var(--ds-fg)]">
             {t('title')}
           </h1>
           <button
             onClick={() => setShowCreateDialog(true)}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2 bg-[var(--ds-primary)] text-white rounded-md hover:bg-[var(--ds-primary-hover)] transition-colors flex items-center gap-2 cursor-pointer"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -106,7 +106,7 @@ function GitHubBrowserContent() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Repository List */}
           <div className="lg:col-span-1">
-            <h2 className="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">
+            <h2 className="text-xl font-semibold mb-4 text-[var(--ds-fg)]">
               {t('yourRepositories')}
             </h2>
             <GitHubRepoList

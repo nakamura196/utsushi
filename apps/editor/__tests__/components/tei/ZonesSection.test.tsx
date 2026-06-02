@@ -71,14 +71,15 @@ describe('ZonesSection', () => {
         />
       )
 
-      // Zone element is the parent of the parent due to nested structure
+      // Zone element is the parent of the parent due to nested structure.
+      // Selected zones use the design-system primary border + surface-2 fill.
       const zone2Element = screen.getByText('#2').parentElement?.parentElement
-      expect(zone2Element).toHaveClass('bg-blue-50')
-      expect(zone2Element).toHaveClass('border-blue-400')
-      
+      expect(zone2Element).toHaveClass('bg-[var(--ds-surface-2)]')
+      expect(zone2Element).toHaveClass('border-[var(--ds-primary)]')
+
       const zone1Element = screen.getByText('#1').parentElement?.parentElement
-      expect(zone1Element).toHaveClass('bg-gray-50')
-      expect(zone1Element).not.toHaveClass('border-blue-400')
+      expect(zone1Element).toHaveClass('bg-[var(--ds-surface)]')
+      expect(zone1Element).not.toHaveClass('border-[var(--ds-primary)]')
     })
   })
 
@@ -237,6 +238,76 @@ describe('ZonesSection', () => {
       const scrollContainer = screen.getByText('#1').closest('.overflow-y-auto')
       expect(scrollContainer).toBeInTheDocument()
       expect(scrollContainer).toHaveClass('overflow-y-auto')
+    })
+  })
+
+  describe('OCR', () => {
+    const baseProps = {
+      lines: [],
+      zones: mockZones,
+      selectedZoneId: null,
+      onZoneSelect: mockOnZoneSelect,
+      onZoneDelete: mockOnZoneDelete,
+      onAddRegion: mockOnAddRegion,
+      isDrawingEnabled: false,
+      hasDocument: true,
+    }
+
+    it('renders a per-zone OCR button and calls onRunZoneOcr with the zone id', () => {
+      const onRunZoneOcr = jest.fn()
+      render(<ZonesSection {...baseProps} onRunZoneOcr={onRunZoneOcr} />)
+      const ocrButtons = screen.getAllByTitle('ocr.zoneTitle')
+      expect(ocrButtons).toHaveLength(3)
+      fireEvent.click(ocrButtons[0])
+      expect(onRunZoneOcr).toHaveBeenCalledWith('zone-1')
+    })
+
+    it('does not render OCR buttons when onRunZoneOcr is absent', () => {
+      render(<ZonesSection {...baseProps} />)
+      expect(screen.queryByTitle('ocr.zoneTitle')).not.toBeInTheDocument()
+    })
+
+    it('disables per-zone OCR buttons while a zone is busy', () => {
+      const onRunZoneOcr = jest.fn()
+      render(
+        <ZonesSection {...baseProps} onRunZoneOcr={onRunZoneOcr} ocrBusyZoneId="zone-2" />,
+      )
+      screen.getAllByTitle('ocr.zoneTitle').forEach((btn) => expect(btn).toBeDisabled())
+    })
+
+    it('renders the page OCR button and calls onOpenPageOcr', () => {
+      const onOpenPageOcr = jest.fn()
+      render(<ZonesSection {...baseProps} onOpenPageOcr={onOpenPageOcr} />)
+      fireEvent.click(screen.getByTitle('ocr.pageTitle'))
+      expect(onOpenPageOcr).toHaveBeenCalled()
+    })
+
+    const engines = [
+      { id: 'ndl-koten', labelKey: 'engines.ndlKoten', scripts: ['ja-classical'], modelLoad: { kind: 'public-assets' as const, basePath: '/models/' } },
+      { id: 'tesseract', labelKey: 'engines.tesseract', scripts: ['ja', 'en'], modelLoad: { kind: 'cdn-worker' as const } },
+    ]
+
+    it('renders a dedicated engine selector and changes the engine (shared by both flows)', () => {
+      const onOcrEngineChange = jest.fn()
+      render(
+        <ZonesSection
+          {...baseProps}
+          onRunZoneOcr={jest.fn()}
+          ocrEngines={engines}
+          ocrEngineId="ndl-koten"
+          onOcrEngineChange={onOcrEngineChange}
+        />,
+      )
+      const select = document.getElementById('ocr-engine-panel') as HTMLSelectElement
+      expect(select).toBeInTheDocument()
+      expect(select.value).toBe('ndl-koten')
+      fireEvent.change(select, { target: { value: 'tesseract' } })
+      expect(onOcrEngineChange).toHaveBeenCalledWith('tesseract')
+    })
+
+    it('does not render the engine selector when no engines are provided', () => {
+      render(<ZonesSection {...baseProps} onRunZoneOcr={jest.fn()} />)
+      expect(document.getElementById('ocr-engine-panel')).not.toBeInTheDocument()
     })
   })
 })

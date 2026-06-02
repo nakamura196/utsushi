@@ -116,13 +116,17 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
       } else if (xmlText.trim()) {
         content = xmlText.trim()
       } else if (selectedSample) {
-        // Load sample file
-        const sampleFile = selectedSample === 'japanese' ? 'sample-tei.xml' : 'sample-tei-english.xml'
+        // Load sample file. The "english" option now serves the bundled OCR
+        // sample (zones with empty lines) so it can be used to try OCR.
+        const samplePath =
+          selectedSample === 'japanese'
+            ? { url: '/samples/sample-tei.xml', name: 'sample-tei.xml' }
+            : { url: '/samples/ocr-sample/tei.xml', name: 'ocr-sample.xml' }
         try {
-          const response = await fetch(`/samples/${sampleFile}`)
+          const response = await fetch(samplePath.url)
           if (!response.ok) throw new Error('Failed to load sample')
           content = await response.text()
-          fileName = sampleFile
+          fileName = samplePath.name
         } catch {
           setError(t('errorLoadingSample') || 'Failed to load sample file')
           setIsLoading(false)
@@ -187,22 +191,22 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
               <button
                 onClick={handleOpenFolder}
                 disabled={!folderSupported || isLoading}
-                className="p-3 border border-gray-200 dark:border-gray-700 rounded-lg transition-colors enabled:hover:border-gray-300 dark:enabled:hover:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="p-3 border border-[var(--ds-border)] rounded-lg transition-colors enabled:hover:border-[var(--ds-border)] dark:enabled:hover:border-[var(--ds-border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                <FolderOpen className="w-5 h-5 mx-auto mb-1 text-gray-600 dark:text-gray-400" />
+                <FolderOpen className="w-5 h-5 mx-auto mb-1 text-[var(--ds-fg-muted)]" />
                 <p className="text-sm font-medium">{t('openFolder')}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                <p className="text-xs text-[var(--ds-fg-muted)] mt-1">
                   {folderSupported ? t('openFolderDesc') : t('folderNotSupported')}
                 </p>
               </button>
               <button
                 onClick={() => zipInputRef.current?.click()}
                 disabled={isLoading}
-                className="p-3 border border-gray-200 dark:border-gray-700 rounded-lg transition-colors enabled:hover:border-gray-300 dark:enabled:hover:border-gray-600 disabled:opacity-50 cursor-pointer"
+                className="p-3 border border-[var(--ds-border)] rounded-lg transition-colors enabled:hover:border-[var(--ds-border)] dark:enabled:hover:border-[var(--ds-border)] disabled:opacity-50 cursor-pointer"
               >
-                <FileArchive className="w-5 h-5 mx-auto mb-1 text-gray-600 dark:text-gray-400" />
+                <FileArchive className="w-5 h-5 mx-auto mb-1 text-[var(--ds-fg-muted)]" />
                 <p className="text-sm font-medium">{t('openZip')}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                <p className="text-xs text-[var(--ds-fg-muted)] mt-1">
                   {t('openZipDesc')}
                 </p>
               </button>
@@ -217,9 +221,9 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
-            <span className="text-sm text-gray-500 dark:text-gray-400">{t('or')}</span>
-            <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
+            <div className="flex-1 h-px bg-[var(--ds-surface-2)]" />
+            <span className="text-sm text-[var(--ds-fg-muted)]">{t('or')}</span>
+            <div className="flex-1 h-px bg-[var(--ds-surface-2)]" />
           </div>
 
           {/* File Upload Section */}
@@ -233,14 +237,14 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
             />
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="w-full p-4 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg hover:border-gray-400 dark:hover:border-gray-500 transition-colors cursor-pointer"
+              className="w-full p-4 border-2 border-dashed border-[var(--ds-border)] rounded-lg hover:border-[var(--ds-border)] dark:hover:border-[var(--ds-border)] transition-colors cursor-pointer"
             >
               <div className="flex flex-col items-center gap-2">
-                <Upload className="w-8 h-8 text-gray-400" />
+                <Upload className="w-8 h-8 text-[var(--ds-fg-muted)]" />
                 <p className="text-sm font-medium">
                   {selectedFile ? selectedFile.name : t('clickToUpload')}
                 </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-[var(--ds-fg-muted)]">
                   {t('uploadDescription')}
                 </p>
               </div>
@@ -248,9 +252,9 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
-            <span className="text-sm text-gray-500 dark:text-gray-400">{t('or')}</span>
-            <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
+            <div className="flex-1 h-px bg-[var(--ds-surface-2)]" />
+            <span className="text-sm text-[var(--ds-fg-muted)]">{t('or')}</span>
+            <div className="flex-1 h-px bg-[var(--ds-surface-2)]" />
           </div>
 
           {/* Sample Files Section */}
@@ -263,13 +267,13 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
                 onClick={() => handleSampleSelect('japanese')}
                 className={`p-3 border rounded-lg transition-colors cursor-pointer ${
                   selectedSample === 'japanese'
-                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                    : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                    ? 'border-[var(--ds-primary)] bg-[var(--ds-surface)] dark:bg-[var(--ds-surface)]'
+                    : 'border-[var(--ds-border)] hover:border-[var(--ds-border)] dark:hover:border-[var(--ds-border)]'
                 }`}
               >
-                <BookOpen className="w-5 h-5 mx-auto mb-1 text-gray-600 dark:text-gray-400" />
+                <BookOpen className="w-5 h-5 mx-auto mb-1 text-[var(--ds-fg-muted)]" />
                 <p className="text-sm font-medium">{t('japaneseSample')}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                <p className="text-xs text-[var(--ds-fg-muted)] mt-1">
                   {t('japaneseSampleDesc')}
                 </p>
               </button>
@@ -277,13 +281,13 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
                 onClick={() => handleSampleSelect('english')}
                 className={`p-3 border rounded-lg transition-colors cursor-pointer ${
                   selectedSample === 'english'
-                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                    : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                    ? 'border-[var(--ds-primary)] bg-[var(--ds-surface)] dark:bg-[var(--ds-surface)]'
+                    : 'border-[var(--ds-border)] hover:border-[var(--ds-border)] dark:hover:border-[var(--ds-border)]'
                 }`}
               >
-                <BookOpen className="w-5 h-5 mx-auto mb-1 text-gray-600 dark:text-gray-400" />
+                <BookOpen className="w-5 h-5 mx-auto mb-1 text-[var(--ds-fg-muted)]" />
                 <p className="text-sm font-medium">{t('englishSample')}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                <p className="text-xs text-[var(--ds-fg-muted)] mt-1">
                   {t('englishSampleDesc')}
                 </p>
               </button>
@@ -291,9 +295,9 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
-            <span className="text-sm text-gray-500 dark:text-gray-400">{t('or')}</span>
-            <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
+            <div className="flex-1 h-px bg-[var(--ds-surface-2)]" />
+            <span className="text-sm text-[var(--ds-fg-muted)]">{t('or')}</span>
+            <div className="flex-1 h-px bg-[var(--ds-surface-2)]" />
           </div>
 
           {/* Text Input Section */}
@@ -305,7 +309,7 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
               value={xmlText}
               onChange={handleTextChange}
               placeholder={t('xmlPlaceholder') || 'Paste your TEI/XML content here...'}
-              className="w-full h-48 p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full h-48 p-3 border border-[var(--ds-border)] rounded-lg bg-[var(--ds-bg)] resize-none focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)]"
             />
           </div>
 

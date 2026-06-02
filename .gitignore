@@ -42,3 +42,14 @@ next-env.d.ts
 
 # pnpm
 pnpm-debug.log*
+
+# generated OCR model assets (copied from node_modules by copy-ocr-models)
+apps/editor/public/models/
+apps/editor/public/config/
+
+# Playwright E2E / demo-video artifacts
+apps/editor/e2e/.artifacts/
+apps/editor/e2e/.report/
+apps/editor/e2e/demo/
+apps/editor/test-results/
+apps/editor/playwright-report/

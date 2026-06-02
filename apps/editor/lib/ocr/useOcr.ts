@@ -1,0 +1,175 @@
+'use client'
+
+// React hook that drives client-side OCR for the editor.
+//
+// It owns engine selection (persisted to localStorage), run status, and
+// progress, and exposes two operations:
+//   - recognizeZone: crop one zone and OCR it (per-zone "fill the line" flow)
+//   - recognizePage: OCR the whole page, with detections scaled back to the
+//     declared graphic pixel space (full-page "create zones+lines" flow)
+// The hook never mutates the TEI document — callers apply the results.
+
+import { useCallback, useMemo, useRef, useState } from 'react'
+import type { TEIZone } from '@tei-iiif-editor/shared-types'
+import { listEngines, getEngine } from './registry'
+import './engines' // side-effect: register built-in engines
+import {
+  cropZone,
+  loadPageImage,
+  scaleBoxToDeclared,
+  type CropContext,
+} from './crop'
+import type {
+  OcrEngineMeta,
+  OcrProgress,
+  OcrResult,
+  RecognizeOptions,
+} from './types'
+
+const STORAGE_KEY = 'ocr.engineId'
+
+export type OcrStatus = 'idle' | 'initializing' | 'running' | 'error'
+
+export interface UseOcr {
+  engines: OcrEngineMeta[]
+  engineId: string
+  setEngineId: (id: string) => void
+  status: OcrStatus
+  progress?: OcrProgress
+  error?: string
+  recognizeZone: (
+    zone: TEIZone,
+    ctx: CropContext,
+    opts?: RecognizeOptions,
+  ) => Promise<OcrResult>
+  recognizePage: (ctx: CropContext, opts?: RecognizeOptions) => Promise<OcrResult>
+  cancel: () => void
+}
+
+function parseLength(value: string | undefined): number | undefined {
+  if (!value) return undefined
+  const n = parseFloat(value)
+  return Number.isFinite(n) ? n : undefined
+}
+
+function readStoredEngineId(fallback: string): string {
+  if (typeof window === 'undefined') return fallback
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) || fallback
+  } catch {
+    return fallback
+  }
+}
+
+export function useOcr(): UseOcr {
+  const engines = useMemo(() => listEngines(), [])
+  const defaultId = engines[0]?.id ?? ''
+  const [engineId, setEngineIdState] = useState<string>(() =>
+    readStoredEngineId(defaultId),
+  )
+  const [status, setStatus] = useState<OcrStatus>('idle')
+  const [progress, setProgress] = useState<OcrProgress | undefined>()
+  const [error, setError] = useState<string | undefined>()
+  const abortRef = useRef<AbortController | null>(null)
+
+  const setEngineId = useCallback((id: string) => {
+    setEngineIdState(id)
+    try {
+      window.localStorage.setItem(STORAGE_KEY, id)
+    } catch {
+      /* ignore storage failures */
+    }
+  }, [])
+
+  const cancel = useCallback(() => {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setStatus('idle')
+    setProgress(undefined)
+  }, [])
+
+  const begin = useCallback((opts?: RecognizeOptions) => {
+    const controller = new AbortController()
+    abortRef.current = controller
+    setError(undefined)
+    setStatus('initializing')
+    const onProgress = (p: OcrProgress) => {
+      setProgress(p)
+      setStatus(p.phase === 'init' ? 'initializing' : 'running')
+      opts?.onProgress?.(p)
+    }
+    return { controller, onProgress }
+  }, [])
+
+  const recognizeZone = useCallback(
+    async (zone: TEIZone, ctx: CropContext, opts?: RecognizeOptions) => {
+      const engine = getEngine(engineId)
+      const { controller, onProgress } = begin(opts)
+      try {
+        const { canvas } = await cropZone(zone, ctx)
+        setStatus('running')
+        const result = await engine.recognizeRegion(canvas, {
+          ...opts,
+          signal: controller.signal,
+          onProgress,
+        })
+        setStatus('idle')
+        setProgress(undefined)
+        return result
+      } catch (e) {
+        setStatus('error')
+        setError(e instanceof Error ? e.message : String(e))
+        throw e
+      }
+    },
+    [engineId, begin],
+  )
+
+  const recognizePage = useCallback(
+    async (ctx: CropContext, opts?: RecognizeOptions) => {
+      const engine = getEngine(engineId)
+      const { controller, onProgress } = begin(opts)
+      try {
+        const img = await loadPageImage(ctx)
+        setStatus('running')
+        const result = await engine.recognizeImage(img, {
+          ...opts,
+          signal: controller.signal,
+          onProgress,
+        })
+        const natural = {
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+        }
+        const declared = {
+          width: parseLength(ctx.graphicWidth) ?? natural.width,
+          height: parseLength(ctx.graphicHeight) ?? natural.height,
+        }
+        const detections = result.detections.map((d) => ({
+          ...d,
+          box: scaleBoxToDeclared(d.box, natural, declared),
+        }))
+        setStatus('idle')
+        setProgress(undefined)
+        return { ...result, detections }
+      } catch (e) {
+        setStatus('error')
+        setError(e instanceof Error ? e.message : String(e))
+        throw e
+      }
+    },
+    [engineId, begin],
+  )
+
+  return {
+    engines,
+    engineId,
+    setEngineId,
+    status,
+    progress,
+    error,
+    recognizeZone,
+    recognizePage,
+    cancel,
+  }
+}

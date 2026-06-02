@@ -91,7 +91,7 @@ export default async function TEIEditorPage({ params }: Props) {
     <div className="min-h-screen flex items-center justify-center">
       <div className="text-center">
         <h1 className="text-2xl font-bold mb-4">Loading TEI Editor...</h1>
-        <p className="text-gray-600">Redirecting to editor with file: {owner}/{repo}/{filePath}</p>
+        <p className="text-[var(--ds-fg-muted)]">Redirecting to editor with file: {owner}/{repo}/{filePath}</p>
         <meta httpEquiv="refresh" content={`0; url=${url.toString()}`} />
       </div>
     </div>

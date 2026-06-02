@@ -30,13 +30,13 @@ export function LineEditForm({
   const t = useTranslations('Editor')
   return (
     <div 
-      className="mt-3 p-3 lg:p-3 bg-gray-50 dark:bg-gray-700 rounded border border-gray-200 dark:border-gray-600"
+      className="mt-3 p-3 lg:p-3 bg-[var(--ds-surface)] rounded border border-[var(--ds-border)]"
       onClick={onClick}
     >
-      <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">{t('editProperties')}</p>
+      <p className="text-xs text-[var(--ds-fg-muted)] mb-3">{t('editProperties')}</p>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         <div>
-          <label htmlFor={`line-type-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('type')}</label>
+          <label htmlFor={`line-type-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-[var(--ds-fg)]">{t('type')}</label>
           <ComboboxInput
             id={`line-type-${lineIndex}`}
             value={line.type}
@@ -45,14 +45,14 @@ export function LineEditForm({
               onUpdateLine(lineIndex, updatedLine)
             }}
             options={availableTypes}
-            className="w-full p-2 lg:p-1 text-sm border rounded dark:bg-gray-600 dark:border-gray-500 dark:text-white touch-manipulation"
+            className="w-full p-2 lg:p-1 text-sm border rounded dark:bg-[var(--ds-surface-2)] dark:border-[var(--ds-border)] dark:text-white touch-manipulation"
             placeholder="e.g. line, heading, paragraph"
             onClick={(e) => e.stopPropagation()}
           />
         </div>
         
         <div>
-          <label htmlFor={`line-subtype-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('subtype')}</label>
+          <label htmlFor={`line-subtype-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-[var(--ds-fg)]">{t('subtype')}</label>
           <ComboboxInput
             id={`line-subtype-${lineIndex}`}
             value={line.subtype || ''}
@@ -61,14 +61,14 @@ export function LineEditForm({
               onUpdateLine(lineIndex, updatedLine)
             }}
             options={availableSubtypes}
-            className="w-full p-2 lg:p-1 text-sm border rounded dark:bg-gray-600 dark:border-gray-500 dark:text-white touch-manipulation"
+            className="w-full p-2 lg:p-1 text-sm border rounded dark:bg-[var(--ds-surface-2)] dark:border-[var(--ds-border)] dark:text-white touch-manipulation"
             placeholder={t('optional')}
             onClick={(e) => e.stopPropagation()}
           />
         </div>
         
         <div>
-          <label htmlFor={`line-zone-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('zone')}</label>
+          <label htmlFor={`line-zone-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-[var(--ds-fg)]">{t('zone')}</label>
           <select
             id={`line-zone-${lineIndex}`}
             value={line.corresp}
@@ -77,7 +77,7 @@ export function LineEditForm({
               const updatedLine = { ...line, corresp: e.target.value }
               onUpdateLine(lineIndex, updatedLine)
             }}
-            className="w-full p-2 lg:p-1 text-sm border rounded dark:bg-gray-600 dark:border-gray-500 dark:text-white touch-manipulation"
+            className="w-full p-2 lg:p-1 text-sm border rounded dark:bg-[var(--ds-surface-2)] dark:border-[var(--ds-border)] dark:text-white touch-manipulation"
             onClick={(e) => e.stopPropagation()}
           >
             <option value="">{t('none')}</option>
@@ -89,7 +89,7 @@ export function LineEditForm({
           </select>
         </div>
       </div>
-      <div className="mt-4 pt-3 border-t dark:border-gray-600 flex justify-between">
+      <div className="mt-4 pt-3 border-t dark:border-[var(--ds-border)] flex justify-between">
         <button
           onClick={(e) => {
             e.stopPropagation()
@@ -105,7 +105,7 @@ export function LineEditForm({
               e.stopPropagation()
               onClose()
             }}
-            className="px-3 py-2 text-sm text-gray-600 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 touch-manipulation"
+            className="px-3 py-2 text-sm text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] touch-manipulation"
           >
             {t('close')}
           </button>
