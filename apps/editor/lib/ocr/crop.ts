@@ -42,15 +42,34 @@ function parseLength(value: string | undefined): number | undefined {
   return Number.isFinite(n) ? n : undefined
 }
 
+/** Rewrite a cross-origin http(s) image URL to load through our same-origin
+ *  proxy, so the canvas stays CORS-clean even when the IIIF image server omits
+ *  `Access-Control-Allow-Origin` on image responses. Same-origin, blob: and
+ *  data: URLs load directly. */
+function toLoadableUrl(url: string): string {
+  if (/^(blob:|data:)/i.test(url)) return url
+  try {
+    const u = new URL(url, window.location.href)
+    if (u.origin === window.location.origin) return url // same-origin: load as-is
+    if (u.protocol === 'http:' || u.protocol === 'https:') {
+      return `/api/iiif-proxy?url=${encodeURIComponent(u.href)}`
+    }
+    return url
+  } catch {
+    return url
+  }
+}
+
 /** Load an <img> for a URL, requesting CORS so the pixels can be read back from
- *  a canvas. Rejects on error. */
+ *  a canvas. Cross-origin images go through the same-origin proxy. Rejects on
+ *  error (the message keeps the original URL for diagnosis). */
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
     img.onload = () => resolve(img)
     img.onerror = () => reject(new Error(`Failed to load image: ${url}`))
-    img.src = url
+    img.src = toLoadableUrl(url)
   })
 }
 

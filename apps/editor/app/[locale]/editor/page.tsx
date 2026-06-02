@@ -70,9 +70,15 @@ function HomeContent() {
   useEffect(() => {
     hoveredZoneIdRef.current = hoveredZoneId
   }, [hoveredZoneId])
+  const currentPage = teiDoc?.pages[currentPageIndex]
+  // Zone ids that have at least one linked transcription line. Read by the
+  // annotation styler to flag "unlinked" zones (no text) in red, so operators
+  // can spot regions still needing transcription on the image itself.
+  const linkedZoneIdsRef = useRef<Set<string>>(new Set())
 
   // Annotation style: blue when selected, brighter yellow when hovered (by
-  // Annotorious or from a panel via hoveredZoneId), calm yellow otherwise.
+  // Annotorious or from a panel via hoveredZoneId), red when the zone has no
+  // linked line, calm yellow otherwise.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const styleAnnotation = useCallback((annotation: any, state?: { selected?: boolean; hovered?: boolean }) => {
     if (state?.selected) {
@@ -82,19 +88,27 @@ function HomeContent() {
     if (state?.hovered || linkHovered) {
       return { fill: 'rgba(234, 179, 8, 0.55)', stroke: '#ca8a04', strokeWidth: 3 }
     }
+    if (annotation?.id && !linkedZoneIdsRef.current.has(annotation.id)) {
+      return { fill: 'rgba(239, 68, 68, 0.22)', stroke: '#dc2626', strokeWidth: 2 }
+    }
     return { fill: 'rgba(255, 255, 0, 0.30)', stroke: '#eab308', strokeWidth: 2 }
   }, [])
 
-  // Re-apply the annotation style when the panel-hovered zone changes.
+  // Re-apply the annotation style when the panel-hovered zone changes or when
+  // the page's zone/line linkage changes (unlinked zones turn red).
   useEffect(() => {
+    const linked = new Set<string>()
+    for (const line of currentPage?.lines ?? []) {
+      if (line.corresp) linked.add(line.corresp.replace('#', ''))
+    }
+    linkedZoneIdsRef.current = linked
     annotatorRef.current?.setStyle(styleAnnotation)
-  }, [hoveredZoneId, styleAnnotation])
+  }, [hoveredZoneId, currentPage, styleAnnotation])
 
   const handleZoneHover = (zoneId: string | null) => setHoveredZoneId(zoneId)
   const handleLineHover = (corresp: string | null) =>
     setHoveredZoneId(corresp ? corresp.replace('#', '') : null)
 
-  const currentPage = teiDoc?.pages[currentPageIndex]
   // The GitHub file ref, derived from the store — the store is the single
   // source of truth for where the document came from and where it saves.
   const currentGitHubFile =
