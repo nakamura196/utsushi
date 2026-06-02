@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useEffect, useState } from 'react'
-import { Loader2, ScanText, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { ScanText, SlidersHorizontal } from 'lucide-react'
 import { TEIPage, TEILine } from '@/types/tei'
 import { OcrEngineDialog } from '@/components/ocr/OcrEngineDialog'
 import type { OcrEngineMeta } from '@/lib/ocr/types'
@@ -47,12 +47,8 @@ interface TEITextSectionProps {
   onLineHover?: (corresp: string | null) => void
   /** Run OCR on a single zone and fill its corresponding line. */
   onRunZoneOcr?: (zoneId: string) => void
-  /** Manually set the transcription for a zone (creates/updates its line). */
-  onUpsertLineForZone?: (zoneId: string, text: string) => void
   /** Open the full-page OCR dialog. */
   onOpenPageOcr?: () => void
-  /** Delete a zone (used for untranscribed regions). */
-  onZoneDelete?: (zoneId: string) => void
   /** Id of the zone currently being OCR'd (spinner, disables buttons). */
   ocrBusyZoneId?: string | null
   /** OCR engine selection — shared by per-zone and full-page OCR. */
@@ -80,9 +76,7 @@ export function TEITextSectionDnD({
   onLoadFile,
   onLineHover,
   onRunZoneOcr,
-  onUpsertLineForZone,
   onOpenPageOcr,
-  onZoneDelete,
   ocrBusyZoneId,
   ocrEngines,
   ocrEngineId,
@@ -176,15 +170,23 @@ export function TEITextSectionDnD({
   // Listed below the lines (with OCR/delete actions) and counted in the header
   // badge, so the middle zone column is no longer needed. The same zones are
   // flagged red on the image. `n` keeps the zone's 1-based number for display.
-  const untranscribedZones = currentPage
-    ? currentPage.zones
-        .map((zone, i) => ({ zone, n: i + 1 }))
-        .filter(({ zone }) => !currentPage.lines.some((line) => line.corresp === `#${zone.id}`))
-    : []
-  const unlinkedZoneCount = untranscribedZones.length
-  // Zone ids not yet linked to any line — marked in the line's zone dropdown so
-  // the editor can tell which regions are still free to assign.
-  const unassignedZoneIds = new Set(untranscribedZones.map(({ zone }) => zone.id))
+  // Unified model: every zone has a line, so "untranscribed" = a zone whose
+  // linked line is still empty. Counted in the header badge; the same zones are
+  // flagged red on the image.
+  const untranscribedCount = currentPage
+    ? currentPage.zones.filter((zone) => {
+        const line = currentPage.lines.find((l) => l.corresp === `#${zone.id}`)
+        return !line || !line.text.trim()
+      }).length
+    : 0
+  // Zone ids not linked to any line — marked in the line's zone dropdown so the
+  // editor can tell which regions are still free to assign (rare in the unified
+  // model, but kept for documents edited by hand).
+  const unassignedZoneIds = new Set(
+    (currentPage?.zones ?? [])
+      .filter((zone) => !currentPage!.lines.some((l) => l.corresp === `#${zone.id}`))
+      .map((zone) => zone.id),
+  )
 
   return (
     <div className="h-full flex flex-col">
@@ -197,12 +199,12 @@ export function TEITextSectionDnD({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
               <h2 className="text-lg font-medium text-[var(--ds-fg)] truncate">{t('teiText')}</h2>
-              {currentPage && unlinkedZoneCount > 0 && (
+              {currentPage && untranscribedCount > 0 && (
                 <span
                   title={t('unlinkedZonesHint')}
                   className="inline-flex items-center flex-shrink-0 rounded-full bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 text-xs font-medium px-2 py-0.5"
                 >
-                  {t('unlinkedZones', { count: unlinkedZoneCount })}
+                  {t('unlinkedZones', { count: untranscribedCount })}
                 </span>
               )}
             </div>
@@ -380,89 +382,6 @@ export function TEITextSectionDnD({
                   ) : null}
                 </DragOverlay>
               </DndContext>
-
-              {/* Untranscribed regions: zones with no linked line. Each can be
-                  OCR'd (creates/fills its line) or deleted, replacing what the
-                  old middle zone column used to offer. */}
-              {untranscribedZones.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-[var(--ds-border)]">
-                  <h3 className="text-xs font-medium text-[var(--ds-fg-muted)] mb-2 px-1">
-                    {t('untranscribedRegions')} ({untranscribedZones.length})
-                  </h3>
-                  <div className="space-y-1">
-                    {untranscribedZones.map(({ zone, n }) => {
-                      const busy = ocrBusyZoneId === zone.id
-                      return (
-                        <div
-                          key={zone.id}
-                          className="flex items-center justify-between gap-2 p-2 rounded border border-dashed border-red-300 dark:border-red-800/60 bg-red-50/40 dark:bg-red-900/10"
-                          onMouseEnter={() => onLineHover?.(`#${zone.id}`)}
-                          onMouseLeave={() => onLineHover?.(null)}
-                        >
-                          <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <span className="text-sm font-medium text-[var(--ds-fg)] flex-shrink-0">
-                              #{n}
-                            </span>
-                            {onUpsertLineForZone ? (
-                              // Manual transcription: typing here creates the
-                              // line, so the zone moves into the list above.
-                              <input
-                                type="text"
-                                defaultValue=""
-                                placeholder={t('enterTranscription')}
-                                aria-label={t('enterTranscription')}
-                                data-testid="region-text-input"
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault()
-                                    const v = e.currentTarget.value.trim()
-                                    if (v) onUpsertLineForZone(zone.id, v)
-                                  }
-                                }}
-                                onBlur={(e) => {
-                                  const v = e.currentTarget.value.trim()
-                                  if (v) onUpsertLineForZone(zone.id, v)
-                                }}
-                                className="flex-1 min-w-0 text-sm bg-transparent border-b border-transparent hover:border-[var(--ds-border)] focus:border-[var(--ds-primary)] focus:outline-none py-0.5 text-[var(--ds-fg)] placeholder:text-[var(--ds-fg-muted)] placeholder:italic"
-                              />
-                            ) : (
-                              <span className="text-xs text-[var(--ds-fg-muted)] italic truncate">
-                                {t('ocrNotYet')}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1 flex-shrink-0">
-                            {onRunZoneOcr && (
-                              <button
-                                onClick={() => onRunZoneOcr(zone.id)}
-                                disabled={!!ocrBusyZoneId}
-                                title={t('ocr.zoneTitle')}
-                                data-testid="region-ocr-button"
-                                className="p-1.5 text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] rounded cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                              >
-                                {busy ? (
-                                  <Loader2 className="w-4 h-4 animate-spin" />
-                                ) : (
-                                  <ScanText className="w-4 h-4" />
-                                )}
-                              </button>
-                            )}
-                            {onZoneDelete && (
-                              <button
-                                onClick={() => onZoneDelete(zone.id)}
-                                title={t('deleteZone')}
-                                className="p-1.5 text-[var(--ds-fg-muted)] hover:text-red-600 dark:hover:text-red-400 rounded cursor-pointer transition-colors"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
             </div>
           </>
         ) : (

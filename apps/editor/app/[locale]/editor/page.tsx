@@ -30,6 +30,7 @@ import {
   upsertLineForZone,
   detectionsToZonesAndLines,
   appendZonesAndLines,
+  materializeLinesForZones,
 } from '@/lib/ocr/apply'
 import { OcrModal } from '@/components/ocr/OcrModal'
 
@@ -77,10 +78,10 @@ function HomeContent() {
     hoveredZoneIdRef.current = hoveredZoneId
   }, [hoveredZoneId])
   const currentPage = teiDoc?.pages[currentPageIndex]
-  // Zone ids that have at least one linked transcription line. Read by the
-  // annotation styler to flag "unlinked" zones (no text) in red, so operators
-  // can spot regions still needing transcription on the image itself.
-  const linkedZoneIdsRef = useRef<Set<string>>(new Set())
+  // Zone ids whose linked line already has text. Read by the annotation styler
+  // to flag *untranscribed* regions (empty linked line) in red, so operators
+  // can spot what still needs transcription on the image itself.
+  const transcribedZoneIdsRef = useRef<Set<string>>(new Set())
 
   // Annotation style: blue when selected, brighter yellow when hovered (by
   // Annotorious or from a panel via hoveredZoneId), red when the zone has no
@@ -94,7 +95,9 @@ function HomeContent() {
     if (state?.hovered || linkHovered) {
       return { fill: 'rgba(234, 179, 8, 0.55)', stroke: '#ca8a04', strokeWidth: 3 }
     }
-    if (annotation?.id && !linkedZoneIdsRef.current.has(annotation.id)) {
+    // Untranscribed (linked line is empty) → red, so the operator can spot
+    // regions still needing text directly on the image.
+    if (annotation?.id && !transcribedZoneIdsRef.current.has(annotation.id)) {
       return { fill: 'rgba(239, 68, 68, 0.22)', stroke: '#dc2626', strokeWidth: 2 }
     }
     return { fill: 'rgba(255, 255, 0, 0.30)', stroke: '#eab308', strokeWidth: 2 }
@@ -103,11 +106,11 @@ function HomeContent() {
   // Re-apply the annotation style when the panel-hovered zone changes or when
   // the page's zone/line linkage changes (unlinked zones turn red).
   useEffect(() => {
-    const linked = new Set<string>()
+    const transcribed = new Set<string>()
     for (const line of currentPage?.lines ?? []) {
-      if (line.corresp) linked.add(line.corresp.replace('#', ''))
+      if (line.corresp && line.text.trim()) transcribed.add(line.corresp.replace('#', ''))
     }
-    linkedZoneIdsRef.current = linked
+    transcribedZoneIdsRef.current = transcribed
     annotatorRef.current?.setStyle(styleAnnotation)
   }, [hoveredZoneId, currentPage, styleAnnotation])
 
@@ -217,7 +220,7 @@ function HomeContent() {
               const content = await response.text()
               const doc = await parseTEIXML(content)
               setStore(new MemoryStore(sample.name))
-              setTeiDoc(doc)
+              setTeiDoc(materializeLinesForZones(doc))
               setLocalFileName(sample.name)
               setIsInitialLoadComplete(true)
               return
@@ -257,7 +260,7 @@ function HomeContent() {
                 { owner: ghOwner, repo: ghRepo, path: ghPath },
                 t('updateFileCommitMessage', { path: ghPath }),
               ))
-              setTeiDoc(doc)
+              setTeiDoc(materializeLinesForZones(doc))
 
               // Check for page parameter
               const pageParam = searchParams.get('page')
@@ -291,7 +294,7 @@ function HomeContent() {
       if (store.kind !== 'github') {
         setStore(new MemoryStore(fileName ?? 'document.xml'))
       }
-      setTeiDoc(doc)
+      setTeiDoc(materializeLinesForZones(doc))
       // Keep current page if within bounds, otherwise reset to 0
       if (currentPageIndex >= doc.pages.length) {
         setCurrentPageIndex(0)
@@ -313,7 +316,7 @@ function HomeContent() {
     try {
       const doc = await parseTEIXML(bundle.content)
       setStore(createStoreFromBundle(bundle))
-      setTeiDoc(doc)
+      setTeiDoc(materializeLinesForZones(doc))
       setCurrentPageIndex(0)
       setSelectedZoneId(null)
       setSelectedLineId(null)
@@ -631,14 +634,24 @@ function HomeContent() {
           lry
         }
 
-        // Add zone to TEI document
+        // Add the zone AND an empty line linked to it (unified model: every
+        // region is a row in the text list — an untranscribed one is an empty
+        // line, filled in place by typing or OCR).
+        const newLine: TEILine = {
+          id: crypto.randomUUID(),
+          corresp: `#${zoneId}`,
+          n: '',
+          type: 'line',
+          text: '',
+        }
         setTeiDoc(prevDoc => ({
           ...prevDoc!,
           pages: prevDoc!.pages.map((page, idx) => {
             if (idx !== currentPageIndex) return page
             return {
               ...page,
-              zones: [...page.zones, newZone]
+              zones: [...page.zones, newZone],
+              lines: [...page.lines, newLine],
             }
           })
         }))
@@ -1164,9 +1177,7 @@ function HomeContent() {
             onLoadFile={handleOpenLoadDialog}
             onLineHover={handleLineHover}
             onRunZoneOcr={handleRunZoneOcr}
-            onUpsertLineForZone={handleUpsertLineForZone}
             onOpenPageOcr={() => setShowOcrModal(true)}
-            onZoneDelete={handleDeleteZone}
             ocrBusyZoneId={ocrBusyZoneId}
             ocrEngines={ocr.engines}
             ocrEngineId={ocr.engineId}
