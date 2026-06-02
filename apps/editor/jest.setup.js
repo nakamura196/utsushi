@@ -18,6 +18,29 @@ Object.defineProperty(window, 'matchMedia', {
 // Mock scrollIntoView
 Element.prototype.scrollIntoView = jest.fn()
 
+// The NDL OCR engine lazily injects the ONNX runtime as `window.ort`; provide a
+// stub so `ensureOrt()` resolves without a real CDN load in tests.
+if (typeof window !== 'undefined' && !window.ort) {
+  window.ort = {}
+}
+
+// jsdom has no 2D canvas — provide a minimal context so OCR cropping code runs.
+if (typeof HTMLCanvasElement !== 'undefined') {
+  HTMLCanvasElement.prototype.getContext = jest.fn(() => ({
+    drawImage: jest.fn(),
+    getImageData: jest.fn(() => ({ data: new Uint8ClampedArray(4) })),
+    putImageData: jest.fn(),
+    clearRect: jest.fn(),
+  }))
+}
+
+// jsdom does not implement object URLs — stub them globally.
+if (!global.URL.createObjectURL) {
+  let objectUrlCounter = 0
+  global.URL.createObjectURL = jest.fn(() => `blob:mock/${objectUrlCounter++}`)
+  global.URL.revokeObjectURL = jest.fn()
+}
+
 // Mock crypto.randomUUID
 Object.defineProperty(global, 'crypto', {
   value: {

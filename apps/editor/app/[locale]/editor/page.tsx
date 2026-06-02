@@ -24,6 +24,15 @@ import {
   createStoreFromBundle,
   type DocumentStore,
 } from '@/lib/document-store'
+import { useOcr } from '@/lib/ocr/useOcr'
+import type { CropContext } from '@/lib/ocr/crop'
+import type { OcrDetection } from '@/lib/ocr/types'
+import {
+  upsertLineForZone,
+  detectionsToZonesAndLines,
+  appendZonesAndLines,
+} from '@/lib/ocr/apply'
+import { OcrModal } from '@/components/ocr/OcrModal'
 
 function HomeContent() {
   const router = useRouter()
@@ -53,6 +62,10 @@ function HomeContent() {
   const [store, setStore] = useState<DocumentStore>(() => new MemoryStore())
   // Zone currently hovered from a panel — used to highlight its rectangle.
   const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null)
+  // Client-side OCR (engine selection + run state).
+  const ocr = useOcr()
+  const [ocrBusyZoneId, setOcrBusyZoneId] = useState<string | null>(null)
+  const [showOcrModal, setShowOcrModal] = useState(false)
   const hoveredZoneIdRef = useRef<string | null>(null)
   useEffect(() => {
     hoveredZoneIdRef.current = hoveredZoneId
@@ -163,23 +176,36 @@ function HomeContent() {
       // Check for sample parameter in URL
       const sampleParam = searchParams.get('sample')
       if (sampleParam && !isInitialLoadComplete) {
-        try {
-          const sampleFile = sampleParam === 'japanese'
-            ? '/samples/sample-tei.xml'
-            : '/samples/sample-tei-english.xml'
-
-          const response = await fetch(sampleFile)
-          if (response.ok) {
-            const content = await response.text()
-            const doc = await parseTEIXML(content)
-            setStore(new MemoryStore(sampleFile.split('/').pop() || 'sample.xml'))
-            setTeiDoc(doc)
-            setLocalFileName(sampleFile.split('/').pop() || 'sample.xml')
-            setIsInitialLoadComplete(true)
-            return
+        // Map sample keys → file path + display name. The `english` key now
+        // serves the bundled OCR sample (a facsimile with empty lines), ideal
+        // for trying client-side OCR.
+        const samples: Record<string, { path: string; name: string }> = {
+          japanese: { path: '/samples/sample-tei.xml', name: 'sample-tei.xml' },
+          // The English sample is the full, transcribed OCR result (as published
+          // in tei-tools).
+          english: { path: '/samples/ocr-sample/tei.xml', name: 'ocr-sample.xml' },
+          // Demo-only variants (not surfaced in the sample buttons):
+          //   ocr-empty — zones present but lines empty (per-zone OCR demo)
+          //   ocr-blank — page image only, no zones (full-page OCR demo)
+          'ocr-empty': { path: '/samples/ocr-sample/tei-empty.xml', name: 'ocr-sample-empty.xml' },
+          'ocr-blank': { path: '/samples/ocr-sample/tei-blank.xml', name: 'ocr-sample-blank.xml' },
+        }
+        const sample = samples[sampleParam]
+        if (sample) {
+          try {
+            const response = await fetch(sample.path)
+            if (response.ok) {
+              const content = await response.text()
+              const doc = await parseTEIXML(content)
+              setStore(new MemoryStore(sample.name))
+              setTeiDoc(doc)
+              setLocalFileName(sample.name)
+              setIsInitialLoadComplete(true)
+              return
+            }
+          } catch {
+            // Fall through to other loading methods
           }
-        } catch {
-          // Fall through to other loading methods
         }
       }
 
@@ -858,7 +884,7 @@ function HomeContent() {
 
   const handleReorderLines = (newLines: TEILine[]) => {
     if (!teiDoc) return
-    
+
     setTeiDoc(prevDoc => ({
       ...prevDoc!,
       pages: prevDoc!.pages.map((page, pageIdx) => {
@@ -870,6 +896,90 @@ function HomeContent() {
       })
     }))
   }
+
+  // --- OCR -----------------------------------------------------------------
+
+  // Build the crop context for the current page from its <graphic>.
+  const buildCropContext = useCallback((): CropContext | null => {
+    if (!currentPage?.graphic?.url) return null
+    return {
+      graphicUrl: currentPage.graphic.url,
+      imageSources: store.imageSources,
+      graphicWidth: currentPage.graphic.width,
+      graphicHeight: currentPage.graphic.height,
+    }
+  }, [currentPage, store])
+
+  // Set OCR'd text on the line linked to a zone, creating the line if absent.
+  const handleUpsertLineForZone = useCallback((zoneId: string, text: string) => {
+    setTeiDoc(prevDoc =>
+      prevDoc ? upsertLineForZone(prevDoc, currentPageIndex, zoneId, text) : prevDoc,
+    )
+  }, [currentPageIndex])
+
+  // Per-zone OCR: crop the selected zone, recognise it, fill its line.
+  const handleRunZoneOcr = useCallback(async (zoneId: string) => {
+    const ctx = buildCropContext()
+    const zone = currentPage?.zones.find(z => z.id === zoneId)
+    if (!ctx || !zone) {
+      showSnackbar(t('ocr.noImage'), 'error')
+      return
+    }
+    setOcrBusyZoneId(zoneId)
+    try {
+      const result = await ocr.recognizeZone(zone, ctx)
+      handleUpsertLineForZone(zoneId, result.text.trim())
+      showSnackbar(t('ocr.zoneDone'), 'success')
+    } catch (e) {
+      showSnackbar(t('ocr.failed', { error: e instanceof Error ? e.message : String(e) }), 'error')
+    } finally {
+      setOcrBusyZoneId(null)
+    }
+  }, [buildCropContext, currentPage, ocr, handleUpsertLineForZone, showSnackbar, t])
+
+  // Full-page OCR: create a zone + line for each detection (in declared px).
+  const handleApplyPageOcr = useCallback((detections: OcrDetection[]) => {
+    if (!detections.length) return
+    const created = detectionsToZonesAndLines(detections)
+    if (!created.length) return
+
+    const baseCount = currentPage?.zones.length ?? 0
+
+    setTeiDoc(prevDoc =>
+      prevDoc ? appendZonesAndLines(prevDoc, currentPageIndex, created) : prevDoc,
+    )
+
+    // Render the new rectangles on the canvas (matching loadZonesAsAnnotations).
+    if (annotatorRef.current) {
+      created.forEach(({ zone }, i) => {
+        try {
+          annotatorRef.current.addAnnotation({
+            id: zone.id,
+            bodies: [{ type: 'TextualBody', value: `${baseCount + i + 1}`, purpose: 'tagging' }],
+            target: {
+              annotation: zone.id,
+              selector: {
+                type: 'RECTANGLE',
+                geometry: {
+                  bounds: { minX: zone.ulx, minY: zone.uly, maxX: zone.lrx, maxY: zone.lry },
+                  x: zone.ulx,
+                  y: zone.uly,
+                  w: zone.lrx - zone.ulx,
+                  h: zone.lry - zone.uly,
+                },
+              },
+              creator: { isGuest: true, id: 'system' },
+              created: new Date().toISOString(),
+            },
+          })
+        } catch {
+          /* ignore individual annotation render failures */
+        }
+      })
+    }
+
+    showSnackbar(t('ocr.pageDone', { count: created.length }), 'success')
+  }, [currentPage, currentPageIndex, showSnackbar, t])
 
   // Save through the active store: a GitHub file is committed, a local folder
   // is overwritten in place, a zip / pasted document is downloaded.
@@ -963,7 +1073,7 @@ function HomeContent() {
       {/* Main content */}
       <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
         {/* Left side - Text content */}
-        <div className="w-full lg:w-1/3 order-2 lg:order-1 flex flex-col overflow-hidden">
+        <div data-testid="text-panel" className="w-full lg:w-1/3 order-2 lg:order-1 flex flex-col overflow-hidden">
           <TEITextSectionDnD
             currentPage={currentPage}
             currentPageIndex={currentPageIndex}
@@ -997,6 +1107,9 @@ function HomeContent() {
             onZoneDelete={handleDeleteZone}
             onAddRegion={handleToggleDrawing}
             onZoneHover={handleZoneHover}
+            onRunZoneOcr={handleRunZoneOcr}
+            onOpenPageOcr={() => setShowOcrModal(true)}
+            ocrBusyZoneId={ocrBusyZoneId}
           />
         </div>
 
@@ -1033,6 +1146,15 @@ function HomeContent() {
         onOverwrite={handleOverwriteLoad}
         onLoadAsNew={handleLoadAsNew}
         currentFilePath={currentGitHubFile ? `${currentGitHubFile.repo}/${currentGitHubFile.path}` : undefined}
+      />
+
+      {/* Full-page OCR Dialog */}
+      <OcrModal
+        open={showOcrModal}
+        onClose={() => setShowOcrModal(false)}
+        ocr={ocr}
+        cropContext={buildCropContext()}
+        onApply={handleApplyPageOcr}
       />
     </div>
   )

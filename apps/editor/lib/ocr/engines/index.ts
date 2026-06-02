@@ -1,0 +1,19 @@
+// Registers the built-in OCR engines. Importing this module once (the useOcr
+// hook does) makes every engine available via the registry. Adding a new engine
+// is a new adapter file plus one registerEngine call here — no UI changes.
+
+import { registerEngine } from '../registry'
+import { NDL_KOTEN_META, NdlKotenOcrEngine } from './ndl-koten'
+import { TESSERACT_META, TesseractEngine } from './tesseract'
+
+let registered = false
+
+/** Idempotently register the built-in engines. */
+export function registerBuiltinEngines(): void {
+  if (registered) return
+  registered = true
+  registerEngine(NDL_KOTEN_META, () => new NdlKotenOcrEngine())
+  registerEngine(TESSERACT_META, () => new TesseractEngine())
+}
+
+registerBuiltinEngines()

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0" xml:lang="en">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>OCR sample (no regions) / OCR サンプル（領域なし）</title>
+      </titleStmt>
+      <publicationStmt>
+        <publisher>—</publisher>
+        <date when="2026-05-16"/>
+        <availability status="free">
+          <licence>Demonstration sample — free to use. / デモンストレーション用サンプル — 自由に利用できます。</licence>
+        </availability>
+      </publicationStmt>
+      <sourceDesc>
+        <p>Page images only, with no zones or lines — a blank starting point for full-page OCR. Source: https://toyo-bunko.github.io/tei-tools/xml/ocr-sample/</p>
+      </sourceDesc>
+    </fileDesc>
+    <profileDesc>
+      <abstract>
+        <p>A facsimile with page images but no regions, for demonstrating full-page OCR that creates zones and lines from scratch. / 領域を持たない画像のみの facsimile。ページ全体 OCR で領域と行をゼロから生成するデモ用。</p>
+      </abstract>
+      <langUsage>
+        <language ident="en">English / 英語</language>
+      </langUsage>
+      <textClass>
+        <keywords>
+          <term>OCR transcription / OCR 翻刻</term>
+        </keywords>
+      </textClass>
+    </profileDesc>
+  </teiHeader>
+  <facsimile>
+    <surface xml:id="f1" ulx="0" uly="0" lrx="640" lry="880">
+      <graphic url="/samples/ocr-sample/images/f1.png" width="640px" height="880px"/>
+    </surface>
+    <surface xml:id="f2" ulx="0" uly="0" lrx="640" lry="880">
+      <graphic url="/samples/ocr-sample/images/f2.png" width="640px" height="880px"/>
+    </surface>
+  </facsimile>
+  <text>
+    <body>
+      <p>
+        <pb n="1" facs="#f1"/>
+        <pb n="2" facs="#f2"/>
+      </p>
+    </body>
+  </text>
+</TEI>

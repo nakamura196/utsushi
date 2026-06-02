@@ -1,0 +1,123 @@
+// Producing an OCR input image for one zone, or for a whole page.
+//
+// Two paths:
+//   - IIIF Image API: ask the server for just the region
+//     (`{base}/{x,y,w,h}/full/0/default.jpg`). No full-page download.
+//   - plain / bundled (same-origin, blob:, data:) images: load the full image
+//     and crop it in a <canvas>.
+// Zone coordinates live in the *declared* graphic pixel space (the `<graphic
+// width/height>` attributes). For canvas crops we scale by natural/declared so
+// the crop is correct even when the raster differs from the declared size.
+
+import type { TEIZone } from '@tei-iiif-editor/shared-types'
+import {
+  resolveImageUrl,
+  isIIIFImageApi,
+  iiifServiceBase,
+  buildRegionUrl,
+} from '@/lib/bundle'
+
+export interface CropContext {
+  /** Raw `<graphic url>` for the page. */
+  graphicUrl: string
+  /** Bundle image map (object URLs for local/same-origin images). */
+  imageSources: Map<string, string>
+  /** `<graphic width>` attribute, e.g. "640px" — the space zones are authored in. */
+  graphicWidth?: string
+  /** `<graphic height>` attribute, e.g. "880px". */
+  graphicHeight?: string
+}
+
+export interface CropResult {
+  /** A canvas in the zone's pixel space, ready to hand to an engine. */
+  canvas: HTMLCanvasElement
+  /** Scale applied from declared px → natural px (1 for IIIF region crops). */
+  scale: { x: number; y: number }
+}
+
+/** Parse a CSS-ish length like "640px" / "640" to a number, or undefined. */
+function parseLength(value: string | undefined): number | undefined {
+  if (!value) return undefined
+  const n = parseFloat(value)
+  return Number.isFinite(n) ? n : undefined
+}
+
+/** Load an <img> for a URL, requesting CORS so the pixels can be read back from
+ *  a canvas. Rejects on error. */
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error(`Failed to load image: ${url}`))
+    img.src = url
+  })
+}
+
+function drawToCanvas(
+  source: CanvasImageSource,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  dw: number,
+  dh: number,
+): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(dw))
+  canvas.height = Math.max(1, Math.round(dh))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Could not get 2D canvas context')
+  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height)
+  return canvas
+}
+
+/** Load the full page image (used by full-page OCR). */
+export async function loadPageImage(ctx: CropContext): Promise<HTMLImageElement> {
+  const resolved = resolveImageUrl(ctx.graphicUrl, ctx.imageSources)
+  return loadImage(resolved)
+}
+
+/**
+ * Produce an OCR input canvas for a single zone.
+ * IIIF-backed pages fetch the region directly; everything else is canvas-cropped.
+ */
+export async function cropZone(zone: TEIZone, ctx: CropContext): Promise<CropResult> {
+  const resolved = resolveImageUrl(ctx.graphicUrl, ctx.imageSources)
+  const w = zone.lrx - zone.ulx
+  const h = zone.lry - zone.uly
+  if (w <= 0 || h <= 0) throw new Error('Zone has no area')
+
+  const base = iiifServiceBase(resolved)
+  if (base && (isIIIFImageApi(resolved) || /\/info\.json$/i.test(resolved))) {
+    // IIIF region request — coordinates are taken to be in the service's full
+    // pixel space (same as the declared graphic size for our documents).
+    const regionUrl = buildRegionUrl(base, zone.ulx, zone.uly, w, h)
+    const img = await loadImage(regionUrl)
+    return { canvas: drawToCanvas(img, 0, 0, img.naturalWidth || w, img.naturalHeight || h, w, h), scale: { x: 1, y: 1 } }
+  }
+
+  // Plain / bundled image: load the whole thing and crop in a canvas.
+  const img = await loadImage(resolved)
+  const declaredW = parseLength(ctx.graphicWidth) ?? img.naturalWidth
+  const declaredH = parseLength(ctx.graphicHeight) ?? img.naturalHeight
+  const scaleX = declaredW ? (img.naturalWidth || declaredW) / declaredW : 1
+  const scaleY = declaredH ? (img.naturalHeight || declaredH) / declaredH : 1
+
+  const sx = zone.ulx * scaleX
+  const sy = zone.uly * scaleY
+  const sw = w * scaleX
+  const sh = h * scaleY
+  return { canvas: drawToCanvas(img, sx, sy, sw, sh, sw, sh), scale: { x: scaleX, y: scaleY } }
+}
+
+/** Scale a detection box from natural px back to declared graphic px. */
+export function scaleBoxToDeclared(
+  box: [number, number, number, number],
+  natural: { width: number; height: number },
+  declared: { width: number; height: number },
+): [number, number, number, number] {
+  const sx = natural.width ? declared.width / natural.width : 1
+  const sy = natural.height ? declared.height / natural.height : 1
+  return [box[0] * sx, box[1] * sy, box[2] * sx, box[3] * sy]
+}

@@ -1,0 +1,78 @@
+// Shared types for the pluggable client-side OCR layer.
+//
+// Every OCR engine (NDL古典籍OCR, Tesseract, …) implements `OcrEngine` and is
+// registered in `registry.ts`. The editor talks only to this interface, so
+// adding an engine never touches the UI or the document-mutation code.
+
+/** Image input an engine can OCR. All are in their own pixel space. */
+export type OcrInput = HTMLImageElement | HTMLCanvasElement | ImageBitmap
+
+/** One recognised text region, in the SOURCE-image pixel space of the input
+ *  passed to the engine. `box` is `[x, y, width, height]`. */
+export interface OcrDetection {
+  box: [number, number, number, number]
+  text: string
+  score?: number
+}
+
+/** Engine output. `text` is the reading-ordered concatenation; `detections`
+ *  drive zone/line creation for full-page OCR. `raw` keeps the engine-native
+ *  payload for debugging/export. */
+export interface OcrResult {
+  text: string
+  detections: OcrDetection[]
+  raw?: unknown
+}
+
+export type OcrPhase = 'init' | 'recognize'
+
+export interface OcrProgress {
+  phase: OcrPhase
+  /** 0–1 when known. */
+  ratio?: number
+  message?: string
+}
+
+export type OcrProgressCallback = (progress: OcrProgress) => void
+
+/** Where an engine's model/runtime comes from — surfaced in the UI so the user
+ *  knows a download may happen. */
+export type ModelLoadStrategy =
+  | { kind: 'public-assets'; basePath: string } // e.g. NDL: /models/ (+ ort via CDN)
+  | { kind: 'cdn-worker' } // e.g. tesseract.js: wasm + traineddata from CDN
+  | { kind: 'none' }
+
+export interface OcrEngineMeta {
+  /** Stable key, e.g. 'ndl-koten' | 'tesseract'. */
+  id: string
+  /** i18n key resolved at the UI layer, e.g. 'Ocr.engines.ndlKoten'. */
+  labelKey: string
+  /** Scripts/languages the engine targets, e.g. ['ja-classical'] or ['ja','en']. */
+  scripts: string[]
+  /** Default languages passed to the engine when applicable. */
+  defaultLanguages?: string[]
+  /** Mark engines that are not production-ready. */
+  experimental?: boolean
+  modelLoad: ModelLoadStrategy
+}
+
+export interface RecognizeOptions {
+  languages?: string[]
+  imageName?: string
+  signal?: AbortSignal
+  onProgress?: OcrProgressCallback
+}
+
+export interface OcrEngine {
+  readonly meta: OcrEngineMeta
+  /** Lazily load models/runtime. Idempotent — safe to call repeatedly. */
+  init(opts?: { onProgress?: OcrProgressCallback; signal?: AbortSignal }): Promise<void>
+  /** OCR a single pre-cropped region (per-zone flow). Boxes, if any, are
+   *  relative to the region; callers usually only use `text`. */
+  recognizeRegion(input: OcrInput, opts?: RecognizeOptions): Promise<OcrResult>
+  /** OCR a whole page image (full-page flow). Detections are in the input's
+   *  pixel space. */
+  recognizeImage(input: OcrInput, opts?: RecognizeOptions): Promise<OcrResult>
+  /** Release workers/sessions. */
+  dispose?(): Promise<void>
+}

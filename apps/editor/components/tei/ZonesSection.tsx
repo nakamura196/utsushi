@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useTranslations } from 'next-intl'
+import { Loader2, ScanText } from 'lucide-react'
 import { TEIZone, TEILine } from '@/types/tei'
 
 interface ZonesSectionProps {
@@ -14,6 +15,12 @@ interface ZonesSectionProps {
   onZoneDelete: (zoneId: string) => void
   onAddRegion: () => void
   onZoneHover?: (zoneId: string | null) => void
+  /** Run OCR on a single zone and fill its corresponding line. */
+  onRunZoneOcr?: (zoneId: string) => void
+  /** Open the full-page OCR dialog. */
+  onOpenPageOcr?: () => void
+  /** Id of the zone currently being OCR'd (shows a spinner, disables buttons). */
+  ocrBusyZoneId?: string | null
 }
 
 export function ZonesSection({
@@ -25,7 +32,10 @@ export function ZonesSection({
   onZoneSelect,
   onZoneDelete,
   onAddRegion,
-  onZoneHover
+  onZoneHover,
+  onRunZoneOcr,
+  onOpenPageOcr,
+  ocrBusyZoneId,
 }: ZonesSectionProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const t = useTranslations('Editor')
@@ -51,16 +61,30 @@ export function ZonesSection({
             </svg>
             <h2 className="text-lg font-medium text-gray-900 dark:text-white truncate">{t('zones')}</h2>
           </div>
-          <button
-            onClick={onAddRegion}
-            className={`flex-shrink-0 text-xs px-2 py-1 rounded border transition-colors cursor-pointer ${
-              isDrawingEnabled
-                ? 'bg-green-600 text-white border-green-600 hover:bg-green-700'
-                : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
-            }`}
-          >
-            {isDrawingEnabled ? t('stopDrawing') : `+ ${t('addRegion')}`}
-          </button>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            {onOpenPageOcr && (
+              <button
+                onClick={onOpenPageOcr}
+                disabled={!hasDocument}
+                title={t('ocr.pageTitle')}
+                data-testid="page-ocr-button"
+                className="text-xs px-2 py-1 rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1"
+              >
+                <ScanText className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">{t('ocr.page')}</span>
+              </button>
+            )}
+            <button
+              onClick={onAddRegion}
+              className={`text-xs px-2 py-1 rounded border transition-colors cursor-pointer ${
+                isDrawingEnabled
+                  ? 'bg-green-600 text-white border-green-600 hover:bg-green-700'
+                  : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+              }`}
+            >
+              {isDrawingEnabled ? t('stopDrawing') : `+ ${t('addRegion')}`}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -89,6 +113,24 @@ export function ZonesSection({
                         count: lines.filter(line => line.corresp === `#${zone.id}`).length,
                       })}
                     </span>
+                    {onRunZoneOcr && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onRunZoneOcr(zone.id)
+                        }}
+                        disabled={!!ocrBusyZoneId}
+                        title={t('ocr.zoneTitle')}
+                        data-testid="zone-ocr-button"
+                        className="p-1 -m-1 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {ocrBusyZoneId === zone.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <ScanText className="w-4 h-4" />
+                        )}
+                      </button>
+                    )}
                     <button
                       onClick={(e) => {
                         e.stopPropagation()

@@ -15,6 +15,10 @@ const customJestConfig = {
     '^next/server$': '<rootDir>/__mocks__/next/server',
     '^lucide-react$': '<rootDir>/__mocks__/lucide-react',
     '^next-intl$': '<rootDir>/__mocks__/next-intl',
+    '^@nakamura196/ndl-koten-ocr-web$':
+      '<rootDir>/__mocks__/@nakamura196/ndl-koten-ocr-web',
+    '^tesseract.js$': '<rootDir>/__mocks__/tesseract.js',
+    '^@nakamura196/react-ui$': '<rootDir>/__mocks__/@nakamura196/react-ui',
   },
   globals: {
     'ts-jest': {
@@ -25,6 +29,8 @@ const customJestConfig = {
     '**/__tests__/**/*.(test|spec).(js|jsx|ts|tsx)',
     '**/*.(test|spec).(js|jsx|ts|tsx)'
   ],
+  // Playwright specs under e2e/ run with their own runner, not Jest.
+  testPathIgnorePatterns: ['<rootDir>/node_modules/', '<rootDir>/e2e/'],
   collectCoverageFrom: [
     'app/**/*.{js,jsx,ts,tsx}',
     'lib/**/*.{js,jsx,ts,tsx}',

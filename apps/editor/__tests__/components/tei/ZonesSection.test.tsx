@@ -239,4 +239,46 @@ describe('ZonesSection', () => {
       expect(scrollContainer).toHaveClass('overflow-y-auto')
     })
   })
+
+  describe('OCR', () => {
+    const baseProps = {
+      lines: [],
+      zones: mockZones,
+      selectedZoneId: null,
+      onZoneSelect: mockOnZoneSelect,
+      onZoneDelete: mockOnZoneDelete,
+      onAddRegion: mockOnAddRegion,
+      isDrawingEnabled: false,
+      hasDocument: true,
+    }
+
+    it('renders a per-zone OCR button and calls onRunZoneOcr with the zone id', () => {
+      const onRunZoneOcr = jest.fn()
+      render(<ZonesSection {...baseProps} onRunZoneOcr={onRunZoneOcr} />)
+      const ocrButtons = screen.getAllByTitle('ocr.zoneTitle')
+      expect(ocrButtons).toHaveLength(3)
+      fireEvent.click(ocrButtons[0])
+      expect(onRunZoneOcr).toHaveBeenCalledWith('zone-1')
+    })
+
+    it('does not render OCR buttons when onRunZoneOcr is absent', () => {
+      render(<ZonesSection {...baseProps} />)
+      expect(screen.queryByTitle('ocr.zoneTitle')).not.toBeInTheDocument()
+    })
+
+    it('disables per-zone OCR buttons while a zone is busy', () => {
+      const onRunZoneOcr = jest.fn()
+      render(
+        <ZonesSection {...baseProps} onRunZoneOcr={onRunZoneOcr} ocrBusyZoneId="zone-2" />,
+      )
+      screen.getAllByTitle('ocr.zoneTitle').forEach((btn) => expect(btn).toBeDisabled())
+    })
+
+    it('renders the page OCR button and calls onOpenPageOcr', () => {
+      const onOpenPageOcr = jest.fn()
+      render(<ZonesSection {...baseProps} onOpenPageOcr={onOpenPageOcr} />)
+      fireEvent.click(screen.getByTitle('ocr.pageTitle'))
+      expect(onOpenPageOcr).toHaveBeenCalled()
+    })
+  })
 })

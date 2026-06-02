@@ -116,13 +116,17 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
       } else if (xmlText.trim()) {
         content = xmlText.trim()
       } else if (selectedSample) {
-        // Load sample file
-        const sampleFile = selectedSample === 'japanese' ? 'sample-tei.xml' : 'sample-tei-english.xml'
+        // Load sample file. The "english" option now serves the bundled OCR
+        // sample (zones with empty lines) so it can be used to try OCR.
+        const samplePath =
+          selectedSample === 'japanese'
+            ? { url: '/samples/sample-tei.xml', name: 'sample-tei.xml' }
+            : { url: '/samples/ocr-sample/tei.xml', name: 'ocr-sample.xml' }
         try {
-          const response = await fetch(`/samples/${sampleFile}`)
+          const response = await fetch(samplePath.url)
           if (!response.ok) throw new Error('Failed to load sample')
           content = await response.text()
-          fileName = sampleFile
+          fileName = samplePath.name
         } catch {
           setError(t('errorLoadingSample') || 'Failed to load sample file')
           setIsLoading(false)
