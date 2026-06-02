@@ -30,8 +30,8 @@ export const ImageViewer = forwardRef<HTMLDivElement, ImageViewerProps>(
               data-testid="add-region-button"
               className={`text-xs px-2 py-1 rounded border transition-colors cursor-pointer flex-shrink-0 ${
                 isDrawingEnabled
-                  ? 'bg-[var(--ds-primary)] text-[var(--ds-primary-fg)] border-[var(--ds-primary)] hover:bg-[var(--ds-primary-hover)]'
-                  : 'border-[var(--ds-border)] text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)]'
+                  ? 'bg-red-600 text-white border-red-600 hover:bg-red-700'
+                  : 'bg-[var(--ds-primary)] text-[var(--ds-primary-fg)] border-[var(--ds-primary)] hover:bg-[var(--ds-primary-hover)]'
               }`}
             >
               {isDrawingEnabled ? t('stopDrawing') : `+ ${t('addRegion')}`}
