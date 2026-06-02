@@ -287,7 +287,7 @@ describe('ZonesSection', () => {
       { id: 'tesseract', labelKey: 'engines.tesseract', scripts: ['ja', 'en'], modelLoad: { kind: 'cdn-worker' as const } },
     ]
 
-    it('renders a dedicated engine selector and changes the engine (shared by both flows)', () => {
+    it('opens the engine dialog from a button and changes the engine (shared by both flows)', () => {
       const onOcrEngineChange = jest.fn()
       render(
         <ZonesSection
@@ -298,16 +298,19 @@ describe('ZonesSection', () => {
           onOcrEngineChange={onOcrEngineChange}
         />,
       )
-      const select = document.getElementById('ocr-engine-panel') as HTMLSelectElement
-      expect(select).toBeInTheDocument()
-      expect(select.value).toBe('ndl-koten')
-      fireEvent.change(select, { target: { value: 'tesseract' } })
+      // The dialog is closed initially (no extra height in the header).
+      expect(screen.queryByTestId('ocr-engine-option-tesseract')).not.toBeInTheDocument()
+      // Open via the dedicated engine button next to the OCR buttons.
+      fireEvent.click(screen.getByTestId('ocr-engine-button'))
+      const option = screen.getByTestId('ocr-engine-option-tesseract')
+      expect(option).toBeInTheDocument()
+      fireEvent.click(option)
       expect(onOcrEngineChange).toHaveBeenCalledWith('tesseract')
     })
 
-    it('does not render the engine selector when no engines are provided', () => {
+    it('does not render the engine button when no engines are provided', () => {
       render(<ZonesSection {...baseProps} onRunZoneOcr={jest.fn()} />)
-      expect(document.getElementById('ocr-engine-panel')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('ocr-engine-button')).not.toBeInTheDocument()
     })
   })
 })

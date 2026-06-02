@@ -165,6 +165,7 @@
     "ocr": {
       "page": "OCR",
       "pageTitle": "Run OCR on the whole page",
+      "engineTitle": "Select OCR engine",
       "zoneTitle": "Run OCR on this region",
       "noImage": "No image is available for OCR on this page",
       "zoneDone": "OCR complete",
@@ -441,6 +442,7 @@
     "pageTitle": "Page OCR",
     "pageDescription": "Recognise text on the whole page image and add the results as new regions and lines.",
     "engineLabel": "OCR engine",
+    "engineDialogDescription": "Choose the engine used for both per-zone and full-page OCR.",
     "engines": {
       "ndlKoten": "NDL Koten OCR (classical Japanese)",
       "tesseract": "Tesseract (general / multilingual)"
