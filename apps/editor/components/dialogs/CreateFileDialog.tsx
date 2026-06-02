@@ -123,11 +123,11 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+      <div className="bg-[var(--ds-bg)] rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="px-6 py-4 border-b dark:border-gray-700">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-xl font-semibold text-[var(--ds-fg)]">
               {t('title')}
             </h2>
             <button
@@ -147,7 +147,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
             <div className="space-y-6">
               {/* File name input */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[var(--ds-fg)] mb-2">
                   {t('fileName')}
                 </label>
                 <input
@@ -155,19 +155,19 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
                   value={fileName}
                   onChange={(e) => setFileName(e.target.value)}
                   placeholder="document.xml"
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+                  className="w-full px-3 py-2 border border-[var(--ds-border)] rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
                 />
               </div>
 
               {/* Upload or paste content */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-[var(--ds-fg)] mb-2">
                   {t('content')}
                 </label>
                 
                 <div className="space-y-4">
                   {/* File upload */}
-                  <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center">
+                  <div className="border-2 border-dashed border-[var(--ds-border)] rounded-lg p-6 text-center">
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -190,10 +190,10 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
                   {/* Or divider */}
                   <div className="relative">
                     <div className="absolute inset-0 flex items-center">
-                      <div className="w-full border-t border-gray-300 dark:border-gray-600"></div>
+                      <div className="w-full border-t border-[var(--ds-border)]"></div>
                     </div>
                     <div className="relative flex justify-center text-sm">
-                      <span className="px-2 bg-white dark:bg-gray-800 text-gray-500">{t('or')}</span>
+                      <span className="px-2 bg-[var(--ds-bg)] text-gray-500">{t('or')}</span>
                     </div>
                   </div>
 
@@ -203,7 +203,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
                       value={fileContent}
                       onChange={(e) => handleTextPaste(e.target.value)}
                       placeholder={t('pasteContent')}
-                      className="w-full h-64 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white font-mono text-sm"
+                      className="w-full h-64 px-3 py-2 border border-[var(--ds-border)] rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white font-mono text-sm"
                     />
                   </div>
                 </div>
@@ -219,10 +219,10 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
           ) : (
             <div className="space-y-4">
               <div>
-                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+                <h3 className="text-lg font-medium text-[var(--ds-fg)] mb-2">
                   {t('selectLocation')}
                 </h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                <p className="text-sm text-[var(--ds-fg-muted)] mb-4">
                   {t('selectLocationDescription')}
                 </p>
                 
@@ -235,7 +235,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
                   </div>
                 )}
 
-                <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden" style={{ height: '400px' }}>
+                <div className="border border-[var(--ds-border)] rounded-lg overflow-hidden" style={{ height: '400px' }}>
                   <GitHubDirectoryBrowser
                     onDirectorySelect={handleSelectLocation}
                   />
@@ -246,11 +246,11 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
+        <div className="px-6 py-4 border-t dark:border-gray-700 bg-[var(--ds-surface)]">
           <div className="flex justify-between">
             <button
               onClick={step === 'input' ? onClose : handleReset}
-              className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100"
+              className="px-4 py-2 text-[var(--ds-fg)] hover:text-gray-900 dark:hover:text-gray-100"
             >
               {step === 'input' ? t('cancel') : t('back')}
             </button>

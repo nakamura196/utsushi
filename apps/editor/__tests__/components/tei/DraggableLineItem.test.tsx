@@ -106,7 +106,8 @@ describe('DraggableLineItem — selection highlight', () => {
   it('highlights the line when selectedLineId matches its corresp', () => {
     renderItem({ ...baseLine, corresp: '#z1' }, jest.fn(), '#z1')
     const row = screen.getByText('original text').closest('[data-line-key]')
-    expect(row).toHaveClass('bg-blue-100')
+    expect(row).toHaveClass('bg-[var(--ds-surface-2)]')
+    expect(row).toHaveClass('border-[var(--ds-primary)]')
   })
 
   it('does not highlight a corresp-less line when selectedLineId is empty', () => {
@@ -114,6 +115,6 @@ describe('DraggableLineItem — selection highlight', () => {
     // line and highlight them all at once.
     renderItem({ ...baseLine, corresp: '', text: 'no-zone line' }, jest.fn(), '')
     const row = screen.getByText('no-zone line').closest('[data-line-key]')
-    expect(row).not.toHaveClass('bg-blue-100')
+    expect(row).not.toHaveClass('border-[var(--ds-primary)]')
   })
 })

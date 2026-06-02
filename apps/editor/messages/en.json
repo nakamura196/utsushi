@@ -70,6 +70,10 @@
       "subtitle": "Begin your digital humanities project today",
       "button": "Get Started"
     },
+    "demo": {
+      "title": "How to use",
+      "subtitle": "A short walkthrough of the client-side OCR features"
+    },
     "samples": {
       "tryFirst": "Or try a sample file first:",
       "japanese": {

@@ -140,9 +140,9 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
   return (
     <div className={className}>
       {/* Repository Stats and Re-authorization */}
-      <div className="mb-4 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+      <div className="mb-4 p-3 bg-[var(--ds-surface)] rounded-lg">
         <div className="flex items-center justify-between">
-          <div className="text-sm text-gray-600 dark:text-gray-400">
+          <div className="text-sm text-[var(--ds-fg-muted)]">
             <span className="font-medium">{repoStats.total}</span> {t('reposFound')}
             ({repoStats.personal} {t('personal')}, {repoStats.organization} {t('organization')})
           </div>
@@ -174,16 +174,16 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
           placeholder={t('search')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
+          className="w-full px-3 py-2 text-sm border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
         />
         
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <label className="text-sm text-gray-600 dark:text-gray-400">{t('show')}</label>
+            <label className="text-sm text-[var(--ds-fg-muted)]">{t('show')}</label>
             <select
               value={filterBy}
               onChange={(e) => setFilterBy(e.target.value as FilterOption)}
-              className="text-sm px-2 py-1 border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
+              className="text-sm px-2 py-1 border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
             >
               <option value="all">{t('allRepos')}</option>
               <option value="personal">{t('personalOnly')}</option>
@@ -192,11 +192,11 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
           </div>
           
           <div className="flex items-center gap-2">
-            <label className="text-sm text-gray-600 dark:text-gray-400">{t('sort')}</label>
+            <label className="text-sm text-[var(--ds-fg-muted)]">{t('sort')}</label>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="text-sm px-2 py-1 border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
+              className="text-sm px-2 py-1 border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
             >
               <option value="updated">{t('recentlyUpdated')}</option>
               <option value="name">{t('name')}</option>
@@ -207,7 +207,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
       </div>
 
       {/* Repository List */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md overflow-hidden">
+      <div className="bg-[var(--ds-bg)] rounded-lg shadow-md overflow-hidden">
         {loading ? (
           <div className="p-4 text-center text-gray-500">{t('loading')}</div>
         ) : error ? (
@@ -222,14 +222,14 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
               <button
                 key={repo.id}
                 onClick={() => onRepoSelect(repo)}
-                className={`w-full text-left p-4 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer ${
+                className={`w-full text-left p-4 hover:bg-[var(--ds-surface)] transition-colors cursor-pointer ${
                   selectedRepoId === repo.id || (selectedRepoFullName && selectedRepoFullName === `${repo.owner}/${repo.name}`) ? 'bg-blue-50 dark:bg-blue-900/20' : ''
                 }`}
               >
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-gray-900 dark:text-white">
+                      <span className="font-medium text-[var(--ds-fg)]">
                         {repo.name}
                       </span>
                       {repo.isOrg && (
@@ -238,20 +238,20 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    <div className="text-xs text-[var(--ds-fg-muted)] mt-0.5">
                       {repo.owner} / {repo.name}
                     </div>
                     {repo.description && (
-                      <div className="text-sm text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">
+                      <div className="text-sm text-[var(--ds-fg-muted)] mt-1 line-clamp-2">
                         {repo.description}
                       </div>
                     )}
                     <div className="flex items-center gap-3 mt-2">
-                      <span className="text-xs text-gray-400 dark:text-gray-500">
+                      <span className="text-xs text-[var(--ds-fg-muted)]">
                         {t('updated')} {new Date(repo.updatedAt).toLocaleDateString()}
                       </span>
                       {repo.private && (
-                        <span className="text-xs px-2 py-0.5 bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded">
+                        <span className="text-xs px-2 py-0.5 bg-[var(--ds-surface-2)] text-[var(--ds-fg-muted)] rounded">
                           {t('private')}
                         </span>
                       )}
@@ -266,7 +266,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
 
       {/* Results count */}
       {!loading && !error && filteredAndSortedRepos.length > 0 && (
-        <div className="mt-2 text-xs text-gray-500 dark:text-gray-400 text-right">
+        <div className="mt-2 text-xs text-[var(--ds-fg-muted)] text-right">
           {t('showing')} {filteredAndSortedRepos.length} {t('of')} {repos.length} {t('repositories')}
         </div>
       )}

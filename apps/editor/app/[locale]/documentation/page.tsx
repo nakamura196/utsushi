@@ -6,27 +6,27 @@ export default function DocumentationPage() {
   const t = useTranslations('Documentation')
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col">
+    <div className="min-h-screen bg-[var(--ds-surface)] flex flex-col">
       <SimpleHeader />
       
       <main className="flex-1 container mx-auto px-4 py-8 max-w-4xl">
-        <h1 className="text-3xl font-bold mb-8 text-gray-900 dark:text-white">
+        <h1 className="text-3xl font-bold mb-8 text-[var(--ds-fg)]">
           {t('title')}
         </h1>
 
         {/* Introduction */}
         <section className="mb-12">
-          <h2 className="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-200">
+          <h2 className="text-2xl font-semibold mb-4 text-[var(--ds-fg)]">
             {t('introduction.title')}
           </h2>
-          <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+          <p className="text-[var(--ds-fg)] leading-relaxed">
             {t('introduction.description')}
           </p>
         </section>
 
         {/* TEI Structure */}
         <section className="mb-12">
-          <h2 className="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-200">
+          <h2 className="text-2xl font-semibold mb-4 text-[var(--ds-fg)]">
             {t('structure.title')}
           </h2>
           
@@ -36,11 +36,11 @@ export default function DocumentationPage() {
             </p>
           </div>
           
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 mb-6">
-            <h3 className="text-xl font-medium mb-3 text-gray-800 dark:text-gray-200">
+          <div className="bg-[var(--ds-bg)] rounded-lg shadow-md p-6 mb-6">
+            <h3 className="text-xl font-medium mb-3 text-[var(--ds-fg)]">
               1. XML Declaration & Schema References
             </h3>
-            <p className="text-gray-700 dark:text-gray-300 mb-4">
+            <p className="text-[var(--ds-fg)] mb-4">
               {t('structure.xml.description')}
             </p>
             <pre className="bg-gray-100 dark:bg-gray-900 p-4 rounded overflow-x-auto">
@@ -53,11 +53,11 @@ export default function DocumentationPage() {
             </pre>
           </div>
 
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 mb-6">
-            <h3 className="text-xl font-medium mb-3 text-gray-800 dark:text-gray-200">
+          <div className="bg-[var(--ds-bg)] rounded-lg shadow-md p-6 mb-6">
+            <h3 className="text-xl font-medium mb-3 text-[var(--ds-fg)]">
               2. TEI Header
             </h3>
-            <p className="text-gray-700 dark:text-gray-300 mb-4">
+            <p className="text-[var(--ds-fg)] mb-4">
               {t('structure.header.description')}
             </p>
             <pre className="bg-gray-100 dark:bg-gray-900 p-4 rounded overflow-x-auto">
@@ -87,11 +87,11 @@ export default function DocumentationPage() {
             </pre>
           </div>
 
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 mb-6">
-            <h3 className="text-xl font-medium mb-3 text-gray-800 dark:text-gray-200">
+          <div className="bg-[var(--ds-bg)] rounded-lg shadow-md p-6 mb-6">
+            <h3 className="text-xl font-medium mb-3 text-[var(--ds-fg)]">
               3. Text Body
             </h3>
-            <p className="text-gray-700 dark:text-gray-300 mb-4">
+            <p className="text-[var(--ds-fg)] mb-4">
               {t('structure.text.description')}
             </p>
             <pre className="bg-gray-100 dark:bg-gray-900 p-4 rounded overflow-x-auto">
@@ -114,11 +114,11 @@ export default function DocumentationPage() {
             </div>
           </div>
 
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 mb-6">
-            <h3 className="text-xl font-medium mb-3 text-gray-800 dark:text-gray-200">
+          <div className="bg-[var(--ds-bg)] rounded-lg shadow-md p-6 mb-6">
+            <h3 className="text-xl font-medium mb-3 text-[var(--ds-fg)]">
               4. Facsimile Section
             </h3>
-            <p className="text-gray-700 dark:text-gray-300 mb-4">
+            <p className="text-[var(--ds-fg)] mb-4">
               {t('structure.facsimile.description')}
             </p>
             <pre className="bg-gray-100 dark:bg-gray-900 p-4 rounded overflow-x-auto">
@@ -142,52 +142,52 @@ export default function DocumentationPage() {
 
         {/* Key Elements */}
         <section className="mb-12">
-          <h2 className="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-200">
+          <h2 className="text-2xl font-semibold mb-4 text-[var(--ds-fg)]">
             {t('elements.title')}
           </h2>
           
           <div className="space-y-4">
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6">
-              <h3 className="text-lg font-medium mb-2 text-gray-800 dark:text-gray-200">
+            <div className="bg-[var(--ds-bg)] rounded-lg shadow-md p-6">
+              <h3 className="text-lg font-medium mb-2 text-[var(--ds-fg)]">
                 &lt;zone&gt; {t('elements.zone.title')}
               </h3>
-              <p className="text-gray-700 dark:text-gray-300 mb-3">
+              <p className="text-[var(--ds-fg)] mb-3">
                 {t('elements.zone.description')}
               </p>
-              <ul className="list-disc list-inside text-gray-700 dark:text-gray-300 space-y-1">
-                <li><code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">xml:id</code> - {t('elements.zone.id')}</li>
-                <li><code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">ulx, uly</code> - {t('elements.zone.upperLeft')}</li>
-                <li><code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">lrx, lry</code> - {t('elements.zone.lowerRight')}</li>
-                <li><code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">type</code> - {t('elements.zone.type')}</li>
-                <li><code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">subtype</code> - {t('elements.zone.subtype')}</li>
+              <ul className="list-disc list-inside text-[var(--ds-fg)] space-y-1">
+                <li><code className="bg-[var(--ds-surface-2)] px-1 rounded">xml:id</code> - {t('elements.zone.id')}</li>
+                <li><code className="bg-[var(--ds-surface-2)] px-1 rounded">ulx, uly</code> - {t('elements.zone.upperLeft')}</li>
+                <li><code className="bg-[var(--ds-surface-2)] px-1 rounded">lrx, lry</code> - {t('elements.zone.lowerRight')}</li>
+                <li><code className="bg-[var(--ds-surface-2)] px-1 rounded">type</code> - {t('elements.zone.type')}</li>
+                <li><code className="bg-[var(--ds-surface-2)] px-1 rounded">subtype</code> - {t('elements.zone.subtype')}</li>
               </ul>
             </div>
 
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6">
-              <h3 className="text-lg font-medium mb-2 text-gray-800 dark:text-gray-200">
+            <div className="bg-[var(--ds-bg)] rounded-lg shadow-md p-6">
+              <h3 className="text-lg font-medium mb-2 text-[var(--ds-fg)]">
                 &lt;pb&gt; {t('elements.pb.title')}
               </h3>
-              <p className="text-gray-700 dark:text-gray-300 mb-3">
+              <p className="text-[var(--ds-fg)] mb-3">
                 {t('elements.pb.description')}
               </p>
-              <ul className="list-disc list-inside text-gray-700 dark:text-gray-300 space-y-1">
-                <li><code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">n</code> - {t('elements.pb.number')}</li>
-                <li><code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">facs</code> - {t('elements.pb.facs')}</li>
+              <ul className="list-disc list-inside text-[var(--ds-fg)] space-y-1">
+                <li><code className="bg-[var(--ds-surface-2)] px-1 rounded">n</code> - {t('elements.pb.number')}</li>
+                <li><code className="bg-[var(--ds-surface-2)] px-1 rounded">facs</code> - {t('elements.pb.facs')}</li>
               </ul>
             </div>
 
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6">
-              <h3 className="text-lg font-medium mb-2 text-gray-800 dark:text-gray-200">
+            <div className="bg-[var(--ds-bg)] rounded-lg shadow-md p-6">
+              <h3 className="text-lg font-medium mb-2 text-[var(--ds-fg)]">
                 &lt;lb&gt; {t('elements.lb.title')}
               </h3>
-              <p className="text-gray-700 dark:text-gray-300 mb-3">
+              <p className="text-[var(--ds-fg)] mb-3">
                 {t('elements.lb.description')}
               </p>
-              <ul className="list-disc list-inside text-gray-700 dark:text-gray-300 space-y-1">
-                <li><code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">n</code> - {t('elements.lb.number')}</li>
-                <li><code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">type</code> - {t('elements.lb.type')}</li>
-                <li><code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">subtype</code> - {t('elements.lb.subtype')}</li>
-                <li><code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">corresp</code> - {t('elements.lb.corresp')}</li>
+              <ul className="list-disc list-inside text-[var(--ds-fg)] space-y-1">
+                <li><code className="bg-[var(--ds-surface-2)] px-1 rounded">n</code> - {t('elements.lb.number')}</li>
+                <li><code className="bg-[var(--ds-surface-2)] px-1 rounded">type</code> - {t('elements.lb.type')}</li>
+                <li><code className="bg-[var(--ds-surface-2)] px-1 rounded">subtype</code> - {t('elements.lb.subtype')}</li>
+                <li><code className="bg-[var(--ds-surface-2)] px-1 rounded">corresp</code> - {t('elements.lb.corresp')}</li>
               </ul>
             </div>
           </div>
@@ -195,10 +195,10 @@ export default function DocumentationPage() {
 
         {/* Sample Files */}
         <section className="mb-12">
-          <h2 className="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-200">
+          <h2 className="text-2xl font-semibold mb-4 text-[var(--ds-fg)]">
             {t('samples.title')}
           </h2>
-          <p className="text-gray-700 dark:text-gray-300 mb-4">
+          <p className="text-[var(--ds-fg)] mb-4">
             {t('samples.description')}
           </p>
           <div className="flex flex-wrap gap-3">
@@ -227,11 +227,11 @@ export default function DocumentationPage() {
 
         {/* Tips */}
         <section className="mb-12">
-          <h2 className="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-200">
+          <h2 className="text-2xl font-semibold mb-4 text-[var(--ds-fg)]">
             {t('tips.title')}
           </h2>
           <div className="bg-yellow-50 dark:bg-yellow-900/20 border-l-4 border-yellow-500 p-4 rounded">
-            <ul className="list-disc list-inside text-gray-700 dark:text-gray-300 space-y-2">
+            <ul className="list-disc list-inside text-[var(--ds-fg)] space-y-2">
               <li>{t('tips.tip1')}</li>
               <li>{t('tips.tip2')}</li>
               <li>{t('tips.tip3')}</li>

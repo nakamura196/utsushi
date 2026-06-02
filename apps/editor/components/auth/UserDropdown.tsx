@@ -33,7 +33,7 @@ export function UserDropdown() {
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+        className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-[var(--ds-surface-2)] transition-colors cursor-pointer"
         aria-expanded={isOpen}
         aria-haspopup="true"
       >
@@ -49,12 +49,12 @@ export function UserDropdown() {
             {initials}
           </div>
         )}
-        <ChevronDown className={`w-4 h-4 text-gray-600 dark:text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-4 h-4 text-[var(--ds-fg-muted)] transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-64 rounded-lg shadow-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 py-1 z-50">
-          <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+        <div className="absolute right-0 mt-2 w-64 rounded-lg shadow-lg bg-[var(--ds-bg)] border border-[var(--ds-border)] py-1 z-50">
+          <div className="px-4 py-3 border-b border-[var(--ds-border)]">
             <div className="flex items-center gap-3">
               {session.user.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -69,10 +69,10 @@ export function UserDropdown() {
                 </div>
               )}
               <div className="flex-1 min-w-0">
-                <div className="font-medium text-gray-900 dark:text-white truncate">
+                <div className="font-medium text-[var(--ds-fg)] truncate">
                   {session.user.name || 'GitHub User'}
                 </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400 truncate">
+                <div className="text-sm text-[var(--ds-fg-muted)] truncate">
                   {session.user.email || 'No email'}
                 </div>
               </div>
@@ -84,7 +84,7 @@ export function UserDropdown() {
               setIsOpen(false)
               signOut()
             }}
-            className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex items-center gap-2 cursor-pointer"
+            className="w-full px-4 py-2 text-left text-sm text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)] transition-colors flex items-center gap-2 cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             Sign out

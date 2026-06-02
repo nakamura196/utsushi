@@ -30,10 +30,10 @@ export function LineEditForm({
   const t = useTranslations('Editor')
   return (
     <div 
-      className="mt-3 p-3 lg:p-3 bg-gray-50 dark:bg-gray-700 rounded border border-gray-200 dark:border-gray-600"
+      className="mt-3 p-3 lg:p-3 bg-[var(--ds-surface)] rounded border border-[var(--ds-border)]"
       onClick={onClick}
     >
-      <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">{t('editProperties')}</p>
+      <p className="text-xs text-[var(--ds-fg-muted)] mb-3">{t('editProperties')}</p>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         <div>
           <label htmlFor={`line-type-${lineIndex}`} className="block text-xs font-medium mb-2 dark:text-gray-200">{t('type')}</label>

@@ -38,13 +38,13 @@ export function LanguageSwitcher() {
     <div className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+        className="flex items-center gap-1.5 p-2 rounded-lg hover:bg-[var(--ds-surface-2)] transition-colors cursor-pointer"
         aria-label={t('switchLanguage')}
         title={currentLanguage.name}
       >
         <span className="text-lg">{currentLanguage.flag}</span>
         <svg
-          className={`w-3.5 h-3.5 text-gray-600 dark:text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+          className={`w-3.5 h-3.5 text-[var(--ds-fg-muted)] transition-transform ${isOpen ? 'rotate-180' : ''}`}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -54,16 +54,16 @@ export function LanguageSwitcher() {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-32 bg-white dark:bg-gray-800 rounded-md shadow-lg border border-gray-200 dark:border-gray-700 z-50">
+        <div className="absolute right-0 mt-2 w-32 bg-[var(--ds-bg)] rounded-md shadow-lg border border-[var(--ds-border)] z-50">
           <div className="py-1">
             {languages.map((language) => (
               <button
                 key={language.code}
                 onClick={() => handleLanguageChange(language.code)}
-                className={`w-full text-left px-3 py-2 text-sm flex items-center space-x-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer ${
+                className={`w-full text-left px-3 py-2 text-sm flex items-center space-x-2 hover:bg-[var(--ds-surface-2)] transition-colors cursor-pointer ${
                   currentLocale === language.code 
-                    ? 'bg-gray-50 dark:bg-gray-700 text-blue-600 dark:text-blue-400' 
-                    : 'text-gray-700 dark:text-gray-300'
+                    ? 'bg-[var(--ds-surface)] text-blue-600 dark:text-blue-400' 
+                    : 'text-[var(--ds-fg)]'
                 }`}
               >
                 <span className="text-base">{language.flag}</span>

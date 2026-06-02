@@ -71,14 +71,15 @@ describe('ZonesSection', () => {
         />
       )
 
-      // Zone element is the parent of the parent due to nested structure
+      // Zone element is the parent of the parent due to nested structure.
+      // Selected zones use the design-system primary border + surface-2 fill.
       const zone2Element = screen.getByText('#2').parentElement?.parentElement
-      expect(zone2Element).toHaveClass('bg-blue-50')
-      expect(zone2Element).toHaveClass('border-blue-400')
-      
+      expect(zone2Element).toHaveClass('bg-[var(--ds-surface-2)]')
+      expect(zone2Element).toHaveClass('border-[var(--ds-primary)]')
+
       const zone1Element = screen.getByText('#1').parentElement?.parentElement
-      expect(zone1Element).toHaveClass('bg-gray-50')
-      expect(zone1Element).not.toHaveClass('border-blue-400')
+      expect(zone1Element).toHaveClass('bg-[var(--ds-surface)]')
+      expect(zone1Element).not.toHaveClass('border-[var(--ds-primary)]')
     })
   })
 

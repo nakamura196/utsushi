@@ -1050,7 +1050,7 @@ function HomeContent() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50 dark:bg-gray-900">
+    <div className="flex flex-col h-screen bg-[var(--ds-surface)]">
       {/* Header */}
       <Header
         currentFile={currentGitHubFile || undefined}
@@ -1096,7 +1096,7 @@ function HomeContent() {
         </div>
 
         {/* Middle column - Zones (text regions) management */}
-        <div className="w-full lg:w-1/4 bg-gray-50 dark:bg-gray-900 flex flex-col order-3 lg:order-2 overflow-hidden">
+        <div className="w-full lg:w-1/4 bg-[var(--ds-surface)] flex flex-col order-3 lg:order-2 overflow-hidden">
           <ZonesSection
             zones={currentPage?.zones || []}
             lines={currentPage?.lines || []}

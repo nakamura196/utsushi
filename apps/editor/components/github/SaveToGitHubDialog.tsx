@@ -171,12 +171,12 @@ export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document
             <button
               key={repo.id}
               onClick={() => handleSelectRepository(repo)}
-              className="w-full text-left p-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              className="w-full text-left p-3 rounded-lg border border-[var(--ds-border)] hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             >
               <div className="flex items-center justify-between">
                 <div>
                   <div className="font-medium">{repo.name}</div>
-                  <div className="text-sm text-gray-500 dark:text-gray-400">
+                  <div className="text-sm text-[var(--ds-fg-muted)]">
                     {repo.private ? '🔒 Private' : '🌐 Public'}
                   </div>
                 </div>
@@ -191,7 +191,7 @@ export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document
     // File browser
     return (
       <div className="space-y-4">
-        <div className="text-sm text-gray-600 dark:text-gray-400">
+        <div className="text-sm text-[var(--ds-fg-muted)]">
           {t('selectedLocation')}: {selectedRepo.name}/{currentPath || ''}
         </div>
         
@@ -216,7 +216,7 @@ export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document
             </button>
           ))}
           {files.length === 0 && !isLoading && (
-            <div className="text-center py-4 text-gray-500 dark:text-gray-400">
+            <div className="text-center py-4 text-[var(--ds-fg-muted)]">
               {t('emptyDirectory')}
             </div>
           )}

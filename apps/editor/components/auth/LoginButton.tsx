@@ -6,7 +6,7 @@ export function LoginButton() {
   const { data: session, status } = useSession()
 
   if (status === 'loading') {
-    return <button className="px-3 py-1.5 text-sm bg-gray-200 dark:bg-gray-700 rounded cursor-not-allowed" disabled>Loading...</button>
+    return <button className="px-3 py-1.5 text-sm bg-[var(--ds-surface-2)] rounded cursor-not-allowed" disabled>Loading...</button>
   }
 
   if (session) {

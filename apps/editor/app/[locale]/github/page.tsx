@@ -73,7 +73,7 @@ function GitHubBrowserContent() {
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <h1 className="text-2xl font-bold mb-4">{t('signInRequired')}</h1>
-            <p className="text-gray-600 dark:text-gray-300">
+            <p className="text-[var(--ds-fg-muted)]">
               {t('signInMessage')}
             </p>
           </div>
@@ -84,12 +84,12 @@ function GitHubBrowserContent() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900">
+    <div className="min-h-screen flex flex-col bg-[var(--ds-surface)]">
       <SimpleHeader />
       
       <div className="flex-1 max-w-7xl mx-auto px-4 py-8 w-full">
         <div className="flex items-center justify-between mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+          <h1 className="text-3xl font-bold text-[var(--ds-fg)]">
             {t('title')}
           </h1>
           <button
@@ -106,7 +106,7 @@ function GitHubBrowserContent() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Repository List */}
           <div className="lg:col-span-1">
-            <h2 className="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">
+            <h2 className="text-xl font-semibold mb-4 text-[var(--ds-fg)]">
               {t('yourRepositories')}
             </h2>
             <GitHubRepoList

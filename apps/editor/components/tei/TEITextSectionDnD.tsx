@@ -147,14 +147,14 @@ export function TEITextSectionDnD({
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="bg-white dark:bg-gray-800 shadow-sm border-b dark:border-gray-700">
+      <div className="bg-[var(--ds-bg)] shadow-sm border-b dark:border-gray-700">
         <div className="px-3 lg:px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center space-x-2 min-w-0">
-              <svg className="w-5 h-5 text-gray-600 dark:text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 text-[var(--ds-fg-muted)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
-              <h2 className="text-lg font-medium text-gray-900 dark:text-white truncate">{t('teiText')}</h2>
+              <h2 className="text-lg font-medium text-[var(--ds-fg)] truncate">{t('teiText')}</h2>
             </div>
             {/* Page navigation + add line */}
             {currentPage && totalPages > 0 && (
@@ -170,7 +170,7 @@ export function TEITextSectionDnD({
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                     </svg>
                   </button>
-                  <span className="text-gray-600 dark:text-gray-400">
+                  <span className="text-[var(--ds-fg-muted)]">
                     {t('pageOf', { current: currentPageIndex + 1, total: totalPages })}
                   </span>
                   <button
@@ -280,7 +280,7 @@ export function TEITextSectionDnD({
                 </SortableContext>
                 <DragOverlay>
                   {activeId && activeLine ? (
-                    <div className="p-3 lg:p-2 rounded bg-white dark:bg-gray-800 shadow-2xl ring-2 ring-blue-500 cursor-grabbing">
+                    <div className="p-3 lg:p-2 rounded bg-[var(--ds-bg)] shadow-2xl ring-2 ring-blue-500 cursor-grabbing">
                       <div className="flex items-start gap-3">
                         <div className="p-2 text-gray-400">
                           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -301,7 +301,7 @@ export function TEITextSectionDnD({
           </>
         ) : (
           <div className="text-center py-8 px-4">
-            <p className="text-gray-500 dark:text-gray-400 mb-3">{t('pleaseLoadFile')}</p>
+            <p className="text-[var(--ds-fg-muted)] mb-3">{t('pleaseLoadFile')}</p>
             {onLoadFile && (
               <button
                 onClick={onLoadFile}
