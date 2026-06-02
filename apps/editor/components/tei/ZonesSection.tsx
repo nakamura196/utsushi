@@ -78,7 +78,7 @@ export function ZonesSection({
               onClick={onAddRegion}
               className={`text-xs px-2 py-1 rounded border transition-colors cursor-pointer ${
                 isDrawingEnabled
-                  ? 'bg-green-600 text-white border-green-600 hover:bg-green-700'
+                  ? 'bg-[var(--ds-primary)] text-[var(--ds-primary-fg)] border-[var(--ds-primary)] hover:bg-[var(--ds-primary-hover)]'
                   : 'border-[var(--ds-border)] text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)]'
               }`}
             >
@@ -122,7 +122,7 @@ export function ZonesSection({
                         disabled={!!ocrBusyZoneId}
                         title={t('ocr.zoneTitle')}
                         data-testid="zone-ocr-button"
-                        className="p-1 -m-1 text-gray-400 hover:text-[var(--ds-primary)] rounded cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="p-1 -m-1 text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] rounded cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {ocrBusyZoneId === zone.id ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
@@ -137,7 +137,7 @@ export function ZonesSection({
                         onZoneDelete(zone.id)
                       }}
                       title={t('deleteZone')}
-                      className="p-1 -m-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded cursor-pointer transition-colors"
+                      className="p-1 -m-1 text-[var(--ds-fg-muted)] hover:text-red-600 dark:hover:text-red-400 rounded cursor-pointer transition-colors"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />

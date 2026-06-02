@@ -30,7 +30,7 @@ export default function DocumentationPage() {
             {t('structure.title')}
           </h2>
           
-          <div className="bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 p-4 mb-6 rounded">
+          <div className="bg-blue-50 dark:bg-blue-900/20 border-l-4 border-[var(--ds-primary)] p-4 mb-6 rounded">
             <p className="text-blue-800 dark:text-blue-200 font-medium">
               {t('structure.order')}
             </p>
@@ -43,7 +43,7 @@ export default function DocumentationPage() {
             <p className="text-[var(--ds-fg)] mb-4">
               {t('structure.xml.description')}
             </p>
-            <pre className="bg-gray-100 dark:bg-gray-900 p-4 rounded overflow-x-auto">
+            <pre className="bg-[var(--ds-surface-2)] dark:bg-gray-900 p-4 rounded overflow-x-auto">
               <code className="text-sm">{`<?xml version="1.0" encoding="UTF-8"?>
 <?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng" 
             type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>
@@ -60,7 +60,7 @@ export default function DocumentationPage() {
             <p className="text-[var(--ds-fg)] mb-4">
               {t('structure.header.description')}
             </p>
-            <pre className="bg-gray-100 dark:bg-gray-900 p-4 rounded overflow-x-auto">
+            <pre className="bg-[var(--ds-surface-2)] dark:bg-gray-900 p-4 rounded overflow-x-auto">
               <code className="text-sm">{`<teiHeader>
   <fileDesc>
     <titleStmt>
@@ -94,7 +94,7 @@ export default function DocumentationPage() {
             <p className="text-[var(--ds-fg)] mb-4">
               {t('structure.text.description')}
             </p>
-            <pre className="bg-gray-100 dark:bg-gray-900 p-4 rounded overflow-x-auto">
+            <pre className="bg-[var(--ds-surface-2)] dark:bg-gray-900 p-4 rounded overflow-x-auto">
               <code className="text-sm">{`<text>
   <body>
     <p>
@@ -121,7 +121,7 @@ export default function DocumentationPage() {
             <p className="text-[var(--ds-fg)] mb-4">
               {t('structure.facsimile.description')}
             </p>
-            <pre className="bg-gray-100 dark:bg-gray-900 p-4 rounded overflow-x-auto">
+            <pre className="bg-[var(--ds-surface-2)] dark:bg-gray-900 p-4 rounded overflow-x-auto">
               <code className="text-sm">{`<facsimile>
   <surface lrx="0" lry="0" ulx="0" uly="0" xml:id="page-0" n="1">
     <graphic url="https://dl.ndl.go.jp/api/iiif/2585164/R0000005/full/full/0/default.jpg" 
@@ -205,7 +205,7 @@ export default function DocumentationPage() {
             <a
               href="/samples/sample-tei.xml"
               download
-              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--ds-primary)] hover:bg-[var(--ds-primary-hover)] text-white rounded-lg transition-colors"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
@@ -215,7 +215,7 @@ export default function DocumentationPage() {
             <a
               href="/samples/ocr-sample/tei.xml"
               download="ocr-sample.xml"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--ds-primary)] hover:bg-[var(--ds-primary-hover)] text-white rounded-lg transition-colors"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />

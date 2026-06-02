@@ -83,11 +83,11 @@ export function ComboboxInput({
         className={className}
       />
       {isOpen && filteredOptions.length > 0 && (
-        <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-[var(--ds-border)] rounded-md shadow-lg max-h-40 overflow-auto">
+        <div className="absolute z-10 w-full mt-1 bg-white dark:bg-[var(--ds-surface-2)] border border-[var(--ds-border)] rounded-md shadow-lg max-h-40 overflow-auto">
           {filteredOptions.map((option, index) => (
             <div
               key={index}
-              className="px-2 py-1 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer text-sm dark:text-gray-200"
+              className="px-2 py-1 hover:bg-[var(--ds-surface-2)] dark:hover:bg-[var(--ds-surface-2)] cursor-pointer text-sm dark:text-[var(--ds-fg)]"
               onClick={(e) => {
                 e.stopPropagation()
                 handleOptionSelect(option)
@@ -97,7 +97,7 @@ export function ComboboxInput({
             </div>
           ))}
           {!filteredOptions.includes(inputValue) && inputValue && (
-            <div className="px-2 py-1 text-xs text-[var(--ds-fg-muted)] italic border-t dark:border-gray-600">
+            <div className="px-2 py-1 text-xs text-[var(--ds-fg-muted)] italic border-t dark:border-[var(--ds-border)]">
               Press Enter to add &quot;{inputValue}&quot;
             </div>
           )}

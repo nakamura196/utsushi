@@ -122,27 +122,27 @@ export function GitHubDirectoryBrowser({ onDirectorySelect }: GitHubDirectoryBro
       ) : (
         <div className="flex-1 flex flex-col">
           {/* Breadcrumb */}
-          <div className="px-4 py-2 bg-[var(--ds-surface)] border-b dark:border-gray-700">
+          <div className="px-4 py-2 bg-[var(--ds-surface)] border-b dark:border-[var(--ds-border)]">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2 text-sm">
                 <button
                   onClick={() => setSelectedRepo(null)}
-                  className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
+                  className="text-[var(--ds-primary)] hover:text-[var(--ds-primary)] dark:text-[var(--ds-primary)] dark:hover:text-[var(--ds-primary)] cursor-pointer"
                 >
                   {t('repositories')}
                 </button>
-                <span className="text-gray-500">/</span>
+                <span className="text-[var(--ds-fg-muted)]">/</span>
                 <span className="font-medium">{selectedRepo.name}</span>
                 {currentPath && (
                   <>
-                    <span className="text-gray-500">/</span>
+                    <span className="text-[var(--ds-fg-muted)]">/</span>
                     <span className="text-[var(--ds-fg)]">{currentPath}</span>
                   </>
                 )}
               </div>
               <button
                 onClick={handleSelectCurrentDirectory}
-                className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 cursor-pointer"
+                className="px-3 py-1 bg-[var(--ds-primary)] text-white text-sm rounded hover:bg-[var(--ds-primary-hover)] cursor-pointer"
               >
                 {t('selectDirectory')}
               </button>
@@ -183,12 +183,12 @@ export function GitHubDirectoryBrowser({ onDirectorySelect }: GitHubDirectoryBro
                       className="w-full px-4 py-2 text-left hover:bg-[var(--ds-surface-2)] flex items-center justify-between group cursor-pointer"
                     >
                       <div className="flex items-center">
-                        <svg className="w-4 h-4 mr-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-4 h-4 mr-2 text-[var(--ds-fg-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                         </svg>
                         <span className="text-sm font-medium text-[var(--ds-fg)]">{file.name}</span>
                       </div>
-                      <svg className="w-4 h-4 text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-4 h-4 text-[var(--ds-fg-muted)] group-hover:text-[var(--ds-fg)] dark:group-hover:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                       </svg>
                     </button>

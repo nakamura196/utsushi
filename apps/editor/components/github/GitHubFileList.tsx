@@ -249,12 +249,12 @@ export function GitHubFileList({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={handleSearch}
-                  className="w-full px-3 py-2 text-sm border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
+                  className="w-full px-3 py-2 text-sm border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)] dark:bg-gray-800 dark:text-[var(--ds-fg)]"
                   autoFocus
                 />
                 {isSearching && (
                   <div className="absolute right-2 top-2">
-                    <svg className="animate-spin h-5 w-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <svg className="animate-spin h-5 w-5 text-[var(--ds-fg-muted)]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
@@ -296,11 +296,11 @@ export function GitHubFileList({
         )}
         
         {loading && !isSearchMode ? (
-          <div className="p-4 text-center text-gray-500">{t('loadingFiles')}</div>
+          <div className="p-4 text-center text-[var(--ds-fg-muted)]">{t('loadingFiles')}</div>
         ) : error ? (
           <div className="p-4 text-center text-red-500">{error}</div>
         ) : displayFiles.length === 0 ? (
-          <div className="p-4 text-center text-gray-500">
+          <div className="p-4 text-center text-[var(--ds-fg-muted)]">
             {isSearchMode ? 
               (searchQuery ? t('searchNoResults') : t('searchEmpty')) : 
               t('noFilesFound')
@@ -317,11 +317,11 @@ export function GitHubFileList({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center">
                     {file.type === 'dir' ? (
-                      <svg className="w-4 h-4 mr-2 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
+                      <svg className="w-4 h-4 mr-2 text-[var(--ds-primary)]" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" />
                       </svg>
                     ) : (
-                      <svg className="w-4 h-4 mr-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-4 h-4 mr-2 text-[var(--ds-fg-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
                     )}
@@ -337,7 +337,7 @@ export function GitHubFileList({
                     </div>
                   </div>
                   {file.type === 'file' && (
-                    <span className="text-xs text-blue-600 dark:text-blue-400">
+                    <span className="text-xs text-[var(--ds-primary)] dark:text-[var(--ds-primary)]">
                       {file.size && file.size > 0 ? `${(file.size / 1024).toFixed(1)} KB` : 'Select'}
                     </span>
                   )}

@@ -68,7 +68,7 @@ export default function HelpPage() {
             <ul className="space-y-3">
               {['zoom', 'pan', 'rotate', 'fullscreen'].map((control) => (
                 <li key={control} className="flex items-start">
-                  <span className="text-blue-500 mr-2">•</span>
+                  <span className="text-[var(--ds-primary)] mr-2">•</span>
                   <span className="text-[var(--ds-fg-muted)]">
                     {t(`sections.imageViewer.controls.${control}`)}
                   </span>
@@ -87,7 +87,7 @@ export default function HelpPage() {
             <ul className="space-y-3">
               {['signin', 'browse', 'save'].map((step) => (
                 <li key={step} className="flex items-start">
-                  <span className="text-blue-500 mr-2">•</span>
+                  <span className="text-[var(--ds-primary)] mr-2">•</span>
                   <span className="text-[var(--ds-fg-muted)]">
                     {t(`sections.github.steps.${step}`)}
                   </span>
@@ -124,7 +124,7 @@ export default function HelpPage() {
             <ul className="space-y-3">
               {[1, 2, 3, 4].map((num) => (
                 <li key={num} className="flex items-start">
-                  <span className="text-blue-500 mr-2">•</span>
+                  <span className="text-[var(--ds-primary)] mr-2">•</span>
                   <span className="text-[var(--ds-fg-muted)]">
                     {t(`sections.tips.items.${num}`)}
                   </span>
@@ -138,13 +138,13 @@ export default function HelpPage() {
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <Link
             href="/"
-            className="px-6 py-3 bg-[var(--ds-surface-2)] text-[var(--ds-fg)] rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors text-center"
+            className="px-6 py-3 bg-[var(--ds-surface-2)] text-[var(--ds-fg)] rounded-lg hover:bg-gray-300 dark:hover:bg-[var(--ds-surface-2)] transition-colors text-center"
           >
             {t('backToHome')}
           </Link>
           <Link
             href="/editor"
-            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-center"
+            className="px-6 py-3 bg-[var(--ds-primary)] text-white rounded-lg hover:bg-[var(--ds-primary-hover)] transition-colors text-center"
           >
             {t('openEditor')}
           </Link>

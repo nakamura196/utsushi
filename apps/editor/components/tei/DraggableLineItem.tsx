@@ -101,14 +101,14 @@ export function DraggableLineItem({
           line.corresp && selectedLineId === line.corresp
             ? 'bg-[var(--ds-surface-2)] border-l-4 border-[var(--ds-primary)]'
             : 'hover:bg-[var(--ds-surface-2)]'
-        } ${isDragging ? 'shadow-lg ring-2 ring-blue-500' : ''}`}
+        } ${isDragging ? 'shadow-lg ring-2 ring-[var(--ds-ring)]' : ''}`}
         onClick={() => onLineClick(line)}
         onMouseEnter={() => onLineHover?.(line.corresp)}
         onMouseLeave={() => onLineHover?.(null)}
       >
       <div className="flex items-start gap-3">
         <div 
-          className="cursor-move text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 p-2 touch-manipulation transition-colors"
+          className="cursor-move text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:hover:text-[var(--ds-fg)] p-2 touch-manipulation transition-colors"
           title={t('dragToReorder')}
           {...attributes}
           {...listeners}
@@ -127,11 +127,11 @@ export function DraggableLineItem({
               onKeyDown={handleEditKey}
               onClick={(e) => e.stopPropagation()}
               rows={2}
-              className="w-full text-base leading-relaxed p-1 rounded border border-blue-400 bg-[var(--ds-bg)] dark:text-gray-200 resize-y focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full text-base leading-relaxed p-1 rounded border border-[var(--ds-primary)] bg-[var(--ds-bg)] dark:text-[var(--ds-fg)] resize-y focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)]"
             />
           ) : (
             <p
-              className="text-base leading-relaxed dark:text-gray-200 break-words cursor-text"
+              className="text-base leading-relaxed dark:text-[var(--ds-fg)] break-words cursor-text"
               title={t('doubleClickToEdit')}
               onDoubleClick={(e) => {
                 e.stopPropagation()
@@ -150,11 +150,11 @@ export function DraggableLineItem({
               <span className="text-[var(--ds-fg-muted)]">{t('type')}: {line.type}</span>
               {line.subtype && (
                 <>
-                  <span className="text-gray-400 dark:text-gray-600 hidden lg:inline">|</span>
+                  <span className="text-[var(--ds-fg-muted)] dark:text-[var(--ds-fg-muted)] hidden lg:inline">|</span>
                   <span className="text-[var(--ds-fg-muted)]">{t('subtype')}: {line.subtype}</span>
                 </>
               )}
-              <span className="text-gray-400 dark:text-gray-600 hidden lg:inline">|</span>
+              <span className="text-[var(--ds-fg-muted)] dark:text-[var(--ds-fg-muted)] hidden lg:inline">|</span>
               <span className="text-[var(--ds-fg-muted)]">
                 {t('zone')}: {(() => {
                   if (!line.corresp || !zones) return t('none')
@@ -169,7 +169,7 @@ export function DraggableLineItem({
                 e.stopPropagation()
                 setExpandedLineId(expandedLineId === lineKey ? null : lineKey)
               }}
-              className="p-2 -m-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer"
+              className="p-2 -m-1 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer"
               title={t('editProperties')}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

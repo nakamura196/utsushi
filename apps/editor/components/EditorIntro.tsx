@@ -32,14 +32,14 @@ export function EditorIntro() {
   }
 
   return (
-    <div className="flex items-start gap-3 bg-blue-50 dark:bg-blue-900/20 border-b border-blue-200 dark:border-blue-800 px-3 lg:px-4 py-2.5 text-sm">
-      <Info className="w-4 h-4 mt-0.5 flex-shrink-0 text-blue-600 dark:text-blue-300" />
-      <p className="flex-1 text-blue-900 dark:text-blue-100">{t('introText')}</p>
+    <div className="flex items-start gap-3 bg-[var(--ds-surface)] border-b border-[var(--ds-border)] px-3 lg:px-4 py-2.5 text-sm">
+      <Info className="w-4 h-4 mt-0.5 flex-shrink-0 text-[var(--ds-primary)]" />
+      <p className="flex-1 text-[var(--ds-fg)]">{t('introText')}</p>
       <button
         onClick={dismiss}
         aria-label={t('dismiss')}
         title={t('dismiss')}
-        className="flex-shrink-0 text-blue-500 hover:text-blue-700 dark:text-blue-300 dark:hover:text-blue-100 rounded cursor-pointer transition-colors"
+        className="flex-shrink-0 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] rounded cursor-pointer transition-colors"
       >
         <X className="w-4 h-4" />
       </button>

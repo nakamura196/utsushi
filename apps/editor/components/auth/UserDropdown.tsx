@@ -45,7 +45,7 @@ export function UserDropdown() {
             className="w-8 h-8 rounded-full"
           />
         ) : (
-          <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-sm font-medium">
+          <div className="w-8 h-8 rounded-full bg-[var(--ds-primary)] flex items-center justify-center text-white text-sm font-medium">
             {initials}
           </div>
         )}
@@ -64,7 +64,7 @@ export function UserDropdown() {
                   className="w-10 h-10 rounded-full"
                 />
               ) : (
-                <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-medium">
+                <div className="w-10 h-10 rounded-full bg-[var(--ds-primary)] flex items-center justify-center text-white font-medium">
                   {initials}
                 </div>
               )}

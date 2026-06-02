@@ -62,7 +62,7 @@ export function LanguageSwitcher() {
                 onClick={() => handleLanguageChange(language.code)}
                 className={`w-full text-left px-3 py-2 text-sm flex items-center space-x-2 hover:bg-[var(--ds-surface-2)] transition-colors cursor-pointer ${
                   currentLocale === language.code 
-                    ? 'bg-[var(--ds-surface)] text-blue-600 dark:text-blue-400' 
+                    ? 'bg-[var(--ds-surface)] text-[var(--ds-primary)] dark:text-[var(--ds-primary)]' 
                     : 'text-[var(--ds-fg)]'
                 }`}
               >

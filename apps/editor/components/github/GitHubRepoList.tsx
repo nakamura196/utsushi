@@ -154,7 +154,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
                 callbackUrl: window.location.href,
               })
             }}
-            className="text-xs px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded-md transition-colors"
+            className="text-xs px-3 py-1 bg-blue-500 hover:bg-[var(--ds-primary)] text-white rounded-md transition-colors"
             title="Re-authorize to update repository access permissions"
           >
             {t('reauthorizeAccess')}
@@ -174,7 +174,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
           placeholder={t('search')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full px-3 py-2 text-sm border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
+          className="w-full px-3 py-2 text-sm border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)] dark:bg-gray-800 dark:text-[var(--ds-fg)]"
         />
         
         <div className="flex items-center gap-4">
@@ -183,7 +183,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
             <select
               value={filterBy}
               onChange={(e) => setFilterBy(e.target.value as FilterOption)}
-              className="text-sm px-2 py-1 border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
+              className="text-sm px-2 py-1 border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)] dark:bg-gray-800 dark:text-[var(--ds-fg)]"
             >
               <option value="all">{t('allRepos')}</option>
               <option value="personal">{t('personalOnly')}</option>
@@ -196,7 +196,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="text-sm px-2 py-1 border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-200"
+              className="text-sm px-2 py-1 border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)] dark:bg-gray-800 dark:text-[var(--ds-fg)]"
             >
               <option value="updated">{t('recentlyUpdated')}</option>
               <option value="name">{t('name')}</option>
@@ -209,11 +209,11 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
       {/* Repository List */}
       <div className="bg-[var(--ds-bg)] rounded-lg shadow-md overflow-hidden">
         {loading ? (
-          <div className="p-4 text-center text-gray-500">{t('loading')}</div>
+          <div className="p-4 text-center text-[var(--ds-fg-muted)]">{t('loading')}</div>
         ) : error ? (
           <div className="p-4 text-center text-red-500">{error}</div>
         ) : filteredAndSortedRepos.length === 0 ? (
-          <div className="p-4 text-center text-gray-500">
+          <div className="p-4 text-center text-[var(--ds-fg-muted)]">
             {searchQuery ? t('noReposMatchingSearch') : t('noReposFound')}
           </div>
         ) : (
@@ -233,7 +233,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
                         {repo.name}
                       </span>
                       {repo.isOrg && (
-                        <span className="text-xs px-2 py-0.5 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded">
+                        <span className="text-xs px-2 py-0.5 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-[var(--ds-primary)] rounded">
                           {t('organizationBadge')}
                         </span>
                       )}

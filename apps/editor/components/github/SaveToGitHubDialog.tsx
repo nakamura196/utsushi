@@ -171,7 +171,7 @@ export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document
             <button
               key={repo.id}
               onClick={() => handleSelectRepository(repo)}
-              className="w-full text-left p-3 rounded-lg border border-[var(--ds-border)] hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              className="w-full text-left p-3 rounded-lg border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] dark:hover:bg-[var(--ds-surface-2)] transition-colors"
             >
               <div className="flex items-center justify-between">
                 <div>
@@ -180,7 +180,7 @@ export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document
                     {repo.private ? '🔒 Private' : '🌐 Public'}
                   </div>
                 </div>
-                <ChevronLeft className="w-5 h-5 rotate-180 text-gray-400" />
+                <ChevronLeft className="w-5 h-5 rotate-180 text-[var(--ds-fg-muted)]" />
               </div>
             </button>
           ))}
@@ -203,14 +203,14 @@ export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document
               disabled={file.type !== 'dir'}
               className={`w-full text-left p-2 rounded flex items-center gap-2 ${
                 file.type === 'dir'
-                  ? 'hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer'
+                  ? 'hover:bg-[var(--ds-surface-2)] dark:hover:bg-[var(--ds-surface-2)] cursor-pointer'
                   : 'opacity-50 cursor-default'
               }`}
             >
               {file.type === 'dir' ? (
-                <Folder className="w-4 h-4 text-blue-500" />
+                <Folder className="w-4 h-4 text-[var(--ds-primary)]" />
               ) : (
-                <FileText className="w-4 h-4 text-gray-400" />
+                <FileText className="w-4 h-4 text-[var(--ds-fg-muted)]" />
               )}
               <span className="text-sm">{file.name}</span>
             </button>

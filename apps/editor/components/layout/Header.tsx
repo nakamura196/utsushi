@@ -60,7 +60,7 @@ export function Header({
                   href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/main/${currentFile.path}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors flex-shrink-0"
+                  className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] transition-colors flex-shrink-0"
                   title="View on GitHub"
                 >
                   <ExternalLink className="w-4 h-4" />
@@ -98,7 +98,7 @@ export function Header({
                   <button
                     onClick={onSave}
                     disabled={isSaving}
-                    className="px-3 py-1.5 text-sm bg-green-600 text-white rounded hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 text-sm bg-[var(--ds-primary)] text-white rounded hover:bg-[var(--ds-primary-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -109,7 +109,7 @@ export function Header({
                   {session && onGitHubSave && (
                     <button
                       onClick={onGitHubSave}
-                      className="px-3 py-1.5 text-sm bg-white dark:bg-gray-700 text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <Github className="w-4 h-4" />
                       {t('saveToGitHub') || 'Save to GitHub'}
@@ -124,7 +124,7 @@ export function Header({
               <Link
                 href="/help"
                 title={tc('help')}
-                className="p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded transition-colors"
+                className="p-1.5 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] rounded transition-colors"
               >
                 <HelpCircle className="w-5 h-5" />
               </Link>
@@ -151,7 +151,7 @@ export function Header({
                       href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/main/${currentFile.path}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="ml-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
+                      className="ml-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] transition-colors"
                       title="View on GitHub"
                     >
                       <ExternalLink className="w-4 h-4" />
@@ -177,7 +177,7 @@ export function Header({
                     <button
                       onClick={onSave}
                       disabled={isSaving}
-                      className="w-full px-4 py-3 text-sm bg-green-600 text-white rounded hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                      className="w-full px-4 py-3 text-sm bg-[var(--ds-primary)] text-white rounded hover:bg-[var(--ds-primary-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                     >
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -188,7 +188,7 @@ export function Header({
                     {session && onGitHubSave && (
                       <button
                         onClick={onGitHubSave}
-                        className="w-full px-4 py-3 text-sm bg-white dark:bg-gray-700 text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                        className="w-full px-4 py-3 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                       >
                         <Github className="w-5 h-5" />
                         {t('saveToGitHub') || 'Save to GitHub'}

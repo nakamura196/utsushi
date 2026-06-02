@@ -23,10 +23,10 @@ export function Snackbar({ message, type = 'info', duration = 4000, onClose }: S
   }, [duration, onClose])
 
   const bgColorClass = {
-    success: 'bg-green-600',
+    success: 'bg-[var(--ds-primary)]',
     error: 'bg-red-600',
     warning: 'bg-yellow-600',
-    info: 'bg-blue-600'
+    info: 'bg-[var(--ds-primary)]'
   }[type]
 
   const iconPath = {
