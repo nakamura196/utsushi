@@ -35,6 +35,35 @@ export function upsertLineForZone(
   }
 }
 
+/** Ensure every zone on every page has at least one linked line, creating an
+ *  empty line for any zone that lacks one. This keeps the editor's invariant
+ *  "every region is a row in the text list" (unified model): an untranscribed
+ *  region is then just an empty-text line, edited/OCR'd in place. Returns a new
+ *  document (unchanged if nothing was missing). */
+export function materializeLinesForZones(
+  doc: TEIDocument,
+  makeId: IdGen = defaultIdGen,
+): TEIDocument {
+  let changed = false
+  const pages = doc.pages.map((page) => {
+    const linked = new Set(
+      page.lines.map((l) => l.corresp).filter(Boolean).map((c) => c.replace('#', '')),
+    )
+    const missing = page.zones.filter((z) => !linked.has(z.id))
+    if (missing.length === 0) return page
+    changed = true
+    const added: TEILine[] = missing.map((z) => ({
+      id: makeId(),
+      corresp: `#${z.id}`,
+      n: '',
+      type: 'line',
+      text: '',
+    }))
+    return { ...page, lines: [...page.lines, ...added] }
+  })
+  return changed ? { ...doc, pages } : doc
+}
+
 export interface CreatedZoneLine {
   zone: TEIZone
   line: TEILine
