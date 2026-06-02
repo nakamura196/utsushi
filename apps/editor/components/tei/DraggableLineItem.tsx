@@ -112,10 +112,10 @@ export function DraggableLineItem({
         ref={setNodeRef}
         style={style}
         data-line-key={lineKey}
-        className={`relative p-3 lg:p-2 rounded cursor-pointer transition-all touch-manipulation ${
+        className={`relative p-3 lg:p-2 rounded border cursor-pointer transition-all touch-manipulation ${
           line.corresp && selectedLineId === line.corresp
-            ? 'bg-[var(--ds-surface-2)] border-l-4 border-[var(--ds-primary)]'
-            : 'hover:bg-[var(--ds-surface-2)]'
+            ? 'bg-[var(--ds-surface-2)] border-[var(--ds-primary)]'
+            : 'border-[var(--ds-border)] bg-[var(--ds-surface)] hover:bg-[var(--ds-surface-2)] hover:border-[var(--ds-primary)]'
         } ${isDragging ? 'shadow-lg ring-2 ring-[var(--ds-ring)]' : ''}`}
         onClick={() => onLineClick(line)}
         onMouseEnter={() => onLineHover?.(line.corresp)}
