@@ -191,7 +191,7 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
               <button
                 onClick={handleOpenFolder}
                 disabled={!folderSupported || isLoading}
-                className="p-3 border border-[var(--ds-border)] rounded-lg transition-colors enabled:hover:border-[var(--ds-border)] dark:enabled:hover:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="p-3 border border-[var(--ds-border)] rounded-lg transition-colors enabled:hover:border-[var(--ds-border)] dark:enabled:hover:border-[var(--ds-border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <FolderOpen className="w-5 h-5 mx-auto mb-1 text-[var(--ds-fg-muted)]" />
                 <p className="text-sm font-medium">{t('openFolder')}</p>
@@ -202,7 +202,7 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
               <button
                 onClick={() => zipInputRef.current?.click()}
                 disabled={isLoading}
-                className="p-3 border border-[var(--ds-border)] rounded-lg transition-colors enabled:hover:border-[var(--ds-border)] dark:enabled:hover:border-gray-600 disabled:opacity-50 cursor-pointer"
+                className="p-3 border border-[var(--ds-border)] rounded-lg transition-colors enabled:hover:border-[var(--ds-border)] dark:enabled:hover:border-[var(--ds-border)] disabled:opacity-50 cursor-pointer"
               >
                 <FileArchive className="w-5 h-5 mx-auto mb-1 text-[var(--ds-fg-muted)]" />
                 <p className="text-sm font-medium">{t('openZip')}</p>
@@ -237,7 +237,7 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
             />
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="w-full p-4 border-2 border-dashed border-[var(--ds-border)] rounded-lg hover:border-gray-400 dark:hover:border-[var(--ds-border)] transition-colors cursor-pointer"
+              className="w-full p-4 border-2 border-dashed border-[var(--ds-border)] rounded-lg hover:border-[var(--ds-border)] dark:hover:border-[var(--ds-border)] transition-colors cursor-pointer"
             >
               <div className="flex flex-col items-center gap-2">
                 <Upload className="w-8 h-8 text-[var(--ds-fg-muted)]" />
@@ -267,8 +267,8 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
                 onClick={() => handleSampleSelect('japanese')}
                 className={`p-3 border rounded-lg transition-colors cursor-pointer ${
                   selectedSample === 'japanese'
-                    ? 'border-[var(--ds-primary)] bg-blue-50 dark:bg-blue-900/20'
-                    : 'border-[var(--ds-border)] hover:border-[var(--ds-border)] dark:hover:border-gray-600'
+                    ? 'border-[var(--ds-primary)] bg-[var(--ds-surface)] dark:bg-[var(--ds-surface)]'
+                    : 'border-[var(--ds-border)] hover:border-[var(--ds-border)] dark:hover:border-[var(--ds-border)]'
                 }`}
               >
                 <BookOpen className="w-5 h-5 mx-auto mb-1 text-[var(--ds-fg-muted)]" />
@@ -281,8 +281,8 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
                 onClick={() => handleSampleSelect('english')}
                 className={`p-3 border rounded-lg transition-colors cursor-pointer ${
                   selectedSample === 'english'
-                    ? 'border-[var(--ds-primary)] bg-blue-50 dark:bg-blue-900/20'
-                    : 'border-[var(--ds-border)] hover:border-[var(--ds-border)] dark:hover:border-gray-600'
+                    ? 'border-[var(--ds-primary)] bg-[var(--ds-surface)] dark:bg-[var(--ds-surface)]'
+                    : 'border-[var(--ds-border)] hover:border-[var(--ds-border)] dark:hover:border-[var(--ds-border)]'
                 }`}
               >
                 <BookOpen className="w-5 h-5 mx-auto mb-1 text-[var(--ds-fg-muted)]" />

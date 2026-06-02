@@ -227,7 +227,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
                 </p>
                 
                 {selectedLocation && (
-                  <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-md p-3 mb-4">
+                  <div className="bg-[var(--ds-surface)] dark:bg-[var(--ds-surface-2)]/30 border border-[var(--ds-border)] dark:border-[var(--ds-border)] rounded-md p-3 mb-4">
                     <p className="text-sm text-[var(--ds-primary)] dark:text-[var(--ds-primary)]">
                       {t('selectedLocation')}: {selectedLocation.owner}/{selectedLocation.repo}
                       {selectedLocation.path && `/${selectedLocation.path}`}
@@ -250,7 +250,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
           <div className="flex justify-between">
             <button
               onClick={step === 'input' ? onClose : handleReset}
-              className="px-4 py-2 text-[var(--ds-fg)] hover:text-gray-900 dark:hover:text-gray-100"
+              className="px-4 py-2 text-[var(--ds-fg)] hover:text-[var(--ds-fg)] dark:hover:text-[var(--ds-fg)]"
             >
               {step === 'input' ? t('cancel') : t('back')}
             </button>

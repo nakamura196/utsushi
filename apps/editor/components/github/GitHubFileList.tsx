@@ -249,7 +249,7 @@ export function GitHubFileList({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={handleSearch}
-                  className="w-full px-3 py-2 text-sm border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)] dark:bg-gray-800 dark:text-[var(--ds-fg)]"
+                  className="w-full px-3 py-2 text-sm border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)] dark:bg-[var(--ds-surface-2)] dark:text-[var(--ds-fg)]"
                   autoFocus
                 />
                 {isSearching && (

@@ -154,7 +154,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
                 callbackUrl: window.location.href,
               })
             }}
-            className="text-xs px-3 py-1 bg-blue-500 hover:bg-[var(--ds-primary)] text-white rounded-md transition-colors"
+            className="text-xs px-3 py-1 bg-[var(--ds-surface)]0 hover:bg-[var(--ds-primary)] text-white rounded-md transition-colors"
             title="Re-authorize to update repository access permissions"
           >
             {t('reauthorizeAccess')}
@@ -174,7 +174,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
           placeholder={t('search')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full px-3 py-2 text-sm border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)] dark:bg-gray-800 dark:text-[var(--ds-fg)]"
+          className="w-full px-3 py-2 text-sm border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)] dark:bg-[var(--ds-surface-2)] dark:text-[var(--ds-fg)]"
         />
         
         <div className="flex items-center gap-4">
@@ -183,7 +183,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
             <select
               value={filterBy}
               onChange={(e) => setFilterBy(e.target.value as FilterOption)}
-              className="text-sm px-2 py-1 border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)] dark:bg-gray-800 dark:text-[var(--ds-fg)]"
+              className="text-sm px-2 py-1 border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)] dark:bg-[var(--ds-surface-2)] dark:text-[var(--ds-fg)]"
             >
               <option value="all">{t('allRepos')}</option>
               <option value="personal">{t('personalOnly')}</option>
@@ -196,7 +196,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="text-sm px-2 py-1 border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)] dark:bg-gray-800 dark:text-[var(--ds-fg)]"
+              className="text-sm px-2 py-1 border border-[var(--ds-border)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)] dark:bg-[var(--ds-surface-2)] dark:text-[var(--ds-fg)]"
             >
               <option value="updated">{t('recentlyUpdated')}</option>
               <option value="name">{t('name')}</option>
@@ -223,7 +223,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
                 key={repo.id}
                 onClick={() => onRepoSelect(repo)}
                 className={`w-full text-left p-4 hover:bg-[var(--ds-surface)] transition-colors cursor-pointer ${
-                  selectedRepoId === repo.id || (selectedRepoFullName && selectedRepoFullName === `${repo.owner}/${repo.name}`) ? 'bg-blue-50 dark:bg-blue-900/20' : ''
+                  selectedRepoId === repo.id || (selectedRepoFullName && selectedRepoFullName === `${repo.owner}/${repo.name}`) ? 'bg-[var(--ds-surface)] dark:bg-[var(--ds-surface)]' : ''
                 }`}
               >
                 <div className="flex items-start justify-between">
@@ -233,7 +233,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
                         {repo.name}
                       </span>
                       {repo.isOrg && (
-                        <span className="text-xs px-2 py-0.5 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-[var(--ds-primary)] rounded">
+                        <span className="text-xs px-2 py-0.5 bg-[var(--ds-surface-2)] dark:bg-[var(--ds-surface-2)] text-[var(--ds-primary)] dark:text-[var(--ds-primary)] rounded">
                           {t('organizationBadge')}
                         </span>
                       )}

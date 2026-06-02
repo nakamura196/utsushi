@@ -153,7 +153,7 @@ export function GitHubDirectoryBrowser({ onDirectorySelect }: GitHubDirectoryBro
           <div className="flex-1 overflow-y-auto">
             {loading ? (
               <div className="p-8 text-center">
-                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 dark:border-white"></div>
+                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--ds-border)] dark:border-white"></div>
                 <p className="mt-2 text-[var(--ds-fg-muted)]">{t('loading')}</p>
               </div>
             ) : error ? (
@@ -188,7 +188,7 @@ export function GitHubDirectoryBrowser({ onDirectorySelect }: GitHubDirectoryBro
                         </svg>
                         <span className="text-sm font-medium text-[var(--ds-fg)]">{file.name}</span>
                       </div>
-                      <svg className="w-4 h-4 text-[var(--ds-fg-muted)] group-hover:text-[var(--ds-fg)] dark:group-hover:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-4 h-4 text-[var(--ds-fg-muted)] group-hover:text-[var(--ds-fg)] dark:group-hover:text-[var(--ds-fg)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                       </svg>
                     </button>

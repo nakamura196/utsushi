@@ -138,7 +138,7 @@ export default function HelpPage() {
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <Link
             href="/"
-            className="px-6 py-3 bg-[var(--ds-surface-2)] text-[var(--ds-fg)] rounded-lg hover:bg-gray-300 dark:hover:bg-[var(--ds-surface-2)] transition-colors text-center"
+            className="px-6 py-3 bg-[var(--ds-surface-2)] text-[var(--ds-fg)] rounded-lg hover:bg-[var(--ds-surface-2)] dark:hover:bg-[var(--ds-surface-2)] transition-colors text-center"
           >
             {t('backToHome')}
           </Link>

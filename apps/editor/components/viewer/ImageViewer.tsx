@@ -21,7 +21,7 @@ export const ImageViewer = forwardRef<HTMLDivElement, ImageViewerProps>(
           <h2 className="text-lg font-medium text-[var(--ds-fg)]">{t('pageImage')}</h2>
         </div>
         <div className={`relative flex-1 min-h-0 ${
-          isDrawingEnabled ? 'ring-2 ring-green-500 ring-inset' : ''
+          isDrawingEnabled ? 'ring-2 ring-[var(--ds-ring)] ring-inset' : ''
         }`}>
         {isDrawingEnabled && (
           <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-[var(--ds-primary)] text-white text-xs font-medium shadow-lg">
