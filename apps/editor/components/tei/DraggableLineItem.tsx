@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { Loader2, ScanText } from 'lucide-react'
 import { TEILine, TEIZone } from '@/types/tei'
 import { LineEditForm } from './LineEditForm'
 import { LineInsertButton } from './LineInsertButton'
@@ -24,6 +25,10 @@ interface DraggableLineItemProps {
   setExpandedLineId: (id: string | null) => void
   showInsertButtons: boolean
   onLineHover?: (corresp: string | null) => void
+  /** Re-run OCR on this line's linked zone (fills the line text). */
+  onRunLineOcr?: (line: TEILine) => void
+  /** Zone id currently being OCR'd (spinner + disabled state). */
+  ocrBusyZoneId?: string | null
 }
 
 export function DraggableLineItem({
@@ -41,9 +46,16 @@ export function DraggableLineItem({
   onInsertLine,
   setExpandedLineId,
   showInsertButtons,
-  onLineHover
+  onLineHover,
+  onRunLineOcr,
+  ocrBusyZoneId,
 }: DraggableLineItemProps) {
   const t = useTranslations('Editor')
+
+  // The zone this line is linked to (if any) — enables per-line OCR re-run.
+  const linkedZoneId = line.corresp ? line.corresp.replace('#', '') : ''
+  const hasZone = !!linkedZoneId && !!zones?.some((z) => z.id === linkedZoneId)
+  const ocrBusy = !!linkedZoneId && ocrBusyZoneId === linkedZoneId
 
   // Inline text editing: double-click the line to edit it in place.
   const [isEditing, setIsEditing] = useState(false)
@@ -164,6 +176,25 @@ export function DraggableLineItem({
                 })()}
               </span>
             </div>
+            <div className="flex items-center gap-1">
+            {onRunLineOcr && hasZone && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onRunLineOcr(line)
+                }}
+                disabled={!!ocrBusyZoneId}
+                title={t('ocr.zoneTitle')}
+                data-testid="line-ocr-button"
+                className="p-2 -m-1 text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {ocrBusy ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : (
+                  <ScanText className="w-5 h-5" />
+                )}
+              </button>
+            )}
             <button
               onClick={(e) => {
                 e.stopPropagation()
@@ -176,6 +207,7 @@ export function DraggableLineItem({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
               </svg>
             </button>
+            </div>
           </div>
           
           {/* Inline edit form */}

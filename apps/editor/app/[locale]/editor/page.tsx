@@ -9,7 +9,6 @@ import { useSession } from 'next-auth/react'
 import { Header } from '@/components/layout/Header'
 import { EditorIntro } from '@/components/EditorIntro'
 import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
-import { ZonesSection } from '@/components/tei/ZonesSection'
 import { ImageViewer } from '@/components/viewer/ImageViewer'
 import { useTranslations } from 'next-intl'
 import { useSnackbar } from '@/contexts/SnackbarContext'
@@ -105,7 +104,6 @@ function HomeContent() {
     annotatorRef.current?.setStyle(styleAnnotation)
   }, [hoveredZoneId, currentPage, styleAnnotation])
 
-  const handleZoneHover = (zoneId: string | null) => setHoveredZoneId(zoneId)
   const handleLineHover = (corresp: string | null) =>
     setHoveredZoneId(corresp ? corresp.replace('#', '') : null)
 
@@ -757,43 +755,7 @@ function HomeContent() {
     }
   }
 
-  const handleZoneSelect = (zoneId: string) => {
-    setSelectedZoneId(zoneId)
-    
-    // Find and select the corresponding line
-    if (currentPage) {
-      const correspondingLine = currentPage.lines.find(line => 
-        line.corresp === `#${zoneId}`
-      )
-      if (correspondingLine) {
-        setSelectedLineId(correspondingLine.corresp)
-        
-        // Scroll to the selected line
-        const lineIndex = currentPage.lines.indexOf(correspondingLine)
-        if (lineIndex >= 0) {
-          const lineElement = document.getElementById(`line-${lineIndex}`)
-          if (lineElement) {
-            lineElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
-          }
-        }
-      } else {
-        // No corresponding line found, clear the selection
-        setSelectedLineId(null)
-      }
-    }
-    
-    if (annotatorRef.current) {
-      // Get all annotations to debug
-      const allAnnotations = annotatorRef.current.getAnnotations()
-      
-      allAnnotations.find((a: any) => a.id === zoneId) // eslint-disable-line @typescript-eslint/no-explicit-any
-      
-      // Select the annotation for highlight only (no pan)
-      annotatorRef.current.setSelected(zoneId)
-    }
-  }
-
-  // Delete a zone — by id (from the Zones panel) or the current selection.
+  // Delete a zone — by id or the current selection.
   const handleDeleteZone = (zoneId?: string) => {
     const id = zoneId ?? selectedZoneId
     if (!id) return
@@ -1086,8 +1048,9 @@ function HomeContent() {
 
       {/* Main content */}
       <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
-        {/* Left side - Text content */}
-        <div data-testid="text-panel" className="w-full lg:w-1/3 order-2 lg:order-1 flex flex-col overflow-hidden">
+        {/* Left side - Text content (zones folded in: per-line OCR + an
+            "untranscribed regions" list replace the old middle column) */}
+        <div data-testid="text-panel" className="w-full lg:w-2/5 order-2 lg:order-1 flex flex-col overflow-hidden">
           <TEITextSectionDnD
             currentPage={currentPage}
             currentPageIndex={currentPageIndex}
@@ -1106,23 +1069,9 @@ function HomeContent() {
             setExpandedLineId={setExpandedLineId}
             onLoadFile={handleOpenLoadDialog}
             onLineHover={handleLineHover}
-          />
-        </div>
-
-        {/* Middle column - Zones (text regions) management */}
-        <div className="w-full lg:w-1/4 bg-[var(--ds-surface)] flex flex-col order-3 lg:order-2 overflow-hidden">
-          <ZonesSection
-            zones={currentPage?.zones || []}
-            lines={currentPage?.lines || []}
-            selectedZoneId={selectedZoneId}
-            isDrawingEnabled={isDrawingEnabled}
-            hasDocument={!!teiDoc}
-            onZoneSelect={handleZoneSelect}
-            onZoneDelete={handleDeleteZone}
-            onAddRegion={handleToggleDrawing}
-            onZoneHover={handleZoneHover}
             onRunZoneOcr={handleRunZoneOcr}
             onOpenPageOcr={() => setShowOcrModal(true)}
+            onZoneDelete={handleDeleteZone}
             ocrBusyZoneId={ocrBusyZoneId}
             ocrEngines={ocr.engines}
             ocrEngineId={ocr.engineId}
@@ -1130,13 +1079,35 @@ function HomeContent() {
           />
         </div>
 
-        {/* Right side - Image viewer */}
-        <div className="flex-1 order-1 lg:order-3 min-h-[50vh] lg:min-h-0 flex">
-          <ImageViewer
-            ref={containerRef}
-            isDrawingEnabled={isDrawingEnabled}
-            hasImage={!!currentPage?.graphic?.url}
-          />
+        {/* Right side - Image viewer (with a toolbar for the drawing toggle —
+            adding regions is a spatial action, so it lives by the image) */}
+        <div className="flex-1 order-1 lg:order-2 min-h-[50vh] lg:min-h-0 flex flex-col">
+          <div className="bg-[var(--ds-bg)] shadow-sm border-b border-[var(--ds-border)] px-3 lg:px-4 py-3 flex items-center justify-between gap-2">
+            <div className="flex items-center space-x-2 min-w-0">
+              <svg className="w-5 h-5 text-[var(--ds-fg-muted)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <h2 className="text-lg font-medium text-[var(--ds-fg)] truncate">{t('pageImage')}</h2>
+            </div>
+            <button
+              onClick={handleToggleDrawing}
+              disabled={!teiDoc}
+              className={`text-xs px-2 py-1 rounded border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                isDrawingEnabled
+                  ? 'bg-[var(--ds-primary)] text-[var(--ds-primary-fg)] border-[var(--ds-primary)] hover:bg-[var(--ds-primary-hover)]'
+                  : 'border-[var(--ds-border)] text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)]'
+              }`}
+            >
+              {isDrawingEnabled ? t('stopDrawing') : `+ ${t('addRegion')}`}
+            </button>
+          </div>
+          <div className="flex-1 min-h-0 flex">
+            <ImageViewer
+              ref={containerRef}
+              isDrawingEnabled={isDrawingEnabled}
+              hasImage={!!currentPage?.graphic?.url}
+            />
+          </div>
         </div>
       </div>
 

@@ -1,7 +1,10 @@
 'use client'
 
 import { useRef, useEffect, useState } from 'react'
+import { Loader2, ScanText, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { TEIPage, TEILine } from '@/types/tei'
+import { OcrEngineDialog } from '@/components/ocr/OcrEngineDialog'
+import type { OcrEngineMeta } from '@/lib/ocr/types'
 import { useTranslations } from 'next-intl'
 import {
   DndContext,
@@ -42,6 +45,18 @@ interface TEITextSectionProps {
   setExpandedLineId: (id: string | null) => void
   onLoadFile?: () => void
   onLineHover?: (corresp: string | null) => void
+  /** Run OCR on a single zone and fill its corresponding line. */
+  onRunZoneOcr?: (zoneId: string) => void
+  /** Open the full-page OCR dialog. */
+  onOpenPageOcr?: () => void
+  /** Delete a zone (used for untranscribed regions). */
+  onZoneDelete?: (zoneId: string) => void
+  /** Id of the zone currently being OCR'd (spinner, disables buttons). */
+  ocrBusyZoneId?: string | null
+  /** OCR engine selection — shared by per-zone and full-page OCR. */
+  ocrEngines?: OcrEngineMeta[]
+  ocrEngineId?: string
+  onOcrEngineChange?: (id: string) => void
 }
 
 export function TEITextSectionDnD({
@@ -61,7 +76,14 @@ export function TEITextSectionDnD({
   onReorderLines,
   setExpandedLineId,
   onLoadFile,
-  onLineHover
+  onLineHover,
+  onRunZoneOcr,
+  onOpenPageOcr,
+  onZoneDelete,
+  ocrBusyZoneId,
+  ocrEngines,
+  ocrEngineId,
+  onOcrEngineChange,
 }: TEITextSectionProps) {
   const textContainerRef = useRef<HTMLDivElement>(null)
   const t = useTranslations('Editor')
@@ -69,6 +91,9 @@ export function TEITextSectionDnD({
   const [items, setItems] = useState<string[]>([])
   const [showInsertButtons, setShowInsertButtons] = useState(true)
   const [overId, setOverId] = useState<string | null>(null)
+  const [engineDialogOpen, setEngineDialogOpen] = useState(false)
+  const ocrAvailable =
+    !!ocrEngines && ocrEngines.length > 0 && !!ocrEngineId && !!onOcrEngineChange
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -145,13 +170,15 @@ export function TEITextSectionDnD({
   const activeLine = activeId ? getLineFromId(activeId) : null
 
   // Zones on this page with no linked transcription line ("untranscribed").
-  // Surfaced as a badge so operators know how many regions still need text —
-  // the same zones are flagged red on the image.
-  const unlinkedZoneCount = currentPage
-    ? currentPage.zones.filter(
-        (zone) => !currentPage.lines.some((line) => line.corresp === `#${zone.id}`),
-      ).length
-    : 0
+  // Listed below the lines (with OCR/delete actions) and counted in the header
+  // badge, so the middle zone column is no longer needed. The same zones are
+  // flagged red on the image. `n` keeps the zone's 1-based number for display.
+  const untranscribedZones = currentPage
+    ? currentPage.zones
+        .map((zone, i) => ({ zone, n: i + 1 }))
+        .filter(({ zone }) => !currentPage.lines.some((line) => line.corresp === `#${zone.id}`))
+    : []
+  const unlinkedZoneCount = untranscribedZones.length
 
   return (
     <div className="h-full flex flex-col">
@@ -173,9 +200,32 @@ export function TEITextSectionDnD({
                 </span>
               )}
             </div>
-            {/* Page navigation + add line */}
+            {/* Page-level OCR controls + page navigation + add line */}
             {currentPage && totalPages > 0 && (
               <div className="flex items-center gap-2 flex-shrink-0">
+                {onOpenPageOcr && (
+                  <button
+                    onClick={onOpenPageOcr}
+                    title={t('ocr.pageTitle')}
+                    data-testid="page-ocr-button"
+                    className="text-xs px-2 py-1 rounded border border-[var(--ds-border)] text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                  >
+                    <ScanText className="w-3.5 h-3.5" />
+                    <span className="hidden lg:inline">{t('ocr.page')}</span>
+                  </button>
+                )}
+                {ocrAvailable && (
+                  <button
+                    onClick={() => setEngineDialogOpen(true)}
+                    disabled={!!ocrBusyZoneId}
+                    title={t('ocr.engineTitle')}
+                    aria-label={t('ocr.engineTitle')}
+                    data-testid="ocr-engine-button"
+                    className="text-xs px-2 py-1 rounded border border-[var(--ds-border)] text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 <div className="flex items-center space-x-1 text-sm">
                   <button
                     onClick={() => onPageChange(Math.max(0, currentPageIndex - 1))}
@@ -272,6 +322,15 @@ export function TEITextSectionDnD({
                             setExpandedLineId={setExpandedLineId}
                             showInsertButtons={showInsertButtons}
                             onLineHover={onLineHover}
+                            onRunLineOcr={
+                              onRunZoneOcr
+                                ? (l) => {
+                                    const zid = l.corresp?.replace('#', '')
+                                    if (zid) onRunZoneOcr(zid)
+                                  }
+                                : undefined
+                            }
+                            ocrBusyZoneId={ocrBusyZoneId}
                           />
                           {showDropAfter && (
                             <ActiveDropIndicator />
@@ -314,6 +373,65 @@ export function TEITextSectionDnD({
                   ) : null}
                 </DragOverlay>
               </DndContext>
+
+              {/* Untranscribed regions: zones with no linked line. Each can be
+                  OCR'd (creates/fills its line) or deleted, replacing what the
+                  old middle zone column used to offer. */}
+              {untranscribedZones.length > 0 && (
+                <div className="mt-4 pt-3 border-t border-[var(--ds-border)]">
+                  <h3 className="text-xs font-medium text-[var(--ds-fg-muted)] mb-2 px-1">
+                    {t('untranscribedRegions')} ({untranscribedZones.length})
+                  </h3>
+                  <div className="space-y-1">
+                    {untranscribedZones.map(({ zone, n }) => {
+                      const busy = ocrBusyZoneId === zone.id
+                      return (
+                        <div
+                          key={zone.id}
+                          className="flex items-center justify-between gap-2 p-2 rounded border border-dashed border-red-300 dark:border-red-800/60 bg-red-50/40 dark:bg-red-900/10"
+                          onMouseEnter={() => onLineHover?.(`#${zone.id}`)}
+                          onMouseLeave={() => onLineHover?.(null)}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-sm font-medium text-[var(--ds-fg)] flex-shrink-0">
+                              #{n}
+                            </span>
+                            <span className="text-xs text-[var(--ds-fg-muted)] italic truncate">
+                              {t('ocrNotYet')}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            {onRunZoneOcr && (
+                              <button
+                                onClick={() => onRunZoneOcr(zone.id)}
+                                disabled={!!ocrBusyZoneId}
+                                title={t('ocr.zoneTitle')}
+                                data-testid="region-ocr-button"
+                                className="p-1.5 text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] rounded cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                {busy ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <ScanText className="w-4 h-4" />
+                                )}
+                              </button>
+                            )}
+                            {onZoneDelete && (
+                              <button
+                                onClick={() => onZoneDelete(zone.id)}
+                                title={t('deleteZone')}
+                                className="p-1.5 text-[var(--ds-fg-muted)] hover:text-red-600 dark:hover:text-red-400 rounded cursor-pointer transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </>
         ) : (
@@ -330,6 +448,16 @@ export function TEITextSectionDnD({
           </div>
         )}
       </div>
+
+      {ocrAvailable && (
+        <OcrEngineDialog
+          open={engineDialogOpen}
+          onClose={() => setEngineDialogOpen(false)}
+          engines={ocrEngines!}
+          engineId={ocrEngineId!}
+          onChange={onOcrEngineChange!}
+        />
+      )}
     </div>
   )
 }
