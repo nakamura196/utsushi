@@ -7,7 +7,7 @@ import { VideoEmbed, buttonClass } from '@nakamura196/react-ui'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
 import { Footer } from '@/components/layout/Footer'
 
-const DEMO_VIDEO_ID = 'tuM86rJ97u4'
+const DEMO_VIDEO_ID = 'd6r2OIClx5Q'
 
 export default function HomePage() {
   const t = useTranslations('HomePage')
