@@ -9,7 +9,6 @@ import { useSession } from 'next-auth/react'
 import { Header } from '@/components/layout/Header'
 import { EditorIntro } from '@/components/EditorIntro'
 import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
-import { ZonesSection } from '@/components/tei/ZonesSection'
 import { ImageViewer } from '@/components/viewer/ImageViewer'
 import { useTranslations } from 'next-intl'
 import { useSnackbar } from '@/contexts/SnackbarContext'
@@ -105,7 +104,6 @@ function HomeContent() {
     annotatorRef.current?.setStyle(styleAnnotation)
   }, [hoveredZoneId, currentPage, styleAnnotation])
 
-  const handleZoneHover = (zoneId: string | null) => setHoveredZoneId(zoneId)
   const handleLineHover = (corresp: string | null) =>
     setHoveredZoneId(corresp ? corresp.replace('#', '') : null)
 
@@ -757,43 +755,7 @@ function HomeContent() {
     }
   }
 
-  const handleZoneSelect = (zoneId: string) => {
-    setSelectedZoneId(zoneId)
-    
-    // Find and select the corresponding line
-    if (currentPage) {
-      const correspondingLine = currentPage.lines.find(line => 
-        line.corresp === `#${zoneId}`
-      )
-      if (correspondingLine) {
-        setSelectedLineId(correspondingLine.corresp)
-        
-        // Scroll to the selected line
-        const lineIndex = currentPage.lines.indexOf(correspondingLine)
-        if (lineIndex >= 0) {
-          const lineElement = document.getElementById(`line-${lineIndex}`)
-          if (lineElement) {
-            lineElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
-          }
-        }
-      } else {
-        // No corresponding line found, clear the selection
-        setSelectedLineId(null)
-      }
-    }
-    
-    if (annotatorRef.current) {
-      // Get all annotations to debug
-      const allAnnotations = annotatorRef.current.getAnnotations()
-      
-      allAnnotations.find((a: any) => a.id === zoneId) // eslint-disable-line @typescript-eslint/no-explicit-any
-      
-      // Select the annotation for highlight only (no pan)
-      annotatorRef.current.setSelected(zoneId)
-    }
-  }
-
-  // Delete a zone — by id (from the Zones panel) or the current selection.
+  // Delete a zone — by id or the current selection.
   const handleDeleteZone = (zoneId?: string) => {
     const id = zoneId ?? selectedZoneId
     if (!id) return
@@ -1086,8 +1048,9 @@ function HomeContent() {
 
       {/* Main content */}
       <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
-        {/* Left side - Text content */}
-        <div data-testid="text-panel" className="w-full lg:w-1/3 order-2 lg:order-1 flex flex-col overflow-hidden">
+        {/* Left side - Text content (zones folded in: per-line OCR + an
+            "untranscribed regions" list replace the old middle column) */}
+        <div data-testid="text-panel" className="w-full lg:w-2/5 order-2 lg:order-1 flex flex-col overflow-hidden">
           <TEITextSectionDnD
             currentPage={currentPage}
             currentPageIndex={currentPageIndex}
@@ -1106,23 +1069,9 @@ function HomeContent() {
             setExpandedLineId={setExpandedLineId}
             onLoadFile={handleOpenLoadDialog}
             onLineHover={handleLineHover}
-          />
-        </div>
-
-        {/* Middle column - Zones (text regions) management */}
-        <div className="w-full lg:w-1/4 bg-[var(--ds-surface)] flex flex-col order-3 lg:order-2 overflow-hidden">
-          <ZonesSection
-            zones={currentPage?.zones || []}
-            lines={currentPage?.lines || []}
-            selectedZoneId={selectedZoneId}
-            isDrawingEnabled={isDrawingEnabled}
-            hasDocument={!!teiDoc}
-            onZoneSelect={handleZoneSelect}
-            onZoneDelete={handleDeleteZone}
-            onAddRegion={handleToggleDrawing}
-            onZoneHover={handleZoneHover}
             onRunZoneOcr={handleRunZoneOcr}
             onOpenPageOcr={() => setShowOcrModal(true)}
+            onZoneDelete={handleDeleteZone}
             ocrBusyZoneId={ocrBusyZoneId}
             ocrEngines={ocr.engines}
             ocrEngineId={ocr.engineId}
@@ -1130,12 +1079,14 @@ function HomeContent() {
           />
         </div>
 
-        {/* Right side - Image viewer */}
-        <div className="flex-1 order-1 lg:order-3 min-h-[50vh] lg:min-h-0 flex">
+        {/* Right side - Image viewer. Adding regions is a spatial action, so the
+            drawing toggle lives in the image header (inside ImageViewer). */}
+        <div className="flex-1 order-1 lg:order-2 min-h-[50vh] lg:min-h-0 flex">
           <ImageViewer
             ref={containerRef}
             isDrawingEnabled={isDrawingEnabled}
             hasImage={!!currentPage?.graphic?.url}
+            onToggleDrawing={teiDoc ? handleToggleDrawing : undefined}
           />
         </div>
       </div>

@@ -144,6 +144,8 @@
     "zoneLineCount": "{count, plural, =0 {リンクなし} other {# 行}}",
     "unlinkedZones": "未翻刻 {count} 件",
     "unlinkedZonesHint": "このページで翻刻行に紐付いていない本文領域の数（画像上では赤で表示）",
+    "untranscribedRegions": "未翻刻の領域",
+    "ocrNotYet": "未OCR",
     "page": "ページ",
     "pageContent": "ページ {page} の内容",
     "addLine": "最後に追加",
