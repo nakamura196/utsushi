@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { Loader2, ScanText } from 'lucide-react'
+import { Loader2, ScanText, SlidersHorizontal } from 'lucide-react'
 import { TEIZone, TEILine } from '@/types/tei'
-import { OcrEngineSelect } from '@/components/ocr/OcrEngineSelect'
+import { OcrEngineDialog } from '@/components/ocr/OcrEngineDialog'
 import type { OcrEngineMeta } from '@/lib/ocr/types'
 
 interface ZonesSectionProps {
@@ -48,6 +48,9 @@ export function ZonesSection({
 }: ZonesSectionProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const t = useTranslations('Editor')
+  const [engineDialogOpen, setEngineDialogOpen] = useState(false)
+  const ocrAvailable =
+    !!ocrEngines && ocrEngines.length > 0 && !!ocrEngineId && !!onOcrEngineChange
 
   // Auto-scroll to selected zone
   useEffect(() => {
@@ -83,6 +86,18 @@ export function ZonesSection({
                 <span className="hidden lg:inline">{t('ocr.page')}</span>
               </button>
             )}
+            {ocrAvailable && (
+              <button
+                onClick={() => setEngineDialogOpen(true)}
+                disabled={!!ocrBusyZoneId}
+                title={t('ocr.engineTitle')}
+                aria-label={t('ocr.engineTitle')}
+                data-testid="ocr-engine-button"
+                className="text-xs px-2 py-1 rounded border border-[var(--ds-border)] text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+              </button>
+            )}
             <button
               onClick={onAddRegion}
               className={`text-xs px-2 py-1 rounded border transition-colors cursor-pointer ${
@@ -95,20 +110,6 @@ export function ZonesSection({
             </button>
           </div>
         </div>
-
-        {/* OCR engine — shared by per-zone and full-page OCR */}
-        {ocrEngines && ocrEngines.length > 0 && ocrEngineId && onOcrEngineChange && (
-          <div className="mt-2">
-            <OcrEngineSelect
-              compact
-              id="ocr-engine-panel"
-              engines={ocrEngines}
-              engineId={ocrEngineId}
-              onChange={onOcrEngineChange}
-              disabled={!!ocrBusyZoneId}
-            />
-          </div>
-        )}
       </div>
 
       {/* Zone list */}
@@ -187,6 +188,16 @@ export function ZonesSection({
           </div>
         )}
       </div>
+
+      {ocrAvailable && (
+        <OcrEngineDialog
+          open={engineDialogOpen}
+          onClose={() => setEngineDialogOpen(false)}
+          engines={ocrEngines!}
+          engineId={ocrEngineId!}
+          onChange={onOcrEngineChange!}
+        />
+      )}
     </div>
   )
 }

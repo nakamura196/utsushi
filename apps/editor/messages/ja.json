@@ -165,6 +165,7 @@
     "ocr": {
       "page": "OCR",
       "pageTitle": "ページ全体に OCR を実行",
+      "engineTitle": "OCR エンジンを選択",
       "zoneTitle": "この領域に OCR を実行",
       "noImage": "このページには OCR 対象の画像がありません",
       "zoneDone": "OCR が完了しました",
@@ -441,6 +442,7 @@
     "pageTitle": "ページ OCR",
     "pageDescription": "ページ画像全体の文字を認識し、結果を新しい領域・行として追加します。",
     "engineLabel": "OCR エンジン",
+    "engineDialogDescription": "領域ごと／ページ全体の OCR で使うエンジンを選びます。",
     "engines": {
       "ndlKoten": "NDL古典籍OCR（古典籍・くずし字）",
       "tesseract": "Tesseract（汎用・多言語）"
