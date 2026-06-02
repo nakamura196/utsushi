@@ -18,6 +18,8 @@ interface DraggableLineItemProps {
   availableTypes: string[]
   availableSubtypes: string[]
   zones: TEIZone[] | undefined
+  /** Zone ids not linked to any line — shown as "(unassigned)" in the picker. */
+  unassignedZoneIds?: Set<string>
   onLineClick: (line: TEILine) => void
   onUpdateLineField: (lineIndex: number, updatedLine: TEILine) => void
   onDeleteLine: (line: TEILine) => void
@@ -40,6 +42,7 @@ export function DraggableLineItem({
   availableTypes,
   availableSubtypes,
   zones,
+  unassignedZoneIds,
   onLineClick,
   onUpdateLineField,
   onDeleteLine,
@@ -109,10 +112,10 @@ export function DraggableLineItem({
         ref={setNodeRef}
         style={style}
         data-line-key={lineKey}
-        className={`relative p-3 lg:p-2 rounded cursor-pointer transition-all touch-manipulation ${
+        className={`relative p-3 lg:p-2 rounded border cursor-pointer transition-all touch-manipulation ${
           line.corresp && selectedLineId === line.corresp
-            ? 'bg-[var(--ds-surface-2)] border-l-4 border-[var(--ds-primary)]'
-            : 'hover:bg-[var(--ds-surface-2)]'
+            ? 'bg-[var(--ds-surface-2)] border-[var(--ds-primary)]'
+            : 'border-[var(--ds-border)] bg-[var(--ds-surface)] hover:bg-[var(--ds-surface-2)] hover:border-[var(--ds-primary)]'
         } ${isDragging ? 'shadow-lg ring-2 ring-[var(--ds-ring)]' : ''}`}
         onClick={() => onLineClick(line)}
         onMouseEnter={() => onLineHover?.(line.corresp)}
@@ -167,14 +170,16 @@ export function DraggableLineItem({
                 </>
               )}
               <span className="text-[var(--ds-fg-muted)] dark:text-[var(--ds-fg-muted)] hidden lg:inline">|</span>
-              <span className="text-[var(--ds-fg-muted)]">
-                {t('zone')}: {(() => {
-                  if (!line.corresp || !zones) return t('none')
-                  const zoneId = line.corresp.replace('#', '')
-                  const zoneIndex = zones.findIndex(z => z.id === zoneId)
-                  return zoneIndex >= 0 ? `#${zoneIndex + 1}` : t('none')
-                })()}
-              </span>
+              {hasZone ? (
+                <span className="text-[var(--ds-fg-muted)]">
+                  {t('zone')}: #{(zones?.findIndex((z) => z.id === linkedZoneId) ?? -1) + 1}
+                </span>
+              ) : (
+                // No linked rectangle: flag it (the line has no image anchor).
+                <span className="inline-flex items-center rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 font-medium">
+                  {t('noZone')}
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-1">
             {onRunLineOcr && hasZone && (
@@ -218,6 +223,7 @@ export function DraggableLineItem({
               availableTypes={availableTypes}
               availableSubtypes={availableSubtypes}
               zones={zones || []}
+              unassignedZoneIds={unassignedZoneIds}
               onUpdateLine={onUpdateLineField}
               onDeleteLine={onDeleteLine}
               onClose={() => setExpandedLineId(null)}

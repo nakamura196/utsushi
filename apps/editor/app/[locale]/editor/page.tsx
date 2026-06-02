@@ -48,6 +48,13 @@ function HomeContent() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const annotatorRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  // OpenSeadragon namespace + the small "#N" label overlays drawn at each
+  // rectangle's top-left (so zones are identifiable without the old zone column).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const osdRef = useRef<any>(null)
+  const zoneNumberOverlaysRef = useRef<HTMLElement[]>([])
+  // Floating delete button shown on the currently-selected rectangle.
+  const selectionDeleteOverlayRef = useRef<HTMLElement | null>(null)
   const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
   const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
@@ -360,6 +367,7 @@ function HomeContent() {
 
     // Dynamically import OpenSeadragon
     import('openseadragon').then((OpenSeadragon) => {
+      osdRef.current = OpenSeadragon.default
       // Resolve the page image: a bundle/local image becomes a simple (non-tiled)
       // image source, a IIIF Image API URL becomes its info.json tiled source.
       const tileSource = buildTileSource(currentPage.graphic?.url, store.imageSources)
@@ -445,6 +453,7 @@ function HomeContent() {
         // createOSDAnnotator, and the image is in place (we are inside the
         // 'tile-loaded' handler) — no delay is needed.
         loadZonesAsAnnotations()
+        renderZoneNumberOverlays()
         })
       })
     })
@@ -460,6 +469,38 @@ function HomeContent() {
       }
     }
   }, [currentPageIndex, currentPage?.graphic?.url, store]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Draw a small "#N" label at each rectangle's top-left, using OSD overlays so
+  // they track pan/zoom. Re-run whenever the page's zones change.
+  const renderZoneNumberOverlays = useCallback(() => {
+    const viewer = viewerRef.current
+    const OSD = osdRef.current
+    if (!viewer || !OSD || !currentPage) return
+    for (const el of zoneNumberOverlaysRef.current) {
+      try { viewer.removeOverlay(el) } catch { /* viewer may be gone */ }
+    }
+    zoneNumberOverlaysRef.current = []
+    currentPage.zones.forEach((zone, index) => {
+      const x = Number(zone.ulx)
+      const y = Number(zone.uly)
+      if (Number.isNaN(x) || Number.isNaN(y)) return
+      const el = document.createElement('div')
+      el.textContent = `#${index + 1}`
+      el.style.cssText =
+        'font-size:10px;line-height:1;padding:1px 4px;border-radius:3px;' +
+        'background:rgba(17,24,39,0.72);color:#fff;pointer-events:none;white-space:nowrap;'
+      try {
+        const location = viewer.viewport.imageToViewportCoordinates(x, y)
+        viewer.addOverlay({ element: el, location, placement: OSD.Placement.TOP_LEFT })
+        zoneNumberOverlaysRef.current.push(el)
+      } catch { /* viewer not ready */ }
+    })
+  }, [currentPage])
+
+  // Keep the number labels in sync when zones are added/removed/renumbered.
+  useEffect(() => {
+    renderZoneNumberOverlays()
+  }, [renderZoneNumberOverlays])
 
   const loadZonesAsAnnotations = () => {
     if (!annotatorRef.current || !currentPage) return
@@ -771,6 +812,59 @@ function HomeContent() {
     }
   }
 
+  // Show a small floating delete button at the selected rectangle's top-right,
+  // so any zone (transcribed or not) can be removed straight from the image.
+  useEffect(() => {
+    const viewer = viewerRef.current
+    const OSD = osdRef.current
+    if (selectionDeleteOverlayRef.current && viewer) {
+      try { viewer.removeOverlay(selectionDeleteOverlayRef.current) } catch { /* gone */ }
+      selectionDeleteOverlayRef.current = null
+    }
+    if (!viewer || !OSD || !selectedZoneId || !currentPage) return
+    const zone = currentPage.zones.find((z) => z.id === selectedZoneId)
+    if (!zone) return
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.title = t('deleteZone')
+    btn.setAttribute('aria-label', t('deleteZone'))
+    btn.setAttribute('data-testid', 'zone-delete-overlay')
+    btn.innerHTML =
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m2 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg>'
+    btn.style.cssText =
+      'display:flex;align-items:center;justify-content:center;cursor:pointer;' +
+      'padding:3px;border-radius:4px;border:none;background:#dc2626;color:#fff;' +
+      'box-shadow:0 1px 3px rgba(0,0,0,0.4);pointer-events:auto;'
+    btn.onclick = (e) => {
+      e.stopPropagation()
+      handleDeleteZone(selectedZoneId)
+    }
+    try {
+      const location = viewer.viewport.imageToViewportCoordinates(
+        Number(zone.lrx),
+        Number(zone.uly),
+      )
+      viewer.addOverlay({ element: btn, location, placement: OSD.Placement.TOP_RIGHT })
+      selectionDeleteOverlayRef.current = btn
+    } catch { /* viewer not ready */ }
+  }, [selectedZoneId, currentPage]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Delete / Backspace removes the selected rectangle — but never while the
+  // caret is in a text field (line editing, manual transcription, etc.).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return
+      if (!selectedZoneId) return
+      const el = document.activeElement as HTMLElement | null
+      const tag = el?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || el?.isContentEditable) return
+      e.preventDefault()
+      handleDeleteZone(selectedZoneId)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectedZoneId]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const handlePageChange = (newPageIndex: number) => {
     setExpandedLineId(null)
     setCurrentPageIndex(newPageIndex)
@@ -1070,6 +1164,7 @@ function HomeContent() {
             onLoadFile={handleOpenLoadDialog}
             onLineHover={handleLineHover}
             onRunZoneOcr={handleRunZoneOcr}
+            onUpsertLineForZone={handleUpsertLineForZone}
             onOpenPageOcr={() => setShowOcrModal(true)}
             onZoneDelete={handleDeleteZone}
             ocrBusyZoneId={ocrBusyZoneId}

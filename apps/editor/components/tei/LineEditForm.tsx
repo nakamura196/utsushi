@@ -10,6 +10,8 @@ interface LineEditFormProps {
   availableTypes: string[]
   availableSubtypes: string[]
   zones: TEIZone[]
+  /** Zone ids not linked to any line — marked "(unassigned)" in the picker. */
+  unassignedZoneIds?: Set<string>
   onUpdateLine: (lineIndex: number, updatedLine: TEILine) => void
   onDeleteLine: (line: TEILine) => void
   onClose?: () => void
@@ -22,6 +24,7 @@ export function LineEditForm({
   availableTypes,
   availableSubtypes,
   zones,
+  unassignedZoneIds,
   onUpdateLine,
   onDeleteLine,
   onClose,
@@ -84,6 +87,7 @@ export function LineEditForm({
             {zones.map((zone, idx) => (
               <option key={zone.id} value={`#${zone.id}`}>
                 #{idx + 1}
+                {unassignedZoneIds?.has(zone.id) ? `（${t('zoneUnassigned')}）` : ''}
               </option>
             ))}
           </select>
