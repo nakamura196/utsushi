@@ -1110,6 +1110,9 @@ function HomeContent() {
             onRunZoneOcr={handleRunZoneOcr}
             onOpenPageOcr={() => setShowOcrModal(true)}
             ocrBusyZoneId={ocrBusyZoneId}
+            ocrEngines={ocr.engines}
+            ocrEngineId={ocr.engineId}
+            onOcrEngineChange={ocr.setEngineId}
           />
         </div>
 

@@ -281,5 +281,33 @@ describe('ZonesSection', () => {
       fireEvent.click(screen.getByTitle('ocr.pageTitle'))
       expect(onOpenPageOcr).toHaveBeenCalled()
     })
+
+    const engines = [
+      { id: 'ndl-koten', labelKey: 'engines.ndlKoten', scripts: ['ja-classical'], modelLoad: { kind: 'public-assets' as const, basePath: '/models/' } },
+      { id: 'tesseract', labelKey: 'engines.tesseract', scripts: ['ja', 'en'], modelLoad: { kind: 'cdn-worker' as const } },
+    ]
+
+    it('renders a dedicated engine selector and changes the engine (shared by both flows)', () => {
+      const onOcrEngineChange = jest.fn()
+      render(
+        <ZonesSection
+          {...baseProps}
+          onRunZoneOcr={jest.fn()}
+          ocrEngines={engines}
+          ocrEngineId="ndl-koten"
+          onOcrEngineChange={onOcrEngineChange}
+        />,
+      )
+      const select = document.getElementById('ocr-engine-panel') as HTMLSelectElement
+      expect(select).toBeInTheDocument()
+      expect(select.value).toBe('ndl-koten')
+      fireEvent.change(select, { target: { value: 'tesseract' } })
+      expect(onOcrEngineChange).toHaveBeenCalledWith('tesseract')
+    })
+
+    it('does not render the engine selector when no engines are provided', () => {
+      render(<ZonesSection {...baseProps} onRunZoneOcr={jest.fn()} />)
+      expect(document.getElementById('ocr-engine-panel')).not.toBeInTheDocument()
+    })
   })
 })

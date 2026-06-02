@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { Loader2, ScanText } from 'lucide-react'
 import { TEIZone, TEILine } from '@/types/tei'
+import { OcrEngineSelect } from '@/components/ocr/OcrEngineSelect'
+import type { OcrEngineMeta } from '@/lib/ocr/types'
 
 interface ZonesSectionProps {
   zones: TEIZone[]
@@ -21,6 +23,10 @@ interface ZonesSectionProps {
   onOpenPageOcr?: () => void
   /** Id of the zone currently being OCR'd (shows a spinner, disables buttons). */
   ocrBusyZoneId?: string | null
+  /** OCR engine selection — shared by per-zone and full-page OCR. */
+  ocrEngines?: OcrEngineMeta[]
+  ocrEngineId?: string
+  onOcrEngineChange?: (id: string) => void
 }
 
 export function ZonesSection({
@@ -36,6 +42,9 @@ export function ZonesSection({
   onRunZoneOcr,
   onOpenPageOcr,
   ocrBusyZoneId,
+  ocrEngines,
+  ocrEngineId,
+  onOcrEngineChange,
 }: ZonesSectionProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const t = useTranslations('Editor')
@@ -86,6 +95,20 @@ export function ZonesSection({
             </button>
           </div>
         </div>
+
+        {/* OCR engine — shared by per-zone and full-page OCR */}
+        {ocrEngines && ocrEngines.length > 0 && ocrEngineId && onOcrEngineChange && (
+          <div className="mt-2">
+            <OcrEngineSelect
+              compact
+              id="ocr-engine-panel"
+              engines={ocrEngines}
+              engineId={ocrEngineId}
+              onChange={onOcrEngineChange}
+              disabled={!!ocrBusyZoneId}
+            />
+          </div>
+        )}
       </div>
 
       {/* Zone list */}
