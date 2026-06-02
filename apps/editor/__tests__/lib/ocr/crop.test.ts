@@ -50,8 +50,13 @@ describe('cropZone — IIIF region path', () => {
     }
     const result = await cropZone(zone, ctx)
 
+    // Cross-origin IIIF region is loaded through the same-origin proxy so the
+    // canvas stays CORS-clean even when the image server omits CORS headers.
     expect(lastImageSrc).toBe(
-      'https://dl.ndl.go.jp/api/iiif/2585164/R0000005/60,76,400,34/full/0/default.jpg',
+      '/api/iiif-proxy?url=' +
+        encodeURIComponent(
+          'https://dl.ndl.go.jp/api/iiif/2585164/R0000005/60,76,400,34/full/0/default.jpg',
+        ),
     )
     expect(result.scale).toEqual({ x: 1, y: 1 })
     expect(result.canvas.width).toBe(400)
