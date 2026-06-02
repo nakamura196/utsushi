@@ -23,8 +23,9 @@ test.beforeEach(async ({ page }) => {
 test('OCR demo: fill a zone, then OCR the whole page', async ({ page }) => {
   await page.goto('/ja/editor?sample=english&page=1')
 
-  // The sample loads with 8 zones and empty lines.
-  await expect(page.locator('[data-zone-id]')).toHaveCount(8)
+  // The sample loads with 8 zones, each linked to an (empty) line. In the
+  // 2-column layout zones are folded into the text column, so we count lines.
+  await expect(page.locator('[data-line-key]')).toHaveCount(8)
   await scene(page, 'OCR サンプルを開く（領域はあるが翻刻は空）', 2200)
 
   // Dismiss the intro banner if it is still shown.
@@ -38,8 +39,8 @@ test('OCR demo: fill a zone, then OCR the whole page', async ({ page }) => {
   const before = (await textPanel.innerText()).replace(/\s+/g, '')
 
   await scene(page, '1つの領域に OCR をかけて、対応する行に流し込む', 2200)
-  await moveTo(page, '[data-testid="zone-ocr-button"]')
-  await page.getByTestId('zone-ocr-button').first().click()
+  await moveTo(page, '[data-testid="line-ocr-button"]')
+  await page.getByTestId('line-ocr-button').first().click()
 
   // Wait until the corresponding line is filled (text panel gains content).
   await expect
@@ -67,9 +68,10 @@ test('OCR demo: fill a zone, then OCR the whole page', async ({ page }) => {
   await moveTo(page, '[data-testid="ocr-apply-button"]')
   await applyButton.click()
 
-  // Applying full-page OCR creates additional zones beyond the original 8.
+  // Applying full-page OCR creates additional zone+line pairs beyond the
+  // original 8 (zones are folded into the text column, so count lines).
   await expect
-    .poll(async () => page.locator('[data-zone-id]').count(), { timeout: 30_000 })
+    .poll(async () => page.locator('[data-line-key]').count(), { timeout: 30_000 })
     .toBeGreaterThan(8)
   await scene(page, 'ページ全体から領域と行が生成された', 3000)
   await clearCaption(page)
