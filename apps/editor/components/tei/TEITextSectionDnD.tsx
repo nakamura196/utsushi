@@ -47,6 +47,8 @@ interface TEITextSectionProps {
   onLineHover?: (corresp: string | null) => void
   /** Run OCR on a single zone and fill its corresponding line. */
   onRunZoneOcr?: (zoneId: string) => void
+  /** Manually set the transcription for a zone (creates/updates its line). */
+  onUpsertLineForZone?: (zoneId: string, text: string) => void
   /** Open the full-page OCR dialog. */
   onOpenPageOcr?: () => void
   /** Delete a zone (used for untranscribed regions). */
@@ -78,6 +80,7 @@ export function TEITextSectionDnD({
   onLoadFile,
   onLineHover,
   onRunZoneOcr,
+  onUpsertLineForZone,
   onOpenPageOcr,
   onZoneDelete,
   ocrBusyZoneId,
@@ -179,6 +182,9 @@ export function TEITextSectionDnD({
         .filter(({ zone }) => !currentPage.lines.some((line) => line.corresp === `#${zone.id}`))
     : []
   const unlinkedZoneCount = untranscribedZones.length
+  // Zone ids not yet linked to any line — marked in the line's zone dropdown so
+  // the editor can tell which regions are still free to assign.
+  const unassignedZoneIds = new Set(untranscribedZones.map(({ zone }) => zone.id))
 
   return (
     <div className="h-full flex flex-col">
@@ -315,6 +321,7 @@ export function TEITextSectionDnD({
                             availableTypes={availableTypes}
                             availableSubtypes={availableSubtypes}
                             zones={currentPage.zones}
+                            unassignedZoneIds={unassignedZoneIds}
                             onLineClick={onLineClick}
                             onUpdateLineField={(_, updatedLine) => onUpdateLineField(index, updatedLine)}
                             onDeleteLine={onDeleteLine}
@@ -392,13 +399,37 @@ export function TEITextSectionDnD({
                           onMouseEnter={() => onLineHover?.(`#${zone.id}`)}
                           onMouseLeave={() => onLineHover?.(null)}
                         >
-                          <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
                             <span className="text-sm font-medium text-[var(--ds-fg)] flex-shrink-0">
                               #{n}
                             </span>
-                            <span className="text-xs text-[var(--ds-fg-muted)] italic truncate">
-                              {t('ocrNotYet')}
-                            </span>
+                            {onUpsertLineForZone ? (
+                              // Manual transcription: typing here creates the
+                              // line, so the zone moves into the list above.
+                              <input
+                                type="text"
+                                defaultValue=""
+                                placeholder={t('enterTranscription')}
+                                aria-label={t('enterTranscription')}
+                                data-testid="region-text-input"
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault()
+                                    const v = e.currentTarget.value.trim()
+                                    if (v) onUpsertLineForZone(zone.id, v)
+                                  }
+                                }}
+                                onBlur={(e) => {
+                                  const v = e.currentTarget.value.trim()
+                                  if (v) onUpsertLineForZone(zone.id, v)
+                                }}
+                                className="flex-1 min-w-0 text-sm bg-transparent border-b border-transparent hover:border-[var(--ds-border)] focus:border-[var(--ds-primary)] focus:outline-none py-0.5 text-[var(--ds-fg)] placeholder:text-[var(--ds-fg-muted)] placeholder:italic"
+                              />
+                            ) : (
+                              <span className="text-xs text-[var(--ds-fg-muted)] italic truncate">
+                                {t('ocrNotYet')}
+                              </span>
+                            )}
                           </div>
                           <div className="flex items-center gap-1 flex-shrink-0">
                             {onRunZoneOcr && (

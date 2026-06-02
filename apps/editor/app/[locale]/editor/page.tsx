@@ -48,6 +48,11 @@ function HomeContent() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const annotatorRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  // OpenSeadragon namespace + the small "#N" label overlays drawn at each
+  // rectangle's top-left (so zones are identifiable without the old zone column).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const osdRef = useRef<any>(null)
+  const zoneNumberOverlaysRef = useRef<HTMLElement[]>([])
   const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
   const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
@@ -360,6 +365,7 @@ function HomeContent() {
 
     // Dynamically import OpenSeadragon
     import('openseadragon').then((OpenSeadragon) => {
+      osdRef.current = OpenSeadragon.default
       // Resolve the page image: a bundle/local image becomes a simple (non-tiled)
       // image source, a IIIF Image API URL becomes its info.json tiled source.
       const tileSource = buildTileSource(currentPage.graphic?.url, store.imageSources)
@@ -445,6 +451,7 @@ function HomeContent() {
         // createOSDAnnotator, and the image is in place (we are inside the
         // 'tile-loaded' handler) — no delay is needed.
         loadZonesAsAnnotations()
+        renderZoneNumberOverlays()
         })
       })
     })
@@ -460,6 +467,38 @@ function HomeContent() {
       }
     }
   }, [currentPageIndex, currentPage?.graphic?.url, store]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Draw a small "#N" label at each rectangle's top-left, using OSD overlays so
+  // they track pan/zoom. Re-run whenever the page's zones change.
+  const renderZoneNumberOverlays = useCallback(() => {
+    const viewer = viewerRef.current
+    const OSD = osdRef.current
+    if (!viewer || !OSD || !currentPage) return
+    for (const el of zoneNumberOverlaysRef.current) {
+      try { viewer.removeOverlay(el) } catch { /* viewer may be gone */ }
+    }
+    zoneNumberOverlaysRef.current = []
+    currentPage.zones.forEach((zone, index) => {
+      const x = Number(zone.ulx)
+      const y = Number(zone.uly)
+      if (Number.isNaN(x) || Number.isNaN(y)) return
+      const el = document.createElement('div')
+      el.textContent = `#${index + 1}`
+      el.style.cssText =
+        'font-size:10px;line-height:1;padding:1px 4px;border-radius:3px;' +
+        'background:rgba(17,24,39,0.72);color:#fff;pointer-events:none;white-space:nowrap;'
+      try {
+        const location = viewer.viewport.imageToViewportCoordinates(x, y)
+        viewer.addOverlay({ element: el, location, placement: OSD.Placement.TOP_LEFT })
+        zoneNumberOverlaysRef.current.push(el)
+      } catch { /* viewer not ready */ }
+    })
+  }, [currentPage])
+
+  // Keep the number labels in sync when zones are added/removed/renumbered.
+  useEffect(() => {
+    renderZoneNumberOverlays()
+  }, [renderZoneNumberOverlays])
 
   const loadZonesAsAnnotations = () => {
     if (!annotatorRef.current || !currentPage) return
@@ -1070,6 +1109,7 @@ function HomeContent() {
             onLoadFile={handleOpenLoadDialog}
             onLineHover={handleLineHover}
             onRunZoneOcr={handleRunZoneOcr}
+            onUpsertLineForZone={handleUpsertLineForZone}
             onOpenPageOcr={() => setShowOcrModal(true)}
             onZoneDelete={handleDeleteZone}
             ocrBusyZoneId={ocrBusyZoneId}
