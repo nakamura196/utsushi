@@ -17,6 +17,8 @@ import {
   cropZone,
   loadPageImage,
   scaleBoxToDeclared,
+  resolveTargetSpace,
+  fetchIIIFFullSize,
   type CropContext,
 } from './crop'
 import type {
@@ -44,12 +46,6 @@ export interface UseOcr {
   ) => Promise<OcrResult>
   recognizePage: (ctx: CropContext, opts?: RecognizeOptions) => Promise<OcrResult>
   cancel: () => void
-}
-
-function parseLength(value: string | undefined): number | undefined {
-  if (!value) return undefined
-  const n = parseFloat(value)
-  return Number.isFinite(n) ? n : undefined
 }
 
 function readStoredEngineId(fallback: string): string {
@@ -141,10 +137,15 @@ export function useOcr(): UseOcr {
           width: img.naturalWidth,
           height: img.naturalHeight,
         }
-        const declared = {
-          width: parseLength(ctx.graphicWidth) ?? natural.width,
-          height: parseLength(ctx.graphicHeight) ?? natural.height,
-        }
+        // Scale detections into the zone space. When the graphic has no declared
+        // size (common for IIIF), fall back to the IIIF info.json full size —
+        // NOT the loaded raster, which the server may have downscaled (e.g.
+        // capped `full/full` at 8000px), which would shrink detections.
+        const iiifFull =
+          !ctx.graphicWidth || !ctx.graphicHeight
+            ? await fetchIIIFFullSize(ctx.graphicUrl, ctx.imageSources)
+            : null
+        const declared = resolveTargetSpace(ctx, natural, iiifFull)
         const detections = result.detections.map((d) => ({
           ...d,
           box: scaleBoxToDeclared(d.box, natural, declared),

@@ -98,6 +98,55 @@ export async function loadPageImage(ctx: CropContext): Promise<HTMLImageElement>
 }
 
 /**
+ * The pixel space full-page OCR detections must be scaled INTO — i.e. the space
+ * the document's zones live in. Priority:
+ *   1. the declared `<graphic width/height>` (authoring space), else
+ *   2. the IIIF image's true full size from info.json, else
+ *   3. the loaded raster's natural size.
+ *
+ * Step 2 matters because a IIIF server may downscale `full/full` (e.g. cap at
+ * 8000px) while zones are authored in the info.json full size — so the loaded
+ * image's natural size is SMALLER than the zone space, and scaling detections by
+ * natural→natural (factor 1) leaves them shrunk toward the top-left.
+ */
+export function resolveTargetSpace(
+  ctx: Pick<CropContext, 'graphicWidth' | 'graphicHeight'>,
+  natural: { width: number; height: number },
+  iiifFull: { width: number; height: number } | null,
+): { width: number; height: number } {
+  const gw = parseLength(ctx.graphicWidth)
+  const gh = parseLength(ctx.graphicHeight)
+  if (gw && gh) return { width: gw, height: gh }
+  if (iiifFull && iiifFull.width > 0 && iiifFull.height > 0) return iiifFull
+  return natural
+}
+
+/** Fetch the IIIF Image API full pixel size from info.json, or null if the
+ *  page image isn't IIIF / the request fails. info.json carries CORS headers
+ *  even when the image responses don't, so no proxy is needed here. */
+export async function fetchIIIFFullSize(
+  graphicUrl: string,
+  imageSources: Map<string, string>,
+): Promise<{ width: number; height: number } | null> {
+  try {
+    const resolved = resolveImageUrl(graphicUrl, imageSources)
+    const base = iiifServiceBase(resolved)
+    if (!base) return null
+    const res = await fetch(`${base}/info.json`)
+    if (!res.ok) return null
+    const json = await res.json()
+    const width = Number(json.width)
+    const height = Number(json.height)
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+      return null
+    }
+    return { width, height }
+  } catch {
+    return null
+  }
+}
+
+/**
  * Produce an OCR input canvas for a single zone.
  * IIIF-backed pages fetch the region directly; everything else is canvas-cropped.
  */

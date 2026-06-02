@@ -1,4 +1,9 @@
-import { cropZone, scaleBoxToDeclared, type CropContext } from '@/lib/ocr/crop'
+import {
+  cropZone,
+  scaleBoxToDeclared,
+  resolveTargetSpace,
+  type CropContext,
+} from '@/lib/ocr/crop'
 import type { TEIZone } from '@tei-iiif-editor/shared-types'
 
 // --- fake Image -------------------------------------------------------------
@@ -104,5 +109,37 @@ describe('scaleBoxToDeclared', () => {
     expect(
       scaleBoxToDeclared([100, 200, 50, 60], { width: 1280, height: 1760 }, { width: 640, height: 880 }),
     ).toEqual([50, 100, 25, 30])
+  })
+})
+
+describe('resolveTargetSpace (full-page OCR coordinate space)', () => {
+  const natural = { width: 8000, height: 6011 }
+  const iiifFull = { width: 10328, height: 7760 }
+
+  it('uses the declared <graphic width/height> when present', () => {
+    expect(
+      resolveTargetSpace({ graphicWidth: '640px', graphicHeight: '880px' }, natural, iiifFull),
+    ).toEqual({ width: 640, height: 880 })
+  })
+
+  it('falls back to the IIIF full size when the graphic has no dimensions', () => {
+    // Regression for the misalignment bug: the IIIF server downscaled full/full
+    // to 8000px, but zones live in the info.json full space (10328px). Without
+    // this, detections were scaled natural→natural (factor 1) and shrank.
+    expect(resolveTargetSpace({}, natural, iiifFull)).toEqual(iiifFull)
+  })
+
+  it('falls back to the loaded raster size when neither is available', () => {
+    expect(resolveTargetSpace({}, natural, null)).toEqual(natural)
+  })
+
+  it('scales a detection from the downscaled raster up into the zone space', () => {
+    // A box found in the 8000px raster must land in the 10328px zone space.
+    const target = resolveTargetSpace({}, natural, iiifFull)
+    const [x, y, w, h] = scaleBoxToDeclared([4000, 3000, 500, 400], natural, target)
+    expect(Math.round(x)).toBe(5164) // 4000 * 10328/8000
+    expect(Math.round(y)).toBe(3873) // 3000 * 7760/6011
+    expect(Math.round(w)).toBe(646)
+    expect(Math.round(h)).toBe(516)
   })
 })
