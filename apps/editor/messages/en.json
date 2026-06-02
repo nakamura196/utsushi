@@ -142,6 +142,8 @@
     "zones": "Text Regions",
     "pageImage": "Page Image",
     "zoneLineCount": "{count, plural, =0 {No lines} =1 {1 line} other {# lines}}",
+    "unlinkedZones": "{count, plural, =1 {1 untranscribed} other {# untranscribed}}",
+    "unlinkedZonesHint": "Text regions on this page with no linked transcription line (shown in red on the image)",
     "page": "Page",
     "pageContent": "Page {page} Content",
     "addLine": "Add to End",
