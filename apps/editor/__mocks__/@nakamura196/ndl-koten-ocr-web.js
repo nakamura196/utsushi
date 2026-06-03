@@ -37,8 +37,30 @@ class NDLKotenOCR {
   }
 }
 
+// Recognition-only model used by per-zone OCR. `read()` returns a canned line.
+let nextReadText = 'あいう'
+
+class PARSEQ {
+  constructor(modelPath, _config, _configPath, charListPath) {
+    this.modelPath = modelPath
+    this.charListPath = charListPath
+    this.initialized = false
+  }
+  async initialize(_configPath, _charListPath, progressCallback) {
+    this.initialized = true
+    if (progressCallback) progressCallback(1, 'ready')
+  }
+  async read() {
+    return nextReadText
+  }
+}
+
 function __setProcessResult(result) {
   nextResult = result
 }
 
-module.exports = { NDLKotenOCR, __setProcessResult }
+function __setReadText(text) {
+  nextReadText = text
+}
+
+module.exports = { NDLKotenOCR, PARSEQ, __setProcessResult, __setReadText }

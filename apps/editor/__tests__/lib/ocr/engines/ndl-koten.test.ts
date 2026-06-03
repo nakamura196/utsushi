@@ -56,6 +56,16 @@ describe('NdlKotenOcrEngine (with mocked package)', () => {
     expect(result.detections[0].box).toEqual([10, 20, 30, 30])
   })
 
+  it('per-zone OCR recognises the crop as a single line (recognition-only)', async () => {
+    const engine = new NdlKotenOcrEngine()
+    const canvas = document.createElement('canvas')
+    const result = await engine.recognizeRegion(canvas)
+    // Uses PARSEQ.read() (no layout detection), so we get the line text and no
+    // detection boxes — unlike full-page OCR which runs the whole pipeline.
+    expect(result.text).toBe('あいう')
+    expect(result.detections).toEqual([])
+  })
+
   it('initialises only once across multiple recognitions', async () => {
     const initSpy = jest.spyOn(NDLKotenOCR.prototype, 'init')
     initSpy.mockClear()

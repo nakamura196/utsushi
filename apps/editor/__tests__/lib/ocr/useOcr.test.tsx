@@ -51,7 +51,7 @@ describe('useOcr', () => {
     expect(again.current.engineId).toBe('tesseract')
   })
 
-  it('recognizeZone crops and returns the engine text', async () => {
+  it('recognizeZone recognises the crop as a single line (recognition-only)', async () => {
     const { result } = renderHook(() => useOcr())
     act(() => result.current.setEngineId('ndl-koten'))
     let text = ''
@@ -59,7 +59,9 @@ describe('useOcr', () => {
       const res = await result.current.recognizeZone(zone, ctx)
       text = res.text
     })
-    expect(text).toBe('あ\nい')
+    // ndl-koten per-zone uses PARSEQ.read() (mock returns this single line),
+    // not the full-page pipeline.
+    expect(text).toBe('あいう')
     await waitFor(() => expect(result.current.status).toBe('idle'))
   })
 
