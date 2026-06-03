@@ -472,10 +472,11 @@ function HomeContent() {
     }
   }, [currentPageIndex, currentPage?.graphic?.url, store]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Draw a small "#N" label just outside each rectangle's top edge (left-aligned)
-  // using OSD overlays so they track pan/zoom. Sitting it above the box — rather
-  // than inside the top-left corner — keeps it off the text for both horizontal
-  // and vertical writing. Re-run whenever the page's zones change.
+  // Draw a small "#N" label just outside each rectangle using OSD overlays so
+  // they track pan/zoom. Place it by the rectangle's shape — a proxy for writing
+  // direction — so it never lands on the text: a wide box (a horizontal line)
+  // gets the label to its LEFT, a tall box (a vertical column) gets it ABOVE.
+  // Re-run whenever the page's zones change.
   const renderZoneNumberOverlays = useCallback(() => {
     const viewer = viewerRef.current
     const OSD = osdRef.current
@@ -488,14 +489,21 @@ function HomeContent() {
       const x = Number(zone.ulx)
       const y = Number(zone.uly)
       if (Number.isNaN(x) || Number.isNaN(y)) return
+      const w = Number(zone.lrx) - x
+      const h = Number(zone.lry) - y
       const el = document.createElement('div')
       el.textContent = `#${index + 1}`
       el.style.cssText =
         'font-size:10px;line-height:1;padding:1px 4px;border-radius:3px;' +
         'background:rgba(17,24,39,0.72);color:#fff;pointer-events:none;white-space:nowrap;'
       try {
+        // Anchor at the rectangle's top-left corner. A wide (horizontal) box
+        // hangs the label to the LEFT (TOP_RIGHT placement → grows left); a tall
+        // (vertical) box hangs it ABOVE (BOTTOM_LEFT placement → grows up).
+        const isWide = !(h > w) // square or wider → treat as a horizontal line
+        const placement = isWide ? OSD.Placement.TOP_RIGHT : OSD.Placement.BOTTOM_LEFT
         const location = viewer.viewport.imageToViewportCoordinates(x, y)
-        viewer.addOverlay({ element: el, location, placement: OSD.Placement.BOTTOM_LEFT })
+        viewer.addOverlay({ element: el, location, placement })
         zoneNumberOverlaysRef.current.push(el)
       } catch { /* viewer not ready */ }
     })
