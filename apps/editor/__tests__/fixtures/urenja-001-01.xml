@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Test fixture: page-1 facsimile of toyo-bunko/toyo_urenja_tei sample/001-01.xml.
+     A zones-only IIIF document (no <line> elements, no declared <graphic
+     width/height>) — exactly the shape that exposed the full-page OCR
+     coordinate bug. Used by coordinate-fixture.test.ts. -->
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>urenja 001-01 (fixture, page 1)</title>
+      </titleStmt>
+      <publicationStmt>
+        <p>Test fixture — subset of toyo-bunko/toyo_urenja_tei sample/001-01.xml.</p>
+      </publicationStmt>
+      <sourceDesc>
+        <p>IIIF: https://u-renja.toyobunko-lab.jp/api/iiif/2/001-01/manifest</p>
+      </sourceDesc>
+    </fileDesc>
+  </teiHeader>
+  <facsimile sameAs="https://u-renja.toyobunko-lab.jp/api/iiif/2/001-01/manifest">
+    <surface lrx="0" lry="0" sameAs="https://u-renja.toyobunko-lab.jp/api/iiif/2/001-01/canvas/p1" ulx="0" uly="0" xml:id="page-0" n="1">
+      <graphic url="https://img.toyobunko-lab.jp/iiif/kaken/21H04345/u-renja/001_01/001_01_0001.tif/full/full/0/default.jpg"/>
+      <zone xml:id="zone-0-0" ulx="3726" uly="542" lrx="4319" lry="3149"/>
+      <zone xml:id="zone-0-1" ulx="912" uly="619" lrx="1419" lry="1135"/>
+      <zone xml:id="zone-0-2" ulx="912" uly="1299" lrx="1376" lry="3906"/>
+      <zone xml:id="zone-0-3" ulx="1153" uly="3890" lrx="1368" lry="4440"/>
+      <zone xml:id="zone-0-4" ulx="920" uly="3898" lrx="1152" lry="4423"/>
+      <zone xml:id="zone-0-5" ulx="946" uly="5396" lrx="1350" lry="5809"/>
+    </surface>
+  </facsimile>
+  <text>
+    <body>
+      <p/>
+    </body>
+  </text>
+</TEI>
