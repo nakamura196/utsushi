@@ -1,13 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSession } from 'next-auth/react'
 import { LoginButton } from '@/components/auth/LoginButton'
 import { UserDropdown } from '@/components/auth/UserDropdown'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
-import { ExternalLink, HelpCircle, Github, Download } from 'lucide-react'
+import { ExternalLink, HelpCircle, Github, Download, MoreHorizontal } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 interface HeaderProps {
@@ -44,8 +44,31 @@ export function Header({
 }: HeaderProps) {
   const { data: session } = useSession()
   const [showMobileMenu, setShowMobileMenu] = useState(false)
+  const [showMoreMenu, setShowMoreMenu] = useState(false)
+  const moreMenuRef = useRef<HTMLDivElement>(null)
   const t = useTranslations('Editor')
   const tc = useTranslations('Common')
+
+  // Close the "More" dropdown on outside click or Escape.
+  useEffect(() => {
+    if (!showMoreMenu) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (!moreMenuRef.current?.contains(e.target as Node)) setShowMoreMenu(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowMoreMenu(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [showMoreMenu])
+
+  // Secondary file actions (Save As… / Download XML) live behind a "More" menu
+  // so the primary "Save" (overwrite) button stays unambiguous.
+  const hasMoreActions = (!!session && !!onGitHubSave) || !!onDownload
 
   return (
     <header className="bg-[var(--ds-bg)] border-b border-[var(--ds-border)] shadow-sm">
@@ -113,23 +136,45 @@ export function Header({
                     {isSaving ? (t('saving') || 'Saving...') : (saveLabel || t('downloadXML') || 'Download XML')}
                   </button>
 
-                  {session && onGitHubSave && (
-                    <button
-                      onClick={onGitHubSave}
-                      className="px-3 py-1.5 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Github className="w-4 h-4" />
-                      {t('saveToGitHub') || 'Save to GitHub'}
-                    </button>
-                  )}
-                  {onDownload && (
-                    <button
-                      onClick={onDownload}
-                      className="px-3 py-1.5 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Download className="w-4 h-4" />
-                      {downloadLabel || t('downloadXML') || 'Download XML'}
-                    </button>
+                  {hasMoreActions && (
+                    <div className="relative" ref={moreMenuRef}>
+                      <button
+                        onClick={() => setShowMoreMenu((v) => !v)}
+                        aria-haspopup="menu"
+                        aria-expanded={showMoreMenu}
+                        className="px-3 py-1.5 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                        {t('moreActions') || 'More'}
+                      </button>
+                      {showMoreMenu && (
+                        <div
+                          role="menu"
+                          className="absolute right-0 mt-1 z-30 min-w-[200px] bg-[var(--ds-bg)] border border-[var(--ds-border)] rounded shadow-lg py-1"
+                        >
+                          {session && onGitHubSave && (
+                            <button
+                              role="menuitem"
+                              onClick={() => { setShowMoreMenu(false); onGitHubSave() }}
+                              className="w-full text-left px-3 py-2 text-sm text-[var(--ds-fg)] hover:bg-[var(--ds-surface)] flex items-center gap-2 cursor-pointer"
+                            >
+                              <Github className="w-4 h-4" />
+                              {t('saveToGitHub') || 'Save As…'}
+                            </button>
+                          )}
+                          {onDownload && (
+                            <button
+                              role="menuitem"
+                              onClick={() => { setShowMoreMenu(false); onDownload() }}
+                              className="w-full text-left px-3 py-2 text-sm text-[var(--ds-fg)] hover:bg-[var(--ds-surface)] flex items-center gap-2 cursor-pointer"
+                            >
+                              <Download className="w-4 h-4" />
+                              {downloadLabel || t('downloadXML') || 'Download XML'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </>
               )}

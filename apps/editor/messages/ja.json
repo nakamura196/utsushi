@@ -136,7 +136,8 @@
     "openFromGitHub": "GitHubから開く",
     "closeGitHub": "GitHubを閉じる",
     "downloadXML": "XMLをダウンロード",
-    "saveToGitHub": "GitHubに保存…",
+    "saveToGitHub": "名前を付けて保存…",
+    "moreActions": "その他",
     "saving": "保存中...",
     "teiText": "翻刻テキスト",
     "pageImage": "ページ画像",
@@ -151,7 +152,6 @@
     "dismiss": "閉じる",
     "drawRectangle": "四角形を描画",
     "stopDrawing": "描画を停止",
-    "deleteZone": "ゾーンを削除",
     "noImageAvailable": "このページに画像がありません",
     "pleaseLoadFile": "編集を開始するにはTEI/XMLファイルを読み込んでください",
     "dragToReorder": "ドラッグして並び替え",
@@ -187,7 +187,7 @@
     "successfullySavedToGitHub": "GitHubに正常に保存されました！",
     "failedToSaveToGitHub": "GitHubへの保存に失敗しました",
     "saveToFolder": "フォルダに保存",
-    "commitToGitHub": "GitHubにコミット",
+    "commitToGitHub": "上書き保存",
     "savedToFolder": "バンドルフォルダに保存しました",
     "failedToSaveToFolder": "フォルダへの保存に失敗しました",
     "pageOf": "{current} / {total} ページ",
@@ -380,7 +380,7 @@
     }
   },
   "SaveToGitHub": {
-    "title": "GitHubに保存",
+    "title": "名前を付けて保存",
     "selectedLocation": "選択した場所",
     "fileName": "ファイル名",
     "commitMessage": "コミットメッセージ",
@@ -444,6 +444,7 @@
     "engineDialogDescription": "領域ごと／ページ全体の OCR で使うエンジンを選びます。",
     "engines": {
       "ndlKoten": "NDL古典籍OCR（古典籍・くずし字）",
+      "ndlLite": "NDLOCR Lite（近代資料・活字）",
       "tesseract": "Tesseract（汎用・多言語）"
     },
     "modelLoad": {

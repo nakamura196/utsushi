@@ -55,8 +55,6 @@ function HomeContent() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const osdRef = useRef<any>(null)
   const zoneNumberOverlaysRef = useRef<HTMLElement[]>([])
-  // Floating delete button shown on the currently-selected rectangle.
-  const selectionDeleteOverlayRef = useRef<HTMLElement | null>(null)
   const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
   const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
@@ -826,43 +824,6 @@ function HomeContent() {
     }
   }
 
-  // Show a small floating delete button at the selected rectangle's top-right,
-  // so any zone (transcribed or not) can be removed straight from the image.
-  useEffect(() => {
-    const viewer = viewerRef.current
-    const OSD = osdRef.current
-    if (selectionDeleteOverlayRef.current && viewer) {
-      try { viewer.removeOverlay(selectionDeleteOverlayRef.current) } catch { /* gone */ }
-      selectionDeleteOverlayRef.current = null
-    }
-    if (!viewer || !OSD || !selectedZoneId || !currentPage) return
-    const zone = currentPage.zones.find((z) => z.id === selectedZoneId)
-    if (!zone) return
-    const btn = document.createElement('button')
-    btn.type = 'button'
-    btn.title = t('deleteZone')
-    btn.setAttribute('aria-label', t('deleteZone'))
-    btn.setAttribute('data-testid', 'zone-delete-overlay')
-    btn.innerHTML =
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m2 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/></svg>'
-    btn.style.cssText =
-      'display:flex;align-items:center;justify-content:center;cursor:pointer;' +
-      'padding:3px;border-radius:4px;border:none;background:#dc2626;color:#fff;' +
-      'box-shadow:0 1px 3px rgba(0,0,0,0.4);pointer-events:auto;'
-    btn.onclick = (e) => {
-      e.stopPropagation()
-      handleDeleteZone(selectedZoneId)
-    }
-    try {
-      const location = viewer.viewport.imageToViewportCoordinates(
-        Number(zone.lrx),
-        Number(zone.uly),
-      )
-      viewer.addOverlay({ element: btn, location, placement: OSD.Placement.TOP_RIGHT })
-      selectionDeleteOverlayRef.current = btn
-    } catch { /* viewer not ready */ }
-  }, [selectedZoneId, currentPage]) // eslint-disable-line react-hooks/exhaustive-deps
-
   // Delete / Backspace removes the selected rectangle — but never while the
   // caret is in a text field (line editing, manual transcription, etc.).
   useEffect(() => {
@@ -1130,7 +1091,9 @@ function HomeContent() {
 
       if (response.status === 401) return
       if (!response.ok) {
-        throw new Error('Failed to save to GitHub')
+        // Carry GitHub's real reason up so the dialog can show it.
+        const detail = await response.json().catch(() => null)
+        throw new Error(detail?.error || 'Failed to save to GitHub')
       }
 
       // The document is now backed by this GitHub file.
