@@ -813,15 +813,22 @@ function HomeContent() {
     const id = zoneId ?? selectedZoneId
     if (!id) return
 
-    const annotations = annotatorRef.current?.getAnnotations() ?? []
-    const annotationToDelete = annotations.find((a: any) => a.id === id) // eslint-disable-line @typescript-eslint/no-explicit-any
-    if (annotationToDelete) {
-      // removeAnnotation fires 'deleteAnnotation' → handleAnnotationDelete.
-      annotatorRef.current.removeAnnotation(annotationToDelete)
-    } else {
-      // The zone has no annotation on the canvas; update the document directly.
-      handleAnnotationDelete({ id })
+    // Remove the rectangle from the image canvas. Annotorious v3 accepts either
+    // the live annotation object or its id; pass the object when getAnnotations()
+    // can resolve it, otherwise fall back to the id so the rectangle is removed
+    // even when the lookup misses (previously the miss left it on the image).
+    const anno = annotatorRef.current
+    if (anno) {
+      try {
+        const live = (anno.getAnnotations?.() ?? []).find((a: any) => a.id === id) // eslint-disable-line @typescript-eslint/no-explicit-any
+        anno.removeAnnotation(live ?? id)
+      } catch { /* ignore — the document is reconciled below regardless */ }
     }
+
+    // Always reconcile the document so the zone and any line link are cleared.
+    // Idempotent: safe even when removeAnnotation already emitted a delete event
+    // that ran this same reconciler.
+    handleAnnotationDelete({ id })
   }
 
   // Delete / Backspace removes the selected rectangle — but never while the
