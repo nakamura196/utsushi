@@ -139,9 +139,14 @@ export async function PUT(request: NextRequest) {
   } catch (error) {
     const reauth = tokenInvalidResponse(error)
     if (reauth) return reauth
-    return NextResponse.json(
-      { error: 'Failed to save file' },
-      { status: 500 }
-    )
+    // Surface GitHub's actual reason (e.g. "sha wasn't supplied", insufficient
+    // permission, path already exists) instead of a generic message, so the
+    // user can tell a write-conflict from a permission problem.
+    const status = (error as { status?: number })?.status ?? 500
+    const message =
+      (error as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+      (error as Error)?.message ??
+      'Failed to save file'
+    return NextResponse.json({ error: message }, { status })
   }
 }

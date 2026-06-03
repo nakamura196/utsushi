@@ -136,7 +136,8 @@
     "openFromGitHub": "Open from GitHub",
     "closeGitHub": "Close GitHub",
     "downloadXML": "Download XML",
-    "saveToGitHub": "Save to GitHub…",
+    "saveToGitHub": "Save As…",
+    "moreActions": "More",
     "saving": "Saving...",
     "teiText": "Transcribed Text",
     "pageImage": "Page Image",
@@ -151,7 +152,6 @@
     "dismiss": "Dismiss",
     "drawRectangle": "Draw Rectangle",
     "stopDrawing": "Stop Drawing",
-    "deleteZone": "Delete Zone",
     "noImageAvailable": "No image available for this page",
     "pleaseLoadFile": "Please load a TEI/XML file to begin editing",
     "dragToReorder": "Drag to reorder",
@@ -187,7 +187,7 @@
     "successfullySavedToGitHub": "Successfully saved to GitHub!",
     "failedToSaveToGitHub": "Failed to save to GitHub",
     "saveToFolder": "Save to folder",
-    "commitToGitHub": "Commit to GitHub",
+    "commitToGitHub": "Save",
     "savedToFolder": "Saved to the bundle folder",
     "failedToSaveToFolder": "Failed to save to the folder",
     "pageOf": "Page {current} of {total}",
@@ -380,7 +380,7 @@
     }
   },
   "SaveToGitHub": {
-    "title": "Save to GitHub",
+    "title": "Save As",
     "selectedLocation": "Selected location",
     "fileName": "File name",
     "commitMessage": "Commit message",
@@ -444,6 +444,7 @@
     "engineDialogDescription": "Choose the engine used for both per-zone and full-page OCR.",
     "engines": {
       "ndlKoten": "NDL Koten OCR (classical Japanese)",
+      "ndlLite": "NDLOCR Lite (modern Japanese)",
       "tesseract": "Tesseract (general / multilingual)"
     },
     "modelLoad": {

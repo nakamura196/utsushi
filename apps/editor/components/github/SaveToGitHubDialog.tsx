@@ -156,7 +156,10 @@ export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document
       onClose()
     } catch (error) {
       console.error('Error saving file:', error)
-      setError(t('errorSaving'))
+      // Append GitHub's actual reason (permission, write conflict, …) so the
+      // user can act on it instead of seeing only a generic failure.
+      const detail = error instanceof Error ? error.message : ''
+      setError(detail ? `${t('errorSaving')}: ${detail}` : t('errorSaving'))
     } finally {
       setIsSaving(false)
     }
