@@ -41,7 +41,10 @@ function timestamped(fileName: string): string {
     : `${fileName}_${stamp}.xml`
 }
 
-function downloadXML(xml: string, fileName: string): void {
+/** Trigger a browser download of TEI XML. Exported so the editor can always
+ *  offer a local download, even when the active store saves elsewhere (GitHub
+ *  commit / local folder). */
+export function downloadXML(xml: string, fileName: string): void {
   saveAs(new Blob([xml], { type: 'text/xml;charset=utf-8' }), timestamped(fileName))
 }
 
