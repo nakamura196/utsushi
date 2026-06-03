@@ -472,8 +472,10 @@ function HomeContent() {
     }
   }, [currentPageIndex, currentPage?.graphic?.url, store]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Draw a small "#N" label at each rectangle's top-left, using OSD overlays so
-  // they track pan/zoom. Re-run whenever the page's zones change.
+  // Draw a small "#N" label just outside each rectangle's top edge (left-aligned)
+  // using OSD overlays so they track pan/zoom. Sitting it above the box — rather
+  // than inside the top-left corner — keeps it off the text for both horizontal
+  // and vertical writing. Re-run whenever the page's zones change.
   const renderZoneNumberOverlays = useCallback(() => {
     const viewer = viewerRef.current
     const OSD = osdRef.current
@@ -493,7 +495,7 @@ function HomeContent() {
         'background:rgba(17,24,39,0.72);color:#fff;pointer-events:none;white-space:nowrap;'
       try {
         const location = viewer.viewport.imageToViewportCoordinates(x, y)
-        viewer.addOverlay({ element: el, location, placement: OSD.Placement.TOP_LEFT })
+        viewer.addOverlay({ element: el, location, placement: OSD.Placement.BOTTOM_LEFT })
         zoneNumberOverlaysRef.current.push(el)
       } catch { /* viewer not ready */ }
     })
