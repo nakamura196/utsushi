@@ -7,7 +7,7 @@ import { UserDropdown } from '@/components/auth/UserDropdown'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
-import { ExternalLink, HelpCircle, Github } from 'lucide-react'
+import { ExternalLink, HelpCircle, Github, Download } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 interface HeaderProps {
@@ -19,11 +19,16 @@ interface HeaderProps {
   onFileUpload: () => void
   onSave: () => void
   onGitHubSave?: () => void
+  /** Always-available local XML download (shown when the primary save goes
+   *  elsewhere, e.g. GitHub commit / local folder). */
+  onDownload?: () => void
   hasDocument: boolean
   /** True while a save is in progress (disables the save button). */
   isSaving?: boolean
   /** Label for the save button (e.g. "Commit to GitHub" / "Save to folder"). */
   saveLabel?: string
+  /** Label for the local download button. */
+  downloadLabel?: string
 }
 
 export function Header({
@@ -31,9 +36,11 @@ export function Header({
   onFileUpload,
   onSave,
   onGitHubSave,
+  onDownload,
   hasDocument,
   isSaving = false,
-  saveLabel
+  saveLabel,
+  downloadLabel,
 }: HeaderProps) {
   const { data: session } = useSession()
   const [showMobileMenu, setShowMobileMenu] = useState(false)
@@ -115,6 +122,15 @@ export function Header({
                       {t('saveToGitHub') || 'Save to GitHub'}
                     </button>
                   )}
+                  {onDownload && (
+                    <button
+                      onClick={onDownload}
+                      className="px-3 py-1.5 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                      {downloadLabel || t('downloadXML') || 'Download XML'}
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -192,6 +208,15 @@ export function Header({
                       >
                         <Github className="w-5 h-5" />
                         {t('saveToGitHub') || 'Save to GitHub'}
+                      </button>
+                    )}
+                    {onDownload && (
+                      <button
+                        onClick={onDownload}
+                        className="w-full px-4 py-3 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                      >
+                        <Download className="w-5 h-5" />
+                        {downloadLabel || t('downloadXML') || 'Download XML'}
                       </button>
                     )}
                   </>

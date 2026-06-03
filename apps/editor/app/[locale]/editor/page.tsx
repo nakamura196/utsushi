@@ -21,6 +21,7 @@ import {
   GitHubDocumentStore,
   MemoryStore,
   createStoreFromBundle,
+  downloadXML,
   type DocumentStore,
 } from '@/lib/document-store'
 import { useOcr } from '@/lib/ocr/useOcr'
@@ -1091,6 +1092,18 @@ function HomeContent() {
     }
   }
 
+  // Always-available local download of the current TEI — handy for GitHub /
+  // folder documents whose primary save goes elsewhere (e.g. to grab the XML as
+  // a test fixture or to inspect coordinates offline).
+  const handleDownloadXML = () => {
+    if (!teiDoc) return
+    const name =
+      localFileName ||
+      currentGitHubFile?.path.split('/').pop() ||
+      'document.xml'
+    downloadXML(generateTEIXML(teiDoc), name)
+  }
+
   // Publish the current document to a GitHub repository (choose repo + path).
   const handleGitHubSave = () => {
     if (!teiDoc || !session) return
@@ -1149,6 +1162,12 @@ function HomeContent() {
               ? t('saveToFolder')
               : t('downloadXML')
         }
+        // Offer an explicit local download only when the primary save isn't
+        // already a download (i.e. for GitHub / local-folder documents).
+        onDownload={
+          store.kind === 'github' || store.savesInPlace ? handleDownloadXML : undefined
+        }
+        downloadLabel={t('downloadXML')}
       />
 
       <EditorIntro />
