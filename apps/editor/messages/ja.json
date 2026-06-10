@@ -206,7 +206,8 @@
     "documentation": "ドキュメント",
     "yes": "はい",
     "no": "いいえ",
-    "help": "使い方"
+    "help": "使い方",
+    "news": "お知らせ"
   },
   "LanguageSwitcher": {
     "switchLanguage": "言語を切り替え",
@@ -459,5 +460,9 @@
     "detectionCount": "{count, plural, =0 {領域は検出されませんでした} other {# 件の領域を検出しました}}",
     "apply": "領域として追加",
     "cancel": "キャンセル"
+  },
+  "NewsPage": {
+    "title": "お知らせ",
+    "subtitle": "TEI/IIIF エディタの新機能・改善のお知らせ"
   }
 }

@@ -206,7 +206,8 @@
     "documentation": "Documentation",
     "yes": "Yes",
     "no": "No",
-    "help": "Help"
+    "help": "Help",
+    "news": "News"
   },
   "LanguageSwitcher": {
     "switchLanguage": "Switch language",
@@ -459,5 +460,9 @@
     "detectionCount": "{count, plural, =0 {No regions detected} =1 {1 region detected} other {# regions detected}}",
     "apply": "Apply as regions",
     "cancel": "Cancel"
+  },
+  "NewsPage": {
+    "title": "News",
+    "subtitle": "What's new in the TEI/IIIF editor"
   }
 }

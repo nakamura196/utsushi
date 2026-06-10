@@ -13,4 +13,6 @@ export const useTranslations = () => {
   }
 }
 
+export const useLocale = () => 'ja'
+
 export const NextIntlClientProvider = ({ children }) => children
