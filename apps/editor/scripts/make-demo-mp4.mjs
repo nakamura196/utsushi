@@ -1,7 +1,15 @@
 #!/usr/bin/env node
 // Convert the latest Playwright recording (e2e/.artifacts/**/video.webm) into a
-// shareable MP4, mirroring the ffmpeg step in /Users/nakamura/git/blog. Run via
-// `pnpm demo:video` (which records first).
+// shareable MP4 (and optionally a GIF for embedding in CHANGELOG.md — GitHub
+// does not inline-play repo-hosted MP4s, but renders GIFs), mirroring the
+// ffmpeg step in /Users/nakamura/git/blog. Run via `pnpm demo:video`
+// (which records first), or directly:
+//
+//   node scripts/make-demo-mp4.mjs [name] [--gif]
+//
+//   name   output base name (default "ocr-demo") → e2e/demo/<name>.mp4
+//   --gif  also write ../../docs/changelog/<name>.gif (committed, unlike the
+//          gitignored MP4s, so the changelog can embed it)
 
 import { execSync } from 'node:child_process'
 import { readdirSync, statSync, mkdirSync, existsSync } from 'node:fs'
@@ -12,7 +20,11 @@ const root = dirname(fileURLToPath(import.meta.url)) // apps/editor/scripts
 const editor = join(root, '..')
 const artifacts = join(editor, 'e2e', '.artifacts')
 const outDir = join(editor, 'e2e', 'demo')
-const out = join(outDir, 'ocr-demo.mp4')
+
+const args = process.argv.slice(2)
+const wantGif = args.includes('--gif')
+const name = args.find((a) => !a.startsWith('--')) ?? 'ocr-demo'
+const out = join(outDir, `${name}.mp4`)
 
 function findWebms(dir) {
   const found = []
@@ -40,3 +52,18 @@ execSync(
   { stdio: 'inherit' },
 )
 console.log(`\nDemo video written to ${out}`)
+
+if (wantGif) {
+  // Two-pass palettegen keeps the GIF small and clean enough for a changelog.
+  const gifDir = join(editor, '..', '..', 'docs', 'changelog')
+  mkdirSync(gifDir, { recursive: true })
+  const gif = join(gifDir, `${name}.gif`)
+  console.log(`Converting ${newest}\n        -> ${gif}`)
+  execSync(
+    `ffmpeg -y -i "${newest}" -filter_complex ` +
+      `"[0:v]scale=900:-2:flags=lanczos,fps=8,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" ` +
+      `"${gif}"`,
+    { stdio: 'inherit' },
+  )
+  console.log(`\nChangelog GIF written to ${gif}`)
+}

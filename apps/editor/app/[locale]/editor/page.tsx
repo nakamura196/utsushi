@@ -88,6 +88,10 @@ function HomeContent() {
   // to flag *untranscribed* regions (empty linked line) in red, so operators
   // can spot what still needs transcription on the image itself.
   const transcribedZoneIdsRef = useRef<Set<string>>(new Set())
+  // All zone ids on the current page. Read by the selectionChanged handler to
+  // tell real zones apart from Annotorious's transient in-progress annotation
+  // ids (those must not become the insert anchor).
+  const pageZoneIdsRef = useRef<Set<string>>(new Set())
 
   // Annotation style: blue when selected, brighter yellow when hovered (by
   // Annotorious or from a panel via hoveredZoneId), red when the zone has no
@@ -117,6 +121,7 @@ function HomeContent() {
       if (line.corresp && line.text.trim()) transcribed.add(line.corresp.replace('#', ''))
     }
     transcribedZoneIdsRef.current = transcribed
+    pageZoneIdsRef.current = new Set((currentPage?.zones ?? []).map(zone => zone.id))
     annotatorRef.current?.setStyle(styleAnnotation)
   }, [hoveredZoneId, currentPage, styleAnnotation])
 
@@ -452,7 +457,12 @@ function HomeContent() {
             // Highlight the matching text line too, so selecting a rectangle
             // on the image lights up its line on the left.
             setSelectedLineId(`#${annotationId}`)
-            insertAnchorRef.current = { corresp: `#${annotationId}` }
+            // Only a real zone of the page may become the insert anchor —
+            // Annotorious also fires this with transient ids while a new
+            // rectangle is being drawn, which must not clobber the anchor.
+            if (pageZoneIdsRef.current.has(annotationId)) {
+              insertAnchorRef.current = { corresp: `#${annotationId}` }
+            }
           } else {
             setSelectedZoneId(null)
             setSelectedLineId(null)
@@ -663,8 +673,12 @@ function HomeContent() {
           type: 'line',
           text: '',
         }
+        // Snapshot the anchor NOW: the state updater runs later (batched), and
+        // Annotorious fires further selection events synchronously after this
+        // handler which would otherwise change the anchor before it is read.
+        const anchor = insertAnchorRef.current
         setTeiDoc(prevDoc =>
-          insertZoneAndLinkedLine(prevDoc!, currentPageIndex, newZone, newLine, insertAnchorRef.current)
+          insertZoneAndLinkedLine(prevDoc!, currentPageIndex, newZone, newLine, anchor)
         )
         // Anchor the next draw on this line, so consecutive rectangles produce
         // lines in drawing order rather than all piling up after the same line.
@@ -706,11 +720,12 @@ function HomeContent() {
           // Select the newly created annotation — it is in the store now.
           annotatorRef.current.setSelected(zoneId)
         }
-        
-        // Reset the processing flag
-        isProcessingAnnotation.current = false
       }
     }
+
+    // Always reset the re-entry flag — a zero-area or unparseable annotation
+    // used to leave it stuck on true, silently blocking every later draw.
+    isProcessingAnnotation.current = false
   }
 
   const handleAnnotationUpdate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
