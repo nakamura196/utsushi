@@ -1,0 +1,45 @@
+# 更新履歴 (Changelog)
+
+TEI/IIIF エディタの主な変更点を新しい順に記載しています。動きのある機能はデモ GIF 付きです。
+
+## 2026-06-11
+
+### 「領域を追加」で、翻刻行が選択中の行のすぐ後ろに挿入されるように ([#22](https://github.com/nakamura196/tei-iiif-editor/pull/22))
+
+これまで新規領域の翻刻行は常にリストの**末尾**に追加されていたため、行数の多いページ(各巻末の音釋など)では該当箇所まで戻る手間がありました。今回から、直前に操作していた行(リストでクリックした行/画像上で選択した矩形の行/直前に追加した行)の**直後**に挿入されます。連続して矩形を描くと、描いた順番どおりに行が並びます。何も選択していない場合は従来どおり末尾に追加されます。(Planio チケット #234)
+
+![領域を追加すると選択中の行のすぐ後ろに翻刻行が挿入されるデモ](docs/changelog/add-zone-insert-demo.gif)
+
+- あわせて、無効な(面積ゼロの)矩形を描くとそれ以降「領域を追加」が効かなくなる不具合を修正しました。
+
+## 2026-06-03
+
+- ゾーンの「#N」ラベルを矩形の向き(縦書き列/横書き行)に応じて、テキストに重ならない位置に表示 ([#20](https://github.com/nakamura196/tei-iiif-editor/pull/20), [#21](https://github.com/nakamura196/tei-iiif-editor/pull/21))
+- ゾーンを削除したとき、画像上の矩形も確実に消えるように修正 ([#19](https://github.com/nakamura196/tei-iiif-editor/pull/19))
+- GitHub への保存ボタンを整理し、保存エラーを画面に表示 ([#18](https://github.com/nakamura196/tei-iiif-editor/pull/18))
+- ゾーン単位の OCR を認識専用(レイアウト検出スキップ)にして高速化 ([#14](https://github.com/nakamura196/tei-iiif-editor/pull/14))
+- 全ページ OCR の座標を IIIF フルサイズ基準に修正 ([#12](https://github.com/nakamura196/tei-iiif-editor/pull/12))
+- **ゾーンと行の統合モデル**: すべての領域が翻刻リストの 1 行として表示され、未翻刻の領域は空行として編集・OCR できるように ([#11](https://github.com/nakamura196/tei-iiif-editor/pull/11))
+- 画像上にゾーン番号を表示し、未翻刻領域を赤でハイライト ([#10](https://github.com/nakamura196/tei-iiif-editor/pull/10))
+
+## 2026-06-02
+
+- 2 カラムレイアウト(翻刻テキスト+画像)に刷新 ([#9](https://github.com/nakamura196/tei-iiif-editor/pull/9))
+- クロスオリジン IIIF 画像のプロキシ対応(クライアントサイド OCR がピクセルを読めるように)+未翻刻ゾーンの可視化 ([#8](https://github.com/nakamura196/tei-iiif-editor/pull/8))
+- クライアントサイド OCR(領域単位・ページ全体、エンジン切替対応)を追加
+
+---
+
+### デモ GIF の作り方(メンテナ向け)
+
+機能のデモは Playwright の e2e スペック(`apps/editor/e2e/*.spec.ts`)として記述し、録画から MP4 / GIF を生成します。e2e スペックはそのまま回帰テストとしても機能します。
+
+```bash
+cd apps/editor
+pnpm exec playwright test e2e/add-zone.spec.ts
+node scripts/make-demo-mp4.mjs add-zone-insert-demo --gif
+```
+
+- MP4 は `apps/editor/e2e/demo/`(gitignore 対象、ローカル確認用)
+- GIF は `docs/changelog/`(コミット対象)に出力され、このファイルから相対パスで埋め込みます
+- GitHub の Markdown はリポジトリ内 MP4 をインライン再生できないため、埋め込みは GIF を使います

@@ -34,6 +34,7 @@ import {
   materializeLinesForZones,
 } from '@/lib/ocr/apply'
 import { OcrModal } from '@/components/ocr/OcrModal'
+import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
 
 function HomeContent() {
   const router = useRouter()
@@ -76,11 +77,21 @@ function HomeContent() {
   useEffect(() => {
     hoveredZoneIdRef.current = hoveredZoneId
   }, [hoveredZoneId])
+  // Where a newly drawn zone's empty line is inserted (#234): right after the
+  // line the operator last worked at — clicked in the list, selected via its
+  // rectangle, or just created — instead of always at the end of the list.
+  // A ref (not state) because the Annotorious createAnnotation handler is
+  // registered once per page and would otherwise see a stale value.
+  const insertAnchorRef = useRef<LineAnchor | null>(null)
   const currentPage = teiDoc?.pages[currentPageIndex]
   // Zone ids whose linked line already has text. Read by the annotation styler
   // to flag *untranscribed* regions (empty linked line) in red, so operators
   // can spot what still needs transcription on the image itself.
   const transcribedZoneIdsRef = useRef<Set<string>>(new Set())
+  // All zone ids on the current page. Read by the selectionChanged handler to
+  // tell real zones apart from Annotorious's transient in-progress annotation
+  // ids (those must not become the insert anchor).
+  const pageZoneIdsRef = useRef<Set<string>>(new Set())
 
   // Annotation style: blue when selected, brighter yellow when hovered (by
   // Annotorious or from a panel via hoveredZoneId), red when the zone has no
@@ -110,6 +121,7 @@ function HomeContent() {
       if (line.corresp && line.text.trim()) transcribed.add(line.corresp.replace('#', ''))
     }
     transcribedZoneIdsRef.current = transcribed
+    pageZoneIdsRef.current = new Set((currentPage?.zones ?? []).map(zone => zone.id))
     annotatorRef.current?.setStyle(styleAnnotation)
   }, [hoveredZoneId, currentPage, styleAnnotation])
 
@@ -445,9 +457,17 @@ function HomeContent() {
             // Highlight the matching text line too, so selecting a rectangle
             // on the image lights up its line on the left.
             setSelectedLineId(`#${annotationId}`)
+            // Only a real zone of the page may become the insert anchor —
+            // Annotorious also fires this with transient ids while a new
+            // rectangle is being drawn, which must not clobber the anchor.
+            if (pageZoneIdsRef.current.has(annotationId)) {
+              insertAnchorRef.current = { corresp: `#${annotationId}` }
+            }
           } else {
             setSelectedZoneId(null)
             setSelectedLineId(null)
+            // Keep the insert anchor: starting to draw a rectangle clears the
+            // selection first, and the new line must still land at the anchor.
           }
         })
 
@@ -653,19 +673,21 @@ function HomeContent() {
           type: 'line',
           text: '',
         }
-        setTeiDoc(prevDoc => ({
-          ...prevDoc!,
-          pages: prevDoc!.pages.map((page, idx) => {
-            if (idx !== currentPageIndex) return page
-            return {
-              ...page,
-              zones: [...page.zones, newZone],
-              lines: [...page.lines, newLine],
-            }
-          })
-        }))
-        
-        
+        // Snapshot the anchor NOW: the state updater runs later (batched), and
+        // Annotorious fires further selection events synchronously after this
+        // handler which would otherwise change the anchor before it is read.
+        const anchor = insertAnchorRef.current
+        setTeiDoc(prevDoc =>
+          insertZoneAndLinkedLine(prevDoc!, currentPageIndex, newZone, newLine, anchor)
+        )
+        // Anchor the next draw on this line, so consecutive rectangles produce
+        // lines in drawing order rather than all piling up after the same line.
+        insertAnchorRef.current = { lineId: newLine.id }
+        // Open the new line's panel; TEITextSectionDnD scrolls it into view, so
+        // the operator sees where it landed and can type the transcription.
+        setExpandedLineId(newLine.id)
+
+
         // Drawing mode stays on so regions can be added continuously —
         // the user exits by toggling "Add region" off.
         if (annotatorRef.current) {
@@ -698,11 +720,12 @@ function HomeContent() {
           // Select the newly created annotation — it is in the store now.
           annotatorRef.current.setSelected(zoneId)
         }
-        
-        // Reset the processing flag
-        isProcessingAnnotation.current = false
       }
     }
+
+    // Always reset the re-entry flag — a zero-area or unparseable annotation
+    // used to leave it stuck on true, silently blocking every later draw.
+    isProcessingAnnotation.current = false
   }
 
   const handleAnnotationUpdate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -784,6 +807,9 @@ function HomeContent() {
 
   const handleLineClick = (line: TEILine) => {
     setSelectedLineId(line.corresp)
+    // The clicked line becomes the insert anchor for newly drawn zones — by
+    // stable id, so it also works for lines with no linked zone.
+    insertAnchorRef.current = { lineId: line.id }
 
     // A line with no linked zone has nothing to highlight on the image.
     if (!line.corresp) {
@@ -859,6 +885,7 @@ function HomeContent() {
 
   const handlePageChange = (newPageIndex: number) => {
     setExpandedLineId(null)
+    insertAnchorRef.current = null
     setCurrentPageIndex(newPageIndex)
   }
 
@@ -896,6 +923,9 @@ function HomeContent() {
     // Open the new line's panel by its stable id; TEITextSectionDnD scrolls
     // the expanded line into view.
     setExpandedLineId(newLine.id)
+    // A manually added line is where the operator is working — anchor newly
+    // drawn zones' lines right after it.
+    insertAnchorRef.current = { lineId: newLine.id }
   }
 
 

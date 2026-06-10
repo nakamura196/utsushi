@@ -159,6 +159,7 @@ pnpm test:coverage
 ## 🆘 Support
 
 - **Documentation**: Check the `/docs` folder for detailed guides
+- **Changelog**: See [CHANGELOG.md](CHANGELOG.md) for recent changes with demo GIFs
 - **Issues**: Report bugs and feature requests on GitHub
 - **Discussions**: Use GitHub Discussions for questions and community support
 
