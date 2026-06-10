@@ -8,8 +8,9 @@
 //   node scripts/make-demo-mp4.mjs [name] [--gif]
 //
 //   name   output base name (default "ocr-demo") → e2e/demo/<name>.mp4
-//   --gif  also write ../../docs/changelog/<name>.gif (committed, unlike the
-//          gitignored MP4s, so the changelog can embed it)
+//   --gif  also write public/changelog/<name>.gif (committed, unlike the
+//          gitignored MP4s) — embeddable from CHANGELOG.md by repo path and
+//          served by the app at /changelog/<name>.gif for the news page
 
 import { execSync } from 'node:child_process'
 import { readdirSync, statSync, mkdirSync, existsSync } from 'node:fs'
@@ -55,7 +56,7 @@ console.log(`\nDemo video written to ${out}`)
 
 if (wantGif) {
   // Two-pass palettegen keeps the GIF small and clean enough for a changelog.
-  const gifDir = join(editor, '..', '..', 'docs', 'changelog')
+  const gifDir = join(editor, 'public', 'changelog')
   mkdirSync(gifDir, { recursive: true })
   const gif = join(gifDir, `${name}.gif`)
   console.log(`Converting ${newest}\n        -> ${gif}`)

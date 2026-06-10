@@ -30,6 +30,9 @@ export function SimpleHeader() {
               <Link href="/help" className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors">
                 {t('help') || 'Help'}
               </Link>
+              <Link href="/news" className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors">
+                {t('news') || 'News'}
+              </Link>
             </nav>
           </div>
 
@@ -62,12 +65,19 @@ export function SimpleHeader() {
               >
                 {t('documentation') || 'Documentation'}
               </Link>
-              <Link 
-                href="/help" 
+              <Link
+                href="/help"
                 className="block px-2 py-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors"
                 onClick={() => setShowMobileMenu(false)}
               >
                 {t('help') || 'Help'}
+              </Link>
+              <Link
+                href="/news"
+                className="block px-2 py-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors"
+                onClick={() => setShowMobileMenu(false)}
+              >
+                {t('news') || 'News'}
               </Link>
             </nav>
             <div className="flex items-center justify-between px-2">

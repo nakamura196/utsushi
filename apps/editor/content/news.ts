@@ -1,0 +1,94 @@
+// User-facing announcements shown on /[locale]/news ("お知らせ"). Written in
+// plain language for editors, NOT a mirror of CHANGELOG.md — that file stays
+// technical (PR links, maintainer notes) and lives on GitHub only. When a
+// release is worth announcing, add an entry here with the demo GIF recorded
+// via the e2e pipeline (see CHANGELOG.md for how).
+
+type Localized = { ja: string; en: string }
+
+export interface NewsEntry {
+  id: string
+  /** ISO date, shown as-is to avoid locale/timezone ambiguity. */
+  date: string
+  title: Localized
+  /** Paragraphs. */
+  body: { ja: string[]; en: string[] }
+  /** Path under public/, e.g. /changelog/foo.gif */
+  image?: { src: string; alt: Localized }
+}
+
+export const NEWS: NewsEntry[] = [
+  {
+    id: 'add-zone-insert-at-selection',
+    date: '2026-06-11',
+    title: {
+      ja: '「領域を追加」で、翻刻行が選択中の行のすぐ後ろに入るようになりました',
+      en: 'New regions now insert their line right after the selected line',
+    },
+    body: {
+      ja: [
+        'これまで、新しい領域を描くと翻刻行は常にリストの末尾に追加されていたため、行数の多いページでは該当箇所まで戻る手間がありました。',
+        '今回から、直前に操作していた行(クリックした行・画像上で選択した矩形の行・直前に追加した行)のすぐ後ろに挿入されます。連続して領域を描くと、描いた順番どおりに行が並びます。何も選択していない場合は、これまでどおり末尾に追加されます。',
+      ],
+      en: [
+        'Previously, drawing a new region always appended its transcription line at the end of the list, which meant scrolling back on long pages.',
+        'New lines are now inserted right after the line you last worked at (the clicked line, the line of the selected rectangle, or the line you just created). Consecutive regions keep their drawing order. With nothing selected, lines are appended at the end as before.',
+      ],
+    },
+    image: {
+      src: '/changelog/add-zone-insert-demo.gif',
+      alt: {
+        ja: '領域を追加すると選択中の行のすぐ後ろに翻刻行が挿入されるデモ',
+        en: 'Demo: a new region inserts its line right after the selected line',
+      },
+    },
+  },
+  {
+    id: 'zone-label-placement',
+    date: '2026-06-03',
+    title: {
+      ja: '画像上の領域番号ラベルが、本文に重ならない位置に表示されるようになりました',
+      en: 'Region number labels no longer overlap the text on the image',
+    },
+    body: {
+      ja: [
+        '領域の「#N」ラベルは、矩形の向きに応じて表示位置が変わります。縦長の矩形(縦書きの列)では上に、横長の矩形(横書きの行)では左に表示されます。また、領域を削除したとき画像上の矩形が残ることがある不具合を修正しました。',
+      ],
+      en: [
+        'The "#N" label is now placed by the rectangle\'s orientation: above tall rectangles (vertical columns) and to the left of wide ones (horizontal lines). Also fixed deleted regions occasionally leaving their rectangle on the image.',
+      ],
+    },
+  },
+  {
+    id: 'unified-zone-line-model',
+    date: '2026-06-03',
+    title: {
+      ja: 'すべての領域が翻刻リストの行として表示されるようになりました',
+      en: 'Every region now appears as a row in the transcription list',
+    },
+    body: {
+      ja: [
+        '領域一覧の列を廃止し、画像上のすべての領域が翻刻テキストの 1 行として表示されます。まだ翻刻されていない領域は空行として表示され、その場で入力するか OCR で埋められます。未翻刻の領域は画像上で赤くハイライトされます。',
+      ],
+      en: [
+        'The separate zones column is gone: every region on the image is a row in the transcription list. Untranscribed regions show as empty lines you can fill in place by typing or OCR, and are highlighted in red on the image.',
+      ],
+    },
+  },
+  {
+    id: 'client-side-ocr',
+    date: '2026-06-02',
+    title: {
+      ja: 'ブラウザ内 OCR(領域単位・ページ全体)を搭載しました',
+      en: 'In-browser OCR (per region and full page)',
+    },
+    body: {
+      ja: [
+        'サーバーに画像を送らず、ブラウザの中だけで OCR を実行できるようになりました。領域 1 つだけの認識と、ページ全体からの領域検出+認識の両方に対応し、エンジンは切り替えられます。',
+      ],
+      en: [
+        'OCR now runs entirely in your browser — no image leaves your machine. Recognize a single region or detect-and-recognize a whole page, with switchable engines.',
+      ],
+    },
+  },
+]
