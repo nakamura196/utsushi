@@ -93,6 +93,10 @@ export function TEITextSectionDnD({
   onOcrEngineChange,
 }: TEITextSectionProps) {
   const textContainerRef = useRef<HTMLDivElement>(null)
+  // The element that actually scrolls (the inner padded div does not — inside a
+  // block parent its `flex-1` is inert, so its height equals its content). Reset
+  // on page change targets this one.
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
   const t = useTranslations('Editor')
   const [activeId, setActiveId] = useState<string | null>(null)
   const [items, setItems] = useState<string[]>([])
@@ -124,7 +128,7 @@ export function TEITextSectionDnD({
   // Operators usually scroll to the bottom of a page before advancing, so
   // without this the next page opens already scrolled down.
   useEffect(() => {
-    textContainerRef.current?.scrollTo({ top: 0 })
+    scrollContainerRef.current?.scrollTo({ top: 0 })
   }, [currentPageIndex])
 
   // Auto-scroll to the newly expanded line. This effect runs after React has
@@ -316,7 +320,7 @@ export function TEITextSectionDnD({
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto">
+      <div ref={scrollContainerRef} className="flex-1 overflow-y-auto">
         {currentPage ? (
           <>
             {/* Scrollable content */}
