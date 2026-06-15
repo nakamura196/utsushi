@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useEffect, useState } from 'react'
-import { ScanText, SlidersHorizontal } from 'lucide-react'
+import { ScanText, SlidersHorizontal, Undo2, Redo2 } from 'lucide-react'
 import { TEIPage, TEILine } from '@/types/tei'
 import { OcrEngineDialog } from '@/components/ocr/OcrEngineDialog'
 import type { OcrEngineMeta } from '@/lib/ocr/types'
@@ -36,6 +36,12 @@ interface TEITextSectionProps {
   availableTypes: string[]
   availableSubtypes: string[]
   onPageChange: (pageIndex: number) => void
+  /** Undo the last document edit (#236). */
+  onUndo?: () => void
+  /** Redo the last undone edit (#236). */
+  onRedo?: () => void
+  canUndo?: boolean
+  canRedo?: boolean
   onAddNewLine: () => void
   onAddNewLineAt: (position: number) => void
   onLineClick: (line: TEILine) => void
@@ -66,6 +72,10 @@ export function TEITextSectionDnD({
   availableTypes,
   availableSubtypes,
   onPageChange,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
   onAddNewLine,
   onAddNewLineAt,
   onLineClick,
@@ -109,6 +119,13 @@ export function TEITextSectionDnD({
       setItems(currentPage.lines.map(line => line.id))
     }
   }, [currentPage, currentPageIndex])
+
+  // Return the transcription list to the top when the page changes (#236).
+  // Operators usually scroll to the bottom of a page before advancing, so
+  // without this the next page opens already scrolled down.
+  useEffect(() => {
+    textContainerRef.current?.scrollTo({ top: 0 })
+  }, [currentPageIndex])
 
   // Auto-scroll to the newly expanded line. This effect runs after React has
   // committed the DOM, so the element already exists — no delay needed.
@@ -233,6 +250,30 @@ export function TEITextSectionDnD({
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
                   </button>
+                )}
+                {(onUndo || onRedo) && (
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      onClick={onUndo}
+                      disabled={!canUndo}
+                      title={t('undo')}
+                      aria-label={t('undo')}
+                      data-testid="undo-button"
+                      className="p-1 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer"
+                    >
+                      <Undo2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={onRedo}
+                      disabled={!canRedo}
+                      title={t('redo')}
+                      aria-label={t('redo')}
+                      data-testid="redo-button"
+                      className="p-1 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer"
+                    >
+                      <Redo2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 )}
                 <div className="flex items-center space-x-1 text-sm">
                   <button

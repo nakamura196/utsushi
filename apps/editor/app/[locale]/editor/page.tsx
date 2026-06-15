@@ -35,6 +35,7 @@ import {
 } from '@/lib/ocr/apply'
 import { OcrModal } from '@/components/ocr/OcrModal'
 import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
+import { useHistory } from '@/lib/useHistory'
 
 function HomeContent() {
   const router = useRouter()
@@ -42,8 +43,23 @@ function HomeContent() {
   const { data: session } = useSession()
   const t = useTranslations('Editor')
   const { showSnackbar } = useSnackbar()
-  const [teiDoc, setTeiDoc] = useState<TEIDocument | null>(null)
+  // Document state with undo/redo (#236). `setTeiDoc` records each edit;
+  // `loadTeiDoc` replaces the document and clears history (a fresh load must
+  // not be undoable back into the previous document).
+  const {
+    state: teiDoc,
+    set: setTeiDoc,
+    reset: loadTeiDoc,
+    undo: historyUndo,
+    redo: historyRedo,
+    canUndo,
+    canRedo,
+  } = useHistory<TEIDocument | null>(null)
   const [currentPageIndex, setCurrentPageIndex] = useState(0)
+  // Bumped by undo/redo to ask the canvas to rebuild its rectangles from the
+  // restored document (zones are otherwise pushed to Annotorious imperatively,
+  // so a reverted delete/move/resize would not show on the image).
+  const [canvasResyncToken, setCanvasResyncToken] = useState(0)
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null)
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -231,7 +247,7 @@ function HomeContent() {
               const content = await response.text()
               const doc = await parseTEIXML(content)
               setStore(new MemoryStore(sample.name))
-              setTeiDoc(materializeLinesForZones(doc))
+              loadTeiDoc(materializeLinesForZones(doc))
               setLocalFileName(sample.name)
               setIsInitialLoadComplete(true)
               return
@@ -271,7 +287,7 @@ function HomeContent() {
                 { owner: ghOwner, repo: ghRepo, path: ghPath },
                 t('updateFileCommitMessage', { path: ghPath }),
               ))
-              setTeiDoc(materializeLinesForZones(doc))
+              loadTeiDoc(materializeLinesForZones(doc))
 
               // Check for page parameter
               const pageParam = searchParams.get('page')
@@ -305,7 +321,7 @@ function HomeContent() {
       if (store.kind !== 'github') {
         setStore(new MemoryStore(fileName ?? 'document.xml'))
       }
-      setTeiDoc(materializeLinesForZones(doc))
+      loadTeiDoc(materializeLinesForZones(doc))
       // Keep current page if within bounds, otherwise reset to 0
       if (currentPageIndex >= doc.pages.length) {
         setCurrentPageIndex(0)
@@ -327,7 +343,7 @@ function HomeContent() {
     try {
       const doc = await parseTEIXML(bundle.content)
       setStore(createStoreFromBundle(bundle))
-      setTeiDoc(materializeLinesForZones(doc))
+      loadTeiDoc(materializeLinesForZones(doc))
       setCurrentPageIndex(0)
       setSelectedZoneId(null)
       setSelectedLineId(null)
@@ -608,6 +624,19 @@ function HomeContent() {
     }
   }
 
+  // Rebuild the on-image rectangles + number labels from the document after an
+  // undo/redo. Skipped on first render (token 0) so it does not double the
+  // initial load that the viewer-init effect already performs.
+  useEffect(() => {
+    if (canvasResyncToken === 0) return
+    loadZonesAsAnnotations()
+    renderZoneNumberOverlays()
+    // The previously selected rectangle may no longer exist (or a deleted one
+    // may be back) — drop the selection rather than point at a stale id.
+    setSelectedZoneId(null)
+    annotatorRef.current?.setSelected?.(null)
+  }, [canvasResyncToken]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleAnnotationCreate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!teiDoc || !currentPage) return
 
@@ -883,6 +912,39 @@ function HomeContent() {
     return () => window.removeEventListener('keydown', onKey)
   }, [selectedZoneId]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Undo / redo a document edit (#236). Each also asks the canvas to rebuild
+  // its rectangles from the restored document — zone edits are pushed to
+  // Annotorious imperatively, so the image would otherwise lag the document.
+  const handleUndo = useCallback(() => {
+    historyUndo()
+    setCanvasResyncToken(t => t + 1)
+  }, [historyUndo])
+  const handleRedo = useCallback(() => {
+    historyRedo()
+    setCanvasResyncToken(t => t + 1)
+  }, [historyRedo])
+
+  // Ctrl/⌘+Z to undo, Ctrl/⌘+Shift+Z (or Ctrl+Y) to redo — but never while the
+  // caret is in a text field, so the browser's native text undo keeps working
+  // while typing a transcription.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey
+      if (!mod) return
+      const key = e.key.toLowerCase()
+      if (key !== 'z' && key !== 'y') return
+      const el = document.activeElement as HTMLElement | null
+      const tag = el?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || el?.isContentEditable) return
+      const isRedo = key === 'y' || (key === 'z' && e.shiftKey)
+      e.preventDefault()
+      if (isRedo) handleRedo()
+      else handleUndo()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [handleUndo, handleRedo])
+
   const handlePageChange = (newPageIndex: number) => {
     setExpandedLineId(null)
     insertAnchorRef.current = null
@@ -1007,7 +1069,7 @@ function HomeContent() {
     setTeiDoc(prevDoc =>
       prevDoc ? upsertLineForZone(prevDoc, currentPageIndex, zoneId, text) : prevDoc,
     )
-  }, [currentPageIndex])
+  }, [currentPageIndex, setTeiDoc])
 
   // Per-zone OCR: crop the selected zone, recognise it, fill its line.
   const handleRunZoneOcr = useCallback(async (zoneId: string) => {
@@ -1071,7 +1133,7 @@ function HomeContent() {
     }
 
     showSnackbar(t('ocr.pageDone', { count: created.length }), 'success')
-  }, [currentPage, currentPageIndex, showSnackbar, t])
+  }, [currentPage, currentPageIndex, showSnackbar, t, setTeiDoc])
 
   // Save through the active store: a GitHub file is committed, a local folder
   // is overwritten in place, a zip / pasted document is downloaded.
@@ -1196,6 +1258,10 @@ function HomeContent() {
             availableTypes={availableTypes}
             availableSubtypes={availableSubtypes}
             onPageChange={handlePageChange}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            canUndo={canUndo}
+            canRedo={canRedo}
             onAddNewLine={handleAddNewLine}
             onAddNewLineAt={handleAddNewLineAt}
             onLineClick={handleLineClick}
