@@ -72,6 +72,13 @@ function HomeContent() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const osdRef = useRef<any>(null)
   const zoneNumberOverlaysRef = useRef<HTMLElement[]>([])
+  // True while we are programmatically rebuilding the canvas from the document
+  // (loadZonesAsAnnotations). Annotorious' clearAnnotations() emits a
+  // `deleteAnnotation` event for every rectangle it removes (origin LOCAL), and
+  // addAnnotation re-adds them — without this guard those events would re-enter
+  // handleAnnotationDelete and mutate the document we are syncing FROM (#236:
+  // undo wiped zones and the redo stack via exactly this re-entrancy).
+  const isSyncingCanvasRef = useRef(false)
   const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
   const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
@@ -553,71 +560,65 @@ function HomeContent() {
   const loadZonesAsAnnotations = () => {
     if (!annotatorRef.current || !currentPage) return
 
-    // Clear existing annotations first
-    annotatorRef.current.clearAnnotations()
-
     // Count zones we cannot render so the user is told (silent drops make the
     // list count and the on-image rectangles disagree with no explanation).
     let skipped = 0
 
-    // Add zones as annotations using the format that works for new annotations
-    currentPage.zones.forEach((zone, index) => {
-      // Ensure coordinates are valid numbers
-      const x = Number(zone.ulx)
-      const y = Number(zone.uly)
-      const width = Number(zone.lrx) - Number(zone.ulx)
-      const height = Number(zone.lry) - Number(zone.uly)
+    // Build every rectangle, then replace the canvas in ONE setAnnotations call.
+    //
+    // Why not clearAnnotations()+addAnnotation(): clearAnnotations() removes with
+    // Annotorious origin LOCAL, which makes it emit a `deleteAnnotation` event
+    // per rectangle — and it emits them ASYNCHRONOUSLY, so they land after this
+    // function returns and re-enter handleAnnotationDelete, deleting the very
+    // zones we are syncing FROM. That is what corrupted undo/redo in #236 (a
+    // single undo unlinked every zone; redo never re-enabled). setAnnotations()
+    // does a full replace with origin REMOTE (like addAnnotation), which emits
+    // NO lifecycle events — so the rebuild can never feed back into the document.
+    const annotations = currentPage.zones
+      .map((zone, index) => {
+        const x = Number(zone.ulx)
+        const y = Number(zone.uly)
+        const width = Number(zone.lrx) - Number(zone.ulx)
+        const height = Number(zone.lry) - Number(zone.uly)
 
-      if (isNaN(x) || isNaN(y) || isNaN(width) || isNaN(height)) {
-        skipped++
-        return
-      }
-
-      if (width <= 0 || height <= 0) {
-        skipped++
-        return
-      }
-      
-      // Label the rectangle with its 1-based number, matching the Zones list.
-      const displayValue = `${index + 1}`
-      
-      const annotation = {
-        id: zone.id,
-        bodies: [{
-          type: 'TextualBody',
-          value: displayValue,
-          purpose: 'tagging'
-        }],
-        target: {
-          annotation: zone.id,
-          selector: {
-            type: 'RECTANGLE',
-            geometry: {
-              bounds: {
-                minX: x,
-                minY: y,
-                maxX: x + width,
-                maxY: y + height
-              },
-              x: x,
-              y: y,
-              w: width,  // Use 'w' instead of 'width'
-              h: height  // Use 'h' instead of 'height'
-            }
-          },
-          creator: {
-            isGuest: true,
-            id: 'system'
-          },
-          created: new Date().toISOString()
+        if (isNaN(x) || isNaN(y) || isNaN(width) || isNaN(height) || width <= 0 || height <= 0) {
+          skipped++
+          return null
         }
-      }
-      
-      try {
-        annotatorRef.current!.addAnnotation(annotation)
-      } catch {
-      }
-    })
+
+        // Label the rectangle with its 1-based number, matching the Zones list.
+        return {
+          id: zone.id,
+          bodies: [{ type: 'TextualBody', value: `${index + 1}`, purpose: 'tagging' }],
+          target: {
+            annotation: zone.id,
+            selector: {
+              type: 'RECTANGLE',
+              geometry: {
+                bounds: { minX: x, minY: y, maxX: x + width, maxY: y + height },
+                x,
+                y,
+                w: width, // Use 'w' instead of 'width'
+                h: height, // Use 'h' instead of 'height'
+              },
+            },
+            creator: { isGuest: true, id: 'system' },
+            created: new Date().toISOString(),
+          },
+        }
+      })
+      .filter(Boolean)
+
+    // Belt-and-suspenders: setAnnotations emits no events, but guard anyway so a
+    // future version that does cannot re-enter the mutation handlers.
+    isSyncingCanvasRef.current = true
+    try {
+      annotatorRef.current.setAnnotations(annotations)
+    } catch {
+      /* ignore — the document is the source of truth regardless */
+    } finally {
+      isSyncingCanvasRef.current = false
+    }
 
     if (skipped > 0) {
       showSnackbar(t('zonesSkipped', { count: skipped }), 'error')
@@ -638,6 +639,7 @@ function HomeContent() {
   }, [canvasResyncToken]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleAnnotationCreate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (isSyncingCanvasRef.current) return
     if (!teiDoc || !currentPage) return
 
     // Prevent re-entry while processing
@@ -758,6 +760,7 @@ function HomeContent() {
   }
 
   const handleAnnotationUpdate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (isSyncingCanvasRef.current) return
     if (!teiDoc || !currentPage) return
     
     // Extract coordinates from the annotation
@@ -813,6 +816,9 @@ function HomeContent() {
   }
 
   const handleAnnotationDelete = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    // Ignore any events emitted while we programmatically rebuild the canvas
+    // (see loadZonesAsAnnotations) — they are not user deletions (#236).
+    if (isSyncingCanvasRef.current) return
     if (!teiDoc || !currentPage) return
 
     const deletedRef = `#${annotation.id}`
