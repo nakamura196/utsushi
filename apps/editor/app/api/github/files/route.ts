@@ -4,6 +4,7 @@ import { Octokit } from '@octokit/rest'
 import { authOptions } from '@/lib/auth'
 import { GitHubTreeAPI } from '@/lib/github-tree-api'
 import { tokenInvalidResponse } from '@/lib/github-api-response'
+import { commitReplacingPreviousSave } from '@/lib/github-squash-save'
 
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions)
@@ -109,7 +110,7 @@ export async function PUT(request: NextRequest) {
   }
 
   const body = await request.json()
-  const { owner, repo, path, content, message, sha } = body
+  const { owner, repo, path, content, message, sha, squashConsecutive } = body
 
   if (!owner || !repo || !path || !content || !message) {
     return NextResponse.json(
@@ -123,6 +124,28 @@ export async function PUT(request: NextRequest) {
   })
 
   try {
+    // Repeated saves of the same file fold into the previous commit.
+    if (squashConsecutive) {
+      const squashed = await commitReplacingPreviousSave(octokit, {
+        owner,
+        repo,
+        path,
+        content,
+        message,
+        sha,
+      }).catch((error) => {
+        if ((error as { status?: number })?.status === 401) throw error
+        console.warn('Squashing the save failed; making a normal commit', error)
+        return null
+      })
+      if (squashed) {
+        return NextResponse.json({
+          commit: { sha: squashed.commitSha },
+          squashed: true,
+        })
+      }
+    }
+
     const { data } = await octokit.repos.createOrUpdateFileContents({
       owner,
       repo,

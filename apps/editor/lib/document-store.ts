@@ -148,6 +148,8 @@ export class GitHubDocumentStore implements DocumentStore {
         content: xml,
         message: this.commitMessage,
         sha,
+        // Consecutive saves in one sitting become a single commit.
+        squashConsecutive: true,
       }),
     })
     if (putRes.status === 401) throw new Error('UNAUTHORIZED')
