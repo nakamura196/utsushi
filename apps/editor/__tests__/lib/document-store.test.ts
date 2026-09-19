@@ -193,6 +193,7 @@ describe('GitHubDocumentStore', () => {
       content: '<TEI>edited</TEI>',
       message: 'Update tei/sample.xml',
       sha: 'SHA123',
+      squashConsecutive: true,
     })
   })
 
