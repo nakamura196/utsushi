@@ -57,7 +57,7 @@ describe('TesseractEngine (with mocked package)', () => {
 })
 
 describe('engine registration', () => {
-  it('registers both built-in engines', () => {
+  it('registers the built-in engines', () => {
     jest.isolateModules(() => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       require('@/lib/ocr/engines')
@@ -65,6 +65,7 @@ describe('engine registration', () => {
       const { listEngines } = require('@/lib/ocr/registry')
       expect(listEngines().map((m: { id: string }) => m.id).sort()).toEqual([
         'ndl-koten',
+        'paddle-local',
         'tesseract',
       ])
     })

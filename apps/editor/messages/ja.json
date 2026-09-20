@@ -448,12 +448,14 @@
     "engines": {
       "ndlKoten": "NDL古典籍OCR（古典籍・くずし字）",
       "ndlLite": "NDLOCR Lite（近代資料・活字）",
-      "tesseract": "Tesseract（汎用・多言語）"
+      "tesseract": "Tesseract（汎用・多言語）",
+      "paddleLocal": "PaddleOCR-VL（このパソコンで実行）"
     },
     "modelLoad": {
       "public-assets": "ブラウザ内で実行します。初回利用時にモデルファイルをダウンロードします。",
       "cdn-worker": "ブラウザ内で実行します。エンジンと言語データを CDN からダウンロードします。",
-      "none": "ブラウザ内で実行します。"
+      "none": "ブラウザ内で実行します。",
+      "local-server": "このパソコンで動かしている OCR に渡します。先に起動用のファイルをダブルクリックしてください。"
     },
     "run": "OCR を実行",
     "running": "実行中…",

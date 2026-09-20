@@ -1,0 +1,142 @@
+// PaddleOCR-VL engine adapter, talking to a llama.cpp server on the user's own
+// machine (http://127.0.0.1:8080 by default).
+//
+// Unlike the other engines this one does not run in the browser: the model is a
+// ~0.9B vision-language model that needs a GPU. The proofreader starts it with
+// the launcher in the toyo_urenja_tei repo (scripts/paddle/local/), and this
+// adapter POSTs one cropped line to its OpenAI-compatible endpoint. Nothing
+// leaves the machine. llama-server allows all origins by default, so no proxy
+// or server-side change is involved.
+//
+// Measured on the 卯連歌 ground truth (352 lines): CER 2.34% vs 4.18% for
+// NDL古典籍OCR, at ~0.43 s per line on an Apple M4 Max.
+//
+// Full-page OCR is deliberately unsupported — the model returns markdown, not
+// boxes, and on multi-column pages (偈頌) it splits the page into bands and
+// emits them out of order. Per-zone is the only sound flow.
+
+import type {
+  OcrEngine,
+  OcrEngineMeta,
+  OcrInput,
+  OcrProgressCallback,
+  OcrResult,
+  RecognizeOptions,
+} from '../types'
+
+export const PADDLE_LOCAL_ENDPOINT_KEY = 'ocr.paddleLocal.endpoint'
+export const DEFAULT_PADDLE_ENDPOINT = 'http://127.0.0.1:8080'
+
+/** Pixel budget per line, matching the reference implementation used to measure
+ *  accuracy (320 vision tokens of 28x28). Larger crops are downscaled. */
+const MAX_PIXELS = 320 * 28 * 28
+const PROMPT = 'OCR:'
+
+export const PADDLE_LOCAL_META: OcrEngineMeta = {
+  id: 'paddle-local',
+  labelKey: 'engines.paddleLocal',
+  scripts: ['ja-classical', 'zh'],
+  experimental: true,
+  modelLoad: { kind: 'local-server', endpoint: DEFAULT_PADDLE_ENDPOINT },
+}
+
+/** The endpoint to talk to. Overridable per browser via localStorage so the
+ *  port can be changed without a rebuild. */
+export function resolveEndpoint(): string {
+  if (typeof window === 'undefined') return DEFAULT_PADDLE_ENDPOINT
+  try {
+    const stored = window.localStorage.getItem(PADDLE_LOCAL_ENDPOINT_KEY)
+    return (stored || DEFAULT_PADDLE_ENDPOINT).replace(/\/+$/, '')
+  } catch {
+    return DEFAULT_PADDLE_ENDPOINT
+  }
+}
+
+/** Draw the input into a canvas, shrinking it to MAX_PIXELS, and return a JPEG
+ *  data URL. Exported for tests. */
+export function toJpegDataUrl(input: OcrInput): string {
+  const w = 'naturalWidth' in input ? input.naturalWidth || input.width : input.width
+  const h = 'naturalHeight' in input ? input.naturalHeight || input.height : input.height
+  if (!w || !h) throw new Error('Cannot OCR an empty image')
+
+  const ratio = w * h > MAX_PIXELS ? Math.sqrt(MAX_PIXELS / (w * h)) : 1
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(w * ratio))
+  canvas.height = Math.max(1, Math.round(h * ratio))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Cannot OCR: 2D canvas is unavailable')
+  ctx.drawImage(input as CanvasImageSource, 0, 0, canvas.width, canvas.height)
+  return canvas.toDataURL('image/jpeg', 0.92)
+}
+
+/** Strip the whitespace the model sometimes inserts between glyphs. */
+export function normalizeText(raw: unknown): string {
+  return typeof raw === 'string' ? raw.split(/\s+/).join('') : ''
+}
+
+export class PaddleLocalOcrEngine implements OcrEngine {
+  readonly meta = PADDLE_LOCAL_META
+
+  /** Check that the local server is up, so the user gets a useful message
+   *  instead of a network error in the middle of a recognition. */
+  async init(opts?: { onProgress?: OcrProgressCallback; signal?: AbortSignal }): Promise<void> {
+    const endpoint = resolveEndpoint()
+    opts?.onProgress?.({ phase: 'init', message: endpoint })
+    let ok = false
+    try {
+      const res = await fetch(`${endpoint}/health`, { signal: opts?.signal })
+      ok = res.ok
+    } catch {
+      ok = false
+    }
+    if (!ok) {
+      throw new Error(
+        `PaddleOCR-VL is not reachable at ${endpoint}. ` +
+          'Start it by double-clicking start-ocr-mac.command / start-ocr-windows.bat.',
+      )
+    }
+  }
+
+  async recognizeRegion(input: OcrInput, opts?: RecognizeOptions): Promise<OcrResult> {
+    await this.init({ onProgress: opts?.onProgress, signal: opts?.signal })
+    const endpoint = resolveEndpoint()
+    opts?.onProgress?.({ phase: 'recognize', message: 'recognizing' })
+
+    const res = await fetch(`${endpoint}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: opts?.signal,
+      body: JSON.stringify({
+        model: 'paddleocr-vl',
+        temperature: 0,
+        max_tokens: 96,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'image_url', image_url: { url: toJpegDataUrl(input) } },
+              { type: 'text', text: PROMPT },
+            ],
+          },
+        ],
+      }),
+    })
+    if (!res.ok) {
+      throw new Error(`PaddleOCR-VL returned ${res.status} ${res.statusText}`)
+    }
+    const payload = await res.json()
+    return {
+      text: normalizeText(payload?.choices?.[0]?.message?.content),
+      detections: [],
+      raw: payload,
+    }
+  }
+
+  /** Not supported — see the note at the top of this file. */
+  async recognizeImage(): Promise<OcrResult> {
+    throw new Error(
+      'PaddleOCR-VL reads one line at a time. Use per-zone OCR, or run full-page ' +
+        'OCR with NDL古典籍OCR to create the zones first.',
+    )
+  }
+}

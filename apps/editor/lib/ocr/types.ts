@@ -40,6 +40,7 @@ export type OcrProgressCallback = (progress: OcrProgress) => void
 export type ModelLoadStrategy =
   | { kind: 'public-assets'; basePath: string } // e.g. NDL: /models/ (+ ort via CDN)
   | { kind: 'cdn-worker' } // e.g. tesseract.js: wasm + traineddata from CDN
+  | { kind: 'local-server'; endpoint: string } // e.g. PaddleOCR-VL on 127.0.0.1
   | { kind: 'none' }
 
 export interface OcrEngineMeta {
