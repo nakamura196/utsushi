@@ -6,6 +6,15 @@ TEI/IIIF エディタの主な変更点を新しい順に記載しています�
 
 ## 2026-09-20
 
+### PaddleOCR-VL で、ブラウザの許可待ちに気づけない問題を修正 ([#32](https://github.com/nakamura196/tei-iiif-editor/pull/32))
+
+公開サイト (https) から手元の llama-server (`http://127.0.0.1:8080`) を呼ぶ経路は、**Chrome の Local Network Access 権限の対象**です。初回に「このデバイス上の他のアプリやサービスにアクセスする」という許可バブルが出て、**答えるまで `fetch` は保留のまま返りません**。接続確認に期限が無かったため、枠ごと OCR のボタンを押しても画面に何も出ないまま回り続けていました (Chrome 153 で実測)。
+
+- 接続確認に 8 秒の期限を入れ、応答が無いときは `navigator.permissions` に「許可待ち」「ブロック済み」「本当に起動していない」のどれかを聞き分けるようにしました
+- 「ブロック」を選んだ利用者に「起動用のファイルをダブルクリックしてください」と誤案内していたのも直っています
+- この権限を持たないブラウザ (Safari・Firefox) では従来どおりの文面です
+- あわせて確認した点: 混在コンテンツ (https → http) は `127.0.0.1` なので問題にならず、llama-server 側に `Access-Control-Allow-Private-Network` も要りません
+
 ### PaddleOCR-VL の起動用ファイルを、エディタから直接ダウンロードできるように ([#33](https://github.com/nakamura196/tei-iiif-editor/pull/33))
 
 起動用ファイル (`start-ocr-mac.command` / `start-ocr-windows.bat`) は `toyo-bunko/toyo_urenja_tei` にありますが、**private リポジトリなので GitHub のアカウントとログインが要ります**。校正をなさる先生方に GitHub を経由していただく必要はないので、zip をエディタの公開アセットに同梱し、エンジンの選択画面から落とせるようにしました。

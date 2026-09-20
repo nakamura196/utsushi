@@ -461,6 +461,8 @@
     "errors": {
       "paddleLoading": "PaddleOCR-VL is still starting up. Wait until its window says it is ready, then try again.",
       "paddleUnreachable": "PaddleOCR-VL is not running. Double-click start-ocr-mac.command (start-ocr-windows.bat on Windows), wait until it says it is ready, then try again. (Endpoint: {endpoint})",
+      "paddlePermissionPrompt": "The browser is asking whether this page may reach other apps on your device. Choose Allow in the prompt at the top of the window, then try again. (Endpoint: {endpoint})",
+      "paddlePermissionBlocked": "The browser is blocking this page from reaching PaddleOCR-VL on your machine. Click the icon at the left of the address bar, switch \"Access other apps and services on this device\" to Allow, then try again. (Endpoint: {endpoint})",
       "paddleHttp": "PaddleOCR-VL could not read the line ({status} {statusText}). Check its window for details.",
       "paddleFullPage": "PaddleOCR-VL reads one line at a time. Use per-zone OCR, or run full-page OCR with NDL Koten OCR to create the zones first."
     },
