@@ -6,6 +6,29 @@ import { GitHubTreeAPI } from '@/lib/github-tree-api'
 import { tokenInvalidResponse } from '@/lib/github-api-response'
 import { commitReplacingPreviousSave } from '@/lib/github-squash-save'
 
+/** Hard cap GitHub's "Get repository content" endpoint puts on a directory
+ *  listing. Past this many entries it truncates, silently: no error, no flag. */
+const CONTENTS_API_MAX_FILES = 1000
+
+/** List a directory through the tree API, which has no such cap. */
+async function listViaTreeApi(
+  accessToken: string,
+  owner: string,
+  repo: string,
+  path: string
+) {
+  const treeAPI = new GitHubTreeAPI(accessToken)
+  const files = await treeAPI.getFiles(owner, repo, path, false)
+
+  return {
+    type: 'directory' as const,
+    files,
+    totalFiles: files.length,
+    truncated: false,
+    method: 'tree-api' as const
+  }
+}
+
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions)
   
@@ -46,7 +69,14 @@ export async function GET(request: NextRequest) {
         })
       }
 
-      // Directory listing (GitHub limits to 1000 items)
+      // The contents API caps a directory listing at CONTENTS_API_MAX_FILES and
+      // says nothing about it — no error, no flag. A listing that lands exactly
+      // on the cap is therefore assumed to be cut short, and we re-read the
+      // directory through the tree API, which has no such limit.
+      if (data.length >= CONTENTS_API_MAX_FILES) {
+        return NextResponse.json(await listViaTreeApi(session.accessToken, owner, repo, path))
+      }
+
       const files = data.map(item => ({
         name: item.name,
         path: item.path,
@@ -54,7 +84,7 @@ export async function GET(request: NextRequest) {
         size: item.size,
         sha: item.sha
       }))
-      
+
       return NextResponse.json({
         type: 'directory',
         files,
@@ -66,21 +96,9 @@ export async function GET(request: NextRequest) {
       // If we get a 403 or error about too many files, use tree API
       const error = contentsError as Error & { status?: number; message?: string }
       if (error.status === 403 || error.message?.includes('too many files')) {
-        const treeAPI = new GitHubTreeAPI(session.accessToken)
-        const allFiles = await treeAPI.getFiles(owner, repo, path, false)
-        
-        // Limit to first 1000 files like GitHub does
-        const files = allFiles.slice(0, 1000)
-        
-        return NextResponse.json({
-          type: 'directory',
-          files,
-          totalFiles: allFiles.length,
-          truncated: allFiles.length > 1000,
-          method: 'tree-api'
-        })
+        return NextResponse.json(await listViaTreeApi(session.accessToken, owner, repo, path))
       }
-      
+
       // Re-throw if it's not a "too many files" error
       throw contentsError
     }

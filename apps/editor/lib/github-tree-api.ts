@@ -24,6 +24,19 @@ interface FileInfo {
   sha: string
 }
 
+/** Map a raw tree entry to FileInfo. Entries listed from a subtree carry a
+ *  basename rather than a full path, so `parentPath` restores it. */
+function toFileInfo(item: TreeItem, parentPath: string = ''): FileInfo {
+  const entryPath = item.path || ''
+  return {
+    name: entryPath.split('/').pop() || '',
+    path: parentPath ? `${parentPath}/${entryPath}` : entryPath,
+    type: item.type === 'blob' ? 'file' : 'directory',
+    size: item.size,
+    sha: item.sha || ''
+  }
+}
+
 /**
  * GitHub Tree API client for handling large directories
  * 
@@ -54,80 +67,96 @@ export class GitHubTreeAPI {
     recursive: boolean = false
   ): Promise<FileInfo[]> {
     try {
-      // First, get the default branch
-      const { data: repoData } = await this.octokit.repos.get({
-        owner,
-        repo
-      })
-      
-      const defaultBranch = repoData.default_branch
+      const rootTreeSha = await this.getRootTreeSha(owner, repo)
+      const dirPath = path.replace(/^\/+|\/+$/g, '')
 
-      // Get the latest commit SHA for the branch
-      const { data: refData } = await this.octokit.git.getRef({
-        owner,
-        repo,
-        ref: `heads/${defaultBranch}`
-      })
-      
-      const commitSha = refData.object.sha
+      if (recursive) {
+        const { data: treeData } = await this.octokit.git.getTree({
+          owner,
+          repo,
+          tree_sha: rootTreeSha,
+          recursive: '1'
+        }) as { data: TreeResponse }
 
-      // Get the commit to find the tree SHA
-      const { data: commitData } = await this.octokit.git.getCommit({
-        owner,
-        repo,
-        commit_sha: commitSha
-      })
-      
-      const treeSha = commitData.tree.sha
+        if (treeData.truncated) {
+          console.warn('Tree response was truncated. Consider fetching subdirectories individually.')
+        }
 
-      // Get the tree
+        // Paths in a recursive tree are already full repository paths.
+        const prefix = dirPath ? `${dirPath}/` : ''
+        return treeData.tree
+          .filter(item => (item.path || '').startsWith(prefix))
+          .map(item => toFileInfo(item))
+      }
+
+      // Non-recursive: resolve the directory's own tree and list its direct
+      // children. Listing the root tree and filtering by prefix cannot work —
+      // a non-recursive root tree only holds the repository's top-level entries.
+      const treeSha = dirPath
+        ? await this.resolveTreeSha(owner, repo, rootTreeSha, dirPath)
+        : rootTreeSha
+
       const { data: treeData } = await this.octokit.git.getTree({
         owner,
         repo,
-        tree_sha: treeSha,
-        recursive: recursive ? '1' : undefined
+        tree_sha: treeSha
       }) as { data: TreeResponse }
 
       if (treeData.truncated) {
-        console.warn('Tree response was truncated. Consider fetching subdirectories individually.')
+        console.warn(`Tree response for "${dirPath || '/'}" was truncated.`)
       }
 
-      // Filter and map the tree items
-      let files = treeData.tree.map(item => ({
-        name: item.path?.split('/').pop() || '',
-        path: item.path || '',
-        type: item.type === 'blob' ? 'file' : 'directory',
-        size: item.size,
-        sha: item.sha || ''
-      } as FileInfo))
-
-      // If a specific path is requested, filter to that directory
-      if (path) {
-        const normalizedPath = path.endsWith('/') ? path.slice(0, -1) : path
-        files = files.filter(file => {
-          if (file.path === normalizedPath) return false // Skip the directory itself
-          
-          const filePath = file.path
-          const isInDirectory = filePath.startsWith(normalizedPath + '/')
-          
-          if (!isInDirectory) return false
-          
-          // For non-recursive, only include direct children
-          if (!recursive) {
-            const relativePath = filePath.slice(normalizedPath.length + 1)
-            const isDirectChild = !relativePath.includes('/')
-            return isDirectChild
-          }
-          
-          return true
-        })
-      }
-
-      return files
+      // Entries inside a subtree carry basenames, not full paths.
+      return treeData.tree.map(item => toFileInfo(item, dirPath))
     } catch (error) {
       console.error('Error fetching files with tree API:', error)
       throw error
     }
+  }
+
+  /** SHA of the tree at the tip of the repository's default branch. */
+  private async getRootTreeSha(owner: string, repo: string): Promise<string> {
+    const { data: repoData } = await this.octokit.repos.get({ owner, repo })
+
+    const { data: refData } = await this.octokit.git.getRef({
+      owner,
+      repo,
+      ref: `heads/${repoData.default_branch}`
+    })
+
+    const { data: commitData } = await this.octokit.git.getCommit({
+      owner,
+      repo,
+      commit_sha: refData.object.sha
+    })
+
+    return commitData.tree.sha
+  }
+
+  /** Walk `path` one segment at a time to find that directory's tree SHA. */
+  private async resolveTreeSha(
+    owner: string,
+    repo: string,
+    rootTreeSha: string,
+    path: string
+  ): Promise<string> {
+    let treeSha = rootTreeSha
+
+    for (const segment of path.split('/').filter(Boolean)) {
+      const { data } = await this.octokit.git.getTree({
+        owner,
+        repo,
+        tree_sha: treeSha
+      }) as { data: TreeResponse }
+
+      const entry = data.tree.find(item => item.path === segment && item.type === 'tree')
+      if (!entry?.sha) {
+        throw new Error(`Directory not found in tree: ${path}`)
+      }
+      treeSha = entry.sha
+    }
+
+    return treeSha
   }
 
   /**
@@ -142,7 +171,8 @@ export class GitHubTreeAPI {
   async getSubtree(
     owner: string,
     repo: string,
-    treeSha: string
+    treeSha: string,
+    parentPath: string = ''
   ): Promise<FileInfo[]> {
     try {
       const { data: treeData } = await this.octokit.git.getTree({
@@ -151,13 +181,7 @@ export class GitHubTreeAPI {
         tree_sha: treeSha
       }) as { data: TreeResponse }
 
-      return treeData.tree.map(item => ({
-        name: item.path?.split('/').pop() || '',
-        path: item.path || '',
-        type: item.type === 'blob' ? 'file' : 'directory',
-        size: item.size,
-        sha: item.sha || ''
-      }))
+      return treeData.tree.map(item => toFileInfo(item, parentPath))
     } catch (error) {
       console.error('Error fetching subtree:', error)
       throw error
