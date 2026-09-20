@@ -19,6 +19,16 @@ function mockFetch(...responses: unknown[]) {
   return fn
 }
 
+/** Stub the Local Network Access permission. jsdom has no `navigator.
+ *  permissions`, which is also what a browser without the permission looks
+ *  like to the engine. */
+function mockPermission(state: PermissionState) {
+  Object.defineProperty(navigator, 'permissions', {
+    configurable: true,
+    value: { query: jest.fn().mockResolvedValue({ state }) },
+  })
+}
+
 /** A canvas-shaped stand-in; jsdom has no real 2D context. */
 function fakeCanvas(width = 100, height = 400): OcrInput {
   return { width, height } as unknown as OcrInput
@@ -39,6 +49,7 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks()
+  Reflect.deleteProperty(navigator, 'permissions')
 })
 
 describe('resolveEndpoint', () => {
@@ -100,6 +111,37 @@ describe('PaddleLocalOcrEngine', () => {
     })
   })
 
+  // Chrome leaves the request pending while its Local Network Access prompt is
+  // on screen. Without the deadline in `init` the OCR button spun forever with
+  // nothing on screen (measured against the deployed site, Chrome 153).
+  it('asks the user to answer the browser prompt when nothing answers', async () => {
+    mockPermission('prompt')
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(
+        Object.assign(new Error('timed out'), { name: 'TimeoutError' }),
+      ) as unknown as typeof fetch
+    await expect(new PaddleLocalOcrEngine().init()).rejects.toMatchObject({
+      key: 'paddlePermissionPrompt',
+    })
+  })
+
+  it('blames the browser, not the launcher, when the permission is denied', async () => {
+    mockPermission('denied')
+    global.fetch = jest.fn().mockRejectedValue(new Error('failed')) as unknown as typeof fetch
+    await expect(new PaddleLocalOcrEngine().init()).rejects.toMatchObject({
+      key: 'paddlePermissionBlocked',
+    })
+  })
+
+  it('still blames the launcher once the browser has granted access', async () => {
+    mockPermission('granted')
+    global.fetch = jest.fn().mockRejectedValue(new Error('refused')) as unknown as typeof fetch
+    await expect(new PaddleLocalOcrEngine().init()).rejects.toMatchObject({
+      key: 'paddleUnreachable',
+    })
+  })
+
   it('propagates a cancellation instead of blaming the launcher', async () => {
     const abort = Object.assign(new Error('aborted'), { name: 'AbortError' })
     global.fetch = jest.fn().mockRejectedValue(abort) as unknown as typeof fetch
@@ -141,7 +183,14 @@ describe('PaddleLocalOcrEngine', () => {
 describe('error messages', () => {
   // The engine only carries a key; the wording lives in the message files. A
   // key with no entry would reach the proofreader as a raw key name.
-  const thrown = ['paddleLoading', 'paddleUnreachable', 'paddleHttp', 'paddleFullPage']
+  const thrown = [
+    'paddleLoading',
+    'paddleUnreachable',
+    'paddlePermissionPrompt',
+    'paddlePermissionBlocked',
+    'paddleHttp',
+    'paddleFullPage',
+  ]
 
   it.each([
     ['en', en.Ocr.errors],

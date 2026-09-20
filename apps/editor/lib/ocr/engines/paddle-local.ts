@@ -8,6 +8,11 @@
 // leaves the machine. llama-server allows all origins by default, so no proxy
 // or server-side change is involved.
 //
+// Verified from the deployed https site on Chrome 153 (2026-09-20): mixed
+// content is not an issue (127.0.0.1 counts as trustworthy) and llama-server
+// needs no Access-Control-Allow-Private-Network header. What it does need is
+// the user answering Chrome's Local Network Access prompt once — see init().
+//
 // Measured on the 卯連歌 ground truth (352 lines): CER 2.34% vs 4.18% for
 // NDL古典籍OCR, at ~0.43 s per line on an Apple M4 Max.
 //
@@ -32,6 +37,44 @@ export const DEFAULT_PADDLE_ENDPOINT = 'http://127.0.0.1:8080'
  *  accuracy (320 vision tokens of 28x28). Larger crops are downscaled. */
 const MAX_PIXELS = 320 * 28 * 28
 const PROMPT = 'OCR:'
+
+/** How long to wait for the local server to answer `/health`.
+ *
+ *  This is not about a slow machine — the server answers in tens of
+ *  milliseconds once it is up. It is about Chrome's Local Network Access
+ *  permission: while the "allow this site to reach other apps on your device"
+ *  prompt is on screen, the request stays PENDING, and without a deadline the
+ *  OCR button spins forever with nothing on screen to explain it. */
+const HEALTH_TIMEOUT_MS = 8000
+
+/** The user's own cancellation, with our deadline folded in. Older engines and
+ *  the jsdom test environment may lack either static, so both are optional. */
+function healthSignal(userSignal?: AbortSignal): AbortSignal | undefined {
+  if (typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') {
+    return userSignal
+  }
+  const deadline = AbortSignal.timeout(HEALTH_TIMEOUT_MS)
+  if (!userSignal) return deadline
+  return typeof AbortSignal.any === 'function'
+    ? AbortSignal.any([userSignal, deadline])
+    : userSignal
+}
+
+/** Chrome gates requests from a public https page to 127.0.0.1 behind the
+ *  Local Network Access permission, so "no answer" can mean the request never
+ *  left the browser. Asking the permission layer tells the two apart.
+ *  `undefined` where the browser does not implement it (Safari, Firefox), in
+ *  which case a failure really is the server being down. */
+async function localNetworkPermission(): Promise<PermissionState | undefined> {
+  try {
+    const status = await navigator.permissions.query({
+      name: 'local-network-access' as PermissionName,
+    })
+    return status.state
+  } catch {
+    return undefined
+  }
+}
 
 export const PADDLE_LOCAL_META: OcrEngineMeta = {
   id: 'paddle-local',
@@ -81,21 +124,27 @@ export class PaddleLocalOcrEngine implements OcrEngine {
   /** Check that the local server is up, so the user gets a useful message
    *  instead of a network error in the middle of a recognition.
    *
-   *  llama-server answers `/health` with 503 "Loading model" while it reads the
-   *  weights (a few seconds after the launcher starts). That is "still
-   *  starting", not "not started" — telling the user to launch it again would
-   *  be wrong. */
+   *  Three failures look alike from here and need different wording:
+   *  - llama-server answers `/health` with 503 "Loading model" while it reads
+   *    the weights (a few seconds after the launcher starts). That is "still
+   *    starting", not "not started".
+   *  - Chrome holds the request while its Local Network Access prompt is
+   *    unanswered, and drops it if the user chose Block. The launcher is
+   *    running in both cases; telling the user to start it would be wrong.
+   *  - Nothing is listening — the launcher really was not started. */
   async init(opts?: { onProgress?: OcrProgressCallback; signal?: AbortSignal }): Promise<void> {
     const endpoint = resolveEndpoint()
     opts?.onProgress?.({ phase: 'init', message: endpoint })
-    let state: 'ready' | 'loading' | 'down' = 'down'
+    let state: 'ready' | 'loading' | 'unanswered' = 'unanswered'
     try {
-      const res = await fetch(`${endpoint}/health`, { signal: opts?.signal })
-      state = res.ok ? 'ready' : res.status === 503 ? 'loading' : 'down'
+      const res = await fetch(`${endpoint}/health`, { signal: healthSignal(opts?.signal) })
+      state = res.ok ? 'ready' : res.status === 503 ? 'loading' : 'unanswered'
     } catch (e) {
-      if (e instanceof Error && e.name === 'AbortError') throw e // the user cancelled
-      state = 'down'
+      // Our own deadline arrives as TimeoutError; the user's cancel as
+      // AbortError, which is theirs to handle, not ours to explain away.
+      if (e instanceof Error && e.name === 'AbortError') throw e
     }
+    if (state === 'ready') return
     if (state === 'loading') {
       throw new OcrError(
         'paddleLoading',
@@ -103,14 +152,30 @@ export class PaddleLocalOcrEngine implements OcrEngine {
         { endpoint },
       )
     }
-    if (state === 'down') {
+
+    const permission = await localNetworkPermission()
+    if (permission === 'denied') {
       throw new OcrError(
-        'paddleUnreachable',
-        `PaddleOCR-VL is not reachable at ${endpoint}. ` +
-          'Start it by double-clicking start-ocr-mac.command / start-ocr-windows.bat.',
+        'paddlePermissionBlocked',
+        `The browser is blocking this page from reaching ${endpoint} ` +
+          '(Local Network Access is set to Block).',
         { endpoint },
       )
     }
+    if (permission === 'prompt') {
+      throw new OcrError(
+        'paddlePermissionPrompt',
+        `The browser is asking whether this page may reach ${endpoint}. ` +
+          'Answer Allow and try again.',
+        { endpoint },
+      )
+    }
+    throw new OcrError(
+      'paddleUnreachable',
+      `PaddleOCR-VL is not reachable at ${endpoint}. ` +
+        'Start it by double-clicking start-ocr-mac.command / start-ocr-windows.bat.',
+      { endpoint },
+    )
   }
 
   async recognizeRegion(input: OcrInput, opts?: RecognizeOptions): Promise<OcrResult> {
