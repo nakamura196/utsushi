@@ -11,6 +11,7 @@ function makeOcr(overrides: Partial<UseOcr> = {}): UseOcr {
     engineId: 'ndl-koten',
     setEngineId: jest.fn(),
     status: 'idle',
+    describeError: (e: unknown) => String(e),
     recognizeZone: jest.fn(),
     recognizePage: jest.fn(async () => ({
       text: 'recognised',

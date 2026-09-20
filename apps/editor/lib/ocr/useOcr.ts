@@ -10,6 +10,7 @@
 // The hook never mutates the TEI document — callers apply the results.
 
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import type { TEIZone } from '@tei-iiif-editor/shared-types'
 import { listEngines, getEngine } from './registry'
 import './engines' // side-effect: register built-in engines
@@ -21,6 +22,7 @@ import {
   fetchIIIFFullSize,
   type CropContext,
 } from './crop'
+import { OcrError } from './types'
 import type {
   OcrEngineMeta,
   OcrProgress,
@@ -38,7 +40,11 @@ export interface UseOcr {
   setEngineId: (id: string) => void
   status: OcrStatus
   progress?: OcrProgress
+  /** The last failure, already in the user's language. */
   error?: string
+  /** Same wording for callers that show the failure themselves (the per-zone
+   *  flow puts it in a snackbar). */
+  describeError: (e: unknown) => string
   recognizeZone: (
     zone: TEIZone,
     ctx: CropContext,
@@ -58,6 +64,7 @@ function readStoredEngineId(fallback: string): string {
 }
 
 export function useOcr(): UseOcr {
+  const t = useTranslations('Ocr')
   const engines = useMemo(() => listEngines(), [])
   const defaultId = engines[0]?.id ?? ''
   const [engineId, setEngineIdState] = useState<string>(() =>
@@ -76,6 +83,17 @@ export function useOcr(): UseOcr {
       /* ignore storage failures */
     }
   }, [])
+
+  /** Engines raise `OcrError` for anything the user can act on (the local OCR
+   *  server is not started, say); those carry a message key we translate here.
+   *  Anything else is a developer-facing fault and is shown as-is. */
+  const describeError = useCallback(
+    (e: unknown): string => {
+      if (e instanceof OcrError) return t(`errors.${e.key}`, e.values)
+      return e instanceof Error ? e.message : String(e)
+    },
+    [t],
+  )
 
   const cancel = useCallback(() => {
     abortRef.current?.abort()
@@ -114,11 +132,11 @@ export function useOcr(): UseOcr {
         return result
       } catch (e) {
         setStatus('error')
-        setError(e instanceof Error ? e.message : String(e))
+        setError(describeError(e))
         throw e
       }
     },
-    [engineId, begin],
+    [engineId, begin, describeError],
   )
 
   const recognizePage = useCallback(
@@ -155,11 +173,11 @@ export function useOcr(): UseOcr {
         return { ...result, detections }
       } catch (e) {
         setStatus('error')
-        setError(e instanceof Error ? e.message : String(e))
+        setError(describeError(e))
         throw e
       }
     },
-    [engineId, begin],
+    [engineId, begin, describeError],
   )
 
   return {
@@ -169,6 +187,7 @@ export function useOcr(): UseOcr {
     status,
     progress,
     error,
+    describeError,
     recognizeZone,
     recognizePage,
     cancel,

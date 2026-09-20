@@ -457,6 +457,12 @@
       "none": "Runs in your browser.",
       "local-server": "Sends the crop to PaddleOCR-VL running on this computer. Start it first with the launcher."
     },
+    "errors": {
+      "paddleLoading": "PaddleOCR-VL is still starting up. Wait until its window says it is ready, then try again.",
+      "paddleUnreachable": "PaddleOCR-VL is not running. Double-click start-ocr-mac.command (start-ocr-windows.bat on Windows), wait until it says it is ready, then try again. (Endpoint: {endpoint})",
+      "paddleHttp": "PaddleOCR-VL could not read the line ({status} {statusText}). Check its window for details.",
+      "paddleFullPage": "PaddleOCR-VL reads one line at a time. Use per-zone OCR, or run full-page OCR with NDL Koten OCR to create the zones first."
+    },
     "run": "Run OCR",
     "running": "Running…",
     "noImage": "No image is available for OCR on this page.",

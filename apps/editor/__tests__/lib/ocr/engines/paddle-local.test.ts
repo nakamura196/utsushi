@@ -7,6 +7,8 @@ import {
   toJpegDataUrl,
 } from '@/lib/ocr/engines/paddle-local'
 import type { OcrInput } from '@/lib/ocr/types'
+import en from '@/messages/en.json'
+import ja from '@/messages/ja.json'
 
 const okHealth = { ok: true }
 
@@ -83,7 +85,25 @@ describe('PaddleLocalOcrEngine', () => {
 
   it('tells the user to start the launcher when the server is down', async () => {
     global.fetch = jest.fn().mockRejectedValue(new Error('refused')) as unknown as typeof fetch
-    await expect(new PaddleLocalOcrEngine().init()).rejects.toThrow(/not reachable/)
+    await expect(new PaddleLocalOcrEngine().init()).rejects.toMatchObject({
+      key: 'paddleUnreachable',
+      message: expect.stringMatching(/not reachable/),
+    })
+  })
+
+  // llama-server answers 503 "Loading model" for a few seconds after launch;
+  // that must not read as "you forgot to start it".
+  it('separates "still loading the model" from "not started"', async () => {
+    mockFetch({ ok: false, status: 503, statusText: 'Service Unavailable' })
+    await expect(new PaddleLocalOcrEngine().init()).rejects.toMatchObject({
+      key: 'paddleLoading',
+    })
+  })
+
+  it('propagates a cancellation instead of blaming the launcher', async () => {
+    const abort = Object.assign(new Error('aborted'), { name: 'AbortError' })
+    global.fetch = jest.fn().mockRejectedValue(abort) as unknown as typeof fetch
+    await expect(new PaddleLocalOcrEngine().init()).rejects.toThrow(/aborted/)
   })
 
   it('posts the crop and returns the whitespace-stripped reading', async () => {
@@ -104,10 +124,29 @@ describe('PaddleLocalOcrEngine', () => {
 
   it('surfaces a non-OK response from the local server', async () => {
     mockFetch(okHealth, { ok: false, status: 503, statusText: 'Service Unavailable' })
-    await expect(new PaddleLocalOcrEngine().recognizeRegion(fakeCanvas())).rejects.toThrow(/503/)
+    await expect(new PaddleLocalOcrEngine().recognizeRegion(fakeCanvas())).rejects.toMatchObject({
+      key: 'paddleHttp',
+      message: expect.stringMatching(/503/),
+    })
   })
 
   it('refuses full-page OCR, pointing at the per-zone flow', async () => {
-    await expect(new PaddleLocalOcrEngine().recognizeImage()).rejects.toThrow(/one line at a time/)
+    await expect(new PaddleLocalOcrEngine().recognizeImage()).rejects.toMatchObject({
+      key: 'paddleFullPage',
+      message: expect.stringMatching(/one line at a time/),
+    })
+  })
+})
+
+describe('error messages', () => {
+  // The engine only carries a key; the wording lives in the message files. A
+  // key with no entry would reach the proofreader as a raw key name.
+  const thrown = ['paddleLoading', 'paddleUnreachable', 'paddleHttp', 'paddleFullPage']
+
+  it.each([
+    ['en', en.Ocr.errors],
+    ['ja', ja.Ocr.errors],
+  ])('%s has wording for every key the engine throws', (_locale, errors) => {
+    expect(Object.keys(errors).sort()).toEqual([...thrown].sort())
   })
 })

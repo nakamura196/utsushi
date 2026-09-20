@@ -457,6 +457,12 @@
       "none": "ブラウザ内で実行します。",
       "local-server": "このパソコンで動かしている OCR に渡します。先に起動用のファイルをダブルクリックしてください。"
     },
+    "errors": {
+      "paddleLoading": "OCR を起動しています。黒い画面に「準備ができました」と出てから、もう一度お試しください。",
+      "paddleUnreachable": "OCR が起動していません。start-ocr-mac.command（Windows は start-ocr-windows.bat）をダブルクリックし、「準備ができました」と出てからもう一度お試しください。（接続先: {endpoint}）",
+      "paddleHttp": "OCR が読み取りに失敗しました（{status} {statusText}）。黒い画面の表示をご確認ください。",
+      "paddleFullPage": "PaddleOCR-VL は 1 行ずつ読みます。枠ごとの OCR をお使いいただくか、枠を作るところは NDL古典籍OCR で行ってください。"
+    },
     "run": "OCR を実行",
     "running": "実行中…",
     "noImage": "このページには OCR 対象の画像がありません。",
