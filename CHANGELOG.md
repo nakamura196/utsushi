@@ -15,6 +15,15 @@ TEI/IIIF エディタの主な変更点を新しい順に記載しています�
 - この権限を持たないブラウザ (Safari・Firefox) では従来どおりの文面です
 - あわせて確認した点: 混在コンテンツ (https → http) は `127.0.0.1` なので問題にならず、llama-server 側に `Access-Control-Allow-Private-Network` も要りません
 
+### PaddleOCR-VL の起動用ファイルを、エディタから直接ダウンロードできるように ([#33](https://github.com/nakamura196/tei-iiif-editor/pull/33))
+
+起動用ファイル (`start-ocr-mac.command` / `start-ocr-windows.bat`) は `toyo-bunko/toyo_urenja_tei` にありますが、**private リポジトリなので GitHub のアカウントとログインが要ります**。校正をなさる先生方に GitHub を経由していただく必要はないので、zip をエディタの公開アセットに同梱し、エンジンの選択画面から落とせるようにしました。
+
+- `public/downloads/paddle-ocr-launcher.zip` (Mac 版・Windows 版・案内の3点、5.8KB)
+- エンジンの選択ダイアログに「起動用ファイル（zip）をダウンロード」のリンクを追加。`modelLoad.kind === 'local-server'` のエンジンがあるときだけ出ます
+- zip の作成時に UTF-8 のフラグを立てているので、Windows のエクスプローラでも日本語のファイル名が化けません。`.command` の実行権限も保持しています
+- 起動用ファイルを変更したときは、`scripts/paddle/local/` から zip を作り直してください
+
 ## 2026-09-19
 
 ### 1,000 件を超えるフォルダで、一覧が途中までしか出ていなかった不具合を修正

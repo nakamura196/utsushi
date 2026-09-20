@@ -445,6 +445,7 @@
     "pageDescription": "ページ画像全体の文字を認識し、結果を新しい領域・行として追加します。",
     "engineLabel": "OCR エンジン",
     "engineDialogDescription": "領域ごと／ページ全体の OCR で使うエンジンを選びます。",
+    "launcherDownload": "起動用ファイル（zip）をダウンロード",
     "engines": {
       "ndlKoten": "NDL古典籍OCR（古典籍・くずし字）",
       "ndlLite": "NDLOCR Lite（近代資料・活字）",

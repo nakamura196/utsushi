@@ -33,6 +33,12 @@ import type {
 export const PADDLE_LOCAL_ENDPOINT_KEY = 'ocr.paddleLocal.endpoint'
 export const DEFAULT_PADDLE_ENDPOINT = 'http://127.0.0.1:8080'
 
+/** The launcher the proofreader downloads to start that server. Published from
+ *  `public/`, so it is served from the same origin as the editor and needs no
+ *  GitHub account — the launchers also live in the toyo_urenja_tei repo, which
+ *  is private. Rebuild this zip from `scripts/paddle/local/` when those change. */
+export const PADDLE_LAUNCHER_PATH = '/downloads/paddle-ocr-launcher.zip'
+
 /** Pixel budget per line, matching the reference implementation used to measure
  *  accuracy (320 vision tokens of 28x28). Larger crops are downscaled. */
 const MAX_PIXELS = 320 * 28 * 28
@@ -81,7 +87,11 @@ export const PADDLE_LOCAL_META: OcrEngineMeta = {
   labelKey: 'engines.paddleLocal',
   scripts: ['ja-classical', 'zh'],
   experimental: true,
-  modelLoad: { kind: 'local-server', endpoint: DEFAULT_PADDLE_ENDPOINT },
+  modelLoad: {
+    kind: 'local-server',
+    endpoint: DEFAULT_PADDLE_ENDPOINT,
+    launcher: PADDLE_LAUNCHER_PATH,
+  },
 }
 
 /** The endpoint to talk to. Overridable per browser via localStorage so the
