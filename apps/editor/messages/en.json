@@ -448,12 +448,14 @@
     "engines": {
       "ndlKoten": "NDL Koten OCR (classical Japanese)",
       "ndlLite": "NDLOCR Lite (modern Japanese)",
-      "tesseract": "Tesseract (general / multilingual)"
+      "tesseract": "Tesseract (general / multilingual)",
+      "paddleLocal": "PaddleOCR-VL (runs on this computer)"
     },
     "modelLoad": {
       "public-assets": "Runs in your browser; downloads model files on first use.",
       "cdn-worker": "Runs in your browser; downloads the engine and language data from a CDN.",
-      "none": "Runs in your browser."
+      "none": "Runs in your browser.",
+      "local-server": "Sends the crop to PaddleOCR-VL running on this computer. Start it first with the launcher."
     },
     "run": "Run OCR",
     "running": "Running…",

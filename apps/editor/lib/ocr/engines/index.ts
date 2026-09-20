@@ -4,6 +4,7 @@
 
 import { registerEngine } from '../registry'
 import { NDL_KOTEN_META, NdlKotenOcrEngine } from './ndl-koten'
+import { PADDLE_LOCAL_META, PaddleLocalOcrEngine } from './paddle-local'
 import { TESSERACT_META, TesseractEngine } from './tesseract'
 
 let registered = false
@@ -14,6 +15,7 @@ export function registerBuiltinEngines(): void {
   registered = true
   registerEngine(NDL_KOTEN_META, () => new NdlKotenOcrEngine())
   registerEngine(TESSERACT_META, () => new TesseractEngine())
+  registerEngine(PADDLE_LOCAL_META, () => new PaddleLocalOcrEngine())
 }
 
 registerBuiltinEngines()
