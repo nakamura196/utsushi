@@ -19,6 +19,28 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    id: 'file-list-beyond-1000',
+    date: '2026-09-19',
+    title: {
+      ja: 'ファイルが 1,000 件を超えるフォルダで、途中までしか一覧に出ていませんでした',
+      en: 'Folders with more than 1,000 files were listed only up to the 1,000th',
+    },
+    body: {
+      ja: [
+        'ファイルの一覧が、フォルダの先頭から 1,000 件目で止まっていました。1,001 件目から後ろのファイルは、一覧をどれだけ下までたどっても出てきませんでした。',
+        'GitHub からフォルダの中身を受け取る際、一度に受け取れるのが 1,000 件までで、それを超えた分は何も言わずに省かれていたためです。省かれたことに気づけない形だったので、一覧が全部だと見えていました。',
+        '1,000 件を超えるフォルダでは、別の受け取り方に切り替えるよう直しました。これまで開けなかったファイルも、一覧から開けます。',
+        'なお、ファイル名の一部を検索欄に入れて探す方法は以前から使えます。件数の多いフォルダでは、こちらのほうが早く目的のファイルに着きます。',
+      ],
+      en: [
+        'File listings stopped at the 1,000th entry in a folder. Anything after that never appeared, no matter how far you scrolled.',
+        'GitHub returns at most 1,000 entries per folder and drops the rest silently, so the truncated list looked complete.',
+        'Folders holding more than 1,000 files now use a different call that returns every entry, so the previously hidden files can be opened from the list.',
+        'Searching by part of a file name has always worked and was never affected. On large folders it is still the quickest way to reach a file.',
+      ],
+    },
+  },
+  {
     id: 'add-zone-insert-at-selection',
     date: '2026-06-11',
     title: {
