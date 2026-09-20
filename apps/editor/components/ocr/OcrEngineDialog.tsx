@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { Check } from 'lucide-react'
+import { Check, Download } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -29,6 +29,14 @@ export function OcrEngineDialog({
   onChange,
 }: OcrEngineDialogProps) {
   const t = useTranslations('Ocr')
+
+  // An engine that talks to a server on the user's own machine needs that
+  // server started first. Offer the download here, where they pick it, rather
+  // than only in the error they hit afterwards. The link sits outside the
+  // option buttons because an anchor cannot live inside a button.
+  const launcher = engines.find(
+    (e) => e.modelLoad.kind === 'local-server' && e.modelLoad.launcher,
+  )?.modelLoad as { launcher?: string } | undefined
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -73,6 +81,17 @@ export function OcrEngineDialog({
             )
           })}
         </div>
+        {launcher?.launcher && (
+          <a
+            href={launcher.launcher}
+            download
+            data-testid="ocr-launcher-download"
+            className="flex items-center gap-2 text-xs text-[var(--ds-primary)] hover:underline"
+          >
+            <Download className="w-3.5 h-3.5 flex-shrink-0" />
+            {t('launcherDownload')}
+          </a>
+        )}
       </DialogContent>
     </Dialog>
   )

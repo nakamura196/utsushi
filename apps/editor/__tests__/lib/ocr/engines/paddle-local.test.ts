@@ -1,5 +1,6 @@
 import {
   DEFAULT_PADDLE_ENDPOINT,
+  PADDLE_LAUNCHER_PATH,
   PADDLE_LOCAL_ENDPOINT_KEY,
   PaddleLocalOcrEngine,
   normalizeText,
@@ -80,6 +81,7 @@ describe('PaddleLocalOcrEngine', () => {
     expect(engine.meta.modelLoad).toEqual({
       kind: 'local-server',
       endpoint: DEFAULT_PADDLE_ENDPOINT,
+      launcher: PADDLE_LAUNCHER_PATH,
     })
   })
 

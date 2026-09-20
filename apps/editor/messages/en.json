@@ -445,6 +445,7 @@
     "pageDescription": "Recognise text on the whole page image and add the results as new regions and lines.",
     "engineLabel": "OCR engine",
     "engineDialogDescription": "Choose the engine used for both per-zone and full-page OCR.",
+    "launcherDownload": "Download the launcher (zip)",
     "engines": {
       "ndlKoten": "NDL Koten OCR (classical Japanese)",
       "ndlLite": "NDLOCR Lite (modern Japanese)",

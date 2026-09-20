@@ -40,7 +40,9 @@ export type OcrProgressCallback = (progress: OcrProgress) => void
 export type ModelLoadStrategy =
   | { kind: 'public-assets'; basePath: string } // e.g. NDL: /models/ (+ ort via CDN)
   | { kind: 'cdn-worker' } // e.g. tesseract.js: wasm + traineddata from CDN
-  | { kind: 'local-server'; endpoint: string } // e.g. PaddleOCR-VL on 127.0.0.1
+  // e.g. PaddleOCR-VL on 127.0.0.1. `launcher` is a path the user can download
+  // to start that server; the engine picker links to it.
+  | { kind: 'local-server'; endpoint: string; launcher?: string }
   | { kind: 'none' }
 
 export interface OcrEngineMeta {
