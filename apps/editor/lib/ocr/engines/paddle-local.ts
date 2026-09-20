@@ -15,6 +15,7 @@
 // boxes, and on multi-column pages (偈頌) it splits the page into bands and
 // emits them out of order. Per-zone is the only sound flow.
 
+import { OcrError } from '../types'
 import type {
   OcrEngine,
   OcrEngineMeta,
@@ -78,21 +79,36 @@ export class PaddleLocalOcrEngine implements OcrEngine {
   readonly meta = PADDLE_LOCAL_META
 
   /** Check that the local server is up, so the user gets a useful message
-   *  instead of a network error in the middle of a recognition. */
+   *  instead of a network error in the middle of a recognition.
+   *
+   *  llama-server answers `/health` with 503 "Loading model" while it reads the
+   *  weights (a few seconds after the launcher starts). That is "still
+   *  starting", not "not started" — telling the user to launch it again would
+   *  be wrong. */
   async init(opts?: { onProgress?: OcrProgressCallback; signal?: AbortSignal }): Promise<void> {
     const endpoint = resolveEndpoint()
     opts?.onProgress?.({ phase: 'init', message: endpoint })
-    let ok = false
+    let state: 'ready' | 'loading' | 'down' = 'down'
     try {
       const res = await fetch(`${endpoint}/health`, { signal: opts?.signal })
-      ok = res.ok
-    } catch {
-      ok = false
+      state = res.ok ? 'ready' : res.status === 503 ? 'loading' : 'down'
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') throw e // the user cancelled
+      state = 'down'
     }
-    if (!ok) {
-      throw new Error(
+    if (state === 'loading') {
+      throw new OcrError(
+        'paddleLoading',
+        `PaddleOCR-VL at ${endpoint} is still loading its model.`,
+        { endpoint },
+      )
+    }
+    if (state === 'down') {
+      throw new OcrError(
+        'paddleUnreachable',
         `PaddleOCR-VL is not reachable at ${endpoint}. ` +
           'Start it by double-clicking start-ocr-mac.command / start-ocr-windows.bat.',
+        { endpoint },
       )
     }
   }
@@ -122,7 +138,11 @@ export class PaddleLocalOcrEngine implements OcrEngine {
       }),
     })
     if (!res.ok) {
-      throw new Error(`PaddleOCR-VL returned ${res.status} ${res.statusText}`)
+      throw new OcrError(
+        'paddleHttp',
+        `PaddleOCR-VL returned ${res.status} ${res.statusText}`,
+        { status: res.status, statusText: res.statusText || '' },
+      )
     }
     const payload = await res.json()
     return {
@@ -134,7 +154,8 @@ export class PaddleLocalOcrEngine implements OcrEngine {
 
   /** Not supported — see the note at the top of this file. */
   async recognizeImage(): Promise<OcrResult> {
-    throw new Error(
+    throw new OcrError(
+      'paddleFullPage',
       'PaddleOCR-VL reads one line at a time. Use per-zone OCR, or run full-page ' +
         'OCR with NDL古典籍OCR to create the zones first.',
     )

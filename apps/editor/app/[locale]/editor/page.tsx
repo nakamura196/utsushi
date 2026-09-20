@@ -1091,7 +1091,7 @@ function HomeContent() {
       handleUpsertLineForZone(zoneId, result.text.trim())
       showSnackbar(t('ocr.zoneDone'), 'success')
     } catch (e) {
-      showSnackbar(t('ocr.failed', { error: e instanceof Error ? e.message : String(e) }), 'error')
+      showSnackbar(t('ocr.failed', { error: ocr.describeError(e) }), 'error')
     } finally {
       setOcrBusyZoneId(null)
     }

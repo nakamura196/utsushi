@@ -64,6 +64,21 @@ export interface RecognizeOptions {
   onProgress?: OcrProgressCallback
 }
 
+/** An engine failure the UI should show in the user's language. `key` is
+ *  resolved under the `Ocr.errors` message namespace with `values` filled in;
+ *  `message` stays English for the console and for callers with no translator.
+ *  Engines throw plain `Error` for faults only a developer can act on. */
+export class OcrError extends Error {
+  constructor(
+    readonly key: string,
+    message: string,
+    readonly values?: Record<string, string | number>,
+  ) {
+    super(message)
+    this.name = 'OcrError'
+  }
+}
+
 export interface OcrEngine {
   readonly meta: OcrEngineMeta
   /** Lazily load models/runtime. Idempotent — safe to call repeatedly. */
