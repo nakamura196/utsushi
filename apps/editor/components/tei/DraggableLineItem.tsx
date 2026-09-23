@@ -146,7 +146,8 @@ export function DraggableLineItem({
             />
           ) : (
             <p
-              className="text-base leading-relaxed dark:text-[var(--ds-fg)] break-words cursor-text"
+              className="notranslate text-base leading-relaxed dark:text-[var(--ds-fg)] break-words cursor-text"
+              translate="no"
               title={t('doubleClickToEdit')}
               onDoubleClick={(e) => {
                 e.stopPropagation()
