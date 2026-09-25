@@ -1,5 +1,6 @@
 import {
   DEFAULT_PADDLE_ENDPOINT,
+  LOCAL_OCR_APP_URL,
   PADDLE_LAUNCHER_PATH,
   PADDLE_LOCAL_ENDPOINT_KEY,
   PaddleLocalOcrEngine,
@@ -92,6 +93,7 @@ describe('PaddleLocalOcrEngine', () => {
     expect(engine.meta.modelLoad).toEqual({
       kind: 'local-server',
       endpoint: DEFAULT_PADDLE_ENDPOINT,
+      app: LOCAL_OCR_APP_URL,
       launcher: PADDLE_LAUNCHER_PATH,
     })
   })

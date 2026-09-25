@@ -19,6 +19,28 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    id: 'paddle-local-ocr-app',
+    date: '2026-09-25',
+    title: {
+      ja: '選んだ枠を PaddleOCR-VL で読み直せます（Local OCR アプリから）',
+      en: 'Re-read a selected region with PaddleOCR-VL, served by the Local OCR app',
+    },
+    body: {
+      ja: [
+        '画像の上で選んだ枠（1 行分など）だけを、PaddleOCR-VL で読み直せます。読み取りはお使いのパソコンの中で行われ、画像は外に出ません。',
+        '使い方: (1) Local OCR（https://lo.ldas.jp）を入れて開き、設定の「ほかの道具から使えるようにする」をオンにします。(2) このエディタの OCR エンジンで「PaddleOCR-VL（このパソコンで実行）」を選びます。(3) 枠を選ぶか「領域を追加」で描き、「この領域に OCR を実行」を押すと、その行の文字が読み直した結果に置き換わります。',
+        'PaddleOCR-VL は 1 行ずつ読む道具なので、ページ全体の OCR には使えません。枠を作るところは NDL古典籍OCR で行ってください。',
+        'これまでの起動用ファイル（zip）も、引き続きお使いいただけます。',
+      ],
+      en: [
+        'You can now re-read just the region you select on the image (a single line, say) with PaddleOCR-VL. It runs on your own computer and the image never leaves it.',
+        'How: (1) Install and open Local OCR (https://lo.ldas.jp) and turn on "Let other tools use this" in its settings. (2) In this editor, choose "PaddleOCR-VL (runs on this computer)" as the OCR engine. (3) Select a region, or draw one with "Add region", and press "Run OCR on this region". The line text is replaced with the new reading.',
+        'PaddleOCR-VL reads one line at a time, so it cannot do full-page OCR. Create the regions with NDL Koten OCR first.',
+        'The older launcher (zip) still works.',
+      ],
+    },
+  },
+  {
     id: 'file-list-beyond-1000',
     date: '2026-09-19',
     title: {

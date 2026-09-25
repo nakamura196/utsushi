@@ -445,7 +445,8 @@
     "pageDescription": "ページ画像全体の文字を認識し、結果を新しい領域・行として追加します。",
     "engineLabel": "OCR エンジン",
     "engineDialogDescription": "領域ごと／ページ全体の OCR で使うエンジンを選びます。",
-    "launcherDownload": "起動用ファイル（zip）をダウンロード",
+    "localAppLink": "Local OCR（このパソコンで動く OCR アプリ）を入手する",
+    "launcherDownload": "起動用ファイル（zip）をダウンロード（以前の方法）",
     "engines": {
       "ndlKoten": "NDL古典籍OCR（古典籍・くずし字）",
       "ndlLite": "NDLOCR Lite（近代資料・活字）",
@@ -456,14 +457,14 @@
       "public-assets": "ブラウザ内で実行します。初回利用時にモデルファイルをダウンロードします。",
       "cdn-worker": "ブラウザ内で実行します。エンジンと言語データを CDN からダウンロードします。",
       "none": "ブラウザ内で実行します。",
-      "local-server": "このパソコンで動かしている OCR に渡します。先に起動用のファイルをダブルクリックしてください。"
+      "local-server": "このパソコンで動かしている OCR に渡します。先に Local OCR を開き、設定の「ほかの道具から使えるようにする」をオンにしてください。"
     },
     "errors": {
-      "paddleLoading": "OCR を起動しています。黒い画面に「準備ができました」と出てから、もう一度お試しください。",
-      "paddleUnreachable": "OCR が起動していません。start-ocr-mac.command（Windows は start-ocr-windows.bat）をダブルクリックし、「準備ができました」と出てからもう一度お試しください。（接続先: {endpoint}）",
+      "paddleLoading": "OCR を起動しています。Local OCR の設定画面に「開いています。ほかの道具から使えます。」と出てから（起動用ファイルの場合は、黒い画面に「準備ができました」と出てから）、もう一度お試しください。",
+      "paddleUnreachable": "OCR が起動していません。Local OCR を開き、設定の「ほかの道具から使えるようにする」で「窓口を開ける」をオンにしてから、もう一度お試しください。起動用ファイルをお使いの場合は、start-ocr-mac.command（Windows は start-ocr-windows.bat）をダブルクリックしてください。（接続先: {endpoint}）",
       "paddlePermissionPrompt": "ブラウザが「このデバイス上の他のアプリやサービスにアクセスする」の許可を求めています。画面の左上に出るお尋ねで「許可する」を押してから、もう一度お試しください。（接続先: {endpoint}）",
       "paddlePermissionBlocked": "ブラウザが、このパソコンの OCR への接続をブロックしています。アドレス欄の左にあるアイコンを押し、「このデバイス上の他のアプリやサービスにアクセスする」を「許可する」に変えてから、もう一度お試しください。（接続先: {endpoint}）",
-      "paddleHttp": "OCR が読み取りに失敗しました（{status} {statusText}）。黒い画面の表示をご確認ください。",
+      "paddleHttp": "OCR が読み取りに失敗しました（{status} {statusText}）。Local OCR の設定画面（起動用ファイルの場合は黒い画面）の表示をご確認ください。",
       "paddleFullPage": "PaddleOCR-VL は 1 行ずつ読みます。枠ごとの OCR をお使いいただくか、枠を作るところは NDL古典籍OCR で行ってください。"
     },
     "run": "OCR を実行",
