@@ -160,7 +160,7 @@
     "doubleClickToEdit": "ダブルクリックで編集",
     "emptyLine": "(空の行)",
     "addRegion": "領域を追加",
-    "drawingHint": "描画中 — 画像上をドラッグして領域を作成",
+    "drawingHint": "描画中 — 画像上で 2 か所（角と、その対角）をクリックして領域を作成",
     "insertLine": "行を挿入",
     "zonesSkipped": "{count, plural, other {座標が不正な領域を # 件スキップしました}}",
     "ocr": {

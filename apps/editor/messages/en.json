@@ -160,7 +160,7 @@
     "doubleClickToEdit": "Double-click to edit",
     "emptyLine": "(empty line)",
     "addRegion": "Add region",
-    "drawingHint": "Drawing — drag on the image to create a region",
+    "drawingHint": "Drawing — click two opposite corners on the image to create a region",
     "insertLine": "Insert line",
     "zonesSkipped": "{count, plural, =1 {1 region skipped — invalid coordinates} other {# regions skipped — invalid coordinates}}",
     "ocr": {
