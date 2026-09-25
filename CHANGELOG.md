@@ -4,6 +4,16 @@ TEI/IIIF エディタの主な変更点を新しい順に記載しています�
 
 このファイルは開発者向け(PR リンク・技術的な詳細入り)です。利用者向けの平易な更新案内は、アプリ内の「お知らせ」ページ(`/ja/news`、ソースは `apps/editor/content/news.ts`)に掲載します。リリース時はお知らせへの追記も検討してください。
 
+## 2026-09-25
+
+### PaddleOCR-VL の案内を Local OCR アプリ向けに
+
+PaddleOCR-VL を手元で動かす手段として、デスクトップアプリ [Local OCR](https://lo.ldas.jp/) を第一の案内にしました。設定画面の「ほかの道具から使えるようにする」で llama-server を `127.0.0.1:8080` に立て、**繋いでよい相手の既定値にこのエディタ (`https://tei-iiif-editor.vercel.app`) が入っている**ので、利用者はオンにするだけで繋がります (local-ocr `core/bridge.py` の `DEFAULT_ORIGINS`、v0.1.0 から配布)。
+
+- エンジンの選択画面: 「Local OCR を入手する」を先に出し、起動用 zip は「以前の方法」として残しました (`modelLoad.app` を追加)
+- 未起動・読み込み中・読み取り失敗の文面を、Local OCR の設定画面の表示に合わせて書き換え、起動用ファイルの場合の案内も併記しました
+- お知らせ (`/news`) に、枠を選んで PaddleOCR-VL で読み直す使い方を載せました (この機能を利用者向けに告知するのは初めて)
+
 ## 2026-09-20
 
 ### PaddleOCR-VL で、ブラウザの許可待ちに気づけない問題を修正 ([#32](https://github.com/nakamura196/tei-iiif-editor/pull/32))
