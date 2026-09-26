@@ -25,6 +25,7 @@
       "of": "of",
       "owner": "By account / organization",
       "repositories": "repositories",
+      "loadingMore": "Loading repositories",
       "truncated": "(latest 1,000 only)"
     }
   },

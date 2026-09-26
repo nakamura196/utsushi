@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useSession, signIn, signOut } from 'next-auth/react'
 import { useTranslations } from 'next-intl'
-import { fetchGitHubAPI } from '@/lib/github-fetch'
+import { loadAllRepos } from '@/lib/github-repos'
 
 export interface GitHubRepo {
   id: number
@@ -37,6 +37,8 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [truncated, setTruncated] = useState(false)
+  // Expected total while the remaining pages are still loading
+  const [loadingMore, setLoadingMore] = useState<number | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<SortOption>('updated')
   const [filterBy, setFilterBy] = useState<FilterOption>('all')
@@ -61,32 +63,26 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
 
   const fetchRepos = async () => {
     setLoading(true)
+    setLoadingMore(null)
     setError(null)
     try {
-      const response = await fetchGitHubAPI('/api/github/repos')
-
-      if (response.status === 401) {
-        // fetchGitHubAPI already triggered re-auth flow
-        return
-      }
-
-      if (!response.ok) {
-        const errorData = await response.text()
-        console.error('API Error:', response.status, errorData)
-        throw new Error(`Failed to fetch repositories: ${response.status}`)
-      }
-      
-      const data = await response.json()
-      console.log('API Response:', data)
-      const reposArray = data.repos || data
-      setRepos(Array.isArray(reposArray) ? reposArray : [])
-      setTruncated(data.truncated === true)
+      // Show the first page as soon as it arrives; the rest fill in behind it
+      const result = await loadAllRepos<GitHubRepo>((loaded, expected) => {
+        setRepos(loaded)
+        setLoading(false)
+        setLoadingMore(loaded.length < expected ? expected : null)
+      })
+      // fetchGitHubAPI already triggered re-auth flow on 401
+      if (result.unauthorized) return
+      setRepos(result.repos)
+      setTruncated(result.truncated)
     } catch (err) {
       console.error('Fetch error:', err)
       setError(err instanceof Error ? err.message : 'An error occurred')
       setRepos([])
     } finally {
       setLoading(false)
+      setLoadingMore(null)
     }
   }
 
@@ -215,7 +211,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
 
         <div className="flex items-center justify-between gap-2 text-xs text-[var(--ds-fg-muted)]">
           <span>
-            {loading || error ? '' : `${t('showing')} ${filteredAndSortedRepos.length} ${t('of')} ${repos.length} ${t('repositories')}${truncated ? ` ${t('truncated')}` : ''}`}
+            {loading || error ? '' : loadingMore !== null ? `${t('loadingMore')} ${repos.length} / ${loadingMore}` : `${t('showing')} ${filteredAndSortedRepos.length} ${t('of')} ${repos.length} ${t('repositories')}${truncated ? ` ${t('truncated')}` : ''}`}
           </span>
           <button
             onClick={async () => {
