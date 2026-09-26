@@ -23,6 +23,7 @@
       "organizationBadge": "Organization",
       "showing": "Showing",
       "of": "of",
+      "owner": "By account / organization",
       "repositories": "repositories"
     }
   },
@@ -88,6 +89,7 @@
     "title": "GitHub Repository Browser",
     "signInRequired": "Sign in Required",
     "signInMessage": "Please sign in with GitHub to browse your repositories",
+    "selectRepoPrompt": "Select a repository from the list",
     "yourRepositories": "Your Repositories",
     "loading": "Loading...",
     "loadingRepos": "Loading repositories...",
