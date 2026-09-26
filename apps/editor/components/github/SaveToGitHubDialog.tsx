@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useTranslations } from 'next-intl'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
+import { loadAllRepos } from '@/lib/github-repos'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -56,20 +57,16 @@ export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document
     setIsLoading(true)
     setError(null)
     try {
-      const response = await fetchGitHubAPI('/api/github/repos')
-      if (response.status === 401) return
-      if (!response.ok) throw new Error('Failed to load repositories')
-      const data = await response.json()
-      // Extract repos array from the response
-      const reposList = data.repos || []
-      // Map the data to match our interface
-      const mappedRepos = reposList.map((repo: {
+      const { repos: reposList, unauthorized } = await loadAllRepos<{
         id: number
         name: string
         fullName: string
         private: boolean
         updatedAt: string
-      }) => ({
+      }>()
+      if (unauthorized) return
+      // Map the data to match our interface
+      const mappedRepos = reposList.map(repo => ({
         id: repo.id,
         name: repo.name,
         full_name: repo.fullName,

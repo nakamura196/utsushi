@@ -25,6 +25,7 @@
       "of": "/",
       "owner": "アカウント・組織別",
       "repositories": "リポジトリ",
+      "loadingMore": "リポジトリを読み込み中",
       "truncated": "（新しい 1,000 件まで）"
     }
   },
