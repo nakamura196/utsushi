@@ -3,6 +3,8 @@ import {
   detectionsToZonesAndLines,
   appendZonesAndLines,
   materializeLinesForZones,
+  replaceRangeWithOcr,
+  zonesInRange,
 } from '@/lib/ocr/apply'
 import type { TEIDocument } from '@tei-iiif-editor/shared-types'
 
@@ -129,6 +131,16 @@ describe('detectionsToZonesAndLines', () => {
     expect(created).toHaveLength(1)
     expect(created[0].line.text).toBe('ok')
   })
+
+  it('keeps a line without a position as a line with no zone', () => {
+    const created = detectionsToZonesAndLines(
+      [{ box: [0, 0, 10, 10], text: 'a' }, { box: null, text: ' b ' }, { box: null, text: ' ' }],
+      seqId,
+    )
+    expect(created).toHaveLength(2)
+    expect(created[1].zone).toBeNull()
+    expect(created[1].line).toMatchObject({ corresp: '', text: 'b' })
+  })
 })
 
 describe('appendZonesAndLines', () => {
@@ -142,5 +154,89 @@ describe('appendZonesAndLines', () => {
   it('returns the same document for an empty list', () => {
     const doc = makeDoc()
     expect(appendZonesAndLines(doc, 0, [])).toBe(doc)
+  })
+})
+
+/** A page read by NDL: a right column (z1), a 割注 pair read left-first
+ *  (z2 left, z3 right), a left column (z4), a zone-less line, and the range
+ *  the proofreader drew around the 割注 (r). */
+function rangeDoc(): TEIDocument {
+  return {
+    header: '',
+    pages: [
+      {
+        id: 'p1',
+        n: '1',
+        ulx: 0,
+        uly: 0,
+        lrx: 1000,
+        lry: 1000,
+        zones: [
+          { id: 'z1', ulx: 800, uly: 0, lrx: 900, lry: 900 },
+          { id: 'z2', ulx: 500, uly: 0, lrx: 550, lry: 400 },
+          { id: 'z3', ulx: 560, uly: 0, lrx: 610, lry: 400 },
+          { id: 'z4', ulx: 100, uly: 0, lrx: 200, lry: 900 },
+          { id: 'r', ulx: 480, uly: 0, lrx: 640, lry: 500 },
+        ],
+        lines: [
+          { id: 'l1', corresp: '#z1', n: '', type: 'line', text: 'right' },
+          { id: 'l2', corresp: '#z2', n: '', type: 'line', text: 'left-small' },
+          { id: 'l3', corresp: '#z3', n: '', type: 'line', text: 'right-small' },
+          { id: 'lx', corresp: '', n: '', type: 'line', text: 'floating' },
+          { id: 'l4', corresp: '#z4', n: '', type: 'line', text: 'left' },
+          { id: 'lr', corresp: '#r', n: '', type: 'line', text: '' },
+        ],
+      },
+    ],
+  } as unknown as TEIDocument
+}
+
+describe('zonesInRange', () => {
+  it('takes the zones whose centre is inside, not the range itself', () => {
+    const page = rangeDoc().pages[0]
+    const range = page.zones.find((z) => z.id === 'r')!
+    expect(zonesInRange(page.zones, range).map((z) => z.id)).toEqual(['z2', 'z3'])
+  })
+})
+
+describe('replaceRangeWithOcr', () => {
+  const read = () =>
+    detectionsToZonesAndLines(
+      [
+        { box: [560, 0, 50, 400], text: 'right-small' },
+        { box: null, text: 'unplaced' },
+        { box: [500, 0, 50, 400], text: 'left-small' },
+      ],
+      seqId,
+    )
+
+  it('puts the new lines where the old ones in the range stood', () => {
+    const page = replaceRangeWithOcr(rangeDoc(), 0, 'r', read()).pages[0]
+    expect(page.lines.map((l) => l.text)).toEqual([
+      'right',
+      'right-small',
+      'unplaced',
+      'left-small',
+      'floating',
+      'left',
+    ])
+    // Old zones and the range are gone; new zones sit where z2 was.
+    expect(page.zones.map((z) => z.id)).toEqual(['z1', 'zone-id-1', 'zone-id-4', 'z4'])
+    expect(page.lines[2].corresp).toBe('')
+  })
+
+  it('keeps the range line, unlinked, when someone typed in it', () => {
+    const doc = rangeDoc()
+    doc.pages[0].lines[5].text = 'note'
+    const page = replaceRangeWithOcr(doc, 0, 'r', read()).pages[0]
+    expect(page.lines.find((l) => l.id === 'lr')).toMatchObject({ corresp: '', text: 'note' })
+  })
+
+  it('appends when the range covered nothing', () => {
+    const doc = rangeDoc()
+    doc.pages[0].zones[4] = { id: 'r', ulx: 300, uly: 0, lrx: 400, lry: 100 }
+    const page = replaceRangeWithOcr(doc, 0, 'r', read()).pages[0]
+    expect(page.lines.map((l) => l.text).slice(-3)).toEqual(['right-small', 'unplaced', 'left-small'])
+    expect(page.zones.map((z) => z.id)).toEqual(['z1', 'z2', 'z3', 'z4', 'zone-id-1', 'zone-id-4'])
   })
 })

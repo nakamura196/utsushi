@@ -69,7 +69,7 @@ describe('useOcr', () => {
     const { result } = renderHook(() => useOcr())
     act(() => result.current.setEngineId('tesseract'))
     // Natural 640x880 == declared 640x880 → scale 1; boxes pass through.
-    let boxes: number[][] = []
+    let boxes: (number[] | null)[] = []
     await act(async () => {
       const res = await result.current.recognizePage(ctx)
       boxes = res.detections.map((d) => d.box)
@@ -84,7 +84,7 @@ describe('useOcr', () => {
     // A plain image: the range is cropped at natural == declared size, so the
     // tesseract mock's first box {x0:1,y0:2,x1:95,y1:22} is only shifted.
     const range: TEIZone = { id: 'r', ulx: 100, uly: 200, lrx: 400, lry: 600 }
-    let boxes: number[][] = []
+    let boxes: (number[] | null)[] = []
     await act(async () => {
       const res = await result.current.recognizePage(ctx, undefined, range)
       boxes = res.detections.map((d) => d.box)

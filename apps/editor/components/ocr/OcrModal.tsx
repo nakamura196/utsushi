@@ -15,6 +15,7 @@ import { OcrEngineSelect } from './OcrEngineSelect'
 import type { UseOcr } from '@/lib/ocr/useOcr'
 import type { CropContext } from '@/lib/ocr/crop'
 import type { OcrDetection, OcrResult } from '@/lib/ocr/types'
+import { zonesInRange } from '@/lib/ocr/apply'
 import type { TEIZone } from '@tei-iiif-editor/shared-types'
 
 interface OcrModalProps {
@@ -24,6 +25,8 @@ interface OcrModalProps {
   cropContext: CropContext | null
   /** The zone selected on the image, offered as the range to read. */
   selectedZone?: TEIZone | null
+  /** The zones on the page, to tell how many a range read would replace. */
+  pageZones?: TEIZone[]
   /** `rangeZoneId` is set when only that zone was read; the caller replaces
    *  it with the detected lines. */
   onApply: (detections: OcrDetection[], rangeZoneId?: string) => void
@@ -38,6 +41,7 @@ export function OcrModal({
   ocr,
   cropContext,
   selectedZone,
+  pageZones = [],
   onApply,
 }: OcrModalProps) {
   const t = useTranslations('Ocr')
@@ -55,6 +59,8 @@ export function OcrModal({
   const range = scope === 'range' && selectedZone ? selectedZone : null
 
   const busy = ocr.status === 'initializing' || ocr.status === 'running'
+  const replaceCount = range ? zonesInRange(pageZones, range).length : 0
+  const notes = result ? checkNotes(result) : []
 
   const reset = () => {
     setResult(null)
@@ -134,6 +140,11 @@ export function OcrModal({
             <p className="text-xs text-[var(--ds-fg-muted)]">
               {selectedZone ? t('rangeSelectedNote') : t('rangeHint')}
             </p>
+            {replaceCount > 0 && (
+              <p className="text-xs text-[var(--ds-fg-muted)]" data-testid="ocr-replace-note">
+                {t('rangeReplaceNote', { count: replaceCount })}
+              </p>
+            )}
           </fieldset>
 
           {!cropContext && (
@@ -168,8 +179,18 @@ export function OcrModal({
           {result && (
             <div className="flex flex-col gap-2">
               <p className="text-sm text-[var(--ds-fg-muted)]">
-                {t('detectionCount', { count: result.detections.length })}
+                {t('detectionCount', { count: result.detections.filter((d) => d.box).length })}
               </p>
+              {notes.length > 0 && (
+                <ul
+                  className="text-sm text-amber-700 dark:text-amber-400 list-disc pl-5 flex flex-col gap-1"
+                  data-testid="ocr-check-notes"
+                >
+                  {notes.map((n) => (
+                    <li key={n.key}>{t(`check.${n.key}`, n.values)}</li>
+                  ))}
+                </ul>
+              )}
               <pre className="text-sm text-[var(--ds-fg)] font-mono bg-[var(--ds-surface-2)] p-3 rounded max-h-60 overflow-auto whitespace-pre-wrap">
                 {result.text || t('noResult')}
               </pre>
@@ -198,4 +219,26 @@ export function OcrModal({
       </DialogContent>
     </Dialog>
   )
+}
+
+/** What to tell the proofreader about a reading before they apply it: the
+ *  engine's own check (Local OCR 0.1.6+) and any lines without a position.
+ *  Exported for tests. */
+export function checkNotes(
+  result: OcrResult,
+): { key: string; values?: Record<string, number> }[] {
+  const notes: { key: string; values?: Record<string, number> }[] = []
+  const problems = result.check?.problems ?? []
+  for (const p of ['runaway', 'repeat', 'stopped_early']) {
+    if (problems.includes(p)) notes.push({ key: p })
+  }
+  const unplaced = result.detections.filter((d) => !d.box).length
+  // After a runaway every line is unplaced; that note already says so.
+  if (unplaced > 0 && !problems.includes('runaway')) {
+    notes.push({ key: 'unplaced', values: { count: unplaced } })
+  }
+  const got = result.detections.length
+  const plain = result.check?.plainLines ?? 0
+  if (plain > got) notes.push({ key: 'fewerLines', values: { plain, got } })
+  return notes
 }

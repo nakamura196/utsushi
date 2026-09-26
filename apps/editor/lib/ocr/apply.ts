@@ -65,18 +65,25 @@ export function materializeLinesForZones(
 }
 
 export interface CreatedZoneLine {
-  zone: TEIZone
+  /** `null` for a line the engine read but could not place. */
+  zone: TEIZone | null
   line: TEILine
 }
 
 /** Convert full-page OCR detections (boxes in declared graphic px) into zone +
- *  line pairs. Zero-area detections are dropped. */
+ *  line pairs, in reading order. A detection without a box becomes a line
+ *  with no zone (kept so nothing read is lost). Zero-area boxes are dropped. */
 export function detectionsToZonesAndLines(
   detections: OcrDetection[],
   makeId: IdGen = defaultIdGen,
 ): CreatedZoneLine[] {
   const created: CreatedZoneLine[] = []
   for (const d of detections) {
+    const text = d.text.trim()
+    if (!d.box) {
+      if (text) created.push({ zone: null, line: { id: makeId(), corresp: '', n: '', type: 'line', text } })
+      continue
+    }
     const [x, y, w, h] = d.box
     if (w <= 0 || h <= 0) continue
     const zoneId = `zone-${makeId()}`
@@ -92,11 +99,15 @@ export function detectionsToZonesAndLines(
       corresp: `#${zoneId}`,
       n: '',
       type: 'line',
-      text: d.text.trim(),
+      text,
     }
     created.push({ zone, line })
   }
   return created
+}
+
+function zonesOf(created: CreatedZoneLine[]): TEIZone[] {
+  return created.flatMap((c) => (c.zone ? [c.zone] : []))
 }
 
 /** Append created zones + lines to the given page. Returns a new document. */
@@ -112,8 +123,84 @@ export function appendZonesAndLines(
       if (idx !== pageIndex) return page
       return {
         ...page,
-        zones: [...page.zones, ...created.map((c) => c.zone)],
+        zones: [...page.zones, ...zonesOf(created)],
         lines: [...page.lines, ...created.map((c) => c.line)],
+      }
+    }),
+  }
+}
+
+/** The zones already on the page that a range covers: those whose centre lies
+ *  inside it (the same rule as Local OCR's `reading.merge`). The range itself
+ *  is not counted. */
+export function zonesInRange(zones: TEIZone[], range: TEIZone): TEIZone[] {
+  return zones.filter((z) => {
+    if (z.id === range.id) return false
+    const cx = (Number(z.ulx) + Number(z.lrx)) / 2
+    const cy = (Number(z.uly) + Number(z.lry)) / 2
+    return cx >= range.ulx && cx <= range.lrx && cy >= range.uly && cy <= range.lry
+  })
+}
+
+/** Put what was read inside a range in place of what the page had there.
+ *
+ *  - The zones inside the range (`zonesInRange`) go, with their lines — the
+ *    reading being replaced, usually an earlier OCR whose order was wrong.
+ *    Undo brings them back.
+ *  - The new zones and lines go where the first of the removed ones stood, so
+ *    the rest of the page keeps its order; with nothing removed, at the end.
+ *  - The zone drawn to mark the range goes too. Its line goes if empty, and is
+ *    kept without a zone if someone typed in it.
+ *  - Lines without a zone are left alone: nothing says where they belong.
+ *
+ *  Returns a new document. */
+export function replaceRangeWithOcr(
+  doc: TEIDocument,
+  pageIndex: number,
+  rangeZoneId: string,
+  created: CreatedZoneLine[],
+): TEIDocument {
+  return {
+    ...doc,
+    pages: doc.pages.map((page, idx) => {
+      if (idx !== pageIndex) return page
+      const range = page.zones.find((z) => z.id === rangeZoneId)
+      const inside = new Set(range ? zonesInRange(page.zones, range).map((z) => z.id) : [])
+      const rangeRef = `#${rangeZoneId}`
+
+      const zones: TEIZone[] = []
+      let zoneAt: number | null = null
+      for (const z of page.zones) {
+        if (inside.has(z.id)) {
+          zoneAt ??= zones.length
+          continue
+        }
+        if (z.id !== rangeZoneId) zones.push(z)
+      }
+
+      const lines: TEILine[] = []
+      let lineAt: number | null = null
+      for (const l of page.lines) {
+        const id = l.corresp ? l.corresp.replace(/^#/, '') : ''
+        if (id && inside.has(id)) {
+          lineAt ??= lines.length
+          continue
+        }
+        if (l.corresp === rangeRef) {
+          if (l.text.trim() !== '') lines.push({ ...l, corresp: '' })
+          continue
+        }
+        lines.push(l)
+      }
+
+      const newZones = zonesOf(created)
+      const newLines = created.map((c) => c.line)
+      const zi = zoneAt ?? zones.length
+      const li = lineAt ?? lines.length
+      return {
+        ...page,
+        zones: [...zones.slice(0, zi), ...newZones, ...zones.slice(zi)],
+        lines: [...lines.slice(0, li), ...newLines, ...lines.slice(li)],
       }
     }),
   }

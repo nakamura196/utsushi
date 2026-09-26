@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { OcrModal } from '@/components/ocr/OcrModal'
+import { OcrModal, checkNotes } from '@/components/ocr/OcrModal'
 import type { UseOcr } from '@/lib/ocr/useOcr'
 import type { CropContext } from '@/lib/ocr/crop'
 
@@ -103,5 +103,67 @@ describe('OcrModal', () => {
       />,
     )
     expect(screen.getByText('boom')).toBeInTheDocument()
+  })
+
+  it('says how many regions a range read will replace', () => {
+    const zone = { id: 'r', ulx: 0, uly: 0, lrx: 100, lry: 100 }
+    const pageZones = [
+      zone,
+      { id: 'a', ulx: 10, uly: 10, lrx: 20, lry: 90 },
+      { id: 'b', ulx: 500, uly: 10, lrx: 520, lry: 90 },
+    ]
+    render(
+      <OcrModal open onClose={() => {}} ocr={makeOcr()} cropContext={ctx} selectedZone={zone} pageZones={pageZones} onApply={() => {}} />,
+    )
+    expect(screen.getByTestId('ocr-replace-note')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('ocr-scope-page'))
+    expect(screen.queryByTestId('ocr-replace-note')).toBeNull()
+  })
+
+  it('lists what the reading check found before applying', async () => {
+    const ocr = makeOcr({
+      recognizePage: jest.fn(async () => ({
+        text: 'a\nb',
+        detections: [
+          { box: [0, 0, 10, 10] as [number, number, number, number], text: 'a' },
+          { box: null, text: 'b' },
+        ],
+        check: { placed: 1, unplaced: 1, plainLines: 2, plainChars: 2, problems: [] },
+      })),
+    })
+    render(<OcrModal open onClose={() => {}} ocr={ocr} cropContext={ctx} onApply={() => {}} />)
+    fireEvent.click(screen.getByText('run'))
+    const notes = await screen.findByTestId('ocr-check-notes')
+    expect(notes.querySelectorAll('li')).toHaveLength(1)
+  })
+})
+
+describe('checkNotes', () => {
+  const box = [0, 0, 1, 1] as [number, number, number, number]
+
+  it('is empty for a clean reading', () => {
+    expect(checkNotes({ text: '', detections: [{ box, text: 'a' }] })).toEqual([])
+  })
+
+  it('reports problems, unplaced lines and missing lines', () => {
+    const notes = checkNotes({
+      text: '',
+      detections: [{ box, text: 'a' }, { box: null, text: 'b' }],
+      check: { placed: 1, unplaced: 1, plainLines: 5, plainChars: 9, problems: ['repeat'] },
+    })
+    expect(notes).toEqual([
+      { key: 'repeat' },
+      { key: 'unplaced', values: { count: 1 } },
+      { key: 'fewerLines', values: { plain: 5, got: 2 } },
+    ])
+  })
+
+  it('does not repeat the unplaced note after a runaway', () => {
+    const notes = checkNotes({
+      text: '',
+      detections: [{ box: null, text: 'a' }],
+      check: { placed: 0, unplaced: 1, plainLines: 1, plainChars: 1, problems: ['runaway'] },
+    })
+    expect(notes).toEqual([{ key: 'runaway' }])
   })
 })

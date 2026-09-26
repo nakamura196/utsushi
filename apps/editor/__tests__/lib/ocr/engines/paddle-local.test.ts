@@ -195,14 +195,53 @@ describe('PaddleLocalOcrEngine', () => {
     const [url, opts] = fetchMock.mock.calls[1]
     expect(url).toBe(`${DEFAULT_PADDLE_ENDPOINT}/v1/ocr`)
     const body = JSON.parse((opts as RequestInit).body as string)
-    expect(body).toMatchObject({ engine: 'paddle-vl', lines: true })
+    // `mode` for 0.1.6, `lines` for 0.1.5; a whole page sends no region.
+    expect(body).toMatchObject({ engine: 'paddle-vl', lines: true, mode: 'lines' })
+    expect(body.region).toBeUndefined()
     expect(body.image).toMatch(/^data:image\/jpeg/)
-    // Order is the app's reading order; empty and box-less lines are dropped.
+    // Order is the app's reading order; empty lines are dropped, a line
+    // without a position is kept in its place with no box.
     expect(result.detections).toEqual([
       { box: [200, 100, 40, 600], text: '般若心経' },
+      { box: null, text: '割注' },
       { box: [120, 100, 40, 400], text: '観自在' },
     ])
-    expect(result.text).toBe('般若心経\n観自在')
+    expect(result.text).toBe('般若心経\n割注\n観自在')
+    // 0.1.5 sends no check.
+    expect(result.check).toBeUndefined()
+  })
+
+  it('sends a range as a region covering the whole (shrunk) image', async () => {
+    const fetchMock = mockFetch(okHealth, {
+      ok: true,
+      json: async () => ({ width: 600, height: 3600, lines: [] }),
+    })
+    // 2400 x 9600 is four times the 2400² budget, so the JPEG is halved.
+    await new PaddleLocalOcrEngine().recognizeImage(fakeCanvas(2400, 9600), { range: true })
+    const body = JSON.parse((fetchMock.mock.calls[1][1] as RequestInit).body as string)
+    expect(body.region).toEqual({ x: 0, y: 0, w: 1200, h: 4800 })
+  })
+
+  it('passes on the app\'s own check of the reading', async () => {
+    mockFetch(okHealth, {
+      ok: true,
+      json: async () => ({
+        width: 100,
+        height: 100,
+        mode: 'lines',
+        lines: [{ text: '睨', box: { x: 1, y: 2, w: 3, h: 4 } }],
+        check: { placed: 1, unplaced: 0, plain_lines: 3, plain_chars: 9, problems: ['stopped_early'] },
+        plain: '睨\n研計切\n視也',
+      }),
+    })
+    const result = await new PaddleLocalOcrEngine().recognizeImage(fakeCanvas(100, 100))
+    expect(result.check).toEqual({
+      placed: 1,
+      unplaced: 0,
+      plainLines: 3,
+      plainChars: 9,
+      problems: ['stopped_early'],
+    })
   })
 
   it('asks for a newer Local OCR when the server has no /v1/ocr', async () => {
