@@ -34,12 +34,47 @@ describe('OcrModal', () => {
     )
 
     fireEvent.click(screen.getByText('run'))
-    await waitFor(() => expect(ocr.recognizePage).toHaveBeenCalledWith(ctx))
+    await waitFor(() => expect(ocr.recognizePage).toHaveBeenCalledWith(ctx, undefined, null))
     await screen.findByText('recognised')
 
     fireEvent.click(screen.getByText('apply'))
-    expect(onApply).toHaveBeenCalledWith([{ box: [0, 0, 10, 10], text: 'a' }])
+    expect(onApply).toHaveBeenCalledWith([{ box: [0, 0, 10, 10], text: 'a' }], undefined)
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('reads only the selected zone and names it on apply', async () => {
+    const ocr = makeOcr()
+    const onApply = jest.fn()
+    const zone = { id: 'z9', ulx: 10, uly: 20, lrx: 300, lry: 400 }
+    render(
+      <OcrModal open onClose={() => {}} ocr={ocr} cropContext={ctx} selectedZone={zone} onApply={onApply} />,
+    )
+    // With a zone selected, the range is the default.
+    expect(screen.getByTestId('ocr-scope-range')).toBeChecked()
+    fireEvent.click(screen.getByText('run'))
+    await waitFor(() => expect(ocr.recognizePage).toHaveBeenCalledWith(ctx, undefined, zone))
+    await screen.findByText('recognised')
+    fireEvent.click(screen.getByText('apply'))
+    expect(onApply).toHaveBeenCalledWith([{ box: [0, 0, 10, 10], text: 'a' }], 'z9')
+  })
+
+  it('reads the whole page when the user switches back from the range', async () => {
+    const ocr = makeOcr()
+    const zone = { id: 'z9', ulx: 10, uly: 20, lrx: 300, lry: 400 }
+    render(
+      <OcrModal open onClose={() => {}} ocr={ocr} cropContext={ctx} selectedZone={zone} onApply={() => {}} />,
+    )
+    fireEvent.click(screen.getByTestId('ocr-scope-page'))
+    fireEvent.click(screen.getByText('run'))
+    await waitFor(() => expect(ocr.recognizePage).toHaveBeenCalledWith(ctx, undefined, null))
+  })
+
+  it('explains how to pick a range when no zone is selected', () => {
+    render(
+      <OcrModal open onClose={() => {}} ocr={makeOcr()} cropContext={ctx} onApply={() => {}} />,
+    )
+    expect(screen.getByTestId('ocr-scope-range')).toBeDisabled()
+    expect(screen.getByText('rangeHint')).toBeInTheDocument()
   })
 
   it('disables Apply until there is a result', () => {

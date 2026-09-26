@@ -212,6 +212,18 @@ describe('PaddleLocalOcrEngine', () => {
     })
   })
 
+  it('tells the user to read a smaller range when the app stops a runaway page', async () => {
+    mockFetch(okHealth, {
+      ok: false,
+      status: 422,
+      statusText: 'Unprocessable Entity',
+      json: async () => ({ error: 'runaway' }),
+    })
+    await expect(new PaddleLocalOcrEngine().recognizeImage(fakeCanvas())).rejects.toMatchObject({
+      key: 'paddleRunaway',
+    })
+  })
+
   it('points at the app when the model has not been downloaded', async () => {
     mockFetch(okHealth, {
       ok: false,
@@ -236,6 +248,7 @@ describe('error messages', () => {
     'paddleHttp',
     'paddleFullPageNeedsApp',
     'paddleNotFetched',
+    'paddleRunaway',
   ]
 
   it.each([

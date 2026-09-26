@@ -17,6 +17,8 @@ import './engines' // side-effect: register built-in engines
 import {
   cropZone,
   loadPageImage,
+  loadRegionImage,
+  regionBoxToDeclared,
   scaleBoxToDeclared,
   resolveTargetSpace,
   fetchIIIFFullSize,
@@ -50,7 +52,13 @@ export interface UseOcr {
     ctx: CropContext,
     opts?: RecognizeOptions,
   ) => Promise<OcrResult>
-  recognizePage: (ctx: CropContext, opts?: RecognizeOptions) => Promise<OcrResult>
+  /** OCR the whole page, or only `range` (a zone the user drew around the
+   *  text) when given. Detections come back in the zone space either way. */
+  recognizePage: (
+    ctx: CropContext,
+    opts?: RecognizeOptions,
+    range?: TEIZone | null,
+  ) => Promise<OcrResult>
   cancel: () => void
 }
 
@@ -140,10 +148,30 @@ export function useOcr(): UseOcr {
   )
 
   const recognizePage = useCallback(
-    async (ctx: CropContext, opts?: RecognizeOptions) => {
+    async (ctx: CropContext, opts?: RecognizeOptions, range?: TEIZone | null) => {
       const engine = getEngine(engineId)
       const { controller, onProgress } = begin(opts)
       try {
+        if (range) {
+          const { input, region } = await loadRegionImage(range, ctx)
+          setStatus('running')
+          const result = await engine.recognizeImage(input, {
+            ...opts,
+            signal: controller.signal,
+            onProgress,
+          })
+          const size =
+            'naturalWidth' in input
+              ? { width: input.naturalWidth || input.width, height: input.naturalHeight || input.height }
+              : { width: input.width, height: input.height }
+          const detections = result.detections.map((d) => ({
+            ...d,
+            box: regionBoxToDeclared(d.box, size, region),
+          }))
+          setStatus('idle')
+          setProgress(undefined)
+          return { ...result, detections }
+        }
         const img = await loadPageImage(ctx)
         setStatus('running')
         const result = await engine.recognizeImage(img, {

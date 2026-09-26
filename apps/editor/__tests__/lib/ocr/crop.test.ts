@@ -1,6 +1,8 @@
 import {
   cropZone,
+  loadRegionImage,
   pageImageUrl,
+  regionBoxToDeclared,
   scaleBoxToDeclared,
   resolveTargetSpace,
   type CropContext,
@@ -189,5 +191,46 @@ describe('pageImageUrl (full-page OCR source)', () => {
       'https://example.org/page.jpg',
     )
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('loadRegionImage (page OCR inside one range)', () => {
+  const base = 'https://iiif.example.org/iiif/page1'
+
+  it('asks a IIIF server for a large range at most PAGE_OCR_MAX_EDGE wide', async () => {
+    naturalSize = { width: 2400, height: 1800 }
+    const range: TEIZone = { id: 'r', ulx: 1000, uly: 500, lrx: 9000, lry: 6500 }
+    const { region } = await loadRegionImage(range, {
+      graphicUrl: `${base}/full/full/0/default.jpg`,
+      imageSources: new Map(),
+    })
+    expect(lastImageSrc).toBe(`${base}/1000,500,8000,6000/2400,/0/default.jpg`)
+    expect(region).toEqual({ x: 1000, y: 500, width: 8000, height: 6000 })
+  })
+
+  it('asks for a small range at full size', async () => {
+    naturalSize = { width: 800, height: 600 }
+    const range: TEIZone = { id: 'r', ulx: 10, uly: 20, lrx: 810, lry: 620 }
+    await loadRegionImage(range, { graphicUrl: `${base}/info.json`, imageSources: new Map() })
+    expect(lastImageSrc).toBe(`${base}/10,20,800,600/full/0/default.jpg`)
+  })
+
+  it('rejects a range with no area', async () => {
+    const range: TEIZone = { id: 'r', ulx: 10, uly: 10, lrx: 10, lry: 50 }
+    await expect(
+      loadRegionImage(range, { graphicUrl: `${base}/info.json`, imageSources: new Map() }),
+    ).rejects.toThrow('Zone has no area')
+  })
+})
+
+describe('regionBoxToDeclared', () => {
+  it('scales from the range image and shifts by the range corner', () => {
+    // An 8000x6000 range fetched at 2400x1800: factor 10/3.
+    const box = regionBoxToDeclared(
+      [240, 180, 30, 60],
+      { width: 2400, height: 1800 },
+      { x: 1000, y: 500, width: 8000, height: 6000 },
+    )
+    expect(box.map(Math.round)).toEqual([1800, 1100, 100, 200])
   })
 })

@@ -466,7 +466,8 @@
       "paddlePermissionBlocked": "ブラウザが、このパソコンの OCR への接続をブロックしています。アドレス欄の左にあるアイコンを押し、「このデバイス上の他のアプリやサービスにアクセスする」を「許可する」に変えてから、もう一度お試しください。（接続先: {endpoint}）",
       "paddleHttp": "OCR が読み取りに失敗しました（{status} {statusText}）。Local OCR の設定画面（起動用ファイルの場合は黒い画面）の表示をご確認ください。",
       "paddleFullPageNeedsApp": "PaddleOCR-VL でページ全体を読むには、新しい版の Local OCR が要ります。Local OCR を最新版にしてから、もう一度お試しください。起動用ファイルでは、枠ごとの OCR だけが使えます。（接続先: {endpoint}）",
-      "paddleNotFetched": "Local OCR で PaddleOCR-VL がまだ取得されていません。Local OCR の画面で PaddleOCR-VL を取得してから、もう一度お試しください。"
+      "paddleNotFetched": "Local OCR で PaddleOCR-VL がまだ取得されていません。Local OCR の画面で PaddleOCR-VL を取得してから、もう一度お試しください。",
+      "paddleRunaway": "読み取りの途中で崩れたため、止めました（定規や余白の模様を文字として読み続けていました）。「領域を追加」で本文だけを囲み、その枠を選んでからページ OCR を開き、「選んだ枠の中だけ」で読んでください。"
     },
     "run": "OCR を実行",
     "running": "実行中…",
@@ -474,7 +475,12 @@
     "noResult": "文字が認識されませんでした。",
     "detectionCount": "{count, plural, =0 {領域は検出されませんでした} other {# 件の領域を検出しました}}",
     "apply": "領域として追加",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "rangeLabel": "読む範囲",
+    "rangeWhole": "ページ全体",
+    "rangeSelected": "選んだ枠の中だけ",
+    "rangeHint": "範囲を指定するには、先に「領域を追加」で読みたい範囲を大きく囲み、その枠を選んでから、この画面を開いてください。読めた行が新しい領域として並び、囲んだ枠は消えます。",
+    "rangeSelectedNote": "選んだ枠の中だけを読みます。読めた行が新しい領域として並び、囲んだ枠は消えます。"
   },
   "NewsPage": {
     "title": "お知らせ",

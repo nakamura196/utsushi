@@ -271,6 +271,16 @@ export class PaddleLocalOcrEngine implements OcrEngine {
           { endpoint },
         )
       }
+      // The app stops the model once it keeps emitting lines without a
+      // position — a ruler or a patterned margin read as text. Reading a
+      // smaller range that leaves those out is what gets the page through.
+      if (res.status === 422 && error === 'runaway') {
+        throw new OcrError(
+          'paddleRunaway',
+          'PaddleOCR-VL lost its place on this image and was stopped. ' +
+            'Draw a region around the text and read only that range.',
+        )
+      }
       if (error === 'not_fetched') {
         throw new OcrError(
           'paddleNotFetched',

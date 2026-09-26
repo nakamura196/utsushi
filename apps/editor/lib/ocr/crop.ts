@@ -138,6 +138,54 @@ export async function loadPageImage(ctx: CropContext): Promise<HTMLImageElement>
   return loadImageDirectFirst(await pageImageUrl(ctx))
 }
 
+export interface RegionImage {
+  /** The image handed to the engine. Its pixels map linearly onto `region`. */
+  input: HTMLImageElement | HTMLCanvasElement
+  /** The range read, in the zone (declared) pixel space. */
+  region: { x: number; y: number; width: number; height: number }
+}
+
+/**
+ * Load one range of the page for page OCR limited to that range — the way out
+ * when the whole page trips the engine (a ruler read as 1,000 "lines").
+ * Unlike `cropZone` (one line), the range can be most of a 見開き, so a IIIF
+ * request asks for at most `PAGE_OCR_MAX_EDGE` on the long side, just as
+ * whole-page OCR does. Other images are cropped from the full raster.
+ */
+export async function loadRegionImage(zone: TEIZone, ctx: CropContext): Promise<RegionImage> {
+  const w = zone.lrx - zone.ulx
+  const h = zone.lry - zone.uly
+  if (w <= 0 || h <= 0) throw new Error('Zone has no area')
+  const region = { x: zone.ulx, y: zone.uly, width: w, height: h }
+
+  const resolved = resolveImageUrl(ctx.graphicUrl, ctx.imageSources)
+  const base = iiifServiceBase(resolved)
+  if (base && (isIIIFImageApi(resolved) || /\/info\.json$/i.test(resolved))) {
+    const longest = Math.max(w, h)
+    const size =
+      longest > PAGE_OCR_MAX_EDGE
+        ? `${Math.max(1, Math.round((w * PAGE_OCR_MAX_EDGE) / longest))},`
+        : 'full'
+    const input = await loadImageDirectFirst(buildRegionUrl(base, zone.ulx, zone.uly, w, h, size))
+    return { input, region }
+  }
+
+  const { canvas } = await cropZone(zone, ctx)
+  return { input: canvas, region }
+}
+
+/** Map a detection box from the pixels of a range's image back to the zone
+ *  space of the page: scale to the range's size, then shift by its corner. */
+export function regionBoxToDeclared(
+  box: [number, number, number, number],
+  input: { width: number; height: number },
+  region: RegionImage['region'],
+): [number, number, number, number] {
+  const sx = input.width ? region.width / input.width : 1
+  const sy = input.height ? region.height / input.height : 1
+  return [region.x + box[0] * sx, region.y + box[1] * sy, box[2] * sx, box[3] * sy]
+}
+
 /**
  * The pixel space full-page OCR detections must be scaled INTO — i.e. the space
  * the document's zones live in. Priority:

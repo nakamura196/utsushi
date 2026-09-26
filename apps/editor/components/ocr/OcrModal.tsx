@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { buttonClass } from '@nakamura196/react-ui'
 import { Loader2, ScanText } from 'lucide-react'
@@ -15,24 +15,51 @@ import { OcrEngineSelect } from './OcrEngineSelect'
 import type { UseOcr } from '@/lib/ocr/useOcr'
 import type { CropContext } from '@/lib/ocr/crop'
 import type { OcrDetection, OcrResult } from '@/lib/ocr/types'
+import type { TEIZone } from '@tei-iiif-editor/shared-types'
 
 interface OcrModalProps {
   open: boolean
   onClose: () => void
   ocr: UseOcr
   cropContext: CropContext | null
-  onApply: (detections: OcrDetection[]) => void
+  /** The zone selected on the image, offered as the range to read. */
+  selectedZone?: TEIZone | null
+  /** `rangeZoneId` is set when only that zone was read; the caller replaces
+   *  it with the detected lines. */
+  onApply: (detections: OcrDetection[], rangeZoneId?: string) => void
 }
 
-/** Full-page OCR: pick an engine, run it on the whole page image, preview the
- *  result, then apply detections as new zones + lines. */
-export function OcrModal({ open, onClose, ocr, cropContext, onApply }: OcrModalProps) {
+/** Full-page OCR: pick an engine, run it on the whole page image — or only
+ *  inside the selected zone, for pages the engine cannot read whole — preview
+ *  the result, then apply detections as new zones + lines. */
+export function OcrModal({
+  open,
+  onClose,
+  ocr,
+  cropContext,
+  selectedZone,
+  onApply,
+}: OcrModalProps) {
   const t = useTranslations('Ocr')
   const [result, setResult] = useState<OcrResult | null>(null)
+  const [scope, setScope] = useState<'page' | 'range'>('page')
+  // The zone that was actually read, so applying replaces that one even if
+  // the selection moves meanwhile.
+  const [readZoneId, setReadZoneId] = useState<string | undefined>()
+
+  // Default to the selected zone when the dialog opens with one.
+  useEffect(() => {
+    if (open) setScope(selectedZone ? 'range' : 'page')
+  }, [open, selectedZone])
+
+  const range = scope === 'range' && selectedZone ? selectedZone : null
 
   const busy = ocr.status === 'initializing' || ocr.status === 'running'
 
-  const reset = () => setResult(null)
+  const reset = () => {
+    setResult(null)
+    setReadZoneId(undefined)
+  }
 
   const handleClose = () => {
     if (busy) ocr.cancel()
@@ -42,10 +69,11 @@ export function OcrModal({ open, onClose, ocr, cropContext, onApply }: OcrModalP
 
   const handleRun = async () => {
     if (!cropContext) return
-    setResult(null)
+    reset()
     try {
-      const res = await ocr.recognizePage(cropContext)
+      const res = await ocr.recognizePage(cropContext, undefined, range)
       setResult(res)
+      setReadZoneId(range?.id)
     } catch {
       /* error surfaced via ocr.error */
     }
@@ -53,7 +81,7 @@ export function OcrModal({ open, onClose, ocr, cropContext, onApply }: OcrModalP
 
   const handleApply = () => {
     if (!result) return
-    onApply(result.detections)
+    onApply(result.detections, readZoneId)
     reset()
     onClose()
   }
@@ -73,6 +101,40 @@ export function OcrModal({ open, onClose, ocr, cropContext, onApply }: OcrModalP
             onChange={ocr.setEngineId}
             disabled={busy}
           />
+
+          <fieldset className="flex flex-col gap-1" disabled={busy}>
+            <legend className="text-sm font-medium text-[var(--ds-fg)] mb-1">
+              {t('rangeLabel')}
+            </legend>
+            <label className="flex items-center gap-2 text-sm text-[var(--ds-fg)]">
+              <input
+                type="radio"
+                name="ocr-scope"
+                checked={scope === 'page'}
+                onChange={() => setScope('page')}
+                data-testid="ocr-scope-page"
+              />
+              {t('rangeWhole')}
+            </label>
+            <label
+              className={`flex items-center gap-2 text-sm ${
+                selectedZone ? 'text-[var(--ds-fg)]' : 'text-[var(--ds-fg-muted)]'
+              }`}
+            >
+              <input
+                type="radio"
+                name="ocr-scope"
+                checked={scope === 'range'}
+                onChange={() => setScope('range')}
+                disabled={!selectedZone}
+                data-testid="ocr-scope-range"
+              />
+              {t('rangeSelected')}
+            </label>
+            <p className="text-xs text-[var(--ds-fg-muted)]">
+              {selectedZone ? t('rangeSelectedNote') : t('rangeHint')}
+            </p>
+          </fieldset>
 
           {!cropContext && (
             <p className="text-sm text-[var(--ds-fg-muted)]">{t('noImage')}</p>
