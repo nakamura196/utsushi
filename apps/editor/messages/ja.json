@@ -24,7 +24,8 @@
       "showing": "表示中",
       "of": "/",
       "owner": "アカウント・組織別",
-      "repositories": "リポジトリ"
+      "repositories": "リポジトリ",
+      "truncated": "（新しい 1,000 件まで）"
     }
   },
   "HomePage": {

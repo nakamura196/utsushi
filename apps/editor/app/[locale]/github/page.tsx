@@ -109,7 +109,7 @@ function GitHubBrowserContent() {
           {/* Repository List */}
           <section
             aria-label={t('yourRepositories')}
-            className="flex flex-col min-h-0 h-[70vh] lg:h-auto lg:w-[26rem] lg:shrink-0"
+            className="flex flex-col min-h-0 h-[70vh] lg:h-auto lg:flex-1 lg:basis-0 lg:min-w-0"
           >
             <GitHubRepoList
               fill
@@ -121,7 +121,7 @@ function GitHubBrowserContent() {
           </section>
 
           {/* File Browser */}
-          <section className="flex-1 min-w-0 min-h-0 flex flex-col">
+          <section className="flex-1 lg:basis-0 min-w-0 min-h-0 flex flex-col">
             {selectedRepo ? (
               <GitHubFileList
                 fill

@@ -36,6 +36,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
   const [repos, setRepos] = useState<GitHubRepo[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [truncated, setTruncated] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<SortOption>('updated')
   const [filterBy, setFilterBy] = useState<FilterOption>('all')
@@ -79,6 +80,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
       console.log('API Response:', data)
       const reposArray = data.repos || data
       setRepos(Array.isArray(reposArray) ? reposArray : [])
+      setTruncated(data.truncated === true)
     } catch (err) {
       console.error('Fetch error:', err)
       setError(err instanceof Error ? err.message : 'An error occurred')
@@ -213,7 +215,7 @@ export function GitHubRepoList({ onRepoSelect, selectedRepoId, selectedRepoFullN
 
         <div className="flex items-center justify-between gap-2 text-xs text-[var(--ds-fg-muted)]">
           <span>
-            {loading || error ? '' : `${t('showing')} ${filteredAndSortedRepos.length} ${t('of')} ${repos.length} ${t('repositories')}`}
+            {loading || error ? '' : `${t('showing')} ${filteredAndSortedRepos.length} ${t('of')} ${repos.length} ${t('repositories')}${truncated ? ` ${t('truncated')}` : ''}`}
           </span>
           <button
             onClick={async () => {
