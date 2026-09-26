@@ -31,6 +31,7 @@ import {
   upsertLineForZone,
   detectionsToZonesAndLines,
   appendZonesAndLines,
+  replaceRangeWithOcr,
   materializeLinesForZones,
 } from '@/lib/ocr/apply'
 import { OcrModal } from '@/components/ocr/OcrModal'
@@ -1098,79 +1099,35 @@ function HomeContent() {
   }, [buildCropContext, currentPage, ocr, handleUpsertLineForZone, showSnackbar, t])
 
   // Full-page OCR: create a zone + line for each detection (in declared px).
-  // When only a range was read, the zone drawn to mark that range is replaced
-  // by the lines found in it (its line goes too, unless someone typed in it).
+  // When only a range was read, what was read replaces what the page had
+  // inside that range, in its place in the reading order (replaceRangeWithOcr);
+  // the zone drawn to mark the range goes too. Lines the engine could not
+  // place come in as lines without a zone.
   const handleApplyPageOcr = useCallback((detections: OcrDetection[], rangeZoneId?: string) => {
     if (!detections.length) return
     const created = detectionsToZonesAndLines(detections)
     if (!created.length) return
 
-    const rangeRef = rangeZoneId ? `#${rangeZoneId}` : null
-    const baseCount = (currentPage?.zones.length ?? 0) - (rangeZoneId ? 1 : 0)
-
-    if (rangeZoneId && annotatorRef.current) {
-      try {
-        const live = (annotatorRef.current.getAnnotations?.() ?? []).find((a: any) => a.id === rangeZoneId) // eslint-disable-line @typescript-eslint/no-explicit-any
-        isSyncingCanvasRef.current = true
-        annotatorRef.current.removeAnnotation(live ?? rangeZoneId)
-      } catch { /* ignore — the document is updated below regardless */ } finally {
-        isSyncingCanvasRef.current = false
-      }
-      setSelectedZoneId(null)
-    }
-
+    if (rangeZoneId) setSelectedZoneId(null)
     setTeiDoc(prevDoc => {
       if (!prevDoc) return prevDoc
-      const withoutRange = rangeRef
-        ? {
-            ...prevDoc,
-            pages: prevDoc.pages.map((page, idx) =>
-              idx !== currentPageIndex
-                ? page
-                : {
-                    ...page,
-                    zones: page.zones.filter(zone => zone.id !== rangeZoneId),
-                    lines: page.lines
-                      .filter(line => line.corresp !== rangeRef || line.text.trim() !== '')
-                      .map(line => (line.corresp === rangeRef ? { ...line, corresp: '' } : line)),
-                  },
-            ),
-          }
-        : prevDoc
-      return appendZonesAndLines(withoutRange, currentPageIndex, created)
+      return rangeZoneId
+        ? replaceRangeWithOcr(prevDoc, currentPageIndex, rangeZoneId, created)
+        : appendZonesAndLines(prevDoc, currentPageIndex, created)
     })
+    // Zones may have been removed and inserted mid-list (their numbers shift),
+    // so redraw the rectangles from the document rather than patching them.
+    setCanvasResyncToken(n => n + 1)
 
-    // Render the new rectangles on the canvas (matching loadZonesAsAnnotations).
-    if (annotatorRef.current) {
-      created.forEach(({ zone }, i) => {
-        try {
-          annotatorRef.current.addAnnotation({
-            id: zone.id,
-            bodies: [{ type: 'TextualBody', value: `${baseCount + i + 1}`, purpose: 'tagging' }],
-            target: {
-              annotation: zone.id,
-              selector: {
-                type: 'RECTANGLE',
-                geometry: {
-                  bounds: { minX: zone.ulx, minY: zone.uly, maxX: zone.lrx, maxY: zone.lry },
-                  x: zone.ulx,
-                  y: zone.uly,
-                  w: zone.lrx - zone.ulx,
-                  h: zone.lry - zone.uly,
-                },
-              },
-              creator: { isGuest: true, id: 'system' },
-              created: new Date().toISOString(),
-            },
-          })
-        } catch {
-          /* ignore individual annotation render failures */
-        }
-      })
-    }
-
-    showSnackbar(t('ocr.pageDone', { count: created.length }), 'success')
-  }, [currentPage, currentPageIndex, showSnackbar, t, setTeiDoc])
+    const placed = created.filter(c => c.zone).length
+    const unplaced = created.length - placed
+    showSnackbar(
+      unplaced
+        ? t('ocr.pageDoneWithUnplaced', { count: placed, unplaced })
+        : t('ocr.pageDone', { count: placed }),
+      unplaced ? 'warning' : 'success',
+    )
+  }, [currentPageIndex, showSnackbar, t, setTeiDoc])
 
   // Save through the active store: a GitHub file is committed, a local folder
   // is overwritten in place, a zip / pasted document is downloaded.
@@ -1361,6 +1318,7 @@ function HomeContent() {
         ocr={ocr}
         cropContext={buildCropContext()}
         selectedZone={currentPage?.zones.find(z => z.id === selectedZoneId) ?? null}
+        pageZones={currentPage?.zones ?? []}
         onApply={handleApplyPageOcr}
       />
     </div>

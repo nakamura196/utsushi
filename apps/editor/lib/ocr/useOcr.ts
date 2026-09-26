@@ -157,6 +157,7 @@ export function useOcr(): UseOcr {
           setStatus('running')
           const result = await engine.recognizeImage(input, {
             ...opts,
+            range: true,
             signal: controller.signal,
             onProgress,
           })
@@ -166,7 +167,7 @@ export function useOcr(): UseOcr {
               : { width: input.width, height: input.height }
           const detections = result.detections.map((d) => ({
             ...d,
-            box: regionBoxToDeclared(d.box, size, region),
+            box: d.box && regionBoxToDeclared(d.box, size, region),
           }))
           setStatus('idle')
           setProgress(undefined)
@@ -194,7 +195,7 @@ export function useOcr(): UseOcr {
         const declared = resolveTargetSpace(ctx, natural, iiifFull)
         const detections = result.detections.map((d) => ({
           ...d,
-          box: scaleBoxToDeclared(d.box, natural, declared),
+          box: d.box && scaleBoxToDeclared(d.box, natural, declared),
         }))
         setStatus('idle')
         setProgress(undefined)

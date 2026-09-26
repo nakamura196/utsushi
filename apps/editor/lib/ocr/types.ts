@@ -8,11 +8,27 @@
 export type OcrInput = HTMLImageElement | HTMLCanvasElement | ImageBitmap
 
 /** One recognised text region, in the SOURCE-image pixel space of the input
- *  passed to the engine. `box` is `[x, y, width, height]`. */
+ *  passed to the engine. `box` is `[x, y, width, height]`, or `null` for a
+ *  line the engine read but could not place (PaddleOCR-VL's Spotting now and
+ *  then returns text without a position). Such lines are kept in reading order
+ *  so nothing read is silently lost; they become lines without a zone. */
 export interface OcrDetection {
-  box: [number, number, number, number]
+  box: [number, number, number, number] | null
   text: string
   score?: number
+}
+
+/** Local OCR's self-check of a positioned reading (`mode: "lines"`, 0.1.6+):
+ *  it also reads the image without positions and compares the two.
+ *  `problems` may hold `runaway` (stopped; the lines are the plain reading,
+ *  unplaced), `repeat` (the same glyph or line over and over) and
+ *  `stopped_early` (far fewer characters than the plain reading). */
+export interface OcrCheck {
+  placed: number
+  unplaced: number
+  plainLines: number
+  plainChars: number
+  problems: string[]
 }
 
 /** Engine output. `text` is the reading-ordered concatenation; `detections`
@@ -21,6 +37,8 @@ export interface OcrDetection {
 export interface OcrResult {
   text: string
   detections: OcrDetection[]
+  /** Only from engines that check their own reading (PaddleOCR-VL via Local OCR). */
+  check?: OcrCheck
   raw?: unknown
 }
 
@@ -65,6 +83,9 @@ export interface RecognizeOptions {
   imageName?: string
   signal?: AbortSignal
   onProgress?: OcrProgressCallback
+  /** The input is a range the user drew, not a whole page. Engines that care
+   *  (PaddleOCR-VL pads a long thin range before reading) may use it. */
+  range?: boolean
 }
 
 /** An engine failure the UI should show in the user's language. `key` is

@@ -24,9 +24,18 @@
 // location tokens, which is why this file used to say the model gives no boxes.
 // The older launcher (scripts/paddle/local/) has no `/v1/ocr`, so full-page OCR
 // needs the app; per-zone OCR works with either.
+//
+// Since Local OCR 0.1.6 the call says `mode: "lines"`: the app sorts the lines
+// into vertical reading order (Spotting lists 割注 left-first), also reads the
+// image without positions, and reports what it found in `check` — lines it
+// could not place (kept, with `box: null`), and signs the reading broke down.
+// A range is sent with `region` covering the whole image so the app pads a
+// long thin range before reading (thin crops shrink the y coordinates and leave
+// the left column unplaced). 0.1.5 ignores both fields and answers as before.
 
 import { OcrError } from '../types'
 import type {
+  OcrCheck,
   OcrDetection,
   OcrEngine,
   OcrEngineMeta,
@@ -124,15 +133,20 @@ const PAGE_MAX_PIXELS = 2400 * 2400
 
 /** Draw the input into a canvas, shrinking it to `maxPixels`, and return a JPEG
  *  data URL. Exported for tests. */
-export function toJpegDataUrl(input: OcrInput, maxPixels = MAX_PIXELS): string {
+/** The size `toJpegDataUrl` shrinks the input to. */
+function shrunkSize(input: OcrInput, maxPixels: number): { width: number; height: number } {
   const w = 'naturalWidth' in input ? input.naturalWidth || input.width : input.width
   const h = 'naturalHeight' in input ? input.naturalHeight || input.height : input.height
   if (!w || !h) throw new Error('Cannot OCR an empty image')
-
   const ratio = w * h > maxPixels ? Math.sqrt(maxPixels / (w * h)) : 1
+  return { width: Math.max(1, Math.round(w * ratio)), height: Math.max(1, Math.round(h * ratio)) }
+}
+
+export function toJpegDataUrl(input: OcrInput, maxPixels = MAX_PIXELS): string {
+  const { width, height } = shrunkSize(input, maxPixels)
   const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(w * ratio))
-  canvas.height = Math.max(1, Math.round(h * ratio))
+  canvas.width = width
+  canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Cannot OCR: 2D canvas is unavailable')
   ctx.drawImage(input as CanvasImageSource, 0, 0, canvas.width, canvas.height)
@@ -253,11 +267,7 @@ export class PaddleLocalOcrEngine implements OcrEngine {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: opts?.signal,
-      body: JSON.stringify({
-        engine: 'paddle-vl',
-        image: toJpegDataUrl(input, PAGE_MAX_PIXELS),
-        lines: true,
-      }),
+      body: JSON.stringify(pageRequest(input, opts?.range === true)),
     })
     const payload = await res.json().catch(() => null)
     if (!res.ok) {
@@ -297,18 +307,46 @@ export class PaddleLocalOcrEngine implements OcrEngine {
   }
 }
 
+/** The `/v1/ocr` body. The image is shrunk to `PAGE_MAX_PIXELS`, so a range's
+ *  `region` is given in the pixels of that JPEG, i.e. the whole of it.
+ *  `lines: true` is what 0.1.5 reads; 0.1.6 reads `mode` instead. Exported for
+ *  tests. */
+export function pageRequest(input: OcrInput, range: boolean): Record<string, unknown> {
+  const image = toJpegDataUrl(input, PAGE_MAX_PIXELS)
+  const body: Record<string, unknown> = { engine: 'paddle-vl', image, lines: true, mode: 'lines' }
+  if (range) {
+    const { width, height } = shrunkSize(input, PAGE_MAX_PIXELS)
+    body.region = { x: 0, y: 0, w: width, h: height }
+  }
+  return body
+}
+
 interface LocalOcrLine {
   text?: unknown
   box?: { x: number; y: number; w: number; h: number } | null
 }
 
+interface LocalOcrCheck {
+  placed?: number
+  unplaced?: number
+  plain_lines?: number
+  plain_chars?: number
+  problems?: unknown
+}
+
 /** Turn a `/v1/ocr` reply into detections in the INPUT's pixel space. The app
  *  reports boxes in the pixels of the JPEG we sent, which may have been
  *  shrunk; its `width`/`height` tell us by how much. Lines keep the app's
- *  order, which is the model's reading order (割注 included). Exported for
- *  tests. */
+ *  order — 0.1.6 has already sorted them into vertical reading order. A line
+ *  without a position is kept with `box: null` rather than dropped, so the
+ *  proofreader sees everything that was read. Exported for tests. */
 export function toPageResult(input: OcrInput, payload: unknown): OcrResult {
-  const p = (payload ?? {}) as { width?: number; height?: number; lines?: LocalOcrLine[] }
+  const p = (payload ?? {}) as {
+    width?: number
+    height?: number
+    lines?: LocalOcrLine[]
+    check?: LocalOcrCheck
+  }
   const w = 'naturalWidth' in input ? input.naturalWidth || input.width : input.width
   const h = 'naturalHeight' in input ? input.naturalHeight || input.height : input.height
   const sx = p.width ? w / p.width : 1
@@ -316,13 +354,24 @@ export function toPageResult(input: OcrInput, payload: unknown): OcrResult {
   const detections: OcrDetection[] = []
   for (const line of Array.isArray(p.lines) ? p.lines : []) {
     const text = normalizeText(line?.text)
+    if (!text) continue
     const b = line?.box
-    if (!text || !b) continue
-    detections.push({ box: [b.x * sx, b.y * sy, b.w * sx, b.h * sy], text })
+    detections.push({ box: b ? [b.x * sx, b.y * sy, b.w * sx, b.h * sy] : null, text })
   }
+  const c = p.check
+  const check: OcrCheck | undefined = c
+    ? {
+        placed: Number(c.placed) || 0,
+        unplaced: Number(c.unplaced) || 0,
+        plainLines: Number(c.plain_lines) || 0,
+        plainChars: Number(c.plain_chars) || 0,
+        problems: Array.isArray(c.problems) ? c.problems.map(String) : [],
+      }
+    : undefined
   return {
     text: detections.map((d) => d.text).join('\n'),
     detections,
+    ...(check ? { check } : {}),
     raw: payload,
   }
 }

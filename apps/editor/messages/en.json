@@ -175,7 +175,8 @@
       "noImage": "No image is available for OCR on this page",
       "zoneDone": "OCR complete",
       "failed": "OCR failed: {error}",
-      "pageDone": "{count, plural, =1 {Added 1 region from OCR} other {Added # regions from OCR}}"
+      "pageDone": "{count, plural, =1 {Added 1 region from OCR} other {Added # regions from OCR}}",
+      "pageDoneWithUnplaced": "Added {count} regions from OCR. The {unplaced} lines that came without a position were added as lines without a region; check them against the image."
     },
     "type": "Type",
     "subtype": "Subtype",
@@ -446,7 +447,7 @@
   },
   "Ocr": {
     "pageTitle": "Page OCR",
-    "pageDescription": "Recognise text on the whole page image and add the results as new regions and lines.",
+    "pageDescription": "Recognise text on the page image and add the results as new regions and lines.",
     "engineLabel": "OCR engine",
     "engineDialogDescription": "Choose the engine used for both per-zone and full-page OCR.",
     "localAppLink": "Get Local OCR (an OCR app that runs on this computer)",
@@ -484,7 +485,15 @@
     "rangeWhole": "The whole page",
     "rangeSelected": "Only inside the selected region",
     "rangeHint": "To read only part of the page, first draw a large region around the text with \"Add region\", select it, then open this dialog. The lines found become new regions and the box you drew is removed.",
-    "rangeSelectedNote": "Only the selected region is read. The lines found become new regions and the box you drew is removed."
+    "rangeSelectedNote": "Only the selected region is read. The lines found become new regions and the box you drew is removed.",
+    "rangeReplaceNote": "The {count} regions already inside the box will be replaced by what is read (Undo brings them back).",
+    "check": {
+      "unplaced": "{count, plural, =1 {1 line came without a position} other {# lines came without a position}}. They are added as lines without a region, in reading order.",
+      "fewerLines": "Reading without positions found {plain} lines; reading with positions found {got}. Some lines may be missing.",
+      "runaway": "The reading with positions broke down, so the reading without positions is used instead. Every line comes without a region. Reading a smaller range may give them positions.",
+      "repeat": "The same character or line repeats over and over; the reading may have broken down. Try again with a smaller range.",
+      "stopped_early": "The reading with positions has far fewer characters than the one without, so it seems to have stopped part-way. Try again with a smaller range."
+    }
   },
   "NewsPage": {
     "title": "News",
