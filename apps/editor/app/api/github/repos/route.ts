@@ -4,6 +4,8 @@ import { Octokit } from '@octokit/rest'
 import { authOptions } from '@/lib/auth'
 import { tokenInvalidResponse } from '@/lib/github-api-response'
 
+const MAX_PAGES = 10
+
 export async function GET() {
   const session = await getServerSession(authOptions)
   
@@ -19,12 +21,22 @@ export async function GET() {
     // Get current user info
     const { data: user } = await octokit.users.getAuthenticated()
     
-    // Get user's repositories (including ones from organizations where user is a member)
-    const { data: userRepos } = await octokit.repos.listForAuthenticatedUser({
-      sort: 'updated',
-      per_page: 100,
-      affiliation: 'owner,collaborator,organization_member'
-    })
+    // Get user's repositories (including ones from organizations where user is a member).
+    // GitHub returns at most 100 per page, so follow the pages; searching and sorting
+    // happen in the browser and need the whole list. Capped to keep the response bounded.
+    let truncated = false
+    let pages = 0
+    const userRepos = await octokit.paginate(
+      octokit.repos.listForAuthenticatedUser,
+      { sort: 'updated', per_page: 100, affiliation: 'owner,collaborator,organization_member' },
+      (response, done) => {
+        if (++pages >= MAX_PAGES) {
+          truncated = response.headers.link?.includes('rel="next"') ?? false
+          done()
+        }
+        return response.data
+      }
+    )
 
     // Mark repos as personal or organization based on owner
     const reposWithSource = userRepos.map(repo => ({
@@ -40,6 +52,7 @@ export async function GET() {
     })
 
     return NextResponse.json({
+      truncated,
       repos: sortedRepos.map(repo => ({
         id: repo.id,
         name: repo.name,
