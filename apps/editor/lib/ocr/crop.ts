@@ -91,10 +91,99 @@ function drawToCanvas(
   return canvas
 }
 
+/** Longest edge requested from a IIIF server for full-page OCR.
+ *
+ *  `full/full` of a scanned 見開き can be 10328×7760 / 38.6MB and take 40 s
+ *  (candra.dhii.jp, 2026-09-25): the proxy gives up after 20 s and the
+ *  platform caps a response at 4.5MB, so the page failed with "Failed to load
+ *  image" before any engine ran. 2400px on that page is 4.2MB / 4.8 s, and
+ *  every engine downsamples further anyway. Detections are scaled back into
+ *  the zone space by `resolveTargetSpace`, which already handles a raster
+ *  smaller than the IIIF full size. */
+export const PAGE_OCR_MAX_EDGE = 2400
+
+/** The URL full-page OCR loads: for IIIF, a downscaled `full/{w},` request
+ *  when info.json says the page is larger than `PAGE_OCR_MAX_EDGE`; otherwise
+ *  the page image as-is. Exported for tests. */
+export async function pageImageUrl(ctx: CropContext): Promise<string> {
+  const resolved = resolveImageUrl(ctx.graphicUrl, ctx.imageSources)
+  const base = iiifServiceBase(resolved)
+  if (!base) return resolved
+  const full = await fetchIIIFFullSize(ctx.graphicUrl, ctx.imageSources)
+  const longest = full ? Math.max(full.width, full.height) : 0
+  if (full && longest > PAGE_OCR_MAX_EDGE) {
+    const width = Math.max(1, Math.round((full.width * PAGE_OCR_MAX_EDGE) / longest))
+    return `${base.replace(/\/$/, '')}/full/${width},/0/default.jpg`
+  }
+  // An info.json URL is not itself an image.
+  return isIIIFImageApi(resolved) ? resolved : `${base.replace(/\/$/, '')}/full/max/0/default.jpg`
+}
+
+/** Load a cross-origin image straight from its server when it sends CORS
+ *  headers (skipping the proxy's time and size limits), and through the proxy
+ *  when it does not. */
+function loadImageDirectFirst(url: string): Promise<HTMLImageElement> {
+  if (toLoadableUrl(url) === url) return loadImage(url)
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error(`Failed to load image: ${url}`))
+    img.src = url
+  }).catch(() => loadImage(url))
+}
+
 /** Load the full page image (used by full-page OCR). */
 export async function loadPageImage(ctx: CropContext): Promise<HTMLImageElement> {
+  return loadImageDirectFirst(await pageImageUrl(ctx))
+}
+
+export interface RegionImage {
+  /** The image handed to the engine. Its pixels map linearly onto `region`. */
+  input: HTMLImageElement | HTMLCanvasElement
+  /** The range read, in the zone (declared) pixel space. */
+  region: { x: number; y: number; width: number; height: number }
+}
+
+/**
+ * Load one range of the page for page OCR limited to that range — the way out
+ * when the whole page trips the engine (a ruler read as 1,000 "lines").
+ * Unlike `cropZone` (one line), the range can be most of a 見開き, so a IIIF
+ * request asks for at most `PAGE_OCR_MAX_EDGE` on the long side, just as
+ * whole-page OCR does. Other images are cropped from the full raster.
+ */
+export async function loadRegionImage(zone: TEIZone, ctx: CropContext): Promise<RegionImage> {
+  const w = zone.lrx - zone.ulx
+  const h = zone.lry - zone.uly
+  if (w <= 0 || h <= 0) throw new Error('Zone has no area')
+  const region = { x: zone.ulx, y: zone.uly, width: w, height: h }
+
   const resolved = resolveImageUrl(ctx.graphicUrl, ctx.imageSources)
-  return loadImage(resolved)
+  const base = iiifServiceBase(resolved)
+  if (base && (isIIIFImageApi(resolved) || /\/info\.json$/i.test(resolved))) {
+    const longest = Math.max(w, h)
+    const size =
+      longest > PAGE_OCR_MAX_EDGE
+        ? `${Math.max(1, Math.round((w * PAGE_OCR_MAX_EDGE) / longest))},`
+        : 'full'
+    const input = await loadImageDirectFirst(buildRegionUrl(base, zone.ulx, zone.uly, w, h, size))
+    return { input, region }
+  }
+
+  const { canvas } = await cropZone(zone, ctx)
+  return { input: canvas, region }
+}
+
+/** Map a detection box from the pixels of a range's image back to the zone
+ *  space of the page: scale to the range's size, then shift by its corner. */
+export function regionBoxToDeclared(
+  box: [number, number, number, number],
+  input: { width: number; height: number },
+  region: RegionImage['region'],
+): [number, number, number, number] {
+  const sx = input.width ? region.width / input.width : 1
+  const sy = input.height ? region.height / input.height : 1
+  return [region.x + box[0] * sx, region.y + box[1] * sy, box[2] * sx, box[3] * sy]
 }
 
 /**

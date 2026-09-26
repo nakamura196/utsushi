@@ -18,12 +18,16 @@
 // Measured on the 卯連歌 ground truth (352 lines): CER 2.34% vs 4.18% for
 // NDL古典籍OCR, at ~0.43 s per line on an Apple M4 Max.
 //
-// Full-page OCR is deliberately unsupported — the model returns markdown, not
-// boxes, and on multi-column pages (偈頌) it splits the page into bands and
-// emits them out of order. Per-zone is the only sound flow.
+// Full-page OCR goes through the Local OCR app's own endpoint, `POST /v1/ocr`,
+// not llama-server: the app asks the model with "Spotting:", which returns each
+// line with its four corners. llama-server's chat endpoint strips those
+// location tokens, which is why this file used to say the model gives no boxes.
+// The older launcher (scripts/paddle/local/) has no `/v1/ocr`, so full-page OCR
+// needs the app; per-zone OCR works with either.
 
 import { OcrError } from '../types'
 import type {
+  OcrDetection,
   OcrEngine,
   OcrEngineMeta,
   OcrInput,
@@ -114,14 +118,18 @@ export function resolveEndpoint(): string {
   }
 }
 
-/** Draw the input into a canvas, shrinking it to MAX_PIXELS, and return a JPEG
+/** Pixel budget for a whole page sent to `/v1/ocr`. The app downsamples again
+ *  for the model; this only keeps the request small. */
+const PAGE_MAX_PIXELS = 2400 * 2400
+
+/** Draw the input into a canvas, shrinking it to `maxPixels`, and return a JPEG
  *  data URL. Exported for tests. */
-export function toJpegDataUrl(input: OcrInput): string {
+export function toJpegDataUrl(input: OcrInput, maxPixels = MAX_PIXELS): string {
   const w = 'naturalWidth' in input ? input.naturalWidth || input.width : input.width
   const h = 'naturalHeight' in input ? input.naturalHeight || input.height : input.height
   if (!w || !h) throw new Error('Cannot OCR an empty image')
 
-  const ratio = w * h > MAX_PIXELS ? Math.sqrt(MAX_PIXELS / (w * h)) : 1
+  const ratio = w * h > maxPixels ? Math.sqrt(maxPixels / (w * h)) : 1
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(w * ratio))
   canvas.height = Math.max(1, Math.round(h * ratio))
@@ -235,12 +243,86 @@ export class PaddleLocalOcrEngine implements OcrEngine {
     }
   }
 
-  /** Not supported — see the note at the top of this file. */
-  async recognizeImage(): Promise<OcrResult> {
-    throw new OcrError(
-      'paddleFullPage',
-      'PaddleOCR-VL reads one line at a time. Use per-zone OCR, or run full-page ' +
-        'OCR with NDL古典籍OCR to create the zones first.',
-    )
+  /** Read a whole page into lines with boxes, via the Local OCR app. */
+  async recognizeImage(input: OcrInput, opts?: RecognizeOptions): Promise<OcrResult> {
+    await this.init({ onProgress: opts?.onProgress, signal: opts?.signal })
+    const endpoint = resolveEndpoint()
+    opts?.onProgress?.({ phase: 'recognize', message: 'recognizing' })
+
+    const res = await fetch(`${endpoint}/v1/ocr`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: opts?.signal,
+      body: JSON.stringify({
+        engine: 'paddle-vl',
+        image: toJpegDataUrl(input, PAGE_MAX_PIXELS),
+        lines: true,
+      }),
+    })
+    const payload = await res.json().catch(() => null)
+    if (!res.ok) {
+      const error = payload?.error
+      // The older launcher is llama-server itself, which has no such route.
+      if (res.status === 404 && error !== 'unknown_engine') {
+        throw new OcrError(
+          'paddleFullPageNeedsApp',
+          `${endpoint} has no /v1/ocr. Full-page OCR with PaddleOCR-VL needs a recent ` +
+            'Local OCR app.',
+          { endpoint },
+        )
+      }
+      // The app stops the model once it keeps emitting lines without a
+      // position — a ruler or a patterned margin read as text. Reading a
+      // smaller range that leaves those out is what gets the page through.
+      if (res.status === 422 && error === 'runaway') {
+        throw new OcrError(
+          'paddleRunaway',
+          'PaddleOCR-VL lost its place on this image and was stopped. ' +
+            'Draw a region around the text and read only that range.',
+        )
+      }
+      if (error === 'not_fetched') {
+        throw new OcrError(
+          'paddleNotFetched',
+          'PaddleOCR-VL has not been downloaded in the Local OCR app yet.',
+        )
+      }
+      throw new OcrError(
+        'paddleHttp',
+        `PaddleOCR-VL returned ${res.status} ${res.statusText}`,
+        { status: res.status, statusText: res.statusText || '' },
+      )
+    }
+    return toPageResult(input, payload)
+  }
+}
+
+interface LocalOcrLine {
+  text?: unknown
+  box?: { x: number; y: number; w: number; h: number } | null
+}
+
+/** Turn a `/v1/ocr` reply into detections in the INPUT's pixel space. The app
+ *  reports boxes in the pixels of the JPEG we sent, which may have been
+ *  shrunk; its `width`/`height` tell us by how much. Lines keep the app's
+ *  order, which is the model's reading order (割注 included). Exported for
+ *  tests. */
+export function toPageResult(input: OcrInput, payload: unknown): OcrResult {
+  const p = (payload ?? {}) as { width?: number; height?: number; lines?: LocalOcrLine[] }
+  const w = 'naturalWidth' in input ? input.naturalWidth || input.width : input.width
+  const h = 'naturalHeight' in input ? input.naturalHeight || input.height : input.height
+  const sx = p.width ? w / p.width : 1
+  const sy = p.height ? h / p.height : 1
+  const detections: OcrDetection[] = []
+  for (const line of Array.isArray(p.lines) ? p.lines : []) {
+    const text = normalizeText(line?.text)
+    const b = line?.box
+    if (!text || !b) continue
+    detections.push({ box: [b.x * sx, b.y * sy, b.w * sx, b.h * sy], text })
+  }
+  return {
+    text: detections.map((d) => d.text).join('\n'),
+    detections,
+    raw: payload,
   }
 }

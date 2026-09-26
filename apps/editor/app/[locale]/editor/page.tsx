@@ -1098,16 +1098,47 @@ function HomeContent() {
   }, [buildCropContext, currentPage, ocr, handleUpsertLineForZone, showSnackbar, t])
 
   // Full-page OCR: create a zone + line for each detection (in declared px).
-  const handleApplyPageOcr = useCallback((detections: OcrDetection[]) => {
+  // When only a range was read, the zone drawn to mark that range is replaced
+  // by the lines found in it (its line goes too, unless someone typed in it).
+  const handleApplyPageOcr = useCallback((detections: OcrDetection[], rangeZoneId?: string) => {
     if (!detections.length) return
     const created = detectionsToZonesAndLines(detections)
     if (!created.length) return
 
-    const baseCount = currentPage?.zones.length ?? 0
+    const rangeRef = rangeZoneId ? `#${rangeZoneId}` : null
+    const baseCount = (currentPage?.zones.length ?? 0) - (rangeZoneId ? 1 : 0)
 
-    setTeiDoc(prevDoc =>
-      prevDoc ? appendZonesAndLines(prevDoc, currentPageIndex, created) : prevDoc,
-    )
+    if (rangeZoneId && annotatorRef.current) {
+      try {
+        const live = (annotatorRef.current.getAnnotations?.() ?? []).find((a: any) => a.id === rangeZoneId) // eslint-disable-line @typescript-eslint/no-explicit-any
+        isSyncingCanvasRef.current = true
+        annotatorRef.current.removeAnnotation(live ?? rangeZoneId)
+      } catch { /* ignore — the document is updated below regardless */ } finally {
+        isSyncingCanvasRef.current = false
+      }
+      setSelectedZoneId(null)
+    }
+
+    setTeiDoc(prevDoc => {
+      if (!prevDoc) return prevDoc
+      const withoutRange = rangeRef
+        ? {
+            ...prevDoc,
+            pages: prevDoc.pages.map((page, idx) =>
+              idx !== currentPageIndex
+                ? page
+                : {
+                    ...page,
+                    zones: page.zones.filter(zone => zone.id !== rangeZoneId),
+                    lines: page.lines
+                      .filter(line => line.corresp !== rangeRef || line.text.trim() !== '')
+                      .map(line => (line.corresp === rangeRef ? { ...line, corresp: '' } : line)),
+                  },
+            ),
+          }
+        : prevDoc
+      return appendZonesAndLines(withoutRange, currentPageIndex, created)
+    })
 
     // Render the new rectangles on the canvas (matching loadZonesAsAnnotations).
     if (annotatorRef.current) {
@@ -1329,6 +1360,7 @@ function HomeContent() {
         onClose={() => setShowOcrModal(false)}
         ocr={ocr}
         cropContext={buildCropContext()}
+        selectedZone={currentPage?.zones.find(z => z.id === selectedZoneId) ?? null}
         onApply={handleApplyPageOcr}
       />
     </div>

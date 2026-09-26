@@ -469,7 +469,9 @@
       "paddlePermissionPrompt": "The browser is asking whether this page may reach other apps on your device. Choose Allow in the prompt at the top of the window, then try again. (Endpoint: {endpoint})",
       "paddlePermissionBlocked": "The browser is blocking this page from reaching PaddleOCR-VL on your machine. Click the icon at the left of the address bar, switch \"Access other apps and services on this device\" to Allow, then try again. (Endpoint: {endpoint})",
       "paddleHttp": "PaddleOCR-VL could not read the line ({status} {statusText}). Check Local OCR's settings screen (or the launcher's window) for details.",
-      "paddleFullPage": "PaddleOCR-VL reads one line at a time. Use per-zone OCR, or run full-page OCR with NDL Koten OCR to create the zones first."
+      "paddleFullPageNeedsApp": "Reading a whole page with PaddleOCR-VL needs a recent version of the Local OCR app. Update Local OCR and try again. The launcher scripts support per-zone OCR only. (Endpoint: {endpoint})",
+      "paddleNotFetched": "PaddleOCR-VL has not been downloaded in Local OCR yet. Download it in the Local OCR window and try again.",
+      "paddleRunaway": "PaddleOCR-VL lost its place on this image and was stopped (it kept reading a ruler or a patterned margin as text). Use \"Add region\" to draw a box around the text only, select that box, open Page OCR again and choose \"Only inside the selected region\"."
     },
     "run": "Run OCR",
     "running": "Running…",
@@ -477,7 +479,12 @@
     "noResult": "No text recognised.",
     "detectionCount": "{count, plural, =0 {No regions detected} =1 {1 region detected} other {# regions detected}}",
     "apply": "Apply as regions",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "rangeLabel": "What to read",
+    "rangeWhole": "The whole page",
+    "rangeSelected": "Only inside the selected region",
+    "rangeHint": "To read only part of the page, first draw a large region around the text with \"Add region\", select it, then open this dialog. The lines found become new regions and the box you drew is removed.",
+    "rangeSelectedNote": "Only the selected region is read. The lines found become new regions and the box you drew is removed."
   },
   "NewsPage": {
     "title": "News",
