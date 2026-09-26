@@ -6,6 +6,12 @@ TEI/IIIF エディタの主な変更点を新しい順に記載しています�
 
 ## 2026-09-25
 
+### ページ OCR: 大きな IIIF 画像で落ちる不具合を直し、PaddleOCR-VL でも枠を作れるように
+
+- **大きな画像で「Failed to load image」になっていた。** ページ OCR は `full/full` を中継 (`/api/iiif-proxy`) 経由で取っていたため、酉蓮社の見開き (10328×7760・38.6MB・取得 42 秒) では中継の 20 秒打ち切りと Vercel の応答上限 4.5MB に当たり、エンジンに渡る前に失敗していました。IIIF のときは info.json を見て長辺 2400px の縮小版 (`full/{w},/0/default.jpg`) を頼みます (同じ面で 3.4MB・6.7 秒)。検出枠は既存の `resolveTargetSpace` で元の座標に戻ります。画像サーバが CORS を返すときは中継を通さず直接読み、だめなときだけ中継に回します
+- **PaddleOCR-VL でページ全体を読めるように。** Local OCR の窓口 `POST /v1/ocr` (「Spotting:」で行ごとの文字と 4 隅を返す、local-ocr #19) を呼び、行の枠と文字を作ります。並びはモデルの読み順のまま。`/v1/ocr` を持たない以前の起動用ファイル・旧版の Local OCR には「新しい版の Local OCR が要る」と案内します
+- 既知の問題: 版面の横に定規が写っていると、PaddleOCR-VL が目盛りを数字の行として読み続け、枠が 1 つも返りません (酉蓮社 030_01_025 で実測。定規を切り落とすと 140 行すべてに枠)。Local OCR 側で対処予定
+
 ### PaddleOCR-VL の案内を Local OCR アプリ向けに
 
 PaddleOCR-VL を手元で動かす手段として、デスクトップアプリ [Local OCR](https://lo.ldas.jp/) を第一の案内にしました。設定画面の「ほかの道具から使えるようにする」で llama-server を `127.0.0.1:8080` に立て、**繋いでよい相手の既定値にこのエディタ (`https://tei-iiif-editor.vercel.app`) が入っている**ので、利用者はオンにするだけで繋がります (local-ocr `core/bridge.py` の `DEFAULT_ORIGINS`、v0.1.0 から配布)。

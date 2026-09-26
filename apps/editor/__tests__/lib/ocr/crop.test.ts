@@ -1,5 +1,6 @@
 import {
   cropZone,
+  pageImageUrl,
   scaleBoxToDeclared,
   resolveTargetSpace,
   type CropContext,
@@ -141,5 +142,52 @@ describe('resolveTargetSpace (full-page OCR coordinate space)', () => {
     expect(Math.round(y)).toBe(3873) // 3000 * 7760/6011
     expect(Math.round(w)).toBe(646)
     expect(Math.round(h)).toBe(516)
+  })
+})
+
+describe('pageImageUrl (full-page OCR source)', () => {
+  const base = 'https://iiif.example.org/iiif/page1'
+  const ctx = (graphicUrl: string): CropContext => ({ graphicUrl, imageSources: new Map() })
+  function mockInfo(width: number, height: number) {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ width, height }),
+    }) as unknown as typeof fetch
+  }
+
+  it('asks a IIIF server for a downscaled page when full/full is large', async () => {
+    mockInfo(10328, 7760)
+    await expect(pageImageUrl(ctx(`${base}/full/full/0/default.jpg`))).resolves.toBe(
+      `${base}/full/2400,/0/default.jpg`,
+    )
+  })
+
+  it('caps the height of a portrait page', async () => {
+    mockInfo(3000, 6000)
+    await expect(pageImageUrl(ctx(`${base}/full/max/0/default.jpg`))).resolves.toBe(
+      `${base}/full/1200,/0/default.jpg`,
+    )
+  })
+
+  it('keeps a small IIIF page as authored', async () => {
+    mockInfo(1600, 1200)
+    const url = `${base}/full/full/0/default.jpg`
+    await expect(pageImageUrl(ctx(url))).resolves.toBe(url)
+  })
+
+  it('turns an info.json graphic into an image request', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false }) as unknown as typeof fetch
+    await expect(pageImageUrl(ctx(`${base}/info.json`))).resolves.toBe(
+      `${base}/full/max/0/default.jpg`,
+    )
+  })
+
+  it('leaves a plain image alone', async () => {
+    const fetchMock = jest.fn()
+    global.fetch = fetchMock as unknown as typeof fetch
+    await expect(pageImageUrl(ctx('https://example.org/page.jpg'))).resolves.toBe(
+      'https://example.org/page.jpg',
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

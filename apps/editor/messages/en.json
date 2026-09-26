@@ -465,7 +465,8 @@
       "paddlePermissionPrompt": "The browser is asking whether this page may reach other apps on your device. Choose Allow in the prompt at the top of the window, then try again. (Endpoint: {endpoint})",
       "paddlePermissionBlocked": "The browser is blocking this page from reaching PaddleOCR-VL on your machine. Click the icon at the left of the address bar, switch \"Access other apps and services on this device\" to Allow, then try again. (Endpoint: {endpoint})",
       "paddleHttp": "PaddleOCR-VL could not read the line ({status} {statusText}). Check Local OCR's settings screen (or the launcher's window) for details.",
-      "paddleFullPage": "PaddleOCR-VL reads one line at a time. Use per-zone OCR, or run full-page OCR with NDL Koten OCR to create the zones first."
+      "paddleFullPageNeedsApp": "Reading a whole page with PaddleOCR-VL needs a recent version of the Local OCR app. Update Local OCR and try again. The launcher scripts support per-zone OCR only. (Endpoint: {endpoint})",
+      "paddleNotFetched": "PaddleOCR-VL has not been downloaded in Local OCR yet. Download it in the Local OCR window and try again."
     },
     "run": "Run OCR",
     "running": "Running…",

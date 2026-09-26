@@ -91,10 +91,51 @@ function drawToCanvas(
   return canvas
 }
 
+/** Longest edge requested from a IIIF server for full-page OCR.
+ *
+ *  `full/full` of a scanned 見開き can be 10328×7760 / 38.6MB and take 40 s
+ *  (candra.dhii.jp, 2026-09-25): the proxy gives up after 20 s and the
+ *  platform caps a response at 4.5MB, so the page failed with "Failed to load
+ *  image" before any engine ran. 2400px on that page is 4.2MB / 4.8 s, and
+ *  every engine downsamples further anyway. Detections are scaled back into
+ *  the zone space by `resolveTargetSpace`, which already handles a raster
+ *  smaller than the IIIF full size. */
+export const PAGE_OCR_MAX_EDGE = 2400
+
+/** The URL full-page OCR loads: for IIIF, a downscaled `full/{w},` request
+ *  when info.json says the page is larger than `PAGE_OCR_MAX_EDGE`; otherwise
+ *  the page image as-is. Exported for tests. */
+export async function pageImageUrl(ctx: CropContext): Promise<string> {
+  const resolved = resolveImageUrl(ctx.graphicUrl, ctx.imageSources)
+  const base = iiifServiceBase(resolved)
+  if (!base) return resolved
+  const full = await fetchIIIFFullSize(ctx.graphicUrl, ctx.imageSources)
+  const longest = full ? Math.max(full.width, full.height) : 0
+  if (full && longest > PAGE_OCR_MAX_EDGE) {
+    const width = Math.max(1, Math.round((full.width * PAGE_OCR_MAX_EDGE) / longest))
+    return `${base.replace(/\/$/, '')}/full/${width},/0/default.jpg`
+  }
+  // An info.json URL is not itself an image.
+  return isIIIFImageApi(resolved) ? resolved : `${base.replace(/\/$/, '')}/full/max/0/default.jpg`
+}
+
+/** Load a cross-origin image straight from its server when it sends CORS
+ *  headers (skipping the proxy's time and size limits), and through the proxy
+ *  when it does not. */
+function loadImageDirectFirst(url: string): Promise<HTMLImageElement> {
+  if (toLoadableUrl(url) === url) return loadImage(url)
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error(`Failed to load image: ${url}`))
+    img.src = url
+  }).catch(() => loadImage(url))
+}
+
 /** Load the full page image (used by full-page OCR). */
 export async function loadPageImage(ctx: CropContext): Promise<HTMLImageElement> {
-  const resolved = resolveImageUrl(ctx.graphicUrl, ctx.imageSources)
-  return loadImage(resolved)
+  return loadImageDirectFirst(await pageImageUrl(ctx))
 }
 
 /**

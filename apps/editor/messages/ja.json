@@ -465,7 +465,8 @@
       "paddlePermissionPrompt": "ブラウザが「このデバイス上の他のアプリやサービスにアクセスする」の許可を求めています。画面の左上に出るお尋ねで「許可する」を押してから、もう一度お試しください。（接続先: {endpoint}）",
       "paddlePermissionBlocked": "ブラウザが、このパソコンの OCR への接続をブロックしています。アドレス欄の左にあるアイコンを押し、「このデバイス上の他のアプリやサービスにアクセスする」を「許可する」に変えてから、もう一度お試しください。（接続先: {endpoint}）",
       "paddleHttp": "OCR が読み取りに失敗しました（{status} {statusText}）。Local OCR の設定画面（起動用ファイルの場合は黒い画面）の表示をご確認ください。",
-      "paddleFullPage": "PaddleOCR-VL は 1 行ずつ読みます。枠ごとの OCR をお使いいただくか、枠を作るところは NDL古典籍OCR で行ってください。"
+      "paddleFullPageNeedsApp": "PaddleOCR-VL でページ全体を読むには、新しい版の Local OCR が要ります。Local OCR を最新版にしてから、もう一度お試しください。起動用ファイルでは、枠ごとの OCR だけが使えます。（接続先: {endpoint}）",
+      "paddleNotFetched": "Local OCR で PaddleOCR-VL がまだ取得されていません。Local OCR の画面で PaddleOCR-VL を取得してから、もう一度お試しください。"
     },
     "run": "OCR を実行",
     "running": "実行中…",

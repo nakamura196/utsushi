@@ -176,10 +176,51 @@ describe('PaddleLocalOcrEngine', () => {
     })
   })
 
-  it('refuses full-page OCR, pointing at the per-zone flow', async () => {
-    await expect(new PaddleLocalOcrEngine().recognizeImage()).rejects.toMatchObject({
-      key: 'paddleFullPage',
-      message: expect.stringMatching(/one line at a time/),
+  it('reads a whole page through /v1/ocr and scales boxes to the input', async () => {
+    const fetchMock = mockFetch(okHealth, {
+      ok: true,
+      json: async () => ({
+        width: 1000,
+        height: 500,
+        lines: [
+          { text: '般若 心経', box: { x: 100, y: 50, w: 20, h: 300 } },
+          { text: '', box: { x: 0, y: 0, w: 1, h: 1 } },
+          { text: '割注', box: null },
+          { text: '観自在', box: { x: 60, y: 50, w: 20, h: 200 } },
+        ],
+      }),
+    })
+    const result = await new PaddleLocalOcrEngine().recognizeImage(fakeCanvas(2000, 1000))
+
+    const [url, opts] = fetchMock.mock.calls[1]
+    expect(url).toBe(`${DEFAULT_PADDLE_ENDPOINT}/v1/ocr`)
+    const body = JSON.parse((opts as RequestInit).body as string)
+    expect(body).toMatchObject({ engine: 'paddle-vl', lines: true })
+    expect(body.image).toMatch(/^data:image\/jpeg/)
+    // Order is the app's reading order; empty and box-less lines are dropped.
+    expect(result.detections).toEqual([
+      { box: [200, 100, 40, 600], text: '般若心経' },
+      { box: [120, 100, 40, 400], text: '観自在' },
+    ])
+    expect(result.text).toBe('般若心経\n観自在')
+  })
+
+  it('asks for a newer Local OCR when the server has no /v1/ocr', async () => {
+    mockFetch(okHealth, { ok: false, status: 404, statusText: 'Not Found', json: async () => ({}) })
+    await expect(new PaddleLocalOcrEngine().recognizeImage(fakeCanvas())).rejects.toMatchObject({
+      key: 'paddleFullPageNeedsApp',
+    })
+  })
+
+  it('points at the app when the model has not been downloaded', async () => {
+    mockFetch(okHealth, {
+      ok: false,
+      status: 409,
+      statusText: 'Conflict',
+      json: async () => ({ error: 'not_fetched', engine: 'paddle-vl' }),
+    })
+    await expect(new PaddleLocalOcrEngine().recognizeImage(fakeCanvas())).rejects.toMatchObject({
+      key: 'paddleNotFetched',
     })
   })
 })
@@ -193,7 +234,8 @@ describe('error messages', () => {
     'paddlePermissionPrompt',
     'paddlePermissionBlocked',
     'paddleHttp',
-    'paddleFullPage',
+    'paddleFullPageNeedsApp',
+    'paddleNotFetched',
   ]
 
   it.each([
