@@ -23,7 +23,10 @@
       "organizationBadge": "Organization",
       "showing": "Showing",
       "of": "of",
-      "repositories": "repositories"
+      "owner": "By account / organization",
+      "repositories": "repositories",
+      "loadingMore": "Loading repositories",
+      "truncated": "(latest 1,000 only)"
     }
   },
   "HomePage": {
@@ -88,6 +91,7 @@
     "title": "GitHub Repository Browser",
     "signInRequired": "Sign in Required",
     "signInMessage": "Please sign in with GitHub to browse your repositories",
+    "selectRepoPrompt": "Select a repository from the list",
     "yourRepositories": "Your Repositories",
     "loading": "Loading...",
     "loadingRepos": "Loading repositories...",

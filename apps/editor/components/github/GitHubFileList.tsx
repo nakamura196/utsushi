@@ -18,13 +18,16 @@ interface GitHubFileListProps {
   onFileSelect: (file: GitHubFile) => void
   fileFilter?: (file: GitHubFile) => boolean
   className?: string
+  /** Stretch the list to fill a height-bounded parent instead of capping it at max-h-96. */
+  fill?: boolean
 }
 
 export function GitHubFileList({ 
   repo, 
   onFileSelect, 
   fileFilter = (file) => file.type === 'dir' || file.name.toLowerCase().endsWith('.xml'),
-  className 
+  className,
+  fill = false
 }: GitHubFileListProps) {
   const t = useTranslations('GitHubBrowser')
   const router = useRouter()
@@ -177,7 +180,7 @@ export function GitHubFileList({
   const displayFiles = isSearchMode ? searchResults : files
 
   return (
-    <div className={className}>
+    <div className={`${fill ? 'flex flex-col min-h-0' : ''} ${className ?? ''}`}>
       {/* Header */}
       <div className="mb-4">
         {!isSearchMode ? (
@@ -279,7 +282,7 @@ export function GitHubFileList({
       </div>
 
       {/* File list */}
-      <div className="bg-[var(--ds-bg)] rounded-lg shadow-md overflow-hidden">
+      <div className={`bg-[var(--ds-bg)] rounded-lg border border-[var(--ds-border)] overflow-hidden ${fill ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
         {/* Back button - only show in directory mode */}
         {!isSearchMode && currentPath && (
           <button
@@ -307,12 +310,12 @@ export function GitHubFileList({
             }
           </div>
         ) : (
-          <div className="divide-y divide-gray-200 dark:divide-gray-700 max-h-96 overflow-y-auto">
+          <div className={`divide-y divide-[var(--ds-border)] overflow-y-auto ${fill ? 'flex-1 min-h-0' : 'max-h-96'}`}>
             {displayFiles.map((file) => (
               <button
                 key={file.path}
                 onClick={() => handleFileClick(file)}
-                className="w-full text-left p-3 hover:bg-[var(--ds-surface)] transition-colors cursor-pointer"
+                className="w-full text-left px-3 py-2 hover:bg-[var(--ds-surface)] transition-colors cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center">

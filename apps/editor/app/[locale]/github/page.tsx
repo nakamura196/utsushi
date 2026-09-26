@@ -83,48 +83,58 @@ function GitHubBrowserContent() {
     )
   }
 
+  // Full-height two-pane layout: each pane scrolls on its own, so a long repo
+  // list (100+) stays usable. On narrow screens the panes stack and the page scrolls.
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--ds-surface)]">
+    <div className="min-h-screen lg:h-screen flex flex-col bg-[var(--ds-surface)]">
       <SimpleHeader />
-      
-      <div className="flex-1 max-w-7xl mx-auto px-4 py-8 w-full">
-        <div className="flex items-center justify-between mb-8">
-          <h1 className="text-3xl font-bold text-[var(--ds-fg)]">
+
+      <div className="flex-1 min-h-0 w-full flex flex-col px-4 py-3 gap-3">
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-lg font-semibold text-[var(--ds-fg)]">
             {t('title')}
           </h1>
           <button
             onClick={() => setShowCreateDialog(true)}
-            className="px-4 py-2 bg-[var(--ds-primary)] text-white rounded-md hover:bg-[var(--ds-primary-hover)] transition-colors flex items-center gap-2 cursor-pointer"
+            className="shrink-0 whitespace-nowrap px-3 py-1.5 text-sm bg-[var(--ds-primary)] text-white rounded-md hover:bg-[var(--ds-primary-hover)] transition-colors flex items-center gap-2 cursor-pointer"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
             {t('createNewFile')}
           </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-4">
           {/* Repository List */}
-          <div className="lg:col-span-1">
-            <h2 className="text-xl font-semibold mb-4 text-[var(--ds-fg)]">
-              {t('yourRepositories')}
-            </h2>
+          <section
+            aria-label={t('yourRepositories')}
+            className="flex flex-col min-h-0 h-[70vh] lg:h-auto lg:flex-1 lg:basis-0 lg:min-w-0"
+          >
             <GitHubRepoList
+              fill
+              className="flex-1"
               onRepoSelect={handleRepoSelect}
               selectedRepoId={selectedRepo?.id}
               selectedRepoFullName={selectedRepo ? `${selectedRepo.owner}/${selectedRepo.name}` : undefined}
             />
-          </div>
+          </section>
 
           {/* File Browser */}
-          <div className="lg:col-span-2">
-            {selectedRepo && (
+          <section className="flex-1 lg:basis-0 min-w-0 min-h-0 flex flex-col">
+            {selectedRepo ? (
               <GitHubFileList
+                fill
+                className="flex-1"
                 repo={selectedRepo}
                 onFileSelect={handleFileSelect}
               />
+            ) : (
+              <div className="flex-1 flex items-center justify-center rounded-lg border border-dashed border-[var(--ds-border)] p-8 text-sm text-[var(--ds-fg-muted)]">
+                {t('selectRepoPrompt')}
+              </div>
             )}
-          </div>
+          </section>
         </div>
       </div>
 
@@ -134,8 +144,6 @@ function GitHubBrowserContent() {
         onClose={() => setShowCreateDialog(false)}
         onFileCreated={handleFileCreated}
       />
-
-      <Footer />
     </div>
   )
 }

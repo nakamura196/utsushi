@@ -94,8 +94,9 @@ NEXT_PUBLIC_BASE_URL=http://localhost:3000
 - Handles GitHub OAuth flow
 
 ### `/api/github/repos`
-- GET: List authenticated user's repositories
-- Returns: Repository list with metadata
+- GET: List authenticated user's repositories, one page (100) at a time
+  - Query params: `page` (optional, default 1)
+- Returns: `repos`, `page`, `lastPage` (the browser loads page 1, then the rest in parallel via `lib/github-repos.ts`)
 - Auth: Required (GitHub access token)
 
 ### `/api/github/files`
