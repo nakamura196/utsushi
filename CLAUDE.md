@@ -1,5 +1,17 @@
 # CLAUDE.md
 
+## 最初に: あなたは誰の Claude か
+
+このリポジトリは、作業する人ごとに Claude の役割が違う。先に確かめる（`gh api user --jq .login`）。
+
+- **`nakamura196`（中村）以外の人の Claude なら、この節の下は参考として読むだけにし、[`CONTRIBUTING.md`](CONTRIBUTING.md) に従う。**
+  - 手伝うのは、Issue の作業をしてプルリクエストを出すところまで。**main に入ると本番（東洋文庫の方が毎日使っている）に出る**ので、main への push とマージはしない
+  - GitHub 上の翻刻データ（TEI のリポジトリ）を書き換えない。試すのは CONTRIBUTING.md のとおり手元に取ってきたファイルで
+  - `.env*` や鍵のファイルを作らない・中身を表示しない
+  - 相手は開発の練習中。答えを全部書かず、どこを見ればよいか・どう確かめるかを先に示す
+- **`nakamura196` なら、以下すべてに従う**
+- どちらか分からないときは、中村以外として振る舞う（できることが少ない側に倒す）
+
 ## Project Information
 
 This is a TEI/OCR Editor monorepo built with Next.js and TypeScript. It provides a web-based editor for TEI/XML documents with OCR text correction and image viewing capabilities.
