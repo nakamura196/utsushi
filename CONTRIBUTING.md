@@ -57,7 +57,7 @@ curl -o sample-urenja-001-01.xml 'https://u-renja.toyobunko-lab.jp/api/dts/docum
    git commit -m "<何を直したか>"
    git push -u origin fix/issue-<番号>
    ```
-   `git add .` は使わず、ファイルを 1 つずつ指定します（意図しないファイルが入るのを防ぐため）
+   `git add .` は使わず、ファイルを 1 つずつ指定します（意図しないファイルが入るのを防ぐため）。`git push` のときにはビルドの確認が走るので、少し時間がかかります
 4. プルリクエストを作る。本文に次を書く
    - `Closes #<Issue の番号>`
    - 何をどう直したか（2〜3 行）
