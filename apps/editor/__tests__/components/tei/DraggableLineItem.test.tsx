@@ -28,6 +28,7 @@ function renderItem(
           onInsertLine={jest.fn()}
           setExpandedLineId={jest.fn()}
           showInsertButtons={false}
+          textSizeClass="text-base"
         />
       </SortableContext>
     </DndContext>,

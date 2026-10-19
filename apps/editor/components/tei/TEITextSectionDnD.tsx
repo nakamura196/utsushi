@@ -27,6 +27,12 @@ import { DraggableLineItem } from './DraggableLineItem'
 import { LineInsertButton } from './LineInsertButton'
 import { ActiveDropIndicator } from './DropIndicator'
 
+// Font sizes for the transcription lines (#43), smallest first. The full class
+// names are written out so Tailwind includes them in the build.
+const TEXT_SIZE_CLASSES = ['text-sm', 'text-base', 'text-xl', 'text-2xl']
+const DEFAULT_TEXT_SIZE = 1
+const TEXT_SIZE_KEY = 'tei-editor-text-size'
+
 interface TEITextSectionProps {
   currentPage: TEIPage | undefined
   currentPageIndex: number
@@ -103,6 +109,31 @@ export function TEITextSectionDnD({
   const [showInsertButtons, setShowInsertButtons] = useState(true)
   const [overId, setOverId] = useState<string | null>(null)
   const [engineDialogOpen, setEngineDialogOpen] = useState(false)
+  const [textSize, setTextSize] = useState(DEFAULT_TEXT_SIZE)
+
+  // Read the saved text size on the client to avoid a hydration mismatch.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(TEXT_SIZE_KEY)
+      if (saved === null) return
+      const n = Number(saved)
+      if (Number.isInteger(n) && n >= 0 && n < TEXT_SIZE_CLASSES.length) {
+        setTextSize(n)
+      }
+    } catch {
+      // localStorage unavailable (private mode etc.) — keep the default size.
+    }
+  }, [])
+
+  const changeTextSize = (next: number) => {
+    setTextSize(next)
+    try {
+      localStorage.setItem(TEXT_SIZE_KEY, String(next))
+    } catch {
+      // localStorage unavailable — the size still changes for this visit.
+    }
+  }
+
   const ocrAvailable =
     !!ocrEngines && ocrEngines.length > 0 && !!ocrEngineId && !!onOcrEngineChange
 
@@ -255,6 +286,26 @@ export function TEITextSectionDnD({
                     <SlidersHorizontal className="w-3.5 h-3.5" />
                   </button>
                 )}
+                <div className="flex items-center gap-0.5">
+                  <button
+                    onClick={() => changeTextSize(textSize - 1)}
+                    disabled={textSize === 0}
+                    title={t('textSmaller')}
+                    aria-label={t('textSmaller')}
+                    className="px-1 text-xs font-medium text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer"
+                  >
+                    A−
+                  </button>
+                  <button
+                    onClick={() => changeTextSize(textSize + 1)}
+                    disabled={textSize === TEXT_SIZE_CLASSES.length - 1}
+                    title={t('textLarger')}
+                    aria-label={t('textLarger')}
+                    className="px-1 text-xs font-medium text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer"
+                  >
+                    A＋
+                  </button>
+                </div>
                 {(onUndo || onRedo) && (
                   <div className="flex items-center gap-0.5">
                     <button
@@ -385,6 +436,7 @@ export function TEITextSectionDnD({
                                 : undefined
                             }
                             ocrBusyZoneId={ocrBusyZoneId}
+                            textSizeClass={TEXT_SIZE_CLASSES[textSize]}
                           />
                           {showDropAfter && (
                             <ActiveDropIndicator />

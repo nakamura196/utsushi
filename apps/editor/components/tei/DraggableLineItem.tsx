@@ -31,6 +31,8 @@ interface DraggableLineItemProps {
   onRunLineOcr?: (line: TEILine) => void
   /** Zone id currently being OCR'd (spinner + disabled state). */
   ocrBusyZoneId?: string | null
+  /** Tailwind font-size class for the line text, e.g. "text-base". */
+  textSizeClass: string
 }
 
 export function DraggableLineItem({
@@ -52,6 +54,7 @@ export function DraggableLineItem({
   onLineHover,
   onRunLineOcr,
   ocrBusyZoneId,
+  textSizeClass,
 }: DraggableLineItemProps) {
   const t = useTranslations('Editor')
 
@@ -142,11 +145,11 @@ export function DraggableLineItem({
               onKeyDown={handleEditKey}
               onClick={(e) => e.stopPropagation()}
               rows={2}
-              className="w-full text-base leading-relaxed p-1 rounded border border-[var(--ds-primary)] bg-[var(--ds-bg)] dark:text-[var(--ds-fg)] resize-y focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)]"
+              className={`w-full ${textSizeClass} leading-relaxed p-1 rounded border border-[var(--ds-primary)] bg-[var(--ds-bg)] dark:text-[var(--ds-fg)] resize-y focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)]`}
             />
           ) : (
             <p
-              className="notranslate text-base leading-relaxed dark:text-[var(--ds-fg)] break-words cursor-text"
+              className={`notranslate ${textSizeClass} leading-relaxed dark:text-[var(--ds-fg)] break-words cursor-text`}
               translate="no"
               title={t('doubleClickToEdit')}
               onDoubleClick={(e) => {
