@@ -154,6 +154,8 @@
     "addLine": "Add to End",
     "undo": "Undo (Ctrl/⌘+Z)",
     "redo": "Redo (Ctrl/⌘+Shift+Z)",
+    "textSmaller": "Smaller text",
+    "textLarger": "Larger text",
     "introText": "The transcribed text (left) and the page image (right) are linked: click a line to highlight its region on the image. Each region is numbered (#N); regions still untranscribed are shown in red.",
     "dismiss": "Dismiss",
     "drawRectangle": "Draw Rectangle",
