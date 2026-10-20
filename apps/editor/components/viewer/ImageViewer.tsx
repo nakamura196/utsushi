@@ -9,10 +9,14 @@ interface ImageViewerProps {
   /** Toggle region-drawing mode. When provided, a draw button shows in the
    *  header — adding regions is a spatial action, so it lives by the image. */
   onToggleDrawing?: () => void
+  /** Delete the selected zone. When provided, a delete button shows in the
+   *  header, enabled only while a zone is selected. */
+  onDeleteZone?: () => void
+  canDeleteZone?: boolean
 }
 
 export const ImageViewer = forwardRef<HTMLDivElement, ImageViewerProps>(
-  ({ isDrawingEnabled, hasImage, onToggleDrawing }, ref) => {
+  ({ isDrawingEnabled, hasImage, onToggleDrawing, onDeleteZone, canDeleteZone }, ref) => {
     const t = useTranslations('Editor')
 
     return (
@@ -24,19 +28,31 @@ export const ImageViewer = forwardRef<HTMLDivElement, ImageViewerProps>(
             </svg>
             <h2 className="text-lg font-medium text-[var(--ds-fg)] truncate">{t('pageImage')}</h2>
           </div>
-          {onToggleDrawing && (
-            <button
-              onClick={onToggleDrawing}
-              data-testid="add-region-button"
-              className={`text-xs px-2 py-1 rounded border transition-colors cursor-pointer flex-shrink-0 ${
-                isDrawingEnabled
-                  ? 'bg-red-600 text-white border-red-600 hover:bg-red-700'
-                  : 'bg-[var(--ds-primary)] text-[var(--ds-primary-fg)] border-[var(--ds-primary)] hover:bg-[var(--ds-primary-hover)]'
-              }`}
-            >
-              {isDrawingEnabled ? t('stopDrawing') : `+ ${t('addRegion')}`}
-            </button>
-          )}
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {onDeleteZone && (
+              <button
+                onClick={onDeleteZone}
+                disabled={!canDeleteZone}
+                data-testid="delete-region-button"
+                className="text-xs px-2 py-1 rounded border transition-colors cursor-pointer border-red-600 text-red-600 hover:bg-red-50 dark:hover:bg-red-950 disabled:border-[var(--ds-border)] disabled:text-[var(--ds-fg-muted)] disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              >
+                {t('deleteRegion')}
+              </button>
+            )}
+            {onToggleDrawing && (
+              <button
+                onClick={onToggleDrawing}
+                data-testid="add-region-button"
+                className={`text-xs px-2 py-1 rounded border transition-colors cursor-pointer flex-shrink-0 ${
+                  isDrawingEnabled
+                    ? 'bg-red-600 text-white border-red-600 hover:bg-red-700'
+                    : 'bg-[var(--ds-primary)] text-[var(--ds-primary-fg)] border-[var(--ds-primary)] hover:bg-[var(--ds-primary-hover)]'
+                }`}
+              >
+                {isDrawingEnabled ? t('stopDrawing') : `+ ${t('addRegion')}`}
+              </button>
+            )}
+          </div>
         </div>
         <div className={`relative flex-1 min-h-0 ${
           isDrawingEnabled ? 'ring-2 ring-[var(--ds-ring)] ring-inset' : ''

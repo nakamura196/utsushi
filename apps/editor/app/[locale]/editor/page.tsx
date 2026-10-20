@@ -823,20 +823,32 @@ function HomeContent() {
     if (!teiDoc || !currentPage) return
 
     const deletedRef = `#${annotation.id}`
-    setTeiDoc(prevDoc => ({
-      ...prevDoc!,
-      pages: prevDoc!.pages.map((page, idx) => {
-        if (idx !== currentPageIndex) return page
-        return {
-          ...page,
-          zones: page.zones.filter(zone => zone.id !== annotation.id),
-          // Clear references to the deleted zone so no line dangles.
-          lines: page.lines.map(line =>
-            line.corresp === deletedRef ? { ...line, corresp: '' } : line,
-          ),
-        }
-      })
-    }))
+    setTeiDoc(prevDoc => {
+      // handleDeleteZone reaches here twice (Annotorious's deleteAnnotation
+      // event, then its own call). When the zone is already gone, return the
+      // same document so undo does not get an empty step (#43).
+      const target = prevDoc!.pages[currentPageIndex]
+      if (
+        !target.zones.some(zone => zone.id === annotation.id) &&
+        !target.lines.some(line => line.corresp === deletedRef)
+      ) {
+        return prevDoc
+      }
+      return {
+        ...prevDoc!,
+        pages: prevDoc!.pages.map((page, idx) => {
+          if (idx !== currentPageIndex) return page
+          return {
+            ...page,
+            zones: page.zones.filter(zone => zone.id !== annotation.id),
+            // Clear references to the deleted zone so no line dangles.
+            lines: page.lines.map(line =>
+              line.corresp === deletedRef ? { ...line, corresp: '' } : line,
+            ),
+          }
+        })
+      }
+    })
 
     setSelectedZoneId(null)
   }
@@ -1282,6 +1294,8 @@ function HomeContent() {
             isDrawingEnabled={isDrawingEnabled}
             hasImage={!!currentPage?.graphic?.url}
             onToggleDrawing={teiDoc ? handleToggleDrawing : undefined}
+            onDeleteZone={teiDoc ? () => handleDeleteZone() : undefined}
+            canDeleteZone={!!selectedZoneId}
           />
         </div>
       </div>
