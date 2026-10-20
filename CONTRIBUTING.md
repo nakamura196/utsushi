@@ -14,6 +14,10 @@
 
 - GitHub でこのリポジトリに書き込める権限（中村が招待します）
 - Node.js 20 以上と pnpm（`corepack enable` で使えるようになります）
+  - Windows で `corepack enable` が権限エラー（EPERM）になるときは、
+    `corepack enable --install-directory "%LOCALAPPDATA%\corepack-bin"` で入れ、
+    その場所を Windows の環境変数 PATH に足します（ターミナルを開き直すと効きます）。
+    コミット時の点検も pnpm を使うので、毎回 PATH を足すより環境変数に入れておくほうが確実です
 
 ```
 git clone https://github.com/nakamura196/tei-iiif-editor.git

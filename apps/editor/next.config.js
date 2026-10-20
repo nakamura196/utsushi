@@ -42,7 +42,8 @@ const nextConfig = {
     config.plugins.push(
       new webpack.IgnorePlugin({
         resourceRegExp: /\.\/ocr\.worker\.ts$/,
-        contextRegExp: /@nakamura196\/ndl-koten-ocr-web/,
+        // [\\/] so the path also matches on Windows (backslash separators).
+        contextRegExp: /@nakamura196[\\/]ndl-koten-ocr-web/,
       }),
     )
 

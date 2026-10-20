@@ -1,0 +1,16 @@
+#!/usr/bin/env node
+// Copy the NDL OCR model files from node_modules into public/ (run by predev /
+// prebuild). Written in Node instead of `mkdir -p` / `cp` so it also works on
+// Windows, where npm scripts run under cmd.exe.
+
+import { cpSync, mkdirSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const app = join(dirname(fileURLToPath(import.meta.url)), '..') // apps/editor
+const src = join(app, 'node_modules/@nakamura196/ndl-koten-ocr-web/models')
+
+mkdirSync(join(app, 'public/models'), { recursive: true })
+mkdirSync(join(app, 'public/config'), { recursive: true })
+cpSync(src, join(app, 'public/models'), { recursive: true })
+cpSync(join(src, 'NDLmoji.yaml'), join(app, 'public/config/NDLmoji.yaml'))
