@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "copy-ocr-models": "mkdir -p public/models public/config && cp -r node_modules/@nakamura196/ndl-koten-ocr-web/models/* public/models/ && cp node_modules/@nakamura196/ndl-koten-ocr-web/models/NDLmoji.yaml public/config/",
+    "copy-ocr-models": "node scripts/copy-ocr-models.mjs",
     "predev": "pnpm run copy-ocr-models",
     "dev": "next dev",
     "prebuild": "pnpm run copy-ocr-models",
