@@ -38,6 +38,13 @@ import { OcrModal } from '@/components/ocr/OcrModal'
 import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
 import { useHistory } from '@/lib/useHistory'
 
+const LAYOUT_CLASSES = {
+  auto: { main: 'flex-col lg:flex-row', text: 'w-full lg:w-2/5 order-2 lg:order-1', image: 'order-1 lg:order-2 min-h-[50vh] lg:min-h-0' },
+  side: { main: 'flex-row', text: 'w-2/5 order-1', image: 'order-2 min-h-0' },
+  stacked: { main: 'flex-col', text: 'w-full order-2', image: 'order-1 min-h-[50vh]' },
+}
+const LAYOUT_KEY = 'tei-editor-layout'
+
 function HomeContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -84,6 +91,25 @@ function HomeContent() {
   const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
   const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [layout, setLayout] = useState<keyof typeof LAYOUT_CLASSES>('auto')
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(LAYOUT_KEY)
+      if (saved === 'auto' || saved === 'side' || saved === 'stacked') {
+        setLayout(saved)
+      }
+    } catch {
+      // localStorage unavailable (private mode etc.) — keep 'auto'.
+    }
+  }, [])
+  const changeLayout = (next: keyof typeof LAYOUT_CLASSES) => {
+    setLayout(next)
+    try {
+      localStorage.setItem(LAYOUT_KEY, next)
+    } catch {
+      // localStorage unavailable — the layout still changes for this visit.
+    }
+  }
   const isProcessingAnnotation = useRef(false)
   const [showSaveToGitHubDialog, setShowSaveToGitHubDialog] = useState(false)
   const [localFileName, setLocalFileName] = useState<string>('')
@@ -1234,15 +1260,17 @@ function HomeContent() {
           store.kind === 'github' || store.savesInPlace ? handleDownloadXML : undefined
         }
         downloadLabel={t('downloadXML')}
+        layout={layout}
+        onLayoutChange={changeLayout}
       />
 
       <EditorIntro />
 
       {/* Main content */}
-      <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
+      <div className={`flex ${LAYOUT_CLASSES[layout].main} flex-1 overflow-hidden`}>
         {/* Left side - Text content (zones folded in: per-line OCR + an
             "untranscribed regions" list replace the old middle column) */}
-        <div data-testid="text-panel" className="w-full lg:w-2/5 order-2 lg:order-1 flex flex-col overflow-hidden">
+        <div data-testid="text-panel" className={`${LAYOUT_CLASSES[layout].text} flex flex-col overflow-hidden`}>
           <TEITextSectionDnD
             currentPage={currentPage}
             currentPageIndex={currentPageIndex}
@@ -1276,7 +1304,7 @@ function HomeContent() {
 
         {/* Right side - Image viewer. Adding regions is a spatial action, so the
             drawing toggle lives in the image header (inside ImageViewer). */}
-        <div className="flex-1 order-1 lg:order-2 min-h-[50vh] lg:min-h-0 flex">
+        <div className={`flex-1 ${LAYOUT_CLASSES[layout].image} flex`}>
           <ImageViewer
             ref={containerRef}
             isDrawingEnabled={isDrawingEnabled}

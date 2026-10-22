@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react'
 import { LoginButton } from '@/components/auth/LoginButton'
 import { UserDropdown } from '@/components/auth/UserDropdown'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
+import { LayoutToggle, type Layout } from '@/components/ui/LayoutToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
 import { ExternalLink, HelpCircle, Github, Download, MoreHorizontal } from 'lucide-react'
@@ -29,6 +30,9 @@ interface HeaderProps {
   saveLabel?: string
   /** Label for the local download button. */
   downloadLabel?: string
+  /** Current layout and how to change it; the toggle is hidden when omitted. */
+  layout?: Layout
+  onLayoutChange?: (next: Layout) => void
 }
 
 export function Header({
@@ -41,6 +45,8 @@ export function Header({
   isSaving = false,
   saveLabel,
   downloadLabel,
+  layout,
+  onLayoutChange,
 }: HeaderProps) {
   const { data: session } = useSession()
   const [showMobileMenu, setShowMobileMenu] = useState(false)
@@ -190,6 +196,7 @@ export function Header({
                 <HelpCircle className="w-5 h-5" />
               </Link>
               <LanguageSwitcher />
+              {layout && onLayoutChange && <LayoutToggle value={layout} onChange={onLayoutChange} />}
               <ThemeToggle />
               {session ? <UserDropdown /> : <LoginButton />}
             </div>
@@ -280,6 +287,7 @@ export function Header({
               <div className="flex items-center justify-between pt-2 border-t border-[var(--ds-border)]">
                 <div className="flex items-center gap-2">
                   <LanguageSwitcher />
+                  {layout && onLayoutChange && <LayoutToggle value={layout} onChange={onLayoutChange} />}
                   <ThemeToggle />
                 </div>
                 {session ? <UserDropdown /> : <LoginButton />}
