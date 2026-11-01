@@ -15,3 +15,12 @@ updates:
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 3
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    # github-actions では semver-*-days は使えないため default-days のみ
+    cooldown:
+      default-days: 5
