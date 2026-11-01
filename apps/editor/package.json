@@ -55,7 +55,7 @@
     "next-themes": "^0.4.6",
     "onnxruntime-web": "^1.30.0",
     "openseadragon": "^5.0.1",
-    "postcss": "^8.5.14",
+    "postcss": "^8.5.32",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-draggable": "^4.7.2",
