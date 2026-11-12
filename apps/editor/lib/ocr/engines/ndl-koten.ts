@@ -25,7 +25,7 @@ export const NDL_KOTEN_META: OcrEngineMeta = {
   id: 'ndl-koten',
   labelKey: 'engines.ndlKoten',
   scripts: ['ja-classical'],
-  modelLoad: { kind: 'public-assets', basePath: '/models/' },
+  modelLoad: { kind: 'public-assets', basePath: process.env.NEXT_PUBLIC_OCR_MODEL_BASE || '/models/' },
 }
 
 /** Normalise the package's 0–1 or 0–100 progress to a 0–1 ratio. */

@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tei-iiif-editor",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "NEXTAUTH_URL": "https://tei-editor.ldas.jp"
+  }
+  // 本番の独自ドメイン(切り替え時に有効にする):
+  // "routes": [
+  //   { "pattern": "tei-editor.ldas.jp", "custom_domain": true }
+  // ]
+}

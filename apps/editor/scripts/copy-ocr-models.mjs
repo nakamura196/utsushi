@@ -12,5 +12,15 @@ const src = join(app, 'node_modules/@nakamura196/ndl-koten-ocr-web/models')
 
 mkdirSync(join(app, 'public/models'), { recursive: true })
 mkdirSync(join(app, 'public/config'), { recursive: true })
-cpSync(src, join(app, 'public/models'), { recursive: true })
+// Cloudflare Workers の静的アセットは 1 ファイル 25 MiB まで。ONNX モデル
+// (36〜38 MiB) は載せられないので、cf:build では ONNX を除いて別の場所から配り、
+// NEXT_PUBLIC_OCR_MODEL_BASE でその URL を指定する。
+const skipOnnx = process.env.OCR_SKIP_ONNX === '1'
+if (skipOnnx && !process.env.NEXT_PUBLIC_OCR_MODEL_BASE) {
+  throw new Error('OCR_SKIP_ONNX=1 requires NEXT_PUBLIC_OCR_MODEL_BASE (URL ending with "/")')
+}
+cpSync(src, join(app, 'public/models'), {
+  recursive: true,
+  filter: (f) => !(skipOnnx && f.endsWith('.onnx')),
+})
 cpSync(join(src, 'NDLmoji.yaml'), join(app, 'public/config/NDLmoji.yaml'))
