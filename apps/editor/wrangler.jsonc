@@ -10,9 +10,8 @@
   },
   "vars": {
     "NEXTAUTH_URL": "https://tei-editor.ldas.jp"
-  }
-  // 本番の独自ドメイン(切り替え時に有効にする):
-  // "routes": [
-  //   { "pattern": "tei-editor.ldas.jp", "custom_domain": true }
-  // ]
+  },
+  "routes": [
+    { "pattern": "tei-editor.ldas.jp", "custom_domain": true }
+  ]
 }

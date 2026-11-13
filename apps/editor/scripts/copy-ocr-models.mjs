@@ -3,7 +3,7 @@
 // prebuild). Written in Node instead of `mkdir -p` / `cp` so it also works on
 // Windows, where npm scripts run under cmd.exe.
 
-import { cpSync, mkdirSync } from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -18,6 +18,13 @@ mkdirSync(join(app, 'public/config'), { recursive: true })
 const skipOnnx = process.env.OCR_SKIP_ONNX === '1'
 if (skipOnnx && !process.env.NEXT_PUBLIC_OCR_MODEL_BASE) {
   throw new Error('OCR_SKIP_ONNX=1 requires NEXT_PUBLIC_OCR_MODEL_BASE (URL ending with "/")')
+}
+// 以前の next build / dev で写した ONNX が public/models に残っていると、
+// そのまま .open-next/assets に入って配布が「Asset too large」で失敗する。
+if (skipOnnx) {
+  for (const f of readdirSync(join(app, 'public/models'))) {
+    if (f.endsWith('.onnx')) rmSync(join(app, 'public/models', f))
+  }
 }
 cpSync(src, join(app, 'public/models'), {
   recursive: true,
