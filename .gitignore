@@ -53,3 +53,7 @@ apps/editor/e2e/.report/
 apps/editor/e2e/demo/
 apps/editor/test-results/
 apps/editor/playwright-report/
+# OpenNext / Wrangler
+.open-next/
+.wrangler/
+.dev.vars
