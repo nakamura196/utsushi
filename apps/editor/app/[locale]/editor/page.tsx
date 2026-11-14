@@ -15,6 +15,8 @@ import { useSnackbar } from '@/contexts/SnackbarContext'
 import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
 import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
 import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
+import { ValidationDialog } from '@/components/dialogs/ValidationDialog'
+import { validateTEI, isBlocking, type ValidationIssue } from '@/lib/validation/schematron'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
 import { buildTileSource, type Bundle } from '@/lib/bundle'
 import {
@@ -50,6 +52,7 @@ function HomeContent() {
   const searchParams = useSearchParams()
   const { data: session } = useSession()
   const t = useTranslations('Editor')
+  const tValidation = useTranslations('Validation')
   const { showSnackbar } = useSnackbar()
   // Document state with undo/redo (#236). `setTeiDoc` records each edit;
   // `loadTeiDoc` replaces the document and clears history (a fresh load must
@@ -115,6 +118,8 @@ function HomeContent() {
   const [localFileName, setLocalFileName] = useState<string>('')
   const [showLoadXMLDialog, setShowLoadXMLDialog] = useState(false)
   const [showSaveOptionsDialog, setShowSaveOptionsDialog] = useState(false)
+  // Problems found by the pre-save Schematron check; non-empty = dialog open.
+  const [validationIssues, setValidationIssues] = useState<ValidationIssue[]>([])
   // Storage backend of the current document (local folder / zip / memory / github).
   const [store, setStore] = useState<DocumentStore>(() => new MemoryStore())
   // Zone currently hovered from a panel — used to highlight its rectangle.
@@ -1169,11 +1174,32 @@ function HomeContent() {
 
   // Save through the active store: a GitHub file is committed, a local folder
   // is overwritten in place, a zip / pasted document is downloaded.
-  const handleSave = async () => {
+  //
+  // Before saving, the XML is checked against the Schematron schema
+  // (lib/validation/schematron.ts). If it breaks a rule, the save stops and the
+  // problems are listed; the user can still save anyway. If the checker itself
+  // cannot run (e.g. SaxonJS failed to load), the save goes ahead with a warning.
+  const handleSave = async (skipValidation = false) => {
     if (!teiDoc) return
+    const xml = generateTEIXML(teiDoc)
     setIsSaving(true)
+    if (!skipValidation) {
+      try {
+        const { issues, ms } = await validateTEI(xml)
+        console.info(`[validation] ${issues.length} issue(s) in ${ms.toFixed(0)} ms`)
+        const blocking = issues.filter(isBlocking)
+        if (blocking.length) {
+          setValidationIssues(blocking)
+          setIsSaving(false)
+          return
+        }
+      } catch (error) {
+        console.error('[validation] check failed:', error)
+        showSnackbar(tValidation('unavailable'), 'warning')
+      }
+    }
     try {
-      await store.save(generateTEIXML(teiDoc))
+      await store.save(xml)
       if (store.savesInPlace) {
         showSnackbar(
           store.kind === 'github' ? t('successfullySavedToGitHub') : t('savedToFolder'),
@@ -1255,7 +1281,7 @@ function HomeContent() {
       <Header
         currentFile={currentGitHubFile || undefined}
         onFileUpload={handleOpenLoadDialog}
-        onSave={handleSave}
+        onSave={() => handleSave()}
         onGitHubSave={handleGitHubSave}
         hasDocument={!!teiDoc}
         isSaving={isSaving}
@@ -1342,6 +1368,17 @@ function HomeContent() {
         onClose={() => setShowLoadXMLDialog(false)}
         onLoad={handleLoadXML}
         onLoadBundle={handleLoadBundle}
+      />
+
+      {/* Pre-save validation dialog */}
+      <ValidationDialog
+        open={validationIssues.length > 0}
+        issues={validationIssues}
+        onCancel={() => setValidationIssues([])}
+        onSaveAnyway={() => {
+          setValidationIssues([])
+          handleSave(true)
+        }}
       />
 
       {/* Load Options Dialog */}
