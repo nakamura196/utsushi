@@ -18,6 +18,7 @@
     "type-check": "tsc --noEmit",
     "test": "jest && jest -c worker/jest.config.js",
     "test:api": "jest -c worker/jest.config.js",
+    "smoke:api": "zsh worker/scripts/smoke.zsh",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "e2e": "playwright test",

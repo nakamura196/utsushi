@@ -29,10 +29,14 @@ const ALLOW: Array<[method: string, path: RegExp]> = [
   ['PATCH', new RegExp(`^${REPO}/git/refs/heads/.+$`)],
 ]
 
-export function isAllowed(method: string, path: string): boolean {
+export function isAllowed(method: string, rawPath: string): boolean {
+  // Octokit percent-encodes `/` inside a parameter (`git/ref/heads%2Fmain`,
+  // `contents/docs%2Fa.xml`), so match on the path with `%2F` decoded. The raw
+  // path is what gets forwarded; GitHub accepts both forms.
+  const path = rawPath.replace(/%2f/gi, '/')
   // Reject dot segments outright; `..` would otherwise be normalised by URL
   // parsing into a path outside the allowlist.
-  if (/(^|\/)\.\.?(\/|$)/.test(path) || path.includes('%2e') || path.includes('%2E')) return false
+  if (/(^|\/)\.\.?(\/|$)/.test(path) || /%2e/i.test(path)) return false
   return ALLOW.some(([m, re]) => m === method && re.test(path))
 }
 

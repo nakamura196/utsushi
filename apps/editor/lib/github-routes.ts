@@ -19,12 +19,16 @@ export const CSRF_HEADER = 'x-tei-editor'
 export function browserOctokit(origin: string = window.location.origin): Octokit {
   return new Octokit({
     baseUrl: `${origin}/api/gh`,
-    headers: { [CSRF_HEADER]: '1' },
     request: {
       // Never serve a GitHub answer from the browser cache: a stale blob SHA
       // right after a save would make the next save fail with a conflict.
-      fetch: (url: RequestInfo | URL, init?: RequestInit) =>
-        fetch(url, { ...init, cache: 'no-store', credentials: 'same-origin' }),
+      // The CSRF header is added here, on every request: Octokit's constructor
+      // has no `headers` option and silently drops one.
+      fetch: (url: RequestInfo | URL, init?: RequestInit) => {
+        const headers = new Headers(init?.headers)
+        headers.set(CSRF_HEADER, '1')
+        return fetch(url, { ...init, headers, cache: 'no-store', credentials: 'same-origin' })
+      },
     },
   })
 }

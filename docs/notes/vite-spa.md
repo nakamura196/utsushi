@@ -127,3 +127,54 @@ Code is in the `feat/vite-spa` worktree, uncommitted.
 - `pnpm dev:api` now makes a throwaway key per run and uses placeholder OAuth credentials. A GitHub OAuth App
   allows one callback host, so real local sign-in needs a separate dev OAuth App (then run it under
   `op run --env-file=<refs> -- pnpm dev:api`; the script keeps env values that are already set).
+
+## 2026-11-14 — Stage 1 deployed, saves failed, rolled back
+
+- Deployed 02:54 UTC: `tei-iiif-editor-api` (version 9c857f4f, secrets passed with `wrangler deploy --secrets-file`
+  so the routes never ran without secrets) and the OpenNext build of 70d633d (1384e470).
+  `cf:build` needs `NEXT_PUBLIC_OCR_MODEL_BASE=https://huggingface.co/nakamura196/ndl-koten-ocr-web-models/resolve/main/`
+  (the value the previous production build used).
+- Worked in production: GitHub sign-in round trip, session, repository list (10 pages), repo search,
+  folder listing, opening `docs/test.xml`, page image.
+- Saving failed (test repo `nakamura196/tei-iiif-editor-squash-test`), two bugs:
+  1. Squash-save calls `GET /git/ref/heads%2Fmain`. Octokit encodes the `/` in the ref, so the allowlist
+     pattern `git/ref/heads/.+` does not match → 403 `Not allowed`. The `PATCH git/refs/heads/...` rule has
+     the same problem.
+  2. The fallback normal save (`PUT /contents/docs%2Ftest.xml`) reached the Worker **without** the
+     `x-tei-editor` header (Origin was present), so the CSRF check returned 403. The Octokit instance used
+     for saving does not carry the default header from `lib/github-routes.ts`.
+  Local checks missed both because no real GitHub calls ran locally (unit tests use unencoded paths).
+- Rolled back 03:00 UTC: `wrangler rollback c2f5289d` for `tei-iiif-editor`, then `wrangler delete
+  tei-iiif-editor-api` (removes its three routes). next-auth answers again and a save from the editor made
+  commit 9c93000 in the test repo. Only our own IP hit the API Worker during the 6 minutes.
+- CPU per request on the API Worker (wrangler tail, 25 requests): every route 0–3 ms
+  (`user/repos` max 3 ms, OAuth callback 2 ms, contents 1 ms).
+- Before the next attempt: decode the path (or match `%2F`) in the allowlist and add tests with
+  Octokit-encoded paths; make every write path send the CSRF header (test through the real Octokit
+  instances, not hand-built requests); exercise save and squash-save against `wrangler dev` with a real
+  token (dev OAuth App, or a fine-grained token on the test repo) before deploying.
+
+## 2026-11-14 — Both save bugs fixed, save and squash-save pass against real GitHub
+
+- Bug 1 (allowlist): `isAllowed` now matches on the path with `%2F` decoded; the raw path is still what is
+  forwarded (GitHub accepts it). The dot-segment check runs on the decoded path, so `docs%2F..%2F..` is refused.
+- Bug 2 (CSRF header): `@octokit/core` builds its default headers from `userAgent` only; a `headers`
+  constructor option is silently dropped. The header is now set inside the `request.fetch` wrapper of
+  `browserOctokit()`, so every request carries it.
+- New test `worker/test/save-through-octokit.test.ts`: the real `browserOctokit()` instance and
+  `handleGitHubRoute` run squash-save, normal save and the fallback against a fake GitHub that applies the
+  Worker's own `isAllowed` and CSRF rule. On the old code 6 tests fail; on the fix all pass. It lives in the
+  Worker suite (Node environment) because the app's `jest.setup.js` needs jsdom and replaces `Response`.
+  Octokit is ESM-only, so `worker/jest.config.js` now lets SWC transform `@octokit/*` and its deps
+  (next/jest puts its own ignore rules first, so the config replaces `transformIgnorePatterns` after build).
+- Pitfall in the fake: a head commit stamped `new Date()` at response time is a few ms *after* the save's
+  `now`, so its age is negative and squash refuses. Not a production issue (GitHub's clock is in the past).
+- Real check: `pnpm smoke:api` (`worker/scripts/smoke.zsh`) starts `wrangler dev` with a throwaway
+  SESSION_KEY, seals the `gh auth token` into a session cookie the way the OAuth callback does, and runs
+  `worker/test/real-github.smoke.ts` (normal save, then squash-save with the same message) on
+  `nakamura196/tei-iiif-editor-squash-test`. Result: first commit c16ecc6 was replaced by fdac01d, whose parent
+  is 9c93000 (the previous head); branch history shows one commit. The wrangler log shows the Octokit-encoded
+  paths passing: `GET git/ref/heads%2Fmain`, `PATCH git/refs/heads%2Fmain`, `PUT contents/docs%2Ftest.xml`.
+- Checked: Worker suite 49/49, app 236/236, `tsc` and lint clean.
+- Not checked: the same through a real browser (cookie and Origin come from the browser there; the smoke test
+  adds them by hand). GETs with the browser cookie already worked in production on 11-14.

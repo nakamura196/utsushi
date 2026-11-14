@@ -66,6 +66,11 @@ describe('isAllowed', () => {
     ['POST', '/repos/o/r/git/trees'],
     ['POST', '/repos/o/r/git/commits'],
     ['PATCH', '/repos/o/r/git/refs/heads/main'],
+    // What Octokit actually sends: `/` inside a parameter is percent-encoded.
+    ['GET', '/repos/o/r/git/ref/heads%2Fmain'],
+    ['PATCH', '/repos/o/r/git/refs/heads%2Fmain'],
+    ['GET', '/repos/o/r/contents/docs%2Fa.xml'],
+    ['PUT', '/repos/o/r/contents/docs%2Fa.xml'],
   ])('allows %s %s', (m, p) => expect(isAllowed(m, p)).toBe(true))
 
   it.each([
@@ -79,6 +84,9 @@ describe('isAllowed', () => {
     ['GET', '/repos/o/r/contents/../../user/keys'],
     ['GET', '/repos/o/r/contents/%2e%2e/x'],
     ['PATCH', '/repos/o/r/git/refs/tags/v1'],
+    ['PATCH', '/repos/o/r/git/refs/tags%2Fv1'],
+    ['GET', '/repos/o/r/contents/docs%2F..%2F..%2Fuser'],
+    ['GET', '/repos/o/r/contents/%2E%2E/x'],
   ])('refuses %s %s', (m, p) => expect(isAllowed(m, p)).toBe(false))
 })
 
