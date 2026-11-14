@@ -46,8 +46,9 @@ function toFileInfo(item: TreeItem, parentPath: string = ''): FileInfo {
 export class GitHubTreeAPI {
   private octokit: Octokit
 
-  constructor(accessToken: string) {
-    this.octokit = new Octokit({ auth: accessToken })
+  /** An Octokit (the browser's, pointed at the API Worker) or a token (Next routes). */
+  constructor(auth: Octokit | string) {
+    this.octokit = typeof auth === 'string' ? new Octokit({ auth }) : auth
   }
 
   /**

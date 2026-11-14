@@ -6,6 +6,20 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Login, GitHub and the image proxy are served by the API Worker
+  // (worker/src). In production its routes sit in front of this app; in
+  // development `pnpm dev:api` runs it on :8787 and these rewrites forward to it.
+  async rewrites() {
+    if (process.env.NODE_ENV !== 'development') return { beforeFiles: [] }
+    const api = process.env.API_WORKER_URL || 'http://localhost:8787'
+    return {
+      beforeFiles: [
+        { source: '/api/auth/:path*', destination: `${api}/api/auth/:path*` },
+        { source: '/api/gh/:path*', destination: `${api}/api/gh/:path*` },
+        { source: '/api/iiif-proxy', destination: `${api}/api/iiif-proxy` },
+      ],
+    }
+  },
   transpilePackages: [
     '@tei-iiif-editor/shared-types',
     '@tei-iiif-editor/storage-core',

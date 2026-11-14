@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, Suspense } from 'react'
-import { useSession } from 'next-auth/react'
+import { useSession } from '@/lib/session'
 import { useRouter } from '@/src/i18n/navigation'
 import { useSearchParams } from 'next/navigation'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'

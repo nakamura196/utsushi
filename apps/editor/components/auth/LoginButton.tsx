@@ -1,6 +1,6 @@
 'use client'
 
-import { useSession, signIn, signOut } from 'next-auth/react'
+import { useSession, signIn, signOut } from '@/lib/session'
 
 export function LoginButton() {
   const { data: session, status } = useSession()

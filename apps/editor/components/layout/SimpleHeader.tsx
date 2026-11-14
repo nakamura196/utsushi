@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { LoginButton } from '@/components/auth/LoginButton'
 import { UserDropdown } from '@/components/auth/UserDropdown'
-import { useSession } from 'next-auth/react'
+import { useSession } from '@/lib/session'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'

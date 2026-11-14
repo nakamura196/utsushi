@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { GitHubRepoList, GitHubRepo } from './GitHubRepoList'
 import { GitHubFileList, GitHubFile } from './GitHubFileList'
+import { fetchGitHubAPI } from '@/lib/github-fetch'
 
 interface GitHubFileBrowserProps {
   onFileSelect: (owner: string, repo: string, path: string, content: string) => void
@@ -15,7 +16,7 @@ export function GitHubFileBrowser({ onFileSelect }: GitHubFileBrowserProps) {
     if (!selectedRepo || file.type !== 'file') return
     
     try {
-      const response = await fetch(
+      const response = await fetchGitHubAPI(
         `/api/github/files?owner=${selectedRepo.owner}&repo=${selectedRepo.name}&path=${file.path}`
       )
       const data = await response.json()

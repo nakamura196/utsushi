@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { useSession, signOut } from 'next-auth/react'
+import { useSession, signOut } from '@/lib/session'
 import { ChevronDown, LogOut } from 'lucide-react'
 
 export function UserDropdown() {

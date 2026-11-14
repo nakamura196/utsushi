@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { useSession, signIn, signOut } from 'next-auth/react'
+import { useSession, signIn, signOut } from '@/lib/session'
 import { useTranslations } from 'next-intl'
 import { loadAllRepos } from '@/lib/github-repos'
 

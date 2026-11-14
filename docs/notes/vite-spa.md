@@ -1,0 +1,192 @@
+# Experiment note: moving tei-iiif-editor to a Vite SPA
+
+Plan: [`docs/plans/vite-spa.md`](../plans/vite-spa.md). Entries are dated and appended; earlier entries are not
+rewritten (corrections get a new dated entry).
+
+## 2026-11-13 — Stage 0: base settled, CPU baseline on the OpenNext Worker
+
+### Base
+
+- PR #67 (OpenNext on Cloudflare Workers) squash-merged to `main` as `c92020e`. Production was already deployed
+  from that branch, so the merge changed nothing in production. There is no deploy workflow; deploys are manual
+  (`pnpm cf:deploy` in `apps/editor`).
+- Before merging, CI failed at `pnpm audit --audit-level=high`: 5 high findings, all brought in by PR #67 itself
+  and all build-time only:
+  - `undici@7.29.1` (4 advisories, patched in 7.30.1) via `@opennextjs/cloudflare > wrangler@4.148.0 > miniflare`
+  - `glob@10.3.3` (GHSA command injection in the CLI, patched in 10.5.0) via
+    `@opennextjs/aws > @node-minify/core@9.0.2`
+  - Fixed with two `pnpm.overrides` (`undici@>=7.0.0 <7.30.1` → 7.30.1, `glob@>=10.2.0 <10.5.0` → 10.5.0),
+    commit `d6ade13`. undici 7.30.1 was published 2026-10-15, so it is outside the cooldown window. High findings: 0
+    after the fix (10 moderate, 2 low remain).
+- GitHub credentials for Stage 1: option (a), the Worker holds the GitHub token, is decided.
+
+### How the baseline was measured
+
+- `wrangler tail tei-iiif-editor --format json`, piped through a filter that keeps only method, path, status,
+  outcome, `cpuTime`, `wallTime`, exceptions, Worker log lines, and, for `/api/iiif-proxy`, the image host.
+  Request headers (cookies, session JWT) were dropped before writing to disk.
+- Traffic: (1) public pages in both locales, 3 rounds each, fetched with `curl` (no session); (2) two logged-in
+  working sessions in a browser (19:14–19:15 and 19:18–19:19 local time): login, repo list, file browsing,
+  open a file, two saves. Toyo Bunko staff traffic would also appear, but none showed up in the window.
+- 135 Worker invocations in total (one deliberate `example.org` proxy test excluded). Requests for `/_next/*`
+  static files never invoked the Worker; they are served from Workers static assets.
+
+### Results (CPU in ms per invocation)
+
+| Route | n | CPU median | CPU p90 | CPU max | n > 10 ms | wall median |
+|---|---|---|---|---|---|---|
+| Page loads (`/:locale`, `/:locale/{editor,github,help,documentation,news,simple}`) | 86 | 20 | 126 | 543 | 72 | 22 |
+| `GET /api/github/files` | 19 | 8 | 28 | 56 | 6 | 212 |
+| `/api/auth/*` (session, csrf, signin, callback, signout, providers) | 14 | 17 | 63 | 68 | 10 | 26 |
+| `GET /api/github/repos` (one per page of 100 repos) | 11 | 37 | 67 | 70 | 10 | 1990 |
+| `PUT /api/github/files` (save) | 2 | 20 | 20 | 20 | 2 | 2582 |
+| `GET /api/iiif-proxy` | 1 | 8 | 8 | 8 | 0 | 228 |
+| `GET /` (locale redirect) | 2 | 2 | 3 | 3 | 0 | 2 |
+| **All** | 135 | 19 | 86 | 543 | 100 | |
+
+Per locale page (session 1 alone): median 14 (`/simple`) to 35 (`/editor`); the 543 ms maximum was the first
+request after the tail started (`/ja`, likely a cold start).
+
+Observations:
+
+- 100 of 135 invocations (74%) exceed the Workers Free 10 ms CPU limit. Page loads are the bulk: 86 of 135
+  invocations, 72 of them over the limit. They are pure SSR of pages whose content is client-side anyway. This is
+  the cost Stage 2 removes (no Worker invocation for page loads).
+- The API routes that Stage 1 moves are lighter but still mostly over 10 ms: repo listing median 37, auth median
+  17, save 20. `GET /api/github/files` is the only one usually under (median 8). The Next/NextAuth runtime
+  probably accounts for much of this; Stage 1 should show how much a Hono Worker saves on the same work.
+- Wall time of the GitHub routes is dominated by GitHub itself (repos ~2 s per page, save ~2.5 s), not CPU.
+
+### Not measured yet
+
+- `GET /api/github/search` and a successful `GET /api/iiif-proxy`: neither reached the Worker in either session.
+- The one real proxy call (session 1, 19:15:44) returned **502** after 228 ms wall: either the upstream fetch
+  threw or the image server answered with a non-2xx status (`app/api/iiif-proxy/route.ts` lines 69–83). The
+  image host was not recorded (the filter did not keep it then). Cross-origin images always go through this
+  proxy (`lib/ocr/crop.ts`, `toLoadableUrl`), so OCR on such an image fails when the proxy does. To check before
+  Stage 1, because the proxy is rewritten there.
+
+## 2026-11-13 — Stage 1: API Worker written, not deployed
+
+Code is in the `feat/vite-spa` worktree, uncommitted.
+
+### What was built
+
+- `apps/editor/worker/` — Hono Worker `tei-iiif-editor-api` (hono 4.13.14, pinned; published 2026-10-25).
+  `src/app.ts` (routes), `src/seal.ts` (AES-GCM cookies, cookie name bound as additional data),
+  `src/gh.ts` (method+path allowlist, pass-through), `src/iiif-proxy.ts` (streamed, 40 MB cap while streaming,
+  failures logged with host and status).
+- Routes are three path patterns, not `/api/*`: `/api/auth/*`, `/api/gh/*`, `/api/iiif-proxy*`. With `/api/*`, the
+  old `/api/github/*` Next routes would be shadowed during the cutover and could not serve as a fallback.
+- Session cookie `tie_session` (HttpOnly, Secure, SameSite=Lax, Path=/api, 30 days) holds `{token, user}`.
+  `/api/auth/session` returns `{ user }` only. Writes (`/api/gh` non-GET, signout) need `Origin` = `APP_ORIGIN`
+  and header `x-tei-editor: 1`.
+- Client: `lib/session.tsx` replaces `next-auth/react` (same names: `useSession`, `signIn`, `signOut`).
+  `lib/github-routes.ts` runs the old `/api/github/{repos,search,files}` logic in the browser through Octokit
+  with `baseUrl: <origin>/api/gh`; `fetchGitHubAPI` dispatches `/api/github/*` there, so call sites only had
+  `fetch` → `fetchGitHubAPI`. `files-v2` was not ported (only `lib/github-client-example.tsx` uses it).
+- Pass-through sets `Cache-Control: no-store` (GitHub sends `private, max-age=60`; a cached blob SHA right after a
+  save would make the next save conflict).
+
+### Non-obvious facts found
+
+- **workerd refuses an entry module with named exports that are not handlers** ("Incorrect type for map entry
+  'CSRF_HEADER'"). Jest (Node) did not catch it; only `wrangler dev` did. Entry `src/index.ts` now has only
+  `export default app`.
+- In Hono, returning a fresh `new Response()` drops cookies set with `setCookie(c, …)`; use `c.json` /
+  `c.redirect`. A unit test caught this on signout.
+- The app's `jest.setup.js` replaces global `crypto`, `Request`, `Response`, so Worker tests need their own config
+  (`worker/jest.config.js`, Node environment). `pnpm test` now runs both.
+- `wrangler dev` started from a non-interactive shell exits at once (`ERR_IPC_CHANNEL_CLOSED`) unless
+  `--show-interactive-dev-session=false` is passed.
+- GitHub `getRef` is `GET /git/ref/heads/…` (singular), `updateRef` is `PATCH /git/refs/heads/…` (plural).
+
+### Checked
+
+- Worker unit tests 39/39; app tests 236/236; `tsc` and lint clean.
+- Locally through `next dev` rewrites → `wrangler dev`: session `{}`, `/api/gh/user` 401 `NO_SESSION`,
+  `/api/gh/gists` 403, proxy to 127.0.0.1 403, signin 302 to GitHub with the right `redirect_uri`, `/ja/github` 200.
+
+### Not checked yet
+
+- A real OAuth round trip and real GitHub calls through `/api/gh` (no localhost OAuth App; the 1Password item
+  `TEI-IIIF Editor GitHub OAuth` still lists the old vercel.app callback, so the registered callback URL must be
+  checked in GitHub settings before deploy).
+- Worker CPU per request in production.
+
+## 2026-11-13 — Stage 1: OAuth callback and cookie key settled
+
+- The OAuth callback needs no change. Production next-auth sign-in (`POST /api/auth/signin/github`) answers
+  with client id `Ov23lil5JMoGeYHADKvi` and redirect_uri `https://tei-editor.ldas.jp/api/auth/callback/github`,
+  which is exactly what the API Worker sends. Staff sign in daily, so GitHub accepts it. The `callback_url`
+  text in the 1Password item (vercel.app) is stale; it is not used anywhere.
+- Probing `github.com/login/oauth/authorize` with a wrong redirect_uri while signed out does not tell you
+  anything: GitHub redirects to its login page first in both cases.
+- `SESSION_KEY` is not stored in 1Password. It is generated and piped straight into `wrangler secret put`.
+  Losing it only signs everyone out once.
+- `pnpm dev:api` now makes a throwaway key per run and uses placeholder OAuth credentials. A GitHub OAuth App
+  allows one callback host, so real local sign-in needs a separate dev OAuth App (then run it under
+  `op run --env-file=<refs> -- pnpm dev:api`; the script keeps env values that are already set).
+
+## 2026-11-14 — Stage 1 deployed, saves failed, rolled back
+
+- Deployed 02:54 UTC: `tei-iiif-editor-api` (version 9c857f4f, secrets passed with `wrangler deploy --secrets-file`
+  so the routes never ran without secrets) and the OpenNext build of 70d633d (1384e470).
+  `cf:build` needs `NEXT_PUBLIC_OCR_MODEL_BASE=https://huggingface.co/nakamura196/ndl-koten-ocr-web-models/resolve/main/`
+  (the value the previous production build used).
+- Worked in production: GitHub sign-in round trip, session, repository list (10 pages), repo search,
+  folder listing, opening `docs/test.xml`, page image.
+- Saving failed (test repo `nakamura196/tei-iiif-editor-squash-test`), two bugs:
+  1. Squash-save calls `GET /git/ref/heads%2Fmain`. Octokit encodes the `/` in the ref, so the allowlist
+     pattern `git/ref/heads/.+` does not match → 403 `Not allowed`. The `PATCH git/refs/heads/...` rule has
+     the same problem.
+  2. The fallback normal save (`PUT /contents/docs%2Ftest.xml`) reached the Worker **without** the
+     `x-tei-editor` header (Origin was present), so the CSRF check returned 403. The Octokit instance used
+     for saving does not carry the default header from `lib/github-routes.ts`.
+  Local checks missed both because no real GitHub calls ran locally (unit tests use unencoded paths).
+- Rolled back 03:00 UTC: `wrangler rollback c2f5289d` for `tei-iiif-editor`, then `wrangler delete
+  tei-iiif-editor-api` (removes its three routes). next-auth answers again and a save from the editor made
+  commit 9c93000 in the test repo. Only our own IP hit the API Worker during the 6 minutes.
+- CPU per request on the API Worker (wrangler tail, 25 requests): every route 0–3 ms
+  (`user/repos` max 3 ms, OAuth callback 2 ms, contents 1 ms).
+- Before the next attempt: decode the path (or match `%2F`) in the allowlist and add tests with
+  Octokit-encoded paths; make every write path send the CSRF header (test through the real Octokit
+  instances, not hand-built requests); exercise save and squash-save against `wrangler dev` with a real
+  token (dev OAuth App, or a fine-grained token on the test repo) before deploying.
+
+## 2026-11-14 — Both save bugs fixed, save and squash-save pass against real GitHub
+
+- Bug 1 (allowlist): `isAllowed` now matches on the path with `%2F` decoded; the raw path is still what is
+  forwarded (GitHub accepts it). The dot-segment check runs on the decoded path, so `docs%2F..%2F..` is refused.
+- Bug 2 (CSRF header): `@octokit/core` builds its default headers from `userAgent` only; a `headers`
+  constructor option is silently dropped. The header is now set inside the `request.fetch` wrapper of
+  `browserOctokit()`, so every request carries it.
+- New test `worker/test/save-through-octokit.test.ts`: the real `browserOctokit()` instance and
+  `handleGitHubRoute` run squash-save, normal save and the fallback against a fake GitHub that applies the
+  Worker's own `isAllowed` and CSRF rule. On the old code 6 tests fail; on the fix all pass. It lives in the
+  Worker suite (Node environment) because the app's `jest.setup.js` needs jsdom and replaces `Response`.
+  Octokit is ESM-only, so `worker/jest.config.js` now lets SWC transform `@octokit/*` and its deps
+  (next/jest puts its own ignore rules first, so the config replaces `transformIgnorePatterns` after build).
+- Pitfall in the fake: a head commit stamped `new Date()` at response time is a few ms *after* the save's
+  `now`, so its age is negative and squash refuses. Not a production issue (GitHub's clock is in the past).
+- Real check: `pnpm smoke:api` (`worker/scripts/smoke.zsh`) starts `wrangler dev` with a throwaway
+  SESSION_KEY, seals the `gh auth token` into a session cookie the way the OAuth callback does, and runs
+  `worker/test/real-github.smoke.ts` (normal save, then squash-save with the same message) on
+  `nakamura196/tei-iiif-editor-squash-test`. Result: first commit c16ecc6 was replaced by fdac01d, whose parent
+  is 9c93000 (the previous head); branch history shows one commit. The wrangler log shows the Octokit-encoded
+  paths passing: `GET git/ref/heads%2Fmain`, `PATCH git/refs/heads%2Fmain`, `PUT contents/docs%2Ftest.xml`.
+- Checked: Worker suite 49/49, app 236/236, `tsc` and lint clean.
+- Not checked: the same through a real browser (cookie and Origin come from the browser there; the smoke test
+  adds them by hand). GETs with the browser cookie already worked in production on 11-14.
+
+## 2026-11-14 — Redeployed with the fixes; save and squash-save pass in production
+
+- Deployed 03:44 UTC from dc7571e: `tei-iiif-editor-api` version 9577c9de (secrets via `--secrets-file`, a
+  temp file removed on exit; new SESSION_KEY) and `tei-iiif-editor` version 4a514a61. `cf:build` again needed
+  `NEXT_PUBLIC_OCR_MODEL_BASE` (first attempt failed without it).
+- Real browser check on `nakamura196/tei-iiif-editor-squash-test` (`docs/test.xml`): GitHub sign-in, open
+  file and page image, edit a line, save → `PUT contents/docs%2Ftest.xml` 200, new commit ccf286a (parent
+  fdac01d). Edit again and save → squash path: `GET git/ref/heads%2Fmain` 200, `POST git/trees` 201,
+  `POST git/commits` 201, `PATCH git/refs/heads%2Fmain` 200; ccf286a replaced by 84f3c91 (parent fdac01d).
+- CPU per request on the API Worker (wrangler tail, 30 requests incl. both saves): 0–3 ms, all `ok`.
+- Rollback target if needed later: `tei-iiif-editor` c2f5289d, then `wrangler delete tei-iiif-editor-api`.
