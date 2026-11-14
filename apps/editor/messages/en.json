@@ -505,5 +505,12 @@
   "NewsPage": {
     "title": "News",
     "subtitle": "What's new in the TEI/IIIF editor"
+  },
+  "Validation": {
+    "title": "{count, plural, one {# problem} other {# problems}} found before saving",
+    "description": "For example, a line type/subtype combination that is not in this file's header taxonomy. Saving would keep the inconsistency. Fixing it first is recommended.",
+    "saveAnyway": "Save anyway",
+    "backToEdit": "Go back and fix",
+    "unavailable": "Pre-save check could not run (saving without it)"
   }
 }
