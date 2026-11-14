@@ -178,3 +178,15 @@ Code is in the `feat/vite-spa` worktree, uncommitted.
 - Checked: Worker suite 49/49, app 236/236, `tsc` and lint clean.
 - Not checked: the same through a real browser (cookie and Origin come from the browser there; the smoke test
   adds them by hand). GETs with the browser cookie already worked in production on 11-14.
+
+## 2026-11-14 — Redeployed with the fixes; save and squash-save pass in production
+
+- Deployed 03:44 UTC from dc7571e: `tei-iiif-editor-api` version 9577c9de (secrets via `--secrets-file`, a
+  temp file removed on exit; new SESSION_KEY) and `tei-iiif-editor` version 4a514a61. `cf:build` again needed
+  `NEXT_PUBLIC_OCR_MODEL_BASE` (first attempt failed without it).
+- Real browser check on `nakamura196/tei-iiif-editor-squash-test` (`docs/test.xml`): GitHub sign-in, open
+  file and page image, edit a line, save → `PUT contents/docs%2Ftest.xml` 200, new commit ccf286a (parent
+  fdac01d). Edit again and save → squash path: `GET git/ref/heads%2Fmain` 200, `POST git/trees` 201,
+  `POST git/commits` 201, `PATCH git/refs/heads%2Fmain` 200; ccf286a replaced by 84f3c91 (parent fdac01d).
+- CPU per request on the API Worker (wrangler tail, 30 requests incl. both saves): 0–3 ms, all `ok`.
+- Rollback target if needed later: `tei-iiif-editor` c2f5289d, then `wrangler delete tei-iiif-editor-api`.
