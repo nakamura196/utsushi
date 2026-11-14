@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import '@annotorious/openseadragon/annotorious-openseadragon.css'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
 import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
-import { useSession } from 'next-auth/react'
+import { useSession } from '@/lib/session'
 import { Header } from '@/components/layout/Header'
 import { EditorIntro } from '@/components/EditorIntro'
 import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
@@ -309,7 +309,7 @@ function HomeContent() {
       if (ghOwner && ghRepo && ghPath && session) {
         // Load GitHub file
         try {
-          const response = await fetch(
+          const response = await fetchGitHubAPI(
             `/api/github/files?owner=${ghOwner}&repo=${ghRepo}&path=${ghPath}`
           )
           if (response.ok) {

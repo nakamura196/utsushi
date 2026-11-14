@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { useSession } from 'next-auth/react'
+import { useSession } from '@/lib/session'
 import { LoginButton } from '@/components/auth/LoginButton'
 import { UserDropdown } from '@/components/auth/UserDropdown'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'

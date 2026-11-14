@@ -4,7 +4,7 @@ import { Header } from '@/components/layout/Header'
 
 // Isolate the Header from auth/theme/navigation children so the test only
 // exercises the toolbar's own button wiring.
-jest.mock('next-auth/react', () => ({
+jest.mock('@/lib/session', () => ({
   useSession: () => ({ data: { user: { name: 'tester' } }, status: 'authenticated' }),
 }))
 jest.mock('@/components/auth/LoginButton', () => ({ LoginButton: () => null }))

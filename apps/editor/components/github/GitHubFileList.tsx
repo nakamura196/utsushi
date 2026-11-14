@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { GitHubRepo } from './GitHubRepoList'
+import { fetchGitHubAPI } from '@/lib/github-fetch'
 
 export interface GitHubFile {
   name: string
@@ -61,7 +62,7 @@ export function GitHubFileList({
     setIsSearching(true)
     setError(null)
     try {
-      const response = await fetch(
+      const response = await fetchGitHubAPI(
         `/api/github/search?owner=${repo.owner}&repo=${repo.name}&q=${encodeURIComponent(query)}&extension=xml`
       )
       
@@ -111,7 +112,7 @@ export function GitHubFileList({
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch(
+      const response = await fetchGitHubAPI(
         `/api/github/files?owner=${repo.owner}&repo=${repo.name}${path ? `&path=${path}` : ''}`
       )
       

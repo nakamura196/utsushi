@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { GitHubRepoList, GitHubRepo } from './GitHubRepoList'
 import { GitHubFile } from './GitHubFileList'
 import { useTranslations } from 'next-intl'
+import { fetchGitHubAPI } from '@/lib/github-fetch'
 
 interface TreeItem {
   path: string
@@ -46,7 +47,7 @@ export function GitHubDirectoryBrowser({ onDirectorySelect }: GitHubDirectoryBro
         url.searchParams.append('path', path)
       }
 
-      const response = await fetch(url.toString())
+      const response = await fetchGitHubAPI(url.toString())
       if (!response.ok) {
         throw new Error(`Failed to fetch files: ${response.statusText}`)
       }
