@@ -21,7 +21,7 @@ interface Seen {
 /** A fake GitHub behind a fake API Worker: refuses what the real Worker would. */
 function installFakeGitHub(opts: { squashable: boolean }) {
   const seen: Seen[] = []
-  global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input))
     const method = (init?.method ?? 'GET').toUpperCase()
     const path = url.pathname.slice('/api/gh'.length)

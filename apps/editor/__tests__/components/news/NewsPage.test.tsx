@@ -1,11 +1,10 @@
-import '@testing-library/jest-dom'
 import { render, screen } from '@testing-library/react'
 import NewsPage from '@/src/pages/News'
 import { NEWS } from '@/content/news'
 
 // The page itself is what we verify; the header pulls in auth/theme machinery
 // that is irrelevant here.
-jest.mock('@/components/layout/SimpleHeader', () => ({ SimpleHeader: () => null }))
+vi.mock('@/components/layout/SimpleHeader', () => ({ SimpleHeader: () => null }))
 
 // next-intl is globally mocked: useLocale() returns 'ja', t(key) echoes the key.
 

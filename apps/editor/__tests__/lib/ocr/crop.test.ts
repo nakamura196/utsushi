@@ -31,11 +31,11 @@ class FakeImage {
 }
 
 // --- shared canvas context spy ---------------------------------------------
-const drawImage = jest.fn()
+const drawImage = vi.fn()
 
 beforeAll(() => {
   ;(global as unknown as { Image: unknown }).Image = FakeImage as unknown
-  HTMLCanvasElement.prototype.getContext = jest.fn(
+  HTMLCanvasElement.prototype.getContext = vi.fn(
     () => ({ drawImage }) as unknown as CanvasRenderingContext2D,
   ) as unknown as HTMLCanvasElement['getContext']
 })
@@ -151,7 +151,7 @@ describe('pageImageUrl (full-page OCR source)', () => {
   const base = 'https://iiif.example.org/iiif/page1'
   const ctx = (graphicUrl: string): CropContext => ({ graphicUrl, imageSources: new Map() })
   function mockInfo(width: number, height: number) {
-    global.fetch = jest.fn().mockResolvedValue({
+    global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ width, height }),
     }) as unknown as typeof fetch
@@ -178,14 +178,14 @@ describe('pageImageUrl (full-page OCR source)', () => {
   })
 
   it('turns an info.json graphic into an image request', async () => {
-    global.fetch = jest.fn().mockResolvedValue({ ok: false }) as unknown as typeof fetch
+    global.fetch = vi.fn().mockResolvedValue({ ok: false }) as unknown as typeof fetch
     await expect(pageImageUrl(ctx(`${base}/info.json`))).resolves.toBe(
       `${base}/full/max/0/default.jpg`,
     )
   })
 
   it('leaves a plain image alone', async () => {
-    const fetchMock = jest.fn()
+    const fetchMock = vi.fn()
     global.fetch = fetchMock as unknown as typeof fetch
     await expect(pageImageUrl(ctx('https://example.org/page.jpg'))).resolves.toBe(
       'https://example.org/page.jpg',

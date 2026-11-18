@@ -1,4 +1,4 @@
-// Mock for next-intl
+// Stub for use-intl: keys come back untranslated, locale is always ja.
 export const useTranslations = () => {
   return (key, values) => {
     if (values) {

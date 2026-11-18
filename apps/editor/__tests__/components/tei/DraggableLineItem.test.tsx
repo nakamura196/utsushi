@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { DndContext } from '@dnd-kit/core'
 import { SortableContext } from '@dnd-kit/sortable'
@@ -7,7 +6,7 @@ import { TEILine } from '@/types/tei'
 
 function renderItem(
   line: TEILine,
-  onUpdateLineField = jest.fn(),
+  onUpdateLineField = vi.fn(),
   selectedLineId: string | null = null,
 ) {
   render(
@@ -22,11 +21,11 @@ function renderItem(
           availableTypes={[]}
           availableSubtypes={[]}
           zones={[]}
-          onLineClick={jest.fn()}
+          onLineClick={vi.fn()}
           onUpdateLineField={onUpdateLineField}
-          onDeleteLine={jest.fn()}
-          onInsertLine={jest.fn()}
-          setExpandedLineId={jest.fn()}
+          onDeleteLine={vi.fn()}
+          onInsertLine={vi.fn()}
+          setExpandedLineId={vi.fn()}
           showInsertButtons={false}
           textSizeClass="text-base"
         />
@@ -105,7 +104,7 @@ describe('DraggableLineItem — inline editing', () => {
 
 describe('DraggableLineItem — selection highlight', () => {
   it('highlights the line when selectedLineId matches its corresp', () => {
-    renderItem({ ...baseLine, corresp: '#z1' }, jest.fn(), '#z1')
+    renderItem({ ...baseLine, corresp: '#z1' }, vi.fn(), '#z1')
     const row = screen.getByText('original text').closest('[data-line-key]')
     expect(row).toHaveClass('bg-[var(--ds-surface-2)]')
     expect(row).toHaveClass('border-[var(--ds-primary)]')
@@ -114,7 +113,7 @@ describe('DraggableLineItem — selection highlight', () => {
   it('does not highlight a corresp-less line when selectedLineId is empty', () => {
     // Regression: an empty selectedLineId must not match every empty-corresp
     // line and highlight them all at once.
-    renderItem({ ...baseLine, corresp: '', text: 'no-zone line' }, jest.fn(), '')
+    renderItem({ ...baseLine, corresp: '', text: 'no-zone line' }, vi.fn(), '')
     const row = screen.getByText('no-zone line').closest('[data-line-key]')
     expect(row).not.toHaveClass('border-[var(--ds-primary)]')
   })

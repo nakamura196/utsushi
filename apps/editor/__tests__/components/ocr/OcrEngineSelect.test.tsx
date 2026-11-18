@@ -18,7 +18,7 @@ describe('OcrEngineSelect', () => {
   })
 
   it('calls onChange when a different engine is picked', () => {
-    const onChange = jest.fn()
+    const onChange = vi.fn()
     render(
       <OcrEngineSelect engines={engines} engineId="ndl-koten" onChange={onChange} />,
     )

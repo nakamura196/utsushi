@@ -279,3 +279,34 @@ Checked:
 
 Not done yet in Stage 2: Vitest, signed-in flows against `wrangler dev` (GitHub list/save), one Worker for
 assets + API (`run_worker_first`), removing `cf:*` OpenNext scripts. `cf:build` no longer works on this branch.
+
+## 2026-11-18 — Stage 2: Jest → Vitest
+
+What changed (branch `feat/vite-spa-stage2`): `vitest.config.mts` with two projects, `app` (jsdom,
+`vitest.setup.js`, the old `jest.setup.js` with `vi.fn`) and `worker` (Node, no stubs). This replaces
+`jest.config.js`, `worker/jest.config.js` and `tsconfig.test.json`. The Jest `moduleNameMapper` stubs
+became `resolve.alias` entries. In tests, `jest.*` → `vi.*`, `jest.Mock` → `Mock` from `vitest`, and the one
+`jest.isolateModules` + `require` → `vi.resetModules()` + `await import`. Added `vitest` 5.1.0,
+`@vitest/coverage-v8` 5.1.0, `jsdom` 30.1.3 (exact). Removed `jest`, `jest-environment-jsdom`, `@types/jest`.
+`pnpm smoke:api` now runs the real-GitHub test with `SMOKE=1 vitest run --project worker`.
+
+Non-obvious facts:
+
+- **The `lucide-react` stub could not stay.** It was a CommonJS `Proxy` that returned a component for any
+  property. Vite's ESM interop cannot see named exports on a Proxy, so every icon came back `undefined`
+  (16 component tests failed with "Element type is invalid"). The real package renders plain SVG in jsdom,
+  so the stub was removed.
+- **`vi.fn(() => x)` cannot be called with `new`** (Vitest 4+ keeps arrow semantics; Jest did not).
+  `new Octokit()` in a mocked `@octokit/rest` failed with "is not a constructor". Use `vi.fn(function () {…})`.
+- The old `'^@/components/ui/LanguageSwitcher$'` mapping never took effect in Jest: `'^@/(.*)$'` came first and
+  Jest uses the first match. Not carried over.
+- `pnpm test:coverage` writes into the committed `apps/editor/coverage/`. Restore it with
+  `git checkout -- apps/editor/coverage` until it is removed in Stage 3.
+
+Checked: Vitest 285/285 (same count as Jest 236 + Worker 49), `tsc`, lint clean, `pnpm audit --audit-level=high` has
+no findings (14 moderate, 1 low, as before). The run takes 3.0 s, most of it creating jsdom 25 times.
+The smoke test is picked up, and skipped without a token.
+
+Still to do in Stage 2: signed-in flows against `wrangler dev`, one Worker for assets + API, removing the
+OpenNext `cf:*` scripts. `docs/DEVELOPMENT.md` still describes Jest. It is an older general guide; update it with
+Stage 3.

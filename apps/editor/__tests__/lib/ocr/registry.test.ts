@@ -14,9 +14,9 @@ function fakeMeta(id: string): OcrEngineMeta {
 function fakeEngine(meta: OcrEngineMeta): OcrEngine {
   return {
     meta,
-    init: jest.fn(async () => {}),
-    recognizeRegion: jest.fn(async () => ({ text: '', detections: [] })),
-    recognizeImage: jest.fn(async () => ({ text: '', detections: [] })),
+    init: vi.fn(async () => {}),
+    recognizeRegion: vi.fn(async () => ({ text: '', detections: [] })),
+    recognizeImage: vi.fn(async () => ({ text: '', detections: [] })),
   }
 }
 
@@ -38,7 +38,7 @@ describe('OCR engine registry', () => {
   })
 
   it('memoises the instance and only constructs it once (lazily)', () => {
-    const factory = jest.fn(() => fakeEngine(fakeMeta('a')))
+    const factory = vi.fn(() => fakeEngine(fakeMeta('a')))
     registerEngine(fakeMeta('a'), factory)
     expect(factory).not.toHaveBeenCalled() // lazy: not built at registration
 
@@ -53,12 +53,12 @@ describe('OCR engine registry', () => {
   })
 
   it('re-registering replaces the entry and drops the cached instance', () => {
-    const firstFactory = jest.fn(() => fakeEngine(fakeMeta('a')))
+    const firstFactory = vi.fn(() => fakeEngine(fakeMeta('a')))
     registerEngine(fakeMeta('a'), firstFactory)
     getEngine('a')
     expect(firstFactory).toHaveBeenCalledTimes(1)
 
-    const secondFactory = jest.fn(() => fakeEngine(fakeMeta('a')))
+    const secondFactory = vi.fn(() => fakeEngine(fakeMeta('a')))
     registerEngine(fakeMeta('a'), secondFactory)
     getEngine('a')
     expect(secondFactory).toHaveBeenCalledTimes(1)

@@ -9,15 +9,15 @@ function makeOcr(overrides: Partial<UseOcr> = {}): UseOcr {
       { id: 'ndl-koten', labelKey: 'engines.ndlKoten', scripts: ['ja-classical'], modelLoad: { kind: 'public-assets', basePath: '/models/' } },
     ],
     engineId: 'ndl-koten',
-    setEngineId: jest.fn(),
+    setEngineId: vi.fn(),
     status: 'idle',
     describeError: (e: unknown) => String(e),
-    recognizeZone: jest.fn(),
-    recognizePage: jest.fn(async () => ({
+    recognizeZone: vi.fn(),
+    recognizePage: vi.fn(async () => ({
       text: 'recognised',
       detections: [{ box: [0, 0, 10, 10] as [number, number, number, number], text: 'a' }],
     })),
-    cancel: jest.fn(),
+    cancel: vi.fn(),
     ...overrides,
   }
 }
@@ -27,8 +27,8 @@ const ctx: CropContext = { graphicUrl: 'images/f1.png', imageSources: new Map() 
 describe('OcrModal', () => {
   it('runs OCR and shows the result, then applies detections', async () => {
     const ocr = makeOcr()
-    const onApply = jest.fn()
-    const onClose = jest.fn()
+    const onApply = vi.fn()
+    const onClose = vi.fn()
     render(
       <OcrModal open onClose={onClose} ocr={ocr} cropContext={ctx} onApply={onApply} />,
     )
@@ -44,7 +44,7 @@ describe('OcrModal', () => {
 
   it('reads only the selected zone and names it on apply', async () => {
     const ocr = makeOcr()
-    const onApply = jest.fn()
+    const onApply = vi.fn()
     const zone = { id: 'z9', ulx: 10, uly: 20, lrx: 300, lry: 400 }
     render(
       <OcrModal open onClose={() => {}} ocr={ocr} cropContext={ctx} selectedZone={zone} onApply={onApply} />,
@@ -122,7 +122,7 @@ describe('OcrModal', () => {
 
   it('lists what the reading check found before applying', async () => {
     const ocr = makeOcr({
-      recognizePage: jest.fn(async () => ({
+      recognizePage: vi.fn(async () => ({
         text: 'a\nb',
         detections: [
           { box: [0, 0, 10, 10] as [number, number, number, number], text: 'a' },

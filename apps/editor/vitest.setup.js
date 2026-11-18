@@ -1,22 +1,22 @@
-import '@testing-library/jest-dom'
+import '@testing-library/jest-dom/vitest'
 
 // Mock window.matchMedia
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
-  value: jest.fn().mockImplementation(query => ({
+  value: vi.fn().mockImplementation(query => ({
     matches: false,
     media: query,
     onchange: null,
-    addListener: jest.fn(), // deprecated
-    removeListener: jest.fn(), // deprecated
-    addEventListener: jest.fn(),
-    removeEventListener: jest.fn(),
-    dispatchEvent: jest.fn(),
+    addListener: vi.fn(), // deprecated
+    removeListener: vi.fn(), // deprecated
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
   })),
 })
 
 // Mock scrollIntoView
-Element.prototype.scrollIntoView = jest.fn()
+Element.prototype.scrollIntoView = vi.fn()
 
 // The NDL OCR engine lazily injects the ONNX runtime as `window.ort`; provide a
 // stub so `ensureOrt()` resolves without a real CDN load in tests.
@@ -26,19 +26,19 @@ if (typeof window !== 'undefined' && !window.ort) {
 
 // jsdom has no 2D canvas — provide a minimal context so OCR cropping code runs.
 if (typeof HTMLCanvasElement !== 'undefined') {
-  HTMLCanvasElement.prototype.getContext = jest.fn(() => ({
-    drawImage: jest.fn(),
-    getImageData: jest.fn(() => ({ data: new Uint8ClampedArray(4) })),
-    putImageData: jest.fn(),
-    clearRect: jest.fn(),
+  HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
+    drawImage: vi.fn(),
+    getImageData: vi.fn(() => ({ data: new Uint8ClampedArray(4) })),
+    putImageData: vi.fn(),
+    clearRect: vi.fn(),
   }))
 }
 
 // jsdom does not implement object URLs — stub them globally.
 if (!global.URL.createObjectURL) {
   let objectUrlCounter = 0
-  global.URL.createObjectURL = jest.fn(() => `blob:mock/${objectUrlCounter++}`)
-  global.URL.revokeObjectURL = jest.fn()
+  global.URL.createObjectURL = vi.fn(() => `blob:mock/${objectUrlCounter++}`)
+  global.URL.revokeObjectURL = vi.fn()
 }
 
 // Mock crypto.randomUUID

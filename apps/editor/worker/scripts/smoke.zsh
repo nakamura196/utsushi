@@ -23,5 +23,5 @@ until curl -s -o /dev/null http://localhost:8787/api/auth/session; do
   if [ $i -ge 60 ]; then cat "$log"; echo "wrangler dev did not start"; exit 1; fi
 done
 
-GH_TOKEN="$(gh auth token)" npx jest -c worker/jest.config.js --testMatch '<rootDir>/test/**/*.smoke.ts' --verbose
+SMOKE=1 GH_TOKEN="$(gh auth token)" npx vitest run --project worker real-github.smoke --reporter verbose
 grep -E '"(GET|PUT|POST|PATCH)|/api/gh' "$log" | tail -20 || true

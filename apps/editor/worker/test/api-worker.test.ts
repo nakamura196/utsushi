@@ -1,5 +1,5 @@
 // Tests for the tei-iiif-editor-api Worker (worker/src). They run under Node
-// with no jsdom and none of the app's global mocks (worker/jest.config.js),
+// with no jsdom and none of the app's global mocks (the `worker` project in vitest.config.mts),
 // because Node's fetch / WebCrypto / streams match the Workers runtime.
 
 import { app, SESSION_COOKIE, STATE_COOKIE, CSRF_HEADER, safeCallbackPath, type Env } from '../src/app'
@@ -136,7 +136,7 @@ describe('/api/auth', () => {
 
   it('callback exchanges the code and sets an HttpOnly session cookie scoped to /api', async () => {
     const calls: string[] = []
-    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       calls.push(url)
       if (url.startsWith('https://github.com/login/oauth/access_token')) {
@@ -183,7 +183,7 @@ describe('/api/gh pass-through', () => {
   })
 
   it('writes need the app origin and the CSRF header', async () => {
-    global.fetch = jest.fn() as unknown as typeof fetch
+    global.fetch = vi.fn() as unknown as typeof fetch
     const res = await req('/api/gh/repos/o/r/contents/a.xml', {
       method: 'PUT',
       headers: { cookie: await sessionCookie(), origin: 'https://evil.example', [CSRF_HEADER]: '1' },
@@ -195,7 +195,7 @@ describe('/api/gh pass-through', () => {
 
   it('adds the token, drops the browser cookie, keeps Link, and disables caching', async () => {
     let seen: { url: string; init: RequestInit } | undefined
-    global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       seen = { url: String(input), init: init! }
       return new Response('[{"id":1}]', {
         status: 200,
@@ -224,7 +224,7 @@ describe('/api/gh pass-through', () => {
 
   it('forwards a same-origin write with its body', async () => {
     let body: string | undefined
-    global.fetch = jest.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    global.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       body = new TextDecoder().decode(init!.body as ArrayBuffer)
       return Response.json({ ok: true }, { status: 201 })
     }) as typeof fetch
@@ -248,7 +248,7 @@ describe('/api/iiif-proxy', () => {
   })
 
   it('streams an image through with a day of caching', async () => {
-    global.fetch = jest.fn(async () => new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } })) as unknown as typeof fetch
+    global.fetch = vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } })) as unknown as typeof fetch
     const res = await req(`/api/iiif-proxy?url=${encodeURIComponent('https://img.example/a.jpg')}`)
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toBe('image/jpeg')
@@ -257,10 +257,10 @@ describe('/api/iiif-proxy', () => {
   })
 
   it('reports upstream failures as 502 and non-images as 415', async () => {
-    jest.spyOn(console, 'log').mockImplementation(() => {})
-    global.fetch = jest.fn(async () => new Response('no', { status: 403 })) as unknown as typeof fetch
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    global.fetch = vi.fn(async () => new Response('no', { status: 403 })) as unknown as typeof fetch
     expect((await req(`/api/iiif-proxy?url=${encodeURIComponent('https://img.example/a.jpg')}`)).status).toBe(502)
-    global.fetch = jest.fn(async () => new Response('<html>', { headers: { 'content-type': 'text/html' } })) as unknown as typeof fetch
+    global.fetch = vi.fn(async () => new Response('<html>', { headers: { 'content-type': 'text/html' } })) as unknown as typeof fetch
     expect((await req(`/api/iiif-proxy?url=${encodeURIComponent('https://img.example/a.jpg')}`)).status).toBe(415)
   })
 

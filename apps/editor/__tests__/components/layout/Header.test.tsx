@@ -1,17 +1,16 @@
-import '@testing-library/jest-dom'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { Header } from '@/components/layout/Header'
 
 // Isolate the Header from auth/theme/navigation children so the test only
 // exercises the toolbar's own button wiring.
-jest.mock('@/lib/session', () => ({
+vi.mock('@/lib/session', () => ({
   useSession: () => ({ data: { user: { name: 'tester' } }, status: 'authenticated' }),
 }))
-jest.mock('@/components/auth/LoginButton', () => ({ LoginButton: () => null }))
-jest.mock('@/components/auth/UserDropdown', () => ({ UserDropdown: () => null }))
-jest.mock('@/components/ui/ThemeToggle', () => ({ ThemeToggle: () => null }))
-jest.mock('@/components/ui/LanguageSwitcher', () => ({ LanguageSwitcher: () => null }))
-jest.mock('@/src/i18n/navigation', () => ({
+vi.mock('@/components/auth/LoginButton', () => ({ LoginButton: () => null }))
+vi.mock('@/components/auth/UserDropdown', () => ({ UserDropdown: () => null }))
+vi.mock('@/components/ui/ThemeToggle', () => ({ ThemeToggle: () => null }))
+vi.mock('@/components/ui/LanguageSwitcher', () => ({ LanguageSwitcher: () => null }))
+vi.mock('@/src/i18n/navigation', () => ({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   Link: ({ children }: any) => <>{children}</>,
 }))
@@ -19,10 +18,10 @@ jest.mock('@/src/i18n/navigation', () => ({
 // next-intl is globally mocked to echo the key, so t('moreActions') === 'moreActions'.
 function renderHeader(overrides: Partial<React.ComponentProps<typeof Header>> = {}) {
   const props = {
-    onFileUpload: jest.fn(),
-    onSave: jest.fn(),
-    onGitHubSave: jest.fn(),
-    onDownload: jest.fn(),
+    onFileUpload: vi.fn(),
+    onSave: vi.fn(),
+    onGitHubSave: vi.fn(),
+    onDownload: vi.fn(),
     hasDocument: true,
     saveLabel: '上書き保存',
     downloadLabel: 'XMLをダウンロード',

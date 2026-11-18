@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest'
 import { saveAs } from 'file-saver'
 import {
   LocalFolderStore,
@@ -9,20 +10,20 @@ import {
 import { fetchGitHubAPI } from '@/lib/github-fetch'
 import type { Bundle, FSDirHandle } from '@/lib/bundle'
 
-jest.mock('file-saver', () => ({ saveAs: jest.fn() }))
-jest.mock('@/lib/github-fetch', () => ({ fetchGitHubAPI: jest.fn() }))
+vi.mock('file-saver', () => ({ saveAs: vi.fn() }))
+vi.mock('@/lib/github-fetch', () => ({ fetchGitHubAPI: vi.fn() }))
 
-const mockedSaveAs = saveAs as unknown as jest.Mock
-const mockedFetch = fetchGitHubAPI as unknown as jest.Mock
+const mockedSaveAs = saveAs as unknown as Mock
+const mockedFetch = fetchGitHubAPI as unknown as Mock
 
 beforeAll(() => {
-  global.URL.revokeObjectURL = jest.fn()
+  global.URL.revokeObjectURL = vi.fn()
 })
 
 beforeEach(() => {
   mockedSaveAs.mockClear()
   mockedFetch.mockReset()
-  ;(global.URL.revokeObjectURL as jest.Mock).mockClear()
+  ;(global.URL.revokeObjectURL as Mock).mockClear()
 })
 
 function fakeResponse(status: number, body?: unknown): Response {

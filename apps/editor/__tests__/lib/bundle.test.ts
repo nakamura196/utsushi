@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest'
 import JSZip from 'jszip'
 import {
   buildTileSource,
@@ -23,13 +24,13 @@ const TEI_XML =
 // jsdom does not implement object URLs — stub them so the bundle loaders run.
 beforeAll(() => {
   let counter = 0
-  global.URL.createObjectURL = jest.fn(() => `blob:mock/${counter++}`)
-  global.URL.revokeObjectURL = jest.fn()
+  global.URL.createObjectURL = vi.fn(() => `blob:mock/${counter++}`)
+  global.URL.revokeObjectURL = vi.fn()
 })
 
 beforeEach(() => {
-  ;(global.URL.createObjectURL as jest.Mock).mockClear()
-  ;(global.URL.revokeObjectURL as jest.Mock).mockClear()
+  ;(global.URL.createObjectURL as Mock).mockClear()
+  ;(global.URL.revokeObjectURL as Mock).mockClear()
 })
 
 // --- resolveImageUrl --------------------------------------------------------

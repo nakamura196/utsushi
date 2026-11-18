@@ -72,10 +72,10 @@ This is a TEI/OCR Editor monorepo built with Next.js and TypeScript. It provides
 - Dark mode: class-based
 - Content paths configured for app directory
 
-### Jest Configuration (`apps/editor/jest.config.js`)
-- Next.js integration
-- jsdom environment
-- Coverage for app/ and lib/ directories
+### Vitest Configuration (`apps/editor/vitest.config.mts`)
+- Two projects: `app` (jsdom, stubs in `vitest.setup.js`) and `worker` (Node, the API Worker)
+- `pnpm test` runs both; `pnpm test:api` only the Worker
+- Module stubs live in `__mocks__/` and are wired up as aliases in the config
 
 ## Authentication Setup
 

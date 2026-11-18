@@ -1,6 +1,5 @@
 import React from 'react'
 import { render } from '@testing-library/react'
-import '@testing-library/jest-dom'
 
 describe('Image Viewer Layout Integration', () => {
   it('ensures image viewer container has flex class for proper height', () => {
