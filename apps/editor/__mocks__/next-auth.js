@@ -1,5 +1,5 @@
 // Mock for next-auth
-export const getServerSession = jest.fn()
+export const getServerSession = vi.fn()
 
 export default {
   getServerSession

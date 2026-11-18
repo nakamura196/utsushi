@@ -5,7 +5,7 @@ import { ScanText, SlidersHorizontal, Undo2, Redo2 } from 'lucide-react'
 import { TEIPage, TEILine } from '@/types/tei'
 import { OcrEngineDialog } from '@/components/ocr/OcrEngineDialog'
 import type { OcrEngineMeta } from '@/lib/ocr/types'
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 import {
   DndContext,
   closestCenter,

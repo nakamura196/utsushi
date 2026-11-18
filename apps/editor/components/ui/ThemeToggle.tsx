@@ -1,6 +1,6 @@
 'use client'
 
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/components/providers/ThemeProvider'
 import { SunIcon, MoonIcon } from '@radix-ui/react-icons'
 import { useEffect, useState } from 'react'
 

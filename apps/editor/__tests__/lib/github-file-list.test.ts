@@ -19,8 +19,8 @@ const DOCS_TREE = 'DOCS_TREE_SHA'
 function fakeOctokit() {
   return {
     repos: {
-      get: jest.fn().mockResolvedValue({ data: { default_branch: 'main' } }),
-      getContent: jest.fn().mockResolvedValue({
+      get: vi.fn().mockResolvedValue({ data: { default_branch: 'main' } }),
+      getContent: vi.fn().mockResolvedValue({
         data: DOC_NAMES.slice(0, 1000).map((name) => ({
           name,
           path: `docs/${name}`,
@@ -31,9 +31,9 @@ function fakeOctokit() {
       }),
     },
     git: {
-      getRef: jest.fn().mockResolvedValue({ data: { object: { sha: 'COMMIT_SHA' } } }),
-      getCommit: jest.fn().mockResolvedValue({ data: { tree: { sha: ROOT_TREE } } }),
-      getTree: jest.fn().mockImplementation(async ({ tree_sha, recursive }) => {
+      getRef: vi.fn().mockResolvedValue({ data: { object: { sha: 'COMMIT_SHA' } } }),
+      getCommit: vi.fn().mockResolvedValue({ data: { tree: { sha: ROOT_TREE } } }),
+      getTree: vi.fn().mockImplementation(async ({ tree_sha, recursive }) => {
         if (tree_sha === ROOT_TREE) {
           // A non-recursive root tree holds only the repository's top level.
           const top = [
@@ -79,13 +79,13 @@ function fakeOctokit() {
 
 let octokit = fakeOctokit()
 
-jest.mock('@octokit/rest', () => ({
-  Octokit: jest.fn(() => octokit),
+vi.mock('@octokit/rest', () => ({
+  Octokit: vi.fn(function () { return octokit }),
 }))
-jest.mock('next-auth', () => ({
-  getServerSession: jest.fn().mockResolvedValue({ accessToken: 'TOKEN' }),
+vi.mock('next-auth', () => ({
+  getServerSession: vi.fn().mockResolvedValue({ accessToken: 'TOKEN' }),
 }))
-jest.mock('@/lib/auth', () => ({ authOptions: {} }))
+vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 
 import { GitHubTreeAPI } from '@/lib/github-tree-api'
 import { GET } from '@/app/api/github/files/route'

@@ -1,8 +1,9 @@
+import type { Mock } from 'vitest'
 import * as tesseract from 'tesseract.js'
 import { TesseractEngine, mapPage } from '@/lib/ocr/engines/tesseract'
 
 const tesseractMock = tesseract as unknown as {
-  __mocks: { terminate: jest.Mock; recognize: jest.Mock }
+  __mocks: { terminate: Mock; recognize: Mock }
 }
 
 describe('mapPage', () => {
@@ -57,17 +58,14 @@ describe('TesseractEngine (with mocked package)', () => {
 })
 
 describe('engine registration', () => {
-  it('registers the built-in engines', () => {
-    jest.isolateModules(() => {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      require('@/lib/ocr/engines')
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { listEngines } = require('@/lib/ocr/registry')
-      expect(listEngines().map((m: { id: string }) => m.id).sort()).toEqual([
-        'ndl-koten',
-        'paddle-local',
-        'tesseract',
-      ])
-    })
+  it('registers the built-in engines', async () => {
+    vi.resetModules()
+    await import('@/lib/ocr/engines')
+    const { listEngines } = await import('@/lib/ocr/registry')
+    expect(listEngines().map((m: { id: string }) => m.id).sort()).toEqual([
+      'ndl-koten',
+      'paddle-local',
+      'tesseract',
+    ])
   })
 })

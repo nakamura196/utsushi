@@ -67,7 +67,7 @@ describe('NdlKotenOcrEngine (with mocked package)', () => {
   })
 
   it('initialises only once across multiple recognitions', async () => {
-    const initSpy = jest.spyOn(NDLKotenOCR.prototype, 'init')
+    const initSpy = vi.spyOn(NDLKotenOCR.prototype, 'init')
     initSpy.mockClear()
     const engine = new NdlKotenOcrEngine()
     const canvas = document.createElement('canvas')

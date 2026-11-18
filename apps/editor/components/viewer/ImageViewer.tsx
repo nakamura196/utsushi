@@ -1,7 +1,7 @@
 'use client'
 
 import { forwardRef } from 'react'
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 
 interface ImageViewerProps {
   isDrawingEnabled: boolean

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useSession, signIn, signOut } from '@/lib/session'
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 import { loadAllRepos } from '@/lib/github-repos'
 
 export interface GitHubRepo {

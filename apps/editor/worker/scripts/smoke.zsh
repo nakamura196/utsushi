@@ -13,7 +13,7 @@ cd "${0:A:h}/../.."
 export SESSION_KEY="$(openssl rand -base64 32)"
 export GITHUB_CLIENT_ID=local GITHUB_CLIENT_SECRET=local CLOUDFLARE_INCLUDE_PROCESS_ENV=true
 log="$(mktemp -t smoke-wrangler)"
-npx wrangler dev -c worker/wrangler.jsonc --port 8787 --var APP_ORIGIN:http://localhost:3000 --show-interactive-dev-session=false >"$log" 2>&1 &
+mkdir -p dist; npx wrangler dev --port 8787 --var APP_ORIGIN:http://localhost:3000 --show-interactive-dev-session=false >"$log" 2>&1 &
 wpid=$!
 trap 'kill $wpid 2>/dev/null || true; rm -f "$log"' EXIT
 
@@ -23,5 +23,5 @@ until curl -s -o /dev/null http://localhost:8787/api/auth/session; do
   if [ $i -ge 60 ]; then cat "$log"; echo "wrangler dev did not start"; exit 1; fi
 done
 
-GH_TOKEN="$(gh auth token)" npx jest -c worker/jest.config.js --testMatch '<rootDir>/test/**/*.smoke.ts' --verbose
+SMOKE=1 GH_TOKEN="$(gh auth token)" npx vitest run --project worker real-github.smoke --reporter verbose
 grep -E '"(GET|PUT|POST|PATCH)|/api/gh' "$log" | tail -20 || true

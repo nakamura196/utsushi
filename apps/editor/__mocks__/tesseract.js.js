@@ -16,8 +16,8 @@ let nextData = {
   ],
 }
 
-const terminate = jest.fn(async () => {})
-const recognize = jest.fn(async () => ({ data: nextData }))
+const terminate = vi.fn(async () => {})
+const recognize = vi.fn(async () => ({ data: nextData }))
 
 async function createWorker() {
   return { recognize, terminate }

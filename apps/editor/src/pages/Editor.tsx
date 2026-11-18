@@ -1,0 +1,1376 @@
+import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react'
+import { useRouter, useSearchParams } from '@/src/navigation'
+import '@annotorious/openseadragon/annotorious-openseadragon.css'
+import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
+import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
+import { useSession } from '@/lib/session'
+import { Header } from '@/components/layout/Header'
+import { EditorIntro } from '@/components/EditorIntro'
+import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
+import { ImageViewer } from '@/components/viewer/ImageViewer'
+import { useTranslations } from 'use-intl'
+import { useSnackbar } from '@/contexts/SnackbarContext'
+import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
+import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
+import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
+import { fetchGitHubAPI } from '@/lib/github-fetch'
+import { base64ToUtf8 } from '@/lib/base64'
+import { buildTileSource, type Bundle } from '@/lib/bundle'
+import {
+  GitHubDocumentStore,
+  MemoryStore,
+  createStoreFromBundle,
+  downloadXML,
+  type DocumentStore,
+} from '@/lib/document-store'
+import { useOcr } from '@/lib/ocr/useOcr'
+import type { CropContext } from '@/lib/ocr/crop'
+import type { OcrDetection } from '@/lib/ocr/types'
+import {
+  upsertLineForZone,
+  detectionsToZonesAndLines,
+  appendZonesAndLines,
+  replaceRangeWithOcr,
+  materializeLinesForZones,
+} from '@/lib/ocr/apply'
+import { OcrModal } from '@/components/ocr/OcrModal'
+import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
+import { useHistory } from '@/lib/useHistory'
+
+const LAYOUT_CLASSES = {
+  auto: { main: 'flex-col lg:flex-row', text: 'w-full lg:w-2/5 order-2 lg:order-1', image: 'order-1 lg:order-2 min-h-[50vh] lg:min-h-0' },
+  side: { main: 'flex-row', text: 'w-2/5 order-1', image: 'order-2 min-h-0' },
+  stacked: { main: 'flex-col', text: 'w-full order-2', image: 'order-1 min-h-[50vh]' },
+}
+const LAYOUT_KEY = 'tei-editor-layout'
+
+function HomeContent() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const { data: session } = useSession()
+  const t = useTranslations('Editor')
+  const { showSnackbar } = useSnackbar()
+  // Document state with undo/redo (#236). `setTeiDoc` records each edit;
+  // `loadTeiDoc` replaces the document and clears history (a fresh load must
+  // not be undoable back into the previous document).
+  const {
+    state: teiDoc,
+    set: setTeiDoc,
+    reset: loadTeiDoc,
+    undo: historyUndo,
+    redo: historyRedo,
+    canUndo,
+    canRedo,
+  } = useHistory<TEIDocument | null>(null)
+  const [currentPageIndex, setCurrentPageIndex] = useState(0)
+  // Bumped by undo/redo to ask the canvas to rebuild its rectangles from the
+  // restored document (zones are otherwise pushed to Annotorious imperatively,
+  // so a reverted delete/move/resize would not show on the image).
+  const [canvasResyncToken, setCanvasResyncToken] = useState(0)
+  const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null)
+  const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const viewerRef = useRef<any>(null)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const annotatorRef = useRef<any>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  // OpenSeadragon namespace + the small "#N" label overlays drawn at each
+  // rectangle's top-left (so zones are identifiable without the old zone column).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const osdRef = useRef<any>(null)
+  const zoneNumberOverlaysRef = useRef<HTMLElement[]>([])
+  // True while we are programmatically rebuilding the canvas from the document
+  // (loadZonesAsAnnotations). Annotorious' clearAnnotations() emits a
+  // `deleteAnnotation` event for every rectangle it removes (origin LOCAL), and
+  // addAnnotation re-adds them — without this guard those events would re-enter
+  // handleAnnotationDelete and mutate the document we are syncing FROM (#236:
+  // undo wiped zones and the redo stack via exactly this re-entrancy).
+  const isSyncingCanvasRef = useRef(false)
+  const [isDrawingEnabled, setIsDrawingEnabled] = useState(false)
+  const [expandedLineId, setExpandedLineId] = useState<string | null>(null)
+  const [isInitialLoadComplete, setIsInitialLoadComplete] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [layout, setLayout] = useState<keyof typeof LAYOUT_CLASSES>('auto')
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(LAYOUT_KEY)
+      if (saved === 'auto' || saved === 'side' || saved === 'stacked') {
+        setLayout(saved)
+      }
+    } catch {
+      // localStorage unavailable (private mode etc.) — keep 'auto'.
+    }
+  }, [])
+  const changeLayout = (next: keyof typeof LAYOUT_CLASSES) => {
+    setLayout(next)
+    try {
+      localStorage.setItem(LAYOUT_KEY, next)
+    } catch {
+      // localStorage unavailable — the layout still changes for this visit.
+    }
+  }
+  const isProcessingAnnotation = useRef(false)
+  const [showSaveToGitHubDialog, setShowSaveToGitHubDialog] = useState(false)
+  const [localFileName, setLocalFileName] = useState<string>('')
+  const [showLoadXMLDialog, setShowLoadXMLDialog] = useState(false)
+  const [showSaveOptionsDialog, setShowSaveOptionsDialog] = useState(false)
+  // Storage backend of the current document (local folder / zip / memory / github).
+  const [store, setStore] = useState<DocumentStore>(() => new MemoryStore())
+  // Zone currently hovered from a panel — used to highlight its rectangle.
+  const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null)
+  // Client-side OCR (engine selection + run state).
+  const ocr = useOcr()
+  const [ocrBusyZoneId, setOcrBusyZoneId] = useState<string | null>(null)
+  const [showOcrModal, setShowOcrModal] = useState(false)
+  const hoveredZoneIdRef = useRef<string | null>(null)
+  useEffect(() => {
+    hoveredZoneIdRef.current = hoveredZoneId
+  }, [hoveredZoneId])
+  // Where a newly drawn zone's empty line is inserted (#234): right after the
+  // line the operator last worked at — clicked in the list, selected via its
+  // rectangle, or just created — instead of always at the end of the list.
+  // A ref (not state) because the Annotorious createAnnotation handler is
+  // registered once per page and would otherwise see a stale value.
+  const insertAnchorRef = useRef<LineAnchor | null>(null)
+  const currentPage = teiDoc?.pages[currentPageIndex]
+  // Zone ids whose linked line already has text. Read by the annotation styler
+  // to flag *untranscribed* regions (empty linked line) in red, so operators
+  // can spot what still needs transcription on the image itself.
+  const transcribedZoneIdsRef = useRef<Set<string>>(new Set())
+  // All zone ids on the current page. Read by the selectionChanged handler to
+  // tell real zones apart from Annotorious's transient in-progress annotation
+  // ids (those must not become the insert anchor).
+  const pageZoneIdsRef = useRef<Set<string>>(new Set())
+
+  // Annotation style: blue when selected, brighter yellow when hovered (by
+  // Annotorious or from a panel via hoveredZoneId), red when the zone has no
+  // linked line, calm yellow otherwise.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const styleAnnotation = useCallback((annotation: any, state?: { selected?: boolean; hovered?: boolean }) => {
+    if (state?.selected) {
+      return { fill: 'rgba(37, 99, 235, 0.30)', stroke: '#2563eb', strokeWidth: 4 }
+    }
+    const linkHovered = !!annotation?.id && annotation.id === hoveredZoneIdRef.current
+    if (state?.hovered || linkHovered) {
+      return { fill: 'rgba(234, 179, 8, 0.55)', stroke: '#ca8a04', strokeWidth: 3 }
+    }
+    // Untranscribed (linked line is empty) → red, so the operator can spot
+    // regions still needing text directly on the image.
+    if (annotation?.id && !transcribedZoneIdsRef.current.has(annotation.id)) {
+      return { fill: 'rgba(239, 68, 68, 0.22)', stroke: '#dc2626', strokeWidth: 2 }
+    }
+    return { fill: 'rgba(255, 255, 0, 0.30)', stroke: '#eab308', strokeWidth: 2 }
+  }, [])
+
+  // Re-apply the annotation style when the panel-hovered zone changes or when
+  // the page's zone/line linkage changes (unlinked zones turn red).
+  useEffect(() => {
+    const transcribed = new Set<string>()
+    for (const line of currentPage?.lines ?? []) {
+      if (line.corresp && line.text.trim()) transcribed.add(line.corresp.replace('#', ''))
+    }
+    transcribedZoneIdsRef.current = transcribed
+    pageZoneIdsRef.current = new Set((currentPage?.zones ?? []).map(zone => zone.id))
+    annotatorRef.current?.setStyle(styleAnnotation)
+  }, [hoveredZoneId, currentPage, styleAnnotation])
+
+  const handleLineHover = (corresp: string | null) =>
+    setHoveredZoneId(corresp ? corresp.replace('#', '') : null)
+
+  // The GitHub file ref, derived from the store — the store is the single
+  // source of truth for where the document came from and where it saves.
+  const currentGitHubFile =
+    store.kind === 'github' ? (store as GitHubDocumentStore).ref : null
+  
+  // Collect unique types and subtypes from all pages
+  const availableTypes = useMemo(() => {
+    if (!teiDoc) return ['line', 'heading', 'paragraph']
+    
+    const types = new Set<string>(['line', 'heading', 'paragraph']) // Default types
+    teiDoc.pages.forEach(page => {
+      page.lines.forEach(line => {
+        if (line.type) types.add(line.type)
+      })
+    })
+    return Array.from(types).sort()
+  }, [teiDoc])
+  
+  const availableSubtypes = useMemo(() => {
+    if (!teiDoc) return []
+    
+    const subtypes = new Set<string>()
+    teiDoc.pages.forEach(page => {
+      page.lines.forEach(line => {
+        if (line.subtype) subtypes.add(line.subtype)
+      })
+    })
+    return Array.from(subtypes).sort()
+  }, [teiDoc])
+
+  // Update URL when page or GitHub file changes
+  useEffect(() => {
+    if (teiDoc && currentPageIndex >= 0 && isInitialLoadComplete) {
+      const params = new URLSearchParams(window.location.search)
+      const currentPageParam = params.get('page')
+      const newPageParam = (currentPageIndex + 1).toString()
+      
+      let shouldUpdate = false
+      
+      // Update page parameter only if changed
+      if (currentPageParam !== newPageParam) {
+        params.set('page', newPageParam)
+        shouldUpdate = true
+      }
+      
+      // Update GitHub file parameters only if changed
+      if (currentGitHubFile) {
+        const currentOwner = params.get('gh_owner')
+        const currentRepo = params.get('gh_repo')
+        const currentPath = params.get('gh_path')
+        
+        if (currentOwner !== currentGitHubFile.owner || 
+            currentRepo !== currentGitHubFile.repo || 
+            currentPath !== currentGitHubFile.path) {
+          params.set('gh_owner', currentGitHubFile.owner)
+          params.set('gh_repo', currentGitHubFile.repo)
+          params.set('gh_path', currentGitHubFile.path)
+          shouldUpdate = true
+        }
+      } else {
+        if (params.has('gh_owner') || params.has('gh_repo') || params.has('gh_path')) {
+          params.delete('gh_owner')
+          params.delete('gh_repo')
+          params.delete('gh_path')
+          shouldUpdate = true
+        }
+      }
+      
+      // Only update URL if something actually changed
+      if (shouldUpdate) {
+        router.push(`?${params.toString()}`, { scroll: false })
+      }
+    }
+  }, [currentPageIndex, teiDoc, currentGitHubFile, router, isInitialLoadComplete])
+
+  // Load file on mount and handle URL params
+  useEffect(() => {
+    const loadFromURL = async () => {
+      // Check for sample parameter in URL
+      const sampleParam = searchParams.get('sample')
+      if (sampleParam && !isInitialLoadComplete) {
+        // Map sample keys → file path + display name. The `english` key now
+        // serves the bundled OCR sample (a facsimile with empty lines), ideal
+        // for trying client-side OCR.
+        const samples: Record<string, { path: string; name: string }> = {
+          japanese: { path: '/samples/sample-tei.xml', name: 'sample-tei.xml' },
+          // The English sample is the full, transcribed OCR result (as published
+          // in tei-tools).
+          english: { path: '/samples/ocr-sample/tei.xml', name: 'ocr-sample.xml' },
+          // Demo-only variants (not surfaced in the sample buttons):
+          //   ocr-empty — zones present but lines empty (per-zone OCR demo)
+          //   ocr-blank — page image only, no zones (full-page OCR demo)
+          'ocr-empty': { path: '/samples/ocr-sample/tei-empty.xml', name: 'ocr-sample-empty.xml' },
+          'ocr-blank': { path: '/samples/ocr-sample/tei-blank.xml', name: 'ocr-sample-blank.xml' },
+        }
+        const sample = samples[sampleParam]
+        if (sample) {
+          try {
+            const response = await fetch(sample.path)
+            if (response.ok) {
+              const content = await response.text()
+              const doc = await parseTEIXML(content)
+              setStore(new MemoryStore(sample.name))
+              loadTeiDoc(materializeLinesForZones(doc))
+              setLocalFileName(sample.name)
+              setIsInitialLoadComplete(true)
+              return
+            }
+          } catch {
+            // Fall through to other loading methods
+          }
+        }
+      }
+
+      // Check for GitHub file parameters in URL
+      const ghOwner = searchParams.get('gh_owner')
+      const ghRepo = searchParams.get('gh_repo')
+      const ghPath = searchParams.get('gh_path')
+
+      // Skip if we've already attempted to load this file
+      if (isInitialLoadComplete &&
+          currentGitHubFile &&
+          currentGitHubFile.owner === ghOwner &&
+          currentGitHubFile.repo === ghRepo &&
+          currentGitHubFile.path === ghPath) {
+        return
+      }
+
+      if (ghOwner && ghRepo && ghPath && session) {
+        // Load GitHub file
+        try {
+          const response = await fetchGitHubAPI(
+            `/api/github/files?owner=${ghOwner}&repo=${ghRepo}&path=${ghPath}`
+          )
+          if (response.ok) {
+            const data = await response.json()
+            if (data.type === 'file') {
+              const content = base64ToUtf8(data.content.content)
+              const doc = await parseTEIXML(content)
+              setStore(new GitHubDocumentStore(
+                { owner: ghOwner, repo: ghRepo, path: ghPath },
+                t('updateFileCommitMessage', { path: ghPath }),
+              ))
+              loadTeiDoc(materializeLinesForZones(doc))
+
+              // Check for page parameter
+              const pageParam = searchParams.get('page')
+              if (pageParam) {
+                const pageIndex = parseInt(pageParam) - 1
+                if (!isNaN(pageIndex) && pageIndex >= 0 && pageIndex < doc.pages.length) {
+                  setCurrentPageIndex(pageIndex)
+                }
+              }
+              setIsInitialLoadComplete(true)
+              return
+            }
+          }
+        } catch (error) {
+          console.error('Error loading GitHub file:', error)
+        }
+      }
+
+      // No default file loading - just set initial load complete
+      setIsInitialLoadComplete(true)
+    }
+
+    loadFromURL()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, session])
+
+  const handleLoadXML = async (content: string, fileName?: string) => {
+    try {
+      const doc = await parseTEIXML(content)
+      // An "overwrite" load keeps the GitHub association so the new content can
+      // be committed back; otherwise this is a fresh in-memory document.
+      if (store.kind !== 'github') {
+        setStore(new MemoryStore(fileName ?? 'document.xml'))
+      }
+      loadTeiDoc(materializeLinesForZones(doc))
+      // Keep current page if within bounds, otherwise reset to 0
+      if (currentPageIndex >= doc.pages.length) {
+        setCurrentPageIndex(0)
+      }
+      setSelectedZoneId(null)
+      setSelectedLineId(null)
+      // Keep GitHub file info if exists (for overwrite)
+      // Only store filename if no GitHub file is loaded
+      if (!currentGitHubFile && fileName) {
+        setLocalFileName(fileName)
+      }
+    } catch {
+      showSnackbar(t('errorParsingFile'), 'error')
+    }
+  }
+
+  // Load a bundle (tei.xml + images/) from a local folder or .zip archive.
+  const handleLoadBundle = async (bundle: Bundle) => {
+    try {
+      const doc = await parseTEIXML(bundle.content)
+      setStore(createStoreFromBundle(bundle))
+      loadTeiDoc(materializeLinesForZones(doc))
+      setCurrentPageIndex(0)
+      setSelectedZoneId(null)
+      setSelectedLineId(null)
+      setLocalFileName(bundle.fileName)
+    } catch {
+      showSnackbar(t('errorParsingFile'), 'error')
+    }
+  }
+
+  // Release the store's resources (object URLs) when replaced or on unmount.
+  useEffect(() => {
+    return () => store.dispose()
+  }, [store])
+
+  const handleOpenLoadDialog = () => {
+    // If GitHub file is loaded, show options dialog instead
+    if (currentGitHubFile) {
+      setShowSaveOptionsDialog(true)
+    } else {
+      setShowLoadXMLDialog(true)
+    }
+  }
+
+  const handleOverwriteLoad = () => {
+    setShowSaveOptionsDialog(false)
+    setShowLoadXMLDialog(true)
+  }
+
+  const handleLoadAsNew = () => {
+    // Drop the GitHub association so the next load is treated as a new file.
+    setStore(new MemoryStore())
+    setLocalFileName('')
+    setShowSaveOptionsDialog(false)
+    setShowLoadXMLDialog(true)
+  }
+
+
+  // Initialize OpenSeadragon viewer when page changes
+  useEffect(() => {
+    if (!containerRef.current || !currentPage?.graphic?.url) return
+
+    // Clean up previous viewer
+    if (annotatorRef.current) {
+      annotatorRef.current.destroy()
+      annotatorRef.current = null
+    }
+    if (viewerRef.current) {
+      viewerRef.current.destroy()
+      viewerRef.current = null
+    }
+
+    // Dynamically import OpenSeadragon
+    import('openseadragon').then((OpenSeadragon) => {
+      osdRef.current = OpenSeadragon.default
+      // Resolve the page image: a bundle/local image becomes a simple (non-tiled)
+      // image source, a IIIF Image API URL becomes its info.json tiled source.
+      const tileSource = buildTileSource(currentPage.graphic?.url, store.imageSources)
+      if (!tileSource) return
+
+      // Create new viewer
+      const viewer = OpenSeadragon.default({
+        element: containerRef.current!,
+        prefixUrl: 'https://cdn.jsdelivr.net/npm/openseadragon@5.0/build/openseadragon/images/',
+        tileSources: tileSource,
+        showNavigator: true,
+        navigatorPosition: 'BOTTOM_RIGHT',
+        showRotationControl: true,
+        animationTime: 0.5,
+        minZoomLevel: 0.5,
+        maxZoomLevel: 10,
+        gestureSettingsMouse: {
+          clickToZoom: false
+        }
+      })
+
+      viewerRef.current = viewer
+
+      // Add error handler
+      viewer.addHandler('open-failed', () => {
+      })
+
+      // Setup Annotorious when viewer is ready
+      viewer.addHandler('open', async () => {
+        
+        // Wait for tile to be fully loaded
+        viewer.addOnceHandler('tile-loaded', async () => {
+          
+          // Dynamically import Annotorious
+          const { createOSDAnnotator } = await import('@annotorious/openseadragon')
+        
+        // Create Annotorious instance with drawing disabled by default
+        const anno = createOSDAnnotator(viewer, {
+          drawingEnabled: false
+        })
+        // Select the rectangle tool — without a tool, enabling drawing mode
+        // does nothing and dragging on the image cannot create a zone.
+        anno.setDrawingTool('rectangle')
+
+        annotatorRef.current = anno
+        
+        // Remove forced initialization to prevent issues
+        
+        // Style annotations by state (selected / hovered / panel-hovered).
+        anno.setStyle(styleAnnotation as Parameters<typeof anno.setStyle>[0])
+        
+        
+        // Drawing mode is already enabled in constructor
+
+        // Listen for annotation events
+        anno.on('createAnnotation', (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+          handleAnnotationCreate(annotation)
+        })
+
+        anno.on('updateAnnotation', (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+          handleAnnotationUpdate(annotation)
+        })
+
+        anno.on('deleteAnnotation', (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+          handleAnnotationDelete(annotation)
+        })
+
+        anno.on('selectionChanged', (selected: any[]) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+          if (selected.length > 0) {
+            const selectedAnnotation = selected[0]
+            const annotationId = selectedAnnotation.id || selectedAnnotation
+            setSelectedZoneId(annotationId)
+            // Highlight the matching text line too, so selecting a rectangle
+            // on the image lights up its line on the left.
+            setSelectedLineId(`#${annotationId}`)
+            // Only a real zone of the page may become the insert anchor —
+            // Annotorious also fires this with transient ids while a new
+            // rectangle is being drawn, which must not clobber the anchor.
+            if (pageZoneIdsRef.current.has(annotationId)) {
+              insertAnchorRef.current = { corresp: `#${annotationId}` }
+            }
+          } else {
+            setSelectedZoneId(null)
+            setSelectedLineId(null)
+            // Keep the insert anchor: starting to draw a rectangle clears the
+            // selection first, and the new line must still land at the anchor.
+          }
+        })
+
+        // Load existing zones. The annotator is ready synchronously after
+        // createOSDAnnotator, and the image is in place (we are inside the
+        // 'tile-loaded' handler) — no delay is needed.
+        loadZonesAsAnnotations()
+        renderZoneNumberOverlays()
+        })
+      })
+    })
+
+    return () => {
+      if (annotatorRef.current) {
+        annotatorRef.current.destroy()
+        annotatorRef.current = null
+      }
+      if (viewerRef.current) {
+        viewerRef.current.destroy()
+        viewerRef.current = null
+      }
+    }
+  }, [currentPageIndex, currentPage?.graphic?.url, store]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Draw a small "#N" label just outside each rectangle using OSD overlays so
+  // they track pan/zoom. Place it by the rectangle's shape — a proxy for writing
+  // direction — so it never lands on the text: a wide box (a horizontal line)
+  // gets the label to its LEFT, a tall box (a vertical column) gets it ABOVE.
+  // Re-run whenever the page's zones change.
+  const renderZoneNumberOverlays = useCallback(() => {
+    const viewer = viewerRef.current
+    const OSD = osdRef.current
+    if (!viewer || !OSD || !currentPage) return
+    for (const el of zoneNumberOverlaysRef.current) {
+      try { viewer.removeOverlay(el) } catch { /* viewer may be gone */ }
+    }
+    zoneNumberOverlaysRef.current = []
+    currentPage.zones.forEach((zone, index) => {
+      const x = Number(zone.ulx)
+      const y = Number(zone.uly)
+      if (Number.isNaN(x) || Number.isNaN(y)) return
+      const w = Number(zone.lrx) - x
+      const h = Number(zone.lry) - y
+      const el = document.createElement('div')
+      el.textContent = `#${index + 1}`
+      el.style.cssText =
+        'font-size:10px;line-height:1;padding:1px 4px;border-radius:3px;' +
+        'background:rgba(17,24,39,0.72);color:#fff;pointer-events:none;white-space:nowrap;'
+      try {
+        // Anchor at the rectangle's top-left corner. A wide (horizontal) box
+        // hangs the label to the LEFT (TOP_RIGHT placement → grows left); a tall
+        // (vertical) box hangs it ABOVE (BOTTOM_LEFT placement → grows up).
+        const isWide = !(h > w) // square or wider → treat as a horizontal line
+        const placement = isWide ? OSD.Placement.TOP_RIGHT : OSD.Placement.BOTTOM_LEFT
+        const location = viewer.viewport.imageToViewportCoordinates(x, y)
+        viewer.addOverlay({ element: el, location, placement })
+        zoneNumberOverlaysRef.current.push(el)
+      } catch { /* viewer not ready */ }
+    })
+  }, [currentPage])
+
+  // Keep the number labels in sync when zones are added/removed/renumbered.
+  useEffect(() => {
+    renderZoneNumberOverlays()
+  }, [renderZoneNumberOverlays])
+
+  const loadZonesAsAnnotations = () => {
+    if (!annotatorRef.current || !currentPage) return
+
+    // Count zones we cannot render so the user is told (silent drops make the
+    // list count and the on-image rectangles disagree with no explanation).
+    let skipped = 0
+
+    // Build every rectangle, then replace the canvas in ONE setAnnotations call.
+    //
+    // Why not clearAnnotations()+addAnnotation(): clearAnnotations() removes with
+    // Annotorious origin LOCAL, which makes it emit a `deleteAnnotation` event
+    // per rectangle — and it emits them ASYNCHRONOUSLY, so they land after this
+    // function returns and re-enter handleAnnotationDelete, deleting the very
+    // zones we are syncing FROM. That is what corrupted undo/redo in #236 (a
+    // single undo unlinked every zone; redo never re-enabled). setAnnotations()
+    // does a full replace with origin REMOTE (like addAnnotation), which emits
+    // NO lifecycle events — so the rebuild can never feed back into the document.
+    const annotations = currentPage.zones
+      .map((zone, index) => {
+        const x = Number(zone.ulx)
+        const y = Number(zone.uly)
+        const width = Number(zone.lrx) - Number(zone.ulx)
+        const height = Number(zone.lry) - Number(zone.uly)
+
+        if (isNaN(x) || isNaN(y) || isNaN(width) || isNaN(height) || width <= 0 || height <= 0) {
+          skipped++
+          return null
+        }
+
+        // Label the rectangle with its 1-based number, matching the Zones list.
+        return {
+          id: zone.id,
+          bodies: [{ type: 'TextualBody', value: `${index + 1}`, purpose: 'tagging' }],
+          target: {
+            annotation: zone.id,
+            selector: {
+              type: 'RECTANGLE',
+              geometry: {
+                bounds: { minX: x, minY: y, maxX: x + width, maxY: y + height },
+                x,
+                y,
+                w: width, // Use 'w' instead of 'width'
+                h: height, // Use 'h' instead of 'height'
+              },
+            },
+            creator: { isGuest: true, id: 'system' },
+            created: new Date().toISOString(),
+          },
+        }
+      })
+      .filter(Boolean)
+
+    // Belt-and-suspenders: setAnnotations emits no events, but guard anyway so a
+    // future version that does cannot re-enter the mutation handlers.
+    isSyncingCanvasRef.current = true
+    try {
+      annotatorRef.current.setAnnotations(annotations)
+    } catch {
+      /* ignore — the document is the source of truth regardless */
+    } finally {
+      isSyncingCanvasRef.current = false
+    }
+
+    if (skipped > 0) {
+      showSnackbar(t('zonesSkipped', { count: skipped }), 'error')
+    }
+  }
+
+  // Rebuild the on-image rectangles + number labels from the document after an
+  // undo/redo. Skipped on first render (token 0) so it does not double the
+  // initial load that the viewer-init effect already performs.
+  useEffect(() => {
+    if (canvasResyncToken === 0) return
+    loadZonesAsAnnotations()
+    renderZoneNumberOverlays()
+    // The previously selected rectangle may no longer exist (or a deleted one
+    // may be back) — drop the selection rather than point at a stale id.
+    setSelectedZoneId(null)
+    annotatorRef.current?.setSelected?.(null)
+  }, [canvasResyncToken]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleAnnotationCreate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (isSyncingCanvasRef.current) return
+    if (!teiDoc || !currentPage) return
+
+    // Prevent re-entry while processing
+    if (isProcessingAnnotation.current) {
+      return
+    }
+
+    isProcessingAnnotation.current = true
+    
+    // Extract coordinates from the annotation
+    const selector = annotation.target?.selector
+    if (selector) {
+      let ulx = 0, uly = 0, lrx = 0, lry = 0
+      
+      // Handle RECTANGLE type (Annotorious v3 format)
+      if (selector.type === 'RECTANGLE' && selector.geometry) {
+        const geom = selector.geometry
+        ulx = Math.round(geom.x)
+        uly = Math.round(geom.y)
+        lrx = Math.round(geom.x + geom.w)
+        lry = Math.round(geom.y + geom.h)
+      }
+      // Handle RectangleSelector format (legacy)
+      else if (selector.type === 'RectangleSelector') {
+        ulx = Math.round(selector.x)
+        uly = Math.round(selector.y)
+        lrx = Math.round(selector.x + selector.width)
+        lry = Math.round(selector.y + selector.height)
+      }
+      // Handle W3C format (FragmentSelector)
+      else if (selector.type === 'FragmentSelector' && selector.value) {
+        const match = selector.value.match(/xywh=pixel:(\d+),(\d+),(\d+),(\d+)/)
+        if (match) {
+          const [, x, y, w, h] = match.map(Number)
+          ulx = x
+          uly = y
+          lrx = x + w
+          lry = y + h
+        }
+      }
+      
+      if (lrx > ulx && lry > uly) {
+        // Generate a new zone ID with UUID
+        const uuid = crypto.randomUUID()
+        const zoneId = `zone-${uuid}`
+        
+        const newZone: TEIZone = {
+          id: zoneId,
+          ulx,
+          uly,
+          lrx,
+          lry
+        }
+
+        // Add the zone AND an empty line linked to it (unified model: every
+        // region is a row in the text list — an untranscribed one is an empty
+        // line, filled in place by typing or OCR).
+        const newLine: TEILine = {
+          id: crypto.randomUUID(),
+          corresp: `#${zoneId}`,
+          n: '',
+          type: 'line',
+          text: '',
+        }
+        // Snapshot the anchor NOW: the state updater runs later (batched), and
+        // Annotorious fires further selection events synchronously after this
+        // handler which would otherwise change the anchor before it is read.
+        const anchor = insertAnchorRef.current
+        setTeiDoc(prevDoc =>
+          insertZoneAndLinkedLine(prevDoc!, currentPageIndex, newZone, newLine, anchor)
+        )
+        // Anchor the next draw on this line, so consecutive rectangles produce
+        // lines in drawing order rather than all piling up after the same line.
+        insertAnchorRef.current = { lineId: newLine.id }
+        // Open the new line's panel; TEITextSectionDnD scrolls it into view, so
+        // the operator sees where it landed and can type the transcription.
+        setExpandedLineId(newLine.id)
+
+
+        // Drawing mode stays on so regions can be added continuously —
+        // the user exits by toggling "Add region" off.
+        if (annotatorRef.current) {
+          // Clear selection first to prevent UI flashing
+          annotatorRef.current.setSelected(null)
+
+          // Label the rectangle with its 1-based number, matching the Zones list.
+          const newLabel = `${(currentPage?.zones.length ?? 0) + 1}`
+
+          // Delete the original annotation and create a new one with the correct ID
+          annotatorRef.current.removeAnnotation(annotation)
+
+          // Create new annotation with the correct ID
+          const newAnnotation = {
+            ...annotation,
+            id: zoneId,
+            bodies: [{
+              type: 'TextualBody',
+              value: newLabel,
+              purpose: 'tagging'
+            }]
+          }
+          
+          // Add the new annotation
+          annotatorRef.current.addAnnotation(newAnnotation)
+          
+          // Force set the selected zone ID
+          setSelectedZoneId(zoneId)
+
+          // Select the newly created annotation — it is in the store now.
+          annotatorRef.current.setSelected(zoneId)
+        }
+      }
+    }
+
+    // Always reset the re-entry flag — a zero-area or unparseable annotation
+    // used to leave it stuck on true, silently blocking every later draw.
+    isProcessingAnnotation.current = false
+  }
+
+  const handleAnnotationUpdate = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (isSyncingCanvasRef.current) return
+    if (!teiDoc || !currentPage) return
+    
+    // Extract coordinates from the annotation
+    const selector = annotation.target?.selector
+    if (selector) {
+      let ulx = 0, uly = 0, lrx = 0, lry = 0
+      
+      // Handle RECTANGLE type (Annotorious v3 format)
+      if (selector.type === 'RECTANGLE' && selector.geometry) {
+        const geom = selector.geometry
+        ulx = Math.round(geom.x)
+        uly = Math.round(geom.y)
+        lrx = Math.round(geom.x + geom.w)
+        lry = Math.round(geom.y + geom.h)
+      }
+      // Handle RectangleSelector format (legacy)
+      else if (selector.type === 'RectangleSelector') {
+        ulx = Math.round(selector.x)
+        uly = Math.round(selector.y)
+        lrx = Math.round(selector.x + selector.width)
+        lry = Math.round(selector.y + selector.height)
+      }
+      // Handle W3C format (FragmentSelector)
+      else if (selector.type === 'FragmentSelector' && selector.value) {
+        const match = selector.value.match(/xywh=pixel:(\d+),(\d+),(\d+),(\d+)/)
+        if (match) {
+          const [, x, y, w, h] = match.map(Number)
+          ulx = x
+          uly = y
+          lrx = x + w
+          lry = y + h
+        }
+      }
+      
+      if (lrx > ulx && lry > uly) {
+        setTeiDoc(prevDoc => ({
+          ...prevDoc!,
+          pages: prevDoc!.pages.map((page, idx) => {
+            if (idx !== currentPageIndex) return page
+            return {
+              ...page,
+              zones: page.zones.map(zone => 
+                zone.id === annotation.id 
+                  ? { ...zone, ulx, uly, lrx, lry }
+                  : zone
+              )
+            }
+          })
+        }))
+        
+      }
+    }
+  }
+
+  const handleAnnotationDelete = (annotation: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    // Ignore any events emitted while we programmatically rebuild the canvas
+    // (see loadZonesAsAnnotations) — they are not user deletions (#236).
+    if (isSyncingCanvasRef.current) return
+    if (!teiDoc || !currentPage) return
+
+    const deletedRef = `#${annotation.id}`
+    setTeiDoc(prevDoc => {
+      // handleDeleteZone reaches here twice (Annotorious's deleteAnnotation
+      // event, then its own call). When the zone is already gone, return the
+      // same document so undo does not get an empty step (#43).
+      const target = prevDoc!.pages[currentPageIndex]
+      if (
+        !target.zones.some(zone => zone.id === annotation.id) &&
+        !target.lines.some(line => line.corresp === deletedRef)
+      ) {
+        return prevDoc
+      }
+      return {
+        ...prevDoc!,
+        pages: prevDoc!.pages.map((page, idx) => {
+          if (idx !== currentPageIndex) return page
+          return {
+            ...page,
+            zones: page.zones.filter(zone => zone.id !== annotation.id),
+            // Clear references to the deleted zone so no line dangles.
+            lines: page.lines.map(line =>
+              line.corresp === deletedRef ? { ...line, corresp: '' } : line,
+            ),
+          }
+        })
+      }
+    })
+
+    setSelectedZoneId(null)
+  }
+
+  const handleLineClick = (line: TEILine) => {
+    setSelectedLineId(line.corresp)
+    // The clicked line becomes the insert anchor for newly drawn zones — by
+    // stable id, so it also works for lines with no linked zone.
+    insertAnchorRef.current = { lineId: line.id }
+
+    // A line with no linked zone has nothing to highlight on the image.
+    if (!line.corresp) {
+      setSelectedZoneId(null)
+      return
+    }
+
+    const zoneId = line.corresp.replace('#', '')
+    setSelectedZoneId(zoneId)
+
+    // Select in Annotorious for highlight only (no pan)
+    if (annotatorRef.current && currentPage) {
+      const zone = currentPage.zones.find(z => z.id === zoneId)
+      if (zone) {
+        // Select the annotation for highlight
+        annotatorRef.current.setSelected(zoneId)
+      }
+    }
+  }
+
+  const handleToggleDrawing = () => {
+    if (annotatorRef.current) {
+      // Toggle drawing mode
+      const newMode = !isDrawingEnabled
+      annotatorRef.current.setDrawingEnabled(newMode)
+      setIsDrawingEnabled(newMode)
+      
+      // When disabling drawing mode, also disable selection to prevent accidental edits
+      if (!newMode) {
+        annotatorRef.current.setSelected(null)
+      }
+    }
+  }
+
+  // Delete a zone — by id or the current selection.
+  const handleDeleteZone = (zoneId?: string) => {
+    const id = zoneId ?? selectedZoneId
+    if (!id) return
+
+    // Remove the rectangle from the image canvas. Annotorious v3 accepts either
+    // the live annotation object or its id; pass the object when getAnnotations()
+    // can resolve it, otherwise fall back to the id so the rectangle is removed
+    // even when the lookup misses (previously the miss left it on the image).
+    const anno = annotatorRef.current
+    if (anno) {
+      try {
+        const live = (anno.getAnnotations?.() ?? []).find((a: any) => a.id === id) // eslint-disable-line @typescript-eslint/no-explicit-any
+        anno.removeAnnotation(live ?? id)
+      } catch { /* ignore — the document is reconciled below regardless */ }
+    }
+
+    // Always reconcile the document so the zone and any line link are cleared.
+    // Idempotent: safe even when removeAnnotation already emitted a delete event
+    // that ran this same reconciler.
+    handleAnnotationDelete({ id })
+  }
+
+  // Delete / Backspace removes the selected rectangle — but never while the
+  // caret is in a text field (line editing, manual transcription, etc.).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return
+      if (!selectedZoneId) return
+      const el = document.activeElement as HTMLElement | null
+      const tag = el?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || el?.isContentEditable) return
+      e.preventDefault()
+      handleDeleteZone(selectedZoneId)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectedZoneId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Undo / redo a document edit (#236). Each also asks the canvas to rebuild
+  // its rectangles from the restored document — zone edits are pushed to
+  // Annotorious imperatively, so the image would otherwise lag the document.
+  const handleUndo = useCallback(() => {
+    historyUndo()
+    setCanvasResyncToken(t => t + 1)
+  }, [historyUndo])
+  const handleRedo = useCallback(() => {
+    historyRedo()
+    setCanvasResyncToken(t => t + 1)
+  }, [historyRedo])
+
+  // Ctrl/⌘+Z to undo, Ctrl/⌘+Shift+Z (or Ctrl+Y) to redo — but never while the
+  // caret is in a text field, so the browser's native text undo keeps working
+  // while typing a transcription.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey
+      if (!mod) return
+      const key = e.key.toLowerCase()
+      if (key !== 'z' && key !== 'y') return
+      const el = document.activeElement as HTMLElement | null
+      const tag = el?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || el?.isContentEditable) return
+      const isRedo = key === 'y' || (key === 'z' && e.shiftKey)
+      e.preventDefault()
+      if (isRedo) handleRedo()
+      else handleUndo()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [handleUndo, handleRedo])
+
+  const handlePageChange = (newPageIndex: number) => {
+    setExpandedLineId(null)
+    insertAnchorRef.current = null
+    setCurrentPageIndex(newPageIndex)
+  }
+
+  const handleAddNewLine = () => {
+    if (!teiDoc || !currentPage) return
+    handleAddNewLineAt(currentPage.lines.length)
+  }
+
+  const handleAddNewLineAt = (position: number) => {
+    if (!teiDoc || !currentPage) return
+
+    const newLine: TEILine = {
+      id: crypto.randomUUID(),
+      corresp: '',
+      n: '', // Will be set automatically during export
+      type: 'line',
+      text: ''
+    }
+
+    setTeiDoc(prevDoc => ({
+      ...prevDoc!,
+      pages: prevDoc!.pages.map((page, pageIdx) => {
+        if (pageIdx !== currentPageIndex) return page
+        
+        const newLines = [...page.lines]
+        newLines.splice(position, 0, newLine)
+        
+        return {
+          ...page,
+          lines: newLines
+        }
+      })
+    }))
+
+    // Open the new line's panel by its stable id; TEITextSectionDnD scrolls
+    // the expanded line into view.
+    setExpandedLineId(newLine.id)
+    // A manually added line is where the operator is working — anchor newly
+    // drawn zones' lines right after it.
+    insertAnchorRef.current = { lineId: newLine.id }
+  }
+
+
+  const handleDeleteLine = (line: TEILine) => {
+    if (!teiDoc || !confirm(t('confirmDeleteLine'))) return
+
+    // Close the edit form if it's open
+    setExpandedLineId(null)
+
+    // Find the index of the line to delete
+    const lineIndex = currentPage?.lines.findIndex(l => {
+      const lineId = line.corresp || `LINE_INDEX_${currentPage.lines.indexOf(line)}`
+      const currentLineId = l.corresp || `LINE_INDEX_${currentPage.lines.indexOf(l)}`
+      return currentLineId === lineId
+    })
+
+    if (lineIndex !== undefined && lineIndex >= 0) {
+      setTeiDoc(prevDoc => ({
+        ...prevDoc!,
+        pages: prevDoc!.pages.map((page, pageIdx) => {
+          if (pageIdx !== currentPageIndex) return page
+          return {
+            ...page,
+            lines: page.lines.filter((_, idx) => idx !== lineIndex)
+          }
+        })
+      }))
+    }
+  }
+
+
+  const handleUpdateLineField = (lineIndex: number, updatedLine: TEILine) => {
+    if (!teiDoc) return
+
+    setTeiDoc(prevDoc => ({
+      ...prevDoc!,
+      pages: prevDoc!.pages.map((page, pageIdx) => {
+        if (pageIdx !== currentPageIndex) return page
+        return {
+          ...page,
+          lines: page.lines.map((l, idx) => {
+            return idx === lineIndex ? updatedLine : l
+          })
+        }
+      })
+    }))
+  }
+
+  const handleReorderLines = (newLines: TEILine[]) => {
+    if (!teiDoc) return
+
+    setTeiDoc(prevDoc => ({
+      ...prevDoc!,
+      pages: prevDoc!.pages.map((page, pageIdx) => {
+        if (pageIdx !== currentPageIndex) return page
+        return {
+          ...page,
+          lines: newLines
+        }
+      })
+    }))
+  }
+
+  // --- OCR -----------------------------------------------------------------
+
+  // Build the crop context for the current page from its <graphic>.
+  const buildCropContext = useCallback((): CropContext | null => {
+    if (!currentPage?.graphic?.url) return null
+    return {
+      graphicUrl: currentPage.graphic.url,
+      imageSources: store.imageSources,
+      graphicWidth: currentPage.graphic.width,
+      graphicHeight: currentPage.graphic.height,
+    }
+  }, [currentPage, store])
+
+  // Set OCR'd text on the line linked to a zone, creating the line if absent.
+  const handleUpsertLineForZone = useCallback((zoneId: string, text: string) => {
+    setTeiDoc(prevDoc =>
+      prevDoc ? upsertLineForZone(prevDoc, currentPageIndex, zoneId, text) : prevDoc,
+    )
+  }, [currentPageIndex, setTeiDoc])
+
+  // Per-zone OCR: crop the selected zone, recognise it, fill its line.
+  const handleRunZoneOcr = useCallback(async (zoneId: string) => {
+    const ctx = buildCropContext()
+    const zone = currentPage?.zones.find(z => z.id === zoneId)
+    if (!ctx || !zone) {
+      showSnackbar(t('ocr.noImage'), 'error')
+      return
+    }
+    setOcrBusyZoneId(zoneId)
+    try {
+      const result = await ocr.recognizeZone(zone, ctx)
+      handleUpsertLineForZone(zoneId, result.text.trim())
+      showSnackbar(t('ocr.zoneDone'), 'success')
+    } catch (e) {
+      showSnackbar(t('ocr.failed', { error: ocr.describeError(e) }), 'error')
+    } finally {
+      setOcrBusyZoneId(null)
+    }
+  }, [buildCropContext, currentPage, ocr, handleUpsertLineForZone, showSnackbar, t])
+
+  // Full-page OCR: create a zone + line for each detection (in declared px).
+  // When only a range was read, what was read replaces what the page had
+  // inside that range, in its place in the reading order (replaceRangeWithOcr);
+  // the zone drawn to mark the range goes too. Lines the engine could not
+  // place come in as lines without a zone.
+  const handleApplyPageOcr = useCallback((detections: OcrDetection[], rangeZoneId?: string) => {
+    if (!detections.length) return
+    const created = detectionsToZonesAndLines(detections)
+    if (!created.length) return
+
+    if (rangeZoneId) setSelectedZoneId(null)
+    setTeiDoc(prevDoc => {
+      if (!prevDoc) return prevDoc
+      return rangeZoneId
+        ? replaceRangeWithOcr(prevDoc, currentPageIndex, rangeZoneId, created)
+        : appendZonesAndLines(prevDoc, currentPageIndex, created)
+    })
+    // Zones may have been removed and inserted mid-list (their numbers shift),
+    // so redraw the rectangles from the document rather than patching them.
+    setCanvasResyncToken(n => n + 1)
+
+    const placed = created.filter(c => c.zone).length
+    const unplaced = created.length - placed
+    showSnackbar(
+      unplaced
+        ? t('ocr.pageDoneWithUnplaced', { count: placed, unplaced })
+        : t('ocr.pageDone', { count: placed }),
+      unplaced ? 'warning' : 'success',
+    )
+  }, [currentPageIndex, showSnackbar, t, setTeiDoc])
+
+  // Save through the active store: a GitHub file is committed, a local folder
+  // is overwritten in place, a zip / pasted document is downloaded.
+  const handleSave = async () => {
+    if (!teiDoc) return
+    setIsSaving(true)
+    try {
+      await store.save(generateTEIXML(teiDoc))
+      if (store.savesInPlace) {
+        showSnackbar(
+          store.kind === 'github' ? t('successfullySavedToGitHub') : t('savedToFolder'),
+          'success',
+        )
+      }
+    } catch (error) {
+      if ((error as Error)?.message === 'UNAUTHORIZED') return // re-auth in progress
+      console.error('Error saving document:', error)
+      if (store.savesInPlace) {
+        showSnackbar(
+          store.kind === 'github' ? t('failedToSaveToGitHub') : t('failedToSaveToFolder'),
+          'error',
+        )
+      }
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  // Always-available local download of the current TEI — handy for GitHub /
+  // folder documents whose primary save goes elsewhere (e.g. to grab the XML as
+  // a test fixture or to inspect coordinates offline).
+  const handleDownloadXML = () => {
+    if (!teiDoc) return
+    const name =
+      localFileName ||
+      currentGitHubFile?.path.split('/').pop() ||
+      'document.xml'
+    downloadXML(generateTEIXML(teiDoc), name)
+  }
+
+  // Publish the current document to a GitHub repository (choose repo + path).
+  const handleGitHubSave = () => {
+    if (!teiDoc || !session) return
+    setShowSaveToGitHubDialog(true)
+  }
+
+  const handleSaveToNewLocation = async (owner: string, repo: string, path: string, message: string) => {
+    if (!teiDoc) return
+
+    try {
+      const response = await fetchGitHubAPI('/api/github/files', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          owner,
+          repo,
+          path,
+          content: generateTEIXML(teiDoc),
+          message,
+        }),
+      })
+
+      if (response.status === 401) return
+      if (!response.ok) {
+        // Carry GitHub's real reason up so the dialog can show it.
+        const detail = await response.json().catch(() => null)
+        throw new Error(detail?.error || 'Failed to save to GitHub')
+      }
+
+      // The document is now backed by this GitHub file.
+      setStore(new GitHubDocumentStore(
+        { owner, repo, path },
+        t('updateFileCommitMessage', { path }),
+      ))
+      showSnackbar(t('successfullySavedToGitHub'), 'success')
+    } catch (error) {
+      console.error('Error saving to GitHub:', error)
+      throw error
+    }
+  }
+
+  return (
+    <div className="flex flex-col h-screen bg-[var(--ds-surface)]">
+      {/* Header */}
+      <Header
+        currentFile={currentGitHubFile || undefined}
+        onFileUpload={handleOpenLoadDialog}
+        onSave={handleSave}
+        onGitHubSave={handleGitHubSave}
+        hasDocument={!!teiDoc}
+        isSaving={isSaving}
+        saveLabel={
+          store.kind === 'github'
+            ? t('commitToGitHub')
+            : store.savesInPlace
+              ? t('saveToFolder')
+              : t('downloadXML')
+        }
+        // Offer an explicit local download only when the primary save isn't
+        // already a download (i.e. for GitHub / local-folder documents).
+        onDownload={
+          store.kind === 'github' || store.savesInPlace ? handleDownloadXML : undefined
+        }
+        downloadLabel={t('downloadXML')}
+        layout={layout}
+        onLayoutChange={changeLayout}
+      />
+
+      <EditorIntro />
+
+      {/* Main content */}
+      <div className={`flex ${LAYOUT_CLASSES[layout].main} flex-1 overflow-hidden`}>
+        {/* Left side - Text content (zones folded in: per-line OCR + an
+            "untranscribed regions" list replace the old middle column) */}
+        <div data-testid="text-panel" className={`${LAYOUT_CLASSES[layout].text} flex flex-col overflow-hidden`}>
+          <TEITextSectionDnD
+            currentPage={currentPage}
+            currentPageIndex={currentPageIndex}
+            totalPages={teiDoc?.pages.length || 0}
+            selectedLineId={selectedLineId}
+            expandedLineId={expandedLineId}
+            availableTypes={availableTypes}
+            availableSubtypes={availableSubtypes}
+            onPageChange={handlePageChange}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onAddNewLine={handleAddNewLine}
+            onAddNewLineAt={handleAddNewLineAt}
+            onLineClick={handleLineClick}
+            onUpdateLineField={handleUpdateLineField}
+            onDeleteLine={handleDeleteLine}
+            onReorderLines={handleReorderLines}
+            setExpandedLineId={setExpandedLineId}
+            onLoadFile={handleOpenLoadDialog}
+            onLineHover={handleLineHover}
+            onRunZoneOcr={handleRunZoneOcr}
+            onOpenPageOcr={() => setShowOcrModal(true)}
+            ocrBusyZoneId={ocrBusyZoneId}
+            ocrEngines={ocr.engines}
+            ocrEngineId={ocr.engineId}
+            onOcrEngineChange={ocr.setEngineId}
+          />
+        </div>
+
+        {/* Right side - Image viewer. Adding regions is a spatial action, so the
+            drawing toggle lives in the image header (inside ImageViewer). */}
+        <div className={`flex-1 ${LAYOUT_CLASSES[layout].image} flex`}>
+          <ImageViewer
+            ref={containerRef}
+            isDrawingEnabled={isDrawingEnabled}
+            hasImage={!!currentPage?.graphic?.url}
+            onToggleDrawing={teiDoc ? handleToggleDrawing : undefined}
+            onDeleteZone={teiDoc ? () => handleDeleteZone() : undefined}
+            canDeleteZone={!!selectedZoneId}
+          />
+        </div>
+      </div>
+
+      {/* Save to GitHub Dialog */}
+      <SaveToGitHubDialog
+        open={showSaveToGitHubDialog}
+        onClose={() => setShowSaveToGitHubDialog(false)}
+        onSave={handleSaveToNewLocation}
+        fileName={localFileName || 'document.xml'}
+      />
+
+      {/* Load XML Dialog */}
+      <LoadXMLDialog
+        open={showLoadXMLDialog}
+        onClose={() => setShowLoadXMLDialog(false)}
+        onLoad={handleLoadXML}
+        onLoadBundle={handleLoadBundle}
+      />
+
+      {/* Load Options Dialog */}
+      <LoadOptionsDialog
+        open={showSaveOptionsDialog}
+        onClose={() => setShowSaveOptionsDialog(false)}
+        onOverwrite={handleOverwriteLoad}
+        onLoadAsNew={handleLoadAsNew}
+        currentFilePath={currentGitHubFile ? `${currentGitHubFile.repo}/${currentGitHubFile.path}` : undefined}
+      />
+
+      {/* Full-page OCR Dialog */}
+      <OcrModal
+        open={showOcrModal}
+        onClose={() => setShowOcrModal(false)}
+        ocr={ocr}
+        cropContext={buildCropContext()}
+        selectedZone={currentPage?.zones.find(z => z.id === selectedZoneId) ?? null}
+        pageZones={currentPage?.zones ?? []}
+        onApply={handleApplyPageOcr}
+      />
+    </div>
+  )
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center h-screen">Loading...</div>}>
+      <HomeContent />
+    </Suspense>
+  )
+}

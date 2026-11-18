@@ -15,7 +15,7 @@ import ja from '@/messages/ja.json'
 const okHealth = { ok: true }
 
 function mockFetch(...responses: unknown[]) {
-  const fn = jest.fn()
+  const fn = vi.fn()
   responses.forEach((r) => fn.mockResolvedValueOnce(r))
   global.fetch = fn as unknown as typeof fetch
   return fn
@@ -27,7 +27,7 @@ function mockFetch(...responses: unknown[]) {
 function mockPermission(state: PermissionState) {
   Object.defineProperty(navigator, 'permissions', {
     configurable: true,
-    value: { query: jest.fn().mockResolvedValue({ state }) },
+    value: { query: vi.fn().mockResolvedValue({ state }) },
   })
 }
 
@@ -38,19 +38,19 @@ function fakeCanvas(width = 100, height = 400): OcrInput {
 
 beforeEach(() => {
   window.localStorage.clear()
-  jest.spyOn(document, 'createElement').mockImplementation(
+  vi.spyOn(document, 'createElement').mockImplementation(
     () =>
       ({
         width: 0,
         height: 0,
-        getContext: () => ({ drawImage: jest.fn() }),
+        getContext: () => ({ drawImage: vi.fn() }),
         toDataURL: () => 'data:image/jpeg;base64,AAAA',
       }) as unknown as HTMLElement,
   )
 })
 
 afterEach(() => {
-  jest.restoreAllMocks()
+  vi.restoreAllMocks()
   Reflect.deleteProperty(navigator, 'permissions')
 })
 
@@ -99,7 +99,7 @@ describe('PaddleLocalOcrEngine', () => {
   })
 
   it('tells the user to start the launcher when the server is down', async () => {
-    global.fetch = jest.fn().mockRejectedValue(new Error('refused')) as unknown as typeof fetch
+    global.fetch = vi.fn().mockRejectedValue(new Error('refused')) as unknown as typeof fetch
     await expect(new PaddleLocalOcrEngine().init()).rejects.toMatchObject({
       key: 'paddleUnreachable',
       message: expect.stringMatching(/not reachable/),
@@ -120,7 +120,7 @@ describe('PaddleLocalOcrEngine', () => {
   // nothing on screen (measured against the deployed site, Chrome 153).
   it('asks the user to answer the browser prompt when nothing answers', async () => {
     mockPermission('prompt')
-    global.fetch = jest
+    global.fetch = vi
       .fn()
       .mockRejectedValue(
         Object.assign(new Error('timed out'), { name: 'TimeoutError' }),
@@ -132,7 +132,7 @@ describe('PaddleLocalOcrEngine', () => {
 
   it('blames the browser, not the launcher, when the permission is denied', async () => {
     mockPermission('denied')
-    global.fetch = jest.fn().mockRejectedValue(new Error('failed')) as unknown as typeof fetch
+    global.fetch = vi.fn().mockRejectedValue(new Error('failed')) as unknown as typeof fetch
     await expect(new PaddleLocalOcrEngine().init()).rejects.toMatchObject({
       key: 'paddlePermissionBlocked',
     })
@@ -140,7 +140,7 @@ describe('PaddleLocalOcrEngine', () => {
 
   it('still blames the launcher once the browser has granted access', async () => {
     mockPermission('granted')
-    global.fetch = jest.fn().mockRejectedValue(new Error('refused')) as unknown as typeof fetch
+    global.fetch = vi.fn().mockRejectedValue(new Error('refused')) as unknown as typeof fetch
     await expect(new PaddleLocalOcrEngine().init()).rejects.toMatchObject({
       key: 'paddleUnreachable',
     })
@@ -148,7 +148,7 @@ describe('PaddleLocalOcrEngine', () => {
 
   it('propagates a cancellation instead of blaming the launcher', async () => {
     const abort = Object.assign(new Error('aborted'), { name: 'AbortError' })
-    global.fetch = jest.fn().mockRejectedValue(abort) as unknown as typeof fetch
+    global.fetch = vi.fn().mockRejectedValue(abort) as unknown as typeof fetch
     await expect(new PaddleLocalOcrEngine().init()).rejects.toThrow(/aborted/)
   })
 

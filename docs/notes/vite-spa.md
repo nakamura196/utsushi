@@ -190,3 +190,222 @@ Code is in the `feat/vite-spa` worktree, uncommitted.
   `POST git/commits` 201, `PATCH git/refs/heads%2Fmain` 200; ccf286a replaced by 84f3c91 (parent fdac01d).
 - CPU per request on the API Worker (wrangler tail, 30 requests incl. both saves): 0–3 ms, all `ok`.
 - Rollback target if needed later: `tei-iiif-editor` c2f5289d, then `wrangler delete tei-iiif-editor-api`.
+
+## 2026-11-14 — Stage 2 spike: OCR and Annotorious/OpenSeadragon both work under Vite
+
+Goal: check the two risky parts of Stage 2 before moving the frontend. Spike in `apps/editor/spike/`
+(own `vite.config.ts`, a one-page React app, `run.mjs` drives it in headless Chromium). It imports the real
+engine modules `lib/ocr/engines/ndl-koten.ts` and `tesseract.ts` unchanged, and sets up OpenSeadragon +
+Annotorious the same way as `app/[locale]/editor/page.tsx`. Added devDeps `vite` 8.3.5 and
+`@vitejs/plugin-react` 6.1.2 (pinned exact; both older than two weeks).
+
+What the Next/webpack config did, and the Vite equivalent:
+
+| webpack (next.config.js) | Vite |
+|---|---|
+| `externals: { 'onnxruntime-web': 'ort' }` | `resolve.alias` `onnxruntime-web` → a 10-line module re-exporting `window.ort` (`InferenceSession`, `Tensor`, `env`) |
+| `IgnorePlugin` for `./ocr.worker.ts` | 10-line `transform` plugin replacing `new URL("./ocr.worker.ts", import.meta.url)` with `"about:blank"`, plus `optimizeDeps.exclude` for the package so the plugin sees it in dev |
+| `asyncWebAssembly`, `.wasm`/`.onnx` asset rules | not needed: ort comes from the CDN, models from Hugging Face, tesseract.js loads its own worker/wasm from its CDN |
+| `NEXT_PUBLIC_OCR_MODEL_BASE` | `define` (later: `import.meta.env.VITE_…`) |
+
+Measured (sample `public/samples/ocr-sample/images/f1.png`; it is English text, so the NDL output is
+meaningless and only shows that the pipeline runs end to end). Same result in `vite` dev and
+`vite build` + `vite preview`:
+
+- NDL region (PARSeq only): ok, ~3.6 s including model download.
+- NDL full page (RTMDet + PARSeq): ok, 14 lines, 9.7–15.7 s (first run includes model download).
+- Tesseract: ok, 8 lines, 0.6–1.0 s.
+- OpenSeadragon opens the image; Annotorious loads, shows a programmatically added zone, and a new
+  rectangle drawn with two clicks (same gesture as `e2e/add-zone.spec.ts`) fires `createAnnotation`.
+- No page errors and no console errors (tesseract's "Parameter not found" warnings are its normal noise).
+- Build: 335 ms. Chunks (gz): app 79 KB, OpenSeadragon 67 KB, Annotorious 179 KB, NDL package 20 KB — all
+  except the app are split off as dynamic imports, as in Next.
+
+Non-obvious facts:
+
+- The NDL package imports `onnxruntime-web` as an ES namespace import (`import * as T from "onnxruntime-web"`)
+  and uses only `InferenceSession` and `Tensor`. A static shim is enough because the package is imported
+  dynamically after `ensureOrt()` has put `window.ort` in place.
+- Without the worker plugin the build fails: `[UNRESOLVED_ENTRY] Cannot resolve entry module
+  …/ndl-koten-ocr-web/dist/ocr.worker.ts` (Vite 8 bundles with Rolldown and follows the `new URL` pattern).
+- The CDN ort is 1.22.0 while `package.json` lists `onnxruntime-web` ^1.30.0 (unused at runtime). Unchanged
+  from today; worth aligning in Stage 3.
+- Vite 8 warns that a `.ts` config with ESM syntax is loaded as CommonJS; harmless, goes away with
+  `"type": "module"` or a `.mts` config.
+
+Not checked: OCR on a real Japanese page image through the IIIF proxy (canvas taint path), and Safari.
+Conclusion: neither part blocks Stage 2.
+
+## 2026-11-14 — Stage 2: pages on react-router, i18n on use-intl
+
+What changed (uncommitted, branch `feat/vite-spa-stage2`):
+
+- Pages moved from `app/[locale]/*/page.tsx` to `apps/editor/src/pages/*.tsx` (git sees renames).
+  Routes in `src/routes.tsx` (`createBrowserRouter`); entry `src/main.tsx`, `index.html`, `vite.config.mts`.
+  The editor page is a lazy chunk. Dropped `home-test`, `test`, `test-simple` and the `/tei/...` server page.
+- `/` → `/en` or `/ja` from `navigator.languages`; a path without a locale (`/editor?x`) gets one added
+  (`src/LocaleLayout.tsx`); `/tei/:owner/:repo/*` → `/{locale}/editor?gh_owner=…` on the client.
+  Unknown paths under a locale show a 404 page.
+- `next/navigation` → `src/navigation.ts` (same `useRouter/useSearchParams/usePathname/useParams` names on
+  react-router), `@/src/i18n/navigation` reimplemented (locale-prefixing `Link`/`useRouter`). Call sites only
+  changed import paths. `next-intl` → `use-intl` (import path only; messages for both locales are bundled
+  statically, ~52 KB raw).
+- `next-themes` replaced by a 60-line provider: it works without Next, but renders an inline `<script>` meant
+  for SSR and React logs an error for it on every load. Same storage key `theme`; `index.html` sets the class
+  before first paint.
+- Added `react-router` 8.5.1, `use-intl` 4.14.9 (same as next-intl's), `events` 3.3.0 (all exact).
+- `lint` now runs `eslint` directly with the existing `.eslintrc.json`.
+
+Non-obvious facts:
+
+- **xml2js (the TEI parser) needs Node's `events`, `timers` and `stream`.** Next/webpack polyfilled them
+  silently; Vite externalizes them, and `Parser` extends `events.EventEmitter`, so parsing would break at
+  runtime with only a build warning. Fixed with aliases: `events` → the browserify `events` package (what Next
+  used), `timers` and `stream` → tiny shims in `src/shims/`.
+- **`next lint` rewrites `tsconfig.json`** (puts back `jsx: preserve`, the `next` plugin and `.next/types`)
+  every time it runs, and the pre-commit hook runs it. Hence the switch to plain `eslint`.
+- `tsconfig.json` excludes the Next-only files still in the tree (`app/api`, the layouts, `lib/auth.ts`,
+  `middleware.ts`); they go in Stage 3.
+
+Checked:
+
+- `tsc`, lint: clean. Jest 236/236 (with `use-intl` mapped to the old next-intl mock until Vitest),
+  worker 49/49. Playwright e2e 4/4 against `vite` dev (add-zone, layout, ocr, undo; they load samples, so
+  xml2js parsing works). No console errors or warnings.
+- Headless walk over `vite build` + `vite preview`: every route in both locales renders its heading with
+  the right `<html lang>`; redirects for `/`, `/editor?x=1`, `/tei/o/r/a/b.xml`; 404 for unknown paths;
+  in-app link click keeps the locale.
+- Build: 0.4 s. Gzip: main chunk 197 KB, editor 103 KB, OpenSeadragon 67 KB, Annotorious 179 KB.
+
+Not done yet in Stage 2: Vitest, signed-in flows against `wrangler dev` (GitHub list/save), one Worker for
+assets + API (`run_worker_first`), removing `cf:*` OpenNext scripts. `cf:build` no longer works on this branch.
+
+## 2026-11-18 — Stage 2: Jest → Vitest
+
+What changed (branch `feat/vite-spa-stage2`): `vitest.config.mts` with two projects, `app` (jsdom,
+`vitest.setup.js`, the old `jest.setup.js` with `vi.fn`) and `worker` (Node, no stubs). This replaces
+`jest.config.js`, `worker/jest.config.js` and `tsconfig.test.json`. The Jest `moduleNameMapper` stubs
+became `resolve.alias` entries. In tests, `jest.*` → `vi.*`, `jest.Mock` → `Mock` from `vitest`, and the one
+`jest.isolateModules` + `require` → `vi.resetModules()` + `await import`. Added `vitest` 5.1.0,
+`@vitest/coverage-v8` 5.1.0, `jsdom` 30.1.3 (exact). Removed `jest`, `jest-environment-jsdom`, `@types/jest`.
+`pnpm smoke:api` now runs the real-GitHub test with `SMOKE=1 vitest run --project worker`.
+
+Non-obvious facts:
+
+- **The `lucide-react` stub could not stay.** It was a CommonJS `Proxy` that returned a component for any
+  property. Vite's ESM interop cannot see named exports on a Proxy, so every icon came back `undefined`
+  (16 component tests failed with "Element type is invalid"). The real package renders plain SVG in jsdom,
+  so the stub was removed.
+- **`vi.fn(() => x)` cannot be called with `new`** (Vitest 4+ keeps arrow semantics; Jest did not).
+  `new Octokit()` in a mocked `@octokit/rest` failed with "is not a constructor". Use `vi.fn(function () {…})`.
+- The old `'^@/components/ui/LanguageSwitcher$'` mapping never took effect in Jest: `'^@/(.*)$'` came first and
+  Jest uses the first match. Not carried over.
+- `pnpm test:coverage` writes into the committed `apps/editor/coverage/`. Restore it with
+  `git checkout -- apps/editor/coverage` until it is removed in Stage 3.
+
+Checked: Vitest 285/285 (same count as Jest 236 + Worker 49), `tsc`, lint clean, `pnpm audit --audit-level=high` has
+no findings (14 moderate, 1 low, as before). The run takes 3.0 s, most of it creating jsdom 25 times.
+The smoke test is picked up, and skipped without a token.
+
+Still to do in Stage 2: signed-in flows against `wrangler dev`, one Worker for assets + API, removing the
+OpenNext `cf:*` scripts. `docs/DEVELOPMENT.md` still describes Jest. It is an older general guide; update it with
+Stage 3.
+
+## 2026-11-18 — Stage 2: signed-in flows pass in a real browser (vite dev + wrangler dev)
+
+What was added: `e2e/signed-in.spec.ts`, run by `pnpm smoke:browser` (`worker/scripts/browser-smoke.zsh`). The
+script starts `wrangler dev` with a throwaway SESSION_KEY and `APP_ORIGIN=http://localhost:3100`; Playwright
+starts `vite dev` on :3100. The spec seals the `gh auth token` into `tie_session` the way the OAuth callback does
+and puts it into the browser with `context.addCookies` (HttpOnly, Secure, Path=/api), so the browser itself sends
+the cookie and Origin. No dev OAuth App needed. The spec is skipped without `SESSION_KEY`/`GH_TOKEN`, so
+`pnpm e2e` is unchanged. Two tests: repo list + folder listing; open `docs/test.xml`, edit line 1, save, edit
+again, save.
+
+Bugs found (both invisible to unit tests and to `pnpm smoke:api`):
+
+- **Opening a GitHub file did nothing.** The editor decoded the file with `Buffer.from(…, 'base64')`. Next
+  polyfilled `Buffer` in the browser; Vite does not. The `ReferenceError` went into an empty `catch`, so the page
+  just showed "load a file". Same call in `GitHubFileBrowser.tsx` and `lib/github-tree-api.ts`. Fixed with
+  `lib/base64.ts` (`base64ToUtf8`, plus `utf8ToBase64` moved there from `github-routes.ts`). The empty `catch` now
+  logs. Unit test `__tests__/base64.test.ts` (non-BMP chars, GitHub's line-wrapped base64, same output as Buffer).
+- **Vite reloaded the page in the middle of a test.** Playwright writes trace resources (`.html`) under
+  `e2e/.artifacts/`, inside the Vite root, and Vite answers a new HTML file with a full reload. In-flight
+  `/api/gh` requests were aborted, and Octokit reports an aborted fetch as `500 with id UNKNOWN`, while the
+  Worker log showed only 200s. `server.watch.ignored` now excludes `e2e/.artifacts`, `e2e/.report`, `coverage`,
+  `dist`. Dev-only; not a production problem.
+
+Test-side pitfalls:
+
+- A full `page.goto` while repo pages 2..10 are loading aborts them the same way (`500 with id UNKNOWN`). The
+  spec waits for `networkidle` first. In the app the switch to a repo is a client-side route, so nothing is aborted.
+- Running the spec twice within a few minutes: the first save of the second run is squashed into the last
+  commit of the first run (same message, same author). That is the intended behaviour; the spec accepts either
+  parent for the first save and requires the second save to share the first one's parent.
+
+Checked: `pnpm smoke:browser` 2/2, twice in a row, no console errors. Commits on
+`nakamura196/tei-iiif-editor-squash-test`: run 1 `84f3c91 → c9ea46f → (squashed) f5e495a` (parent 84f3c91);
+last run `cb31314 → 5bda2fc → (squashed) 97fe5e9`. Second-save calls seen from the browser:
+`GET contents/docs%2Ftest.xml`, `GET git/ref/heads%2Fmain`, `GET commits/<sha>`, `GET user`, `POST git/trees`,
+`POST git/commits`, `PATCH git/refs/heads%2Fmain`. Vitest 288/288, `tsc`, lint clean.
+
+Not checked: the real OAuth round trip locally (needs a dev OAuth App; production sign-in already works on
+the same Worker code). The page image through `/api/iiif-proxy` was not asserted.
+
+Still to do in Stage 2: one Worker for assets + API (`run_worker_first`), removing the OpenNext `cf:*` scripts.
+
+## 2026-11-18 — Stage 2: one Worker for the site and the API (local only, not deployed)
+
+What changed: `apps/editor/wrangler.jsonc` now describes the only Worker, `tei-iiif-editor`:
+`main: worker/src/index.ts`, `assets.directory: dist`, `run_worker_first: ["/api/*"]`,
+`not_found_handling: "single-page-application"`, custom domain `tei-editor.ldas.jp`, `APP_ORIGIN` as a var.
+`worker/wrangler.jsonc` (the separate `tei-iiif-editor-api` with three path routes) is removed. Scripts:
+`cf:build`/`cf:preview`/`cf:deploy`/`api:deploy` removed; added `build:cf` (vite build without the ONNX files,
+model base = Hugging Face), `preview:cf` (build:cf + `wrangler dev` serving site and API on :8787) and `deploy:cf`.
+`dev:api` and the two smoke scripts use the root config; they `mkdir -p dist` first because wrangler refuses to
+start when the assets directory is missing.
+
+Non-obvious facts:
+
+- `/api/*` not matched by the Hono app returns the app's JSON 404, so the old Next routes (`/api/github/*`) now
+  answer 404 instead of falling through to `index.html`. Intended (they were the Stage 1 fallback).
+- The SPA fallback applies to navigation requests (`Sec-Fetch-Mode: navigate`, per the wrangler log); a missing
+  asset fetched by script still gets a 404, which is what we want for broken chunk URLs.
+- `build:cf` has to set the model base itself. Before, it had to be typed by hand on every deploy, and a deploy
+  without it failed (see 2026-11-14). The dist upload is 32 files, 76 KiB (`wrangler deploy --dry-run`).
+- Secrets on the production Worker `tei-iiif-editor` (names only): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
+  `NEXTAUTH_SECRET`. `SESSION_KEY` is missing and has to be put before the deploy. A new key signs everyone out once.
+
+Checked (local, `wrangler dev` on the root config over the `build:cf` output): `/`, `/en`, `/ja/editor`,
+`/tei/o/r/a.xml` → `index.html` (right `<html lang>` after the client runs); `/favicon.svg`, `/models/ndl.yaml`
+static; in the wrangler log only `/api/*` ran the Worker, the rest came from assets. `/api/auth/session` → `{}`,
+`/api/auth/signin` → 302 to GitHub with `redirect_uri` on the same origin, `/api/iiif-proxy` → a JPEG from
+the U-Tokyo IIIF server, `/api/nope` and `/api/github/repos` → JSON 404. Vitest 288/288, `tsc`, lint clean,
+`pnpm smoke:api` 1/1, `pnpm smoke:browser` 2/2 (save + squash-save on the test repo).
+
+Cutover, not done yet: put `SESSION_KEY` on `tei-iiif-editor`; `pnpm deploy:cf`; then take the three routes off
+`tei-iiif-editor-api` (routes win over the custom domain, so until then it still answers `/api/auth|gh|iiif-proxy`).
+Keep that Worker itself for the Stage 2 rollback. After: production smoke in both locales, and `wrangler tail`
+to confirm page loads do not invoke the Worker.
+
+## 2026-11-18 — Stage 2 cut over in production
+
+Before: `tei-iiif-editor` version `4a514a61-3ec6-4973-9d0b-0a91e038b0e0` (OpenNext), `tei-iiif-editor-api`
+`9577c9de-b1b8-4672-816e-623ddc3a2d7b` on three zone routes. Steps: `SESSION_KEY` put on `tei-iiif-editor`
+(new random key; everyone signs in again once); `pnpm deploy:cf` from the uncommitted working tree of
+`feat/vite-spa-stage2` → version `36d54ec4-da25-4503-9a0a-3494e02c1aaa`; the three routes of
+`tei-iiif-editor-api` deleted through the zone routes API (`wrangler` has no command for it; the wrangler OAuth
+token can do it). The `tei-iiif-editor-api` Worker itself is kept.
+
+Before the cutover: Vitest 288/288, e2e 4/4 (+2 signed-in skipped), `smoke:browser` 2/2, `smoke:api` 1/1.
+
+Checked in production: headless Chromium over 18 paths (every page in both locales, 404, `/tei/...` and
+locale-less redirects): right heading and `<html lang>`, no console errors. `/api/auth/session` → `{}`,
+`/api/auth/signin` → 302 with `redirect_uri=https://tei-editor.ldas.jp/api/auth/callback/github`,
+`/api/iiif-proxy` → JPEG, old `/api/github/*` → JSON 404, all JS/CSS from `index.html` 200.
+`wrangler tail` while loading 5 pages and 1 API call: one invocation, `/api/auth/session`, CPU 0 ms. Page loads
+do not run the Worker.
+
+Not checked by me: the real GitHub sign-in round trip and a save in production (needs a person's browser).
+
+Rollback: `wrangler rollback 4a514a61-3ec6-4973-9d0b-0a91e038b0e0 --name tei-iiif-editor` and put the three
+routes back on `tei-iiif-editor-api` (`wrangler deploy` of `apps/editor/worker/wrangler.jsonc` from `45efff6`).

@@ -1,0 +1,70 @@
+// Page routes (replaces the Next.js app/ directory).
+// The editor is split off as its own chunk: it pulls in OpenSeadragon, dnd-kit and OCR.
+
+import { lazy, Suspense, type ReactNode } from 'react'
+import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router'
+import { LocaleLayout } from './LocaleLayout'
+import { detectLocale } from './i18n/routing'
+import { Link } from './i18n/navigation'
+import Home from './pages/Home'
+import GitHub from './pages/GitHub'
+import Help from './pages/Help'
+import Documentation from './pages/Documentation'
+import News from './pages/News'
+import Simple from './pages/Simple'
+
+const Editor = lazy(() => import('./pages/Editor'))
+
+function Loading() {
+  return <div className="flex items-center justify-center h-screen">Loading...</div>
+}
+
+function lazyPage(node: ReactNode) {
+  return <Suspense fallback={<Loading />}>{node}</Suspense>
+}
+
+/** `/` → `/en` or `/ja` from the browser's languages. */
+function RootRedirect() {
+  const { search, hash } = useLocation()
+  return <Navigate to={`/${detectLocale()}${search}${hash}`} replace />
+}
+
+/**
+ * `/tei/:owner/:repo/*` (shared links) → the editor with the file in the query.
+ * The per-file OGP title the Next version made on the server is dropped.
+ */
+function TeiRedirect() {
+  const { owner = '', repo = '', '*': path = '' } = useParams()
+  const q = new URLSearchParams({ gh_owner: owner, gh_repo: repo, gh_path: path })
+  return <Navigate to={`/${detectLocale()}/editor?${q.toString()}`} replace />
+}
+
+function NotFound() {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4">
+      <h1 className="text-2xl font-bold">404</h1>
+      <Link href="/" className="text-[var(--ds-primary)] underline">
+        Home
+      </Link>
+    </div>
+  )
+}
+
+export const router = createBrowserRouter([
+  { path: '/', element: <RootRedirect /> },
+  { path: '/tei/:owner/:repo/*', element: <TeiRedirect /> },
+  {
+    path: '/:locale',
+    element: <LocaleLayout />,
+    children: [
+      { index: true, element: <Home /> },
+      { path: 'editor', element: lazyPage(<Editor />) },
+      { path: 'github', element: <GitHub /> },
+      { path: 'help', element: <Help /> },
+      { path: 'documentation', element: <Documentation /> },
+      { path: 'news', element: <News /> },
+      { path: 'simple', element: <Simple /> },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+])

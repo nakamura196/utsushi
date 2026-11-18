@@ -10,6 +10,7 @@
 
 import { Octokit } from '@octokit/rest'
 import { GitHubTreeAPI } from '@/lib/github-tree-api'
+import { utf8ToBase64 } from '@/lib/base64'
 import { commitReplacingPreviousSave } from '@/lib/github-squash-save'
 
 /** Header the API Worker requires on writes (CSRF). */
@@ -57,16 +58,6 @@ function unauthorizedResponse(error: unknown): Response | null {
     { error: 'GitHub token invalid or expired. Please sign in again.', code: 'TOKEN_INVALID' },
     401,
   )
-}
-
-/** UTF-8 string → base64, without Node's Buffer. */
-export function utf8ToBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text)
-  let bin = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  }
-  return btoa(bin)
 }
 
 async function listRepos(octokit: Octokit, params: URLSearchParams): Promise<Response> {

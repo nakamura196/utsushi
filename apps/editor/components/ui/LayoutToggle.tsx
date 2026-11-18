@@ -1,7 +1,7 @@
 'use client'
 
 import { Columns2, Rows2, MonitorSmartphone } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 
 export type Layout = 'auto' | 'side' | 'stacked'
 

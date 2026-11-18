@@ -17,8 +17,8 @@ function fakeOctokit(head: HeadOverrides = {}, refShas: string[] = ['HEAD', 'HEA
   const refs = [...refShas]
   const octokit = {
     repos: {
-      get: jest.fn().mockResolvedValue({ data: { default_branch: 'main' } }),
-      getCommit: jest.fn().mockResolvedValue({
+      get: vi.fn().mockResolvedValue({ data: { default_branch: 'main' } }),
+      getCommit: vi.fn().mockResolvedValue({
         data: {
           parents: head.parents ?? [{ sha: 'PARENT' }],
           author: { login: head.login ?? 'proofreader' },
@@ -32,15 +32,15 @@ function fakeOctokit(head: HeadOverrides = {}, refShas: string[] = ['HEAD', 'HEA
       }),
     },
     users: {
-      getAuthenticated: jest.fn().mockResolvedValue({ data: { login: 'proofreader' } }),
+      getAuthenticated: vi.fn().mockResolvedValue({ data: { login: 'proofreader' } }),
     },
     git: {
-      getRef: jest.fn().mockImplementation(async () => ({
+      getRef: vi.fn().mockImplementation(async () => ({
         data: { object: { sha: refs.shift() } },
       })),
-      createTree: jest.fn().mockResolvedValue({ data: { sha: 'NEWTREE' } }),
-      createCommit: jest.fn().mockResolvedValue({ data: { sha: 'NEWCOMMIT' } }),
-      updateRef: jest.fn().mockResolvedValue({ data: {} }),
+      createTree: vi.fn().mockResolvedValue({ data: { sha: 'NEWTREE' } }),
+      createCommit: vi.fn().mockResolvedValue({ data: { sha: 'NEWCOMMIT' } }),
+      updateRef: vi.fn().mockResolvedValue({ data: {} }),
     },
   }
   return octokit

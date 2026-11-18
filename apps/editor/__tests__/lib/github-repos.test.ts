@@ -2,12 +2,13 @@
 // followed GitHub's 100-per-page list one page after another. The browser now
 // shows page 1 at once and fetches the rest in parallel, capped at 10 pages.
 
+import type { MockedFunction } from 'vitest'
 import { loadAllRepos, MAX_REPO_PAGES } from '@/lib/github-repos'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
 
-jest.mock('@/lib/github-fetch', () => ({ fetchGitHubAPI: jest.fn() }))
+vi.mock('@/lib/github-fetch', () => ({ fetchGitHubAPI: vi.fn() }))
 
-const mockFetch = fetchGitHubAPI as jest.MockedFunction<typeof fetchGitHubAPI>
+const mockFetch = fetchGitHubAPI as MockedFunction<typeof fetchGitHubAPI>
 
 /** A server holding `total` repos, 100 per page. */
 function serve(total: number, status = 200) {
