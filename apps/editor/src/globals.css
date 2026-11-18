@@ -5,7 +5,7 @@
 @source "../node_modules/@nakamura196/react-ui/src";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Map the design-system fonts to the Noto fonts loaded in layout.tsx. */
+/* Map the design-system fonts to the Noto fonts loaded in index.html. */
 :root {
   --ds-font-sans: var(--font-noto-sans), "Noto Sans JP", ui-sans-serif, system-ui,
     sans-serif;

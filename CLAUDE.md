@@ -5,7 +5,7 @@
 このリポジトリは、作業する人ごとに Claude の役割が違う。先に確かめる（`gh api user --jq .login`）。
 
 - **`nakamura196`（中村）以外の人の Claude なら、この節の下は参考として読むだけにし、[`CONTRIBUTING.md`](CONTRIBUTING.md) に従う。**
-  - 手伝うのは、Issue の作業をしてプルリクエストを出すところまで。**main に入ると本番（東洋文庫の方が毎日使っている）に出る**ので、main への push とマージはしない
+  - 手伝うのは、Issue の作業をしてプルリクエストを出すところまで。**main は次に本番（東洋文庫の方が毎日使っている）へ出る中身**なので、main への push とマージはしない
   - GitHub 上の翻刻データ（TEI のリポジトリ）を書き換えない。試すのは CONTRIBUTING.md のとおり手元に取ってきたファイルで
   - `.env*` や鍵のファイルを作らない・中身を表示しない
   - 相手は開発の練習中。答えを全部書かず、どこを見ればよいか・どう確かめるかを先に示す
@@ -14,195 +14,76 @@
 
 ## Project Information
 
-This is a TEI/OCR Editor monorepo built with Next.js and TypeScript. It provides a web-based editor for TEI/XML documents with OCR text correction and image viewing capabilities.
+TEI/OCR editor for TEI/XML transcriptions over IIIF images, used daily by Toyo Bunko staff.
+Production: https://tei-editor.ldas.jp/ (one Cloudflare Worker, `tei-iiif-editor`).
+Since 2026-11 it is a Vite + React single-page app plus a small Hono API Worker; it used to be Next.js
+(history and measurements: `docs/plans/vite-spa.md`, `docs/notes/vite-spa.md`).
 
 ## Technology Stack
 
-- **Framework**: Next.js 15.3.4 with App Router
-- **Language**: TypeScript 5.8.3
-- **Styling**: Tailwind CSS 4.1.11 with dark mode support
-- **Package Manager**: pnpm 9.15.2
-- **Monorepo Tool**: Turborepo
-- **Node Version**: >=18
+- **Browser app**: Vite 8, React, react-router, use-intl, Tailwind CSS 4
+- **API**: Hono on Cloudflare Workers (`apps/editor/worker/src`)
+- **Viewer**: OpenSeadragon + Annotorious; OCR in the browser (NDL koten OCR, Tesseract)
+- **Language**: TypeScript; **package manager**: pnpm 9 (workspace + Turborepo)
+- **Tests**: Vitest (unit), Playwright (e2e)
 
 ## Monorepo Structure
 
 ```
-/
-├── apps/
-│   └── editor/          # Main Next.js application
-├── packages/
-│   ├── shared-types/    # Shared TypeScript types
-│   ├── storage-core/    # Storage provider interfaces
-│   └── storage-github/  # GitHub storage implementation
-├── turbo.json          # Turborepo configuration
-├── pnpm-workspace.yaml # pnpm workspace configuration
-└── package.json        # Root package.json
+apps/editor/
+  index.html, src/        # SPA entry, routes (src/routes.tsx), pages (src/pages/), i18n (src/i18n/)
+  components/ lib/ contexts/ messages/ public/
+  worker/src/             # API Worker: sign-in, GitHub pass-through, IIIF proxy
+  worker/test/            # Worker tests (+ smoke tests against real GitHub)
+  __tests__/ e2e/
+  vite.config.mts vitest.config.mts wrangler.jsonc
+packages/shared-types/    # shared TypeScript types
+packages/storage-core/    # storage provider interfaces
 ```
 
 ## Important Commands
 
-### Development
-- `pnpm dev` - Start development server (runs turbo dev)
-- `pnpm build` - Build all packages and apps
-- `pnpm test` - Run all tests
-- `pnpm lint` - Run linting checks
-- `pnpm type-check` - Run TypeScript type checking
+Root: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm type-check`.
+Husky runs lint, type-check and tests on commit, and the build on push.
 
-**Note**: Before committing, ALWAYS run `pnpm lint` and `pnpm type-check`. These are enforced by Husky git hooks.
+In `apps/editor`:
+- `pnpm dev` — Vite on :3000; `/api/auth`, `/api/gh`, `/api/iiif-proxy` are proxied to :8787
+- `pnpm dev:api` — the API Worker under `wrangler dev` on :8787 (real sign-in needs `GITHUB_CLIENT_ID` and
+  `GITHUB_CLIENT_SECRET` in the environment, via `op run`)
+- `pnpm preview:cf` — production-like build, site and API together on :8787
+- `pnpm test` (both Vitest projects), `pnpm test:api` (Worker only), `pnpm e2e`
+- `pnpm smoke:api`, `pnpm smoke:browser` — save and squash-save against real GitHub on a test repository
+- `pnpm deploy:cf` — build and deploy to production. **Manual, by nakamura196 only, at a quiet hour.**
+  Merging to main does not deploy.
 
-### Testing (in apps/editor)
-- `pnpm test` - Run tests
-- `pnpm test:watch` - Run tests in watch mode
-- `pnpm test:coverage` - Run tests with coverage
+## How it fits together
 
-## Key Configuration Files
+- `wrangler.jsonc`: assets from `dist/`, `not_found_handling: single-page-application`,
+  `run_worker_first: ["/api/*"]`. Page loads are served as static assets and do not run the Worker.
+- Sign-in: GitHub OAuth (`repo`, `read:user`, `read:org`) in the Worker. The token is kept in a sealed cookie
+  (`SESSION_KEY`); it never reaches the browser.
+- `/api/gh/*` passes calls through to api.github.com with the user's token. Writes need same origin and the
+  `x-tei-editor: 1` header (CSRF).
+- The former `/api/github/*` routes now run in the browser (`lib/github-routes.ts`, called by
+  `lib/github-fetch.ts`) through an Octokit pointed at `/api/gh`. Directory listings fall back to the tree API
+  past GitHub's 1,000-entry cap.
+- Worker secrets (names only): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `SESSION_KEY`.
+  A new `SESSION_KEY` signs everyone out once.
+- `NEXT_PUBLIC_OCR_MODEL_BASE` is still the name of the OCR model base URL (set by `build:cf`).
 
-### Next.js Configuration (`apps/editor/next.config.js`)
-- Internationalization with next-intl
-- Transpiles workspace packages
-- Allows all image domains for IIIF support
+## Internationalization
 
-### TypeScript Configuration (`apps/editor/tsconfig.json`)
-- Strict mode enabled
-- Path alias: `@/*` maps to app root
-- Target: ES2018 for compatibility
+Locales `ja` and `en`; URLs `/ja/...`, `/en/...`; `/` picks one from the browser languages
+(`src/i18n/routing.ts`). Messages in `apps/editor/messages/{en,ja}.json`.
 
-### Tailwind Configuration (`apps/editor/tailwind.config.js`)
-- Dark mode: class-based
-- Content paths configured for app directory
+## Testing
 
-### Vitest Configuration (`apps/editor/vitest.config.mts`)
-- Two projects: `app` (jsdom, stubs in `vitest.setup.js`) and `worker` (Node, the API Worker)
-- `pnpm test` runs both; `pnpm test:api` only the Worker
-- Module stubs live in `__mocks__/` and are wired up as aliases in the config
+- Vitest projects (`vitest.config.mts`): `app` (jsdom, stubs in `__mocks__/` wired as aliases,
+  `vitest.setup.js`) and `worker` (Node, no stubs)
+- Playwright e2e in `apps/editor/e2e/`; the signed-in specs are skipped unless the API Worker is running
+- Lint: ESLint 9 with the legacy `.eslintrc.json` (eslint:recommended, @typescript-eslint, react-hooks)
 
-## Authentication Setup
+## Rollback
 
-The app uses NextAuth.js v4 with GitHub OAuth provider.
-
-### Required Environment Variables
-```
-# GitHub OAuth App settings
-GITHUB_CLIENT_ID=your_github_client_id
-GITHUB_CLIENT_SECRET=your_github_client_secret
-
-# NextAuth Configuration
-NEXTAUTH_URL=http://localhost:3000  # Change for production
-NEXTAUTH_SECRET=your_random_secret_here
-
-# Optional: Base URL for metadata generation
-NEXT_PUBLIC_BASE_URL=http://localhost:3000
-```
-
-### GitHub OAuth Scopes
-- `repo` - Full repository access
-- `read:user` - Read user profile data
-
-## API Routes
-
-### `/api/auth/[...nextauth]`
-- NextAuth.js authentication endpoints
-- Handles GitHub OAuth flow
-
-### `/api/github/repos`
-- GET: List authenticated user's repositories, one page (100) at a time
-  - Query params: `page` (optional, default 1)
-- Returns: `repos`, `page`, `lastPage` (the browser loads page 1, then the rest in parallel via `lib/github-repos.ts`)
-- Auth: Required (GitHub access token)
-
-### `/api/github/files`
-- GET: List files/directories in a GitHub repository
-  - Query params: `owner`, `repo`, `path` (optional)
-- PUT: Create or update a file in GitHub
-  - Body: `owner`, `repo`, `path`, `content`, `message`, `sha` (for updates)
-- Auth: Required (GitHub access token)
-
-## Internationalization (i18n)
-
-### Supported Locales
-- English (`en`) - default
-- Japanese (`ja`)
-
-### Configuration
-- Routing: `/src/i18n/routing.ts`
-- Messages: `/messages/en.json`, `/messages/ja.json`
-- Middleware: Handles locale detection and routing
-
-### URL Structure
-- `/` - Redirects to default locale
-- `/[locale]/` - Locale-specific routes (e.g., `/en/editor`, `/ja/editor`)
-
-## Key Features
-
-### TEI/XML Editor
-- Parse and edit TEI/XML documents
-- Zone-based editing with visual overlays
-- Line editing with metadata preservation
-- Preserves original TEI header and processing instructions
-
-### IIIF Image Viewer
-- OpenSeadragon integration
-- Annotorious for annotations
-- Zone overlay visualization
-- Drag and resize capabilities
-
-### GitHub Integration
-- Browse user repositories
-- Navigate file structure
-- Load and save TEI files
-- Commit changes with messages
-
-### Theme Support
-- Light/dark mode toggle
-- System preference detection
-- Persistent theme selection
-
-## Testing Strategy
-
-- Unit tests for TEI parser (`__tests__/tei-parser.test.ts`)
-- Jest with Testing Library for React components
-- Mock window.matchMedia for theme testing
-
-## Build and Deployment
-
-### Build Process
-1. Turborepo handles dependency graph
-2. Packages built before apps
-3. Next.js production build with optimizations
-
-### Deployment Considerations
-- Set production environment variables
-- Configure NEXTAUTH_URL for production domain
-- Ensure GitHub OAuth callback URL matches production
-
-## Development Patterns
-
-### Type Safety
-- Shared types in `@tei-iiif-editor/shared-types`
-- Strict TypeScript configuration
-- Type augmentation for NextAuth
-
-### Component Structure
-- Server components by default
-- Client components marked with 'use client'
-- Providers wrapped at layout level
-
-### State Management
-- React Context for theme and session
-- Local state for UI interactions
-- GitHub API for persistent storage
-
-## Security Notes
-
-- GitHub OAuth for authentication
-- Access tokens stored securely in JWT
-- API routes check authentication
-- CORS handled by Next.js
-
-## Performance Optimizations
-
-- Image optimization with Next.js Image
-- Code splitting with dynamic imports
-- Caching GitHub API responses
-- Turbo caching for builds
+`wrangler rollback <version> --name tei-iiif-editor`. Version IDs of each production deploy are recorded in
+`docs/notes/vite-spa.md`.

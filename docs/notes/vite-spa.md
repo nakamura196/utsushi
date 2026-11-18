@@ -409,3 +409,26 @@ Not checked by me: the real GitHub sign-in round trip and a save in production (
 
 Rollback: `wrangler rollback 4a514a61-3ec6-4973-9d0b-0a91e038b0e0 --name tei-iiif-editor` and put the three
 routes back on `tei-iiif-editor-api` (`wrangler deploy` of `apps/editor/worker/wrangler.jsonc` from `45efff6`).
+
+## 2026-11-18 — Stage 3: Next and OpenNext removed
+
+PR #75 (Stage 2) merged as 1850ba4. On `feat/vite-spa-stage3`: removed `app/` (pages, layouts, the Next API
+routes; `globals.css` moved to `src/`), `middleware.ts`, `next.config.js`, `open-next.config.ts`, NextAuth
+(`lib/auth.ts`, its types and mocks), `lib/github-api-response.ts`, the spike, the committed `coverage/`, and
+`packages/storage-github` (nothing imported it). Dependencies dropped: next, next-auth, next-intl, next-themes,
+@opennextjs/cloudflare, eslint-config-next. ESLint now uses eslint:recommended + @typescript-eslint + react-hooks
+(same locked versions eslint-config-next pulled in: 8.59.3, 5.2.0); three `@next/next/no-img-element`
+disables removed. The route test in `__tests__/lib/github-file-list.test.ts` now calls `handleGitHubRoute`
+(lib/github-routes.ts, the browser copy of the old route) instead of the deleted Next route.
+Docs rewritten: CLAUDE.md, CONTRIBUTING.md (with a "what changed" section for the co-maintainer), README.md,
+apps/editor/README.md, docs/DEVELOPMENT.md (799 → ~130 lines), `.env.local.example`.
+Checks: tsc, lint clean, Vitest 288/288, `vite build`, e2e 4 passed / 2 skipped (signed-in, no API Worker).
+
+CPU, before and after (Workers Free limit 10 ms):
+
+| | before (OpenNext, 2026-11-13, n=135) | after (Vite SPA + Hono, wrangler tail) |
+|---|---|---|
+| Page loads | median 20, p90 126, max 543 ms; 72/86 over 10 ms | Worker not invoked (static assets) |
+| API routes | median 8–37 ms; most over 10 ms | 0–3 ms on every route (tail samples of 25 and 30 requests, 2026-11-14; 0 ms after the cutover) |
+
+Not checked yet: a full day of production analytics after the cutover (only tail samples so far).

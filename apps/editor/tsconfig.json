@@ -38,17 +38,6 @@
   ],
   "exclude": [
     "node_modules",
-    "dist",
-    "spike",
-    "app/api",
-    "app/layout.tsx",
-    "app/page.tsx",
-    "app/[locale]/layout.tsx",
-    "middleware.ts",
-    "next-env.d.ts",
-    "lib/auth.ts",
-    "open-next.config.ts",
-    ".next",
-    ".open-next"
+    "dist"
   ]
 }

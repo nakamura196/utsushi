@@ -38,7 +38,6 @@ export function UserDropdown() {
         aria-haspopup="true"
       >
         {session.user.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={session.user.image}
             alt={session.user.name || 'User'}
@@ -57,7 +56,6 @@ export function UserDropdown() {
           <div className="px-4 py-3 border-b border-[var(--ds-border)]">
             <div className="flex items-center gap-3">
               {session.user.image ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={session.user.image}
                   alt={session.user.name || 'User'}

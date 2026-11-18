@@ -13,7 +13,6 @@ const mock = (p: string) => path.join(root, '__mocks__', p)
 // The Node builtins xml2js needs (vite.config.mts aliases them for the browser)
 // resolve natively here, since Vitest runs in Node.
 const appAliases = [
-  { find: /^next\/server$/, replacement: mock('next/server.js') },
   { find: /^use-intl$/, replacement: mock('use-intl.js') },
   { find: /^@nakamura196\/ndl-koten-ocr-web$/, replacement: mock('@nakamura196/ndl-koten-ocr-web.js') },
   { find: /^tesseract\.js$/, replacement: mock('tesseract.js.js') },
@@ -34,7 +33,7 @@ export default defineConfig({
           globals: true,
           setupFiles: ['./vitest.setup.js'],
           include: ['**/__tests__/**/*.test.{ts,tsx}', 'lib/**/*.test.{ts,tsx}', 'components/**/*.test.{ts,tsx}'],
-          exclude: ['**/node_modules/**', 'e2e/**', 'worker/**', 'spike/**'],
+          exclude: ['**/node_modules/**', 'e2e/**', 'worker/**'],
         },
       },
       {

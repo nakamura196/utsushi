@@ -31,7 +31,6 @@ export default function NewsPage() {
                 </p>
               ))}
               {entry.image && (
-                // eslint-disable-next-line @next/next/no-img-element -- animated demo GIF; next/image adds nothing here
                 <img
                   src={entry.image.src}
                   alt={entry.image.alt[locale]}
