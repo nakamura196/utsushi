@@ -3,7 +3,7 @@
 #
 # Prerequisite: `gh auth login` as a user who can write to SMOKE_REPO
 #   (default nakamura196/tei-iiif-editor-squash-test, a throwaway test repo).
-# Usage (from apps/editor): pnpm smoke:browser
+# Usage (from apps/editor): pnpm smoke:browser   (pnpm smoke:books runs e2e/books.signed-in.spec.ts)
 # What it does: starts `wrangler dev` on :8787 with a throwaway SESSION_KEY and
 #   APP_ORIGIN = the Playwright dev server (:3100), runs e2e/signed-in.spec.ts
 #   (Playwright starts vite itself), stops wrangler. The gh token goes only to
@@ -26,7 +26,7 @@ until curl -s -o /dev/null http://localhost:8787/api/auth/session; do
 done
 
 rc=0
-GH_TOKEN="$(gh auth token)" GH_LOGIN="$(gh api user --jq .login)" E2E_PORT="$port" npx playwright test e2e/signed-in.spec.ts --reporter list "$@" || rc=$?
+GH_TOKEN="$(gh auth token)" GH_LOGIN="$(gh api user --jq .login)" E2E_PORT="$port" npx playwright test "${SMOKE_SPEC:-e2e/signed-in.spec.ts}" --reporter list "$@" || rc=$?
 echo "--- wrangler: /api/gh requests (last 40) ---"
 grep -E '/api/gh' "$log" | tail -40 || true
 exit $rc

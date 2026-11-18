@@ -71,6 +71,8 @@ In `apps/editor`:
   A new `SESSION_KEY` signs everyone out once.
 - Editor modes: `/editor` reads `.tei-editor.json` at the repository root (`lib/editor-mode.ts`,
   `src/pages/EditorModeSwitch.tsx`). No file = the OCR editor. Plan: `docs/plans/editor-modes.md`.
+- Book view (genetic repositories only): `/books` (`src/pages/Books.tsx`, `lib/books.ts`, `lib/book-store.ts`).
+  Adding pages writes the TEI, any uploaded image and `book.json` in one commit (`lib/github-commit.ts`).
 - `NEXT_PUBLIC_OCR_MODEL_BASE` is still the name of the OCR model base URL (set by `build:cf`).
 
 ## Internationalization

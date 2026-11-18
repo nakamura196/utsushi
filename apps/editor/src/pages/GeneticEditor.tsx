@@ -1,5 +1,5 @@
-// Genetic-edition mode (docs/plans/editor-modes.md). Stage 1 only routes here;
-// the book view comes in Stage 2 and the editor itself in Stage 3. Until then
+// Genetic-edition mode (docs/plans/editor-modes.md). The book view is /books
+// (Stage 2); the editor itself comes in Stage 3. Until then
 // this page opens nothing and saves nothing, so genetic TEI cannot be damaged.
 
 import { useTranslations } from 'use-intl'
@@ -13,6 +13,8 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const owner = searchParams.get('gh_owner') ?? ''
   const repo = searchParams.get('gh_repo') ?? ''
   const path = searchParams.get('gh_path') ?? ''
+  // Page files are <book>/<page>.xml (docs/plans/editor-modes.md).
+  const book = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
 
   return (
     <main data-editor-mode="genetic" className="min-h-screen flex flex-col items-center justify-center gap-4 p-4 text-center">
@@ -22,9 +24,18 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
         {owner}/{repo}/{path}
         {config.profile ? ` (${config.profile})` : ''}
       </p>
-      <Link href="/github" className="text-[var(--ds-primary)] underline">
-        {t('backToGitHub')}
-      </Link>
+      {book ? (
+        <Link
+          href={`/books?${new URLSearchParams({ owner, repo, book }).toString()}`}
+          className="text-[var(--ds-primary)] underline"
+        >
+          {t('backToBook')}
+        </Link>
+      ) : (
+        <Link href="/github" className="text-[var(--ds-primary)] underline">
+          {t('backToGitHub')}
+        </Link>
+      )}
     </main>
   )
 }

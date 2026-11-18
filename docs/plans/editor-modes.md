@@ -1,6 +1,6 @@
 # Plan: editor modes (OCR correction, genetic edition, more later)
 
-Status: 2026-11-18. Stage 1 implemented (see "Stage 1 as built" below); later stages not started.
+Status: 2026-11-18. Stages 1 and 2 implemented (see "as built" sections below); later stages not started.
 
 ## Why
 
@@ -82,3 +82,42 @@ the folders in the public repository (GitHub Actions).
   (switch and messages). The OCR chunk contains no genetic-mode code.
 - Not covered by automated tests: the real signed-in path against GitHub (the signed-in e2e specs need a
   live sign-in). Check by hand on `pnpm preview:cf` before deploying.
+
+## Stage 2 as built (2026-11-18)
+
+- `/books?owner=&repo=` lists the books; `/books?owner=&repo=&book=` shows one book's pages in order
+  (`src/pages/Books.tsx`, its own lazy chunk, 34 kB). It only works on repositories whose
+  `.tei-editor.json` says `genetic`; any other repository gets a message and nothing can be written.
+  The GitHub page shows a link to the book view when the selected repository is a genetic one.
+- `book.json`: `{ "title", "holder"?, "shelfmark"?, "manifest"?, "pages": [...] }`. Keys the editor
+  does not know are kept when it rewrites the file. Page and folder names: lower case, digits, `.`, `_`, `-`.
+- Add pages (`components/books/AddPagesDialog.tsx`), always appended at the end:
+  - from the manifest: tick canvases (several at once); the whole image, the left or right half,
+    or both halves. Halves are IIIF region URLs; the two widths add up to the image width.
+    Names come from the canvas label, or from the image file name when the label is only a counter
+    (BGE: "Image 1 sur 86" → `ms_fr_00225_0001_plat_superieur`). Canvases already in the book are marked.
+  - by image address: a IIIF image or region URL, a `info.json`, or a plain image. The size is read by loading it.
+  - by upload: shrunk in the browser to at most 4000 px on the long edge (JPEG 0.9), stored at
+    `<book>/images/<page>.jpg`, referenced from the TEI as `images/<page>.jpg`. Shown in the private
+    repository by reading it through the API.
+- A new page is an empty GE Editor TEI profile v1 file (no layers). Two optional additions to the profile:
+  `facsimile/@sameAs` = manifest, `surface/@sameAs` = canvas. `profileDesc` is left out until the
+  first layer, because an empty `listChange` is not valid TEI. This needs adding to ge_editor `docs/tei-profile.md`.
+- Writing: one commit per action (`lib/github-commit.ts`): page TEI + image + updated `book.json` go into
+  one tree, and the branch is moved without force. If someone else committed in between, GitHub refuses
+  and everything is prepared again from the new head (up to 3 times), so `book.json` is never overwritten
+  with a stale copy. The API Worker now also allows `POST git/blobs` (for uploaded images).
+- The book page lists pages that `book.json` names but whose file is missing, and TEI files in the
+  folder that `book.json` does not list.
+- Checked 2026-11-18 from a page on another site: the Gallica (P 7075 (1), 484 canvases, Image API 1.1)
+  and BGE (Ms. fr. 225, 86 canvases, Image API 2) manifests load (CORS), and the generated URLs
+  (whole, half, `!200,200` thumbnail with `default.jpg`) return images from both.
+- Build: OCR editor unchanged in total (332 kB, now Editor 264 kB + a shared dialog chunk 68 kB);
+  first load +7 kB (mostly messages).
+- Not done: reordering or deleting pages, editing book metadata, creating a genetic repository
+  (`.tei-editor.json` is still made by hand).
+- Signed-in check against real GitHub: `pnpm smoke:books` (`e2e/books.signed-in.spec.ts`) adds a book and
+  pages by all three ways to the private throwaway repository `nakamura196/tei-iiif-editor-books-test`
+  (`{"mode": "genetic"}`), then checks the commits, book.json and the page TEI. Passed 2026-11-18
+  (BGE Ms. fr. 225 manifest, a Gallica image, an uploaded PNG). Each run adds one `smoke-<time>` folder.
+  `pnpm smoke:browser` (OCR save) also passes; it now allows the expected 404 for a missing `.tei-editor.json`.

@@ -26,6 +26,9 @@ async function gh<T>(path: string): Promise<T> {
   return res.json() as Promise<T>
 }
 type Commit = { sha: string; parents: { sha: string }[]; commit: { message: string } }
+// Expected 404: the repository has no .tei-editor.json, which means the OCR editor (lib/editor-mode.ts).
+const expected404 = (r: { status(): number; url(): string }) =>
+  r.status() === 404 && new URL(r.url()).pathname.endsWith('/contents/.tei-editor.json')
 const head = async () => (await gh<Commit[]>(`/repos/${OWNER}/${REPO}/commits?per_page=1`))[0]
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -46,7 +49,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 test('repository list and folder listing', async ({ page }) => {
   const failed: string[] = []
   page.on('response', async (r) => {
-    if (r.url().includes('/api/gh/') && r.status() >= 400) failed.push(`${r.status()} ${r.url()} ${await r.text()}`)
+    if (r.url().includes('/api/gh/') && r.status() >= 400 && !expected404(r)) failed.push(`${r.status()} ${r.url()} ${await r.text()}`)
   })
   await page.goto('/ja/github')
   // The list is loaded page by page from /api/gh/user/repos; the test repo must be in it.
@@ -67,7 +70,7 @@ test('save, then squash-save the next edit', async ({ page }) => {
   })
   const failed: string[] = []
   page.on('response', (r) => {
-    if (r.url().includes('/api/gh/') && r.status() >= 400) failed.push(`${r.status()} ${r.url()}`)
+    if (r.url().includes('/api/gh/') && r.status() >= 400 && !expected404(r)) failed.push(`${r.status()} ${r.url()}`)
   })
 
   const before = await head()

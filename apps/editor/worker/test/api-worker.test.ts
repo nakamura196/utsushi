@@ -63,6 +63,7 @@ describe('isAllowed', () => {
     ['GET', '/repos/o/r/git/ref/heads/main'],
     ['GET', `/repos/o/r/git/commits/${'b'.repeat(40)}`],
     ['GET', `/repos/o/r/commits/${'c'.repeat(40)}`],
+    ['POST', '/repos/o/r/git/blobs'],
     ['POST', '/repos/o/r/git/trees'],
     ['POST', '/repos/o/r/git/commits'],
     ['PATCH', '/repos/o/r/git/refs/heads/main'],

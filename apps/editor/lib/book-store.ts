@@ -1,0 +1,239 @@
+// Read and write books in a GitHub repository (layout: lib/books.ts).
+//
+// Reads go through fetchGitHubAPI (`/api/github/files`), like the rest of the
+// app. Writes use commitFiles (lib/github-commit.ts) so that a page, its image
+// and the updated book.json land in one commit.
+
+import type { Octokit } from '@octokit/rest'
+import { fetchGitHubAPI } from '@/lib/github-fetch'
+import { browserOctokit, CSRF_HEADER } from '@/lib/github-routes'
+import { base64ToUtf8 } from '@/lib/base64'
+import { commitFiles, type CommitFile } from '@/lib/github-commit'
+import {
+  BOOK_FILE,
+  BookFormatError,
+  buildPageTei,
+  isValidName,
+  pagePath,
+  parseBook,
+  serializeBook,
+  summarizePageTei,
+  uploadedImagePath,
+  type BookMeta,
+  type NewPage,
+  type PageSummary,
+} from '@/lib/books'
+
+type Fetcher = (input: string) => Promise<Response>
+
+export class BookStoreError extends Error {
+  constructor(
+    readonly code: 'not-found' | 'exists' | 'invalid-name' | 'unauthorized' | 'failed',
+    message: string,
+  ) {
+    super(message)
+    this.name = 'BookStoreError'
+  }
+}
+
+export interface BookEntry {
+  /** Folder name. */
+  name: string
+  meta: BookMeta
+}
+
+export interface BookListing {
+  books: BookEntry[]
+  /** Folders with a book.json that could not be read (shown so they are not silently missing). */
+  broken: { name: string; error: string }[]
+}
+
+interface DirEntry {
+  name: string
+  path: string
+  type: string
+}
+
+async function getJson(fetcher: Fetcher, owner: string, repo: string, path: string) {
+  const q = new URLSearchParams({ owner, repo, path })
+  const res = await fetcher(`/api/github/files?${q.toString()}`)
+  if (res.status === 404) return null
+  if (res.status === 401) throw new BookStoreError('unauthorized', 'Please sign in again.')
+  if (!res.ok) {
+    const body = await res.json().catch(() => null)
+    throw new BookStoreError('failed', `Could not read ${path || '/'} (HTTP ${res.status}) ${body?.details ?? body?.error ?? ''}`.trim())
+  }
+  return res.json()
+}
+
+async function listDir(fetcher: Fetcher, owner: string, repo: string, path: string): Promise<DirEntry[] | null> {
+  const body = await getJson(fetcher, owner, repo, path)
+  if (!body || body.type !== 'directory') return null
+  return body.files as DirEntry[]
+}
+
+async function readText(fetcher: Fetcher, owner: string, repo: string, path: string): Promise<string | null> {
+  const body = await getJson(fetcher, owner, repo, path)
+  if (!body || body.type !== 'file') return null
+  const encoded = body.content?.content
+  if (typeof encoded !== 'string') throw new BookStoreError('failed', `${path} came back without content`)
+  return base64ToUtf8(encoded)
+}
+
+/** Run `fn` over `items`, at most `limit` at a time, keeping the order. */
+export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length)
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++
+      out[i] = await fn(items[i])
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return out
+}
+
+/** Every top-level folder that has a book.json. */
+export async function listBooks(owner: string, repo: string, fetcher: Fetcher = fetchGitHubAPI): Promise<BookListing> {
+  const root = (await listDir(fetcher, owner, repo, '')) ?? []
+  const dirs = root.filter((e) => e.type === 'dir' && !e.name.startsWith('.'))
+  const results = await mapLimit(dirs, 6, async (dir) => {
+    try {
+      const text = await readText(fetcher, owner, repo, `${dir.name}/${BOOK_FILE}`)
+      if (text === null) return null
+      return { name: dir.name, meta: parseBook(text).meta }
+    } catch (error) {
+      if (error instanceof BookStoreError && error.code === 'unauthorized') throw error
+      return { name: dir.name, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  const listing: BookListing = { books: [], broken: [] }
+  for (const r of results) {
+    if (!r) continue
+    if (r.meta) listing.books.push({ name: r.name, meta: r.meta })
+    else listing.broken.push({ name: r.name, error: r.error ?? '' })
+  }
+  listing.books.sort((a, b) => a.meta.title.localeCompare(b.meta.title))
+  return listing
+}
+
+export interface BookDetail extends BookEntry {
+  /** Pages in book order. `missing` = listed in book.json but no file. */
+  pages: { name: string; path: string; missing: boolean }[]
+  /** TEI files in the folder that book.json does not list. */
+  unlisted: { name: string; path: string }[]
+}
+
+export async function getBook(owner: string, repo: string, name: string, fetcher: Fetcher = fetchGitHubAPI): Promise<BookDetail> {
+  const [text, files] = await Promise.all([
+    readText(fetcher, owner, repo, `${name}/${BOOK_FILE}`),
+    listDir(fetcher, owner, repo, name),
+  ])
+  if (text === null) throw new BookStoreError('not-found', `${name}/${BOOK_FILE} was not found`)
+  const { meta } = parseBook(text)
+  const xml = new Set((files ?? []).filter((f) => f.type === 'file' && f.name.endsWith('.xml')).map((f) => f.name.slice(0, -4)))
+  const pages = meta.pages.map((p) => ({ name: p, path: pagePath(name, p), missing: !xml.has(p) }))
+  const listed = new Set(meta.pages)
+  const unlisted = [...xml].filter((p) => !listed.has(p)).sort().map((p) => ({ name: p, path: pagePath(name, p) }))
+  return { name, meta, pages, unlisted }
+}
+
+/** The image and canvas of one page, from its TEI. */
+export async function getPageSummary(owner: string, repo: string, path: string, fetcher: Fetcher = fetchGitHubAPI): Promise<PageSummary> {
+  const text = await readText(fetcher, owner, repo, path)
+  return text === null ? {} : summarizePageTei(text)
+}
+
+function asStoreError(error: unknown): unknown {
+  const status = (error as { status?: number })?.status
+  if (status === 401) return new BookStoreError('unauthorized', 'Please sign in again.')
+  return error
+}
+
+export async function createBook(
+  owner: string,
+  repo: string,
+  name: string,
+  meta: Omit<BookMeta, 'pages'>,
+  octokit: Octokit = browserOctokit(),
+): Promise<void> {
+  if (!isValidName(name)) throw new BookStoreError('invalid-name', `"${name}" cannot be used as a folder name`)
+  try {
+    await commitFiles(octokit, {
+      owner,
+      repo,
+      message: `Add book ${name}`,
+      prepare: async (head) => {
+        if (await head.exists(name)) throw new BookStoreError('exists', `"${name}" already exists in the repository`)
+        return [{ path: `${name}/${BOOK_FILE}`, content: serializeBook({ ...meta, pages: [] }) }]
+      },
+    })
+  } catch (error) {
+    throw asStoreError(error)
+  }
+}
+
+export interface PageToAdd {
+  page: NewPage
+  /** Uploaded image as base64 JPEG; stored at `<book>/images/<page>.jpg`. */
+  imageBase64?: string
+}
+
+/** Add pages at the end of the book, in one commit. */
+export async function addPages(
+  owner: string,
+  repo: string,
+  book: string,
+  pages: PageToAdd[],
+  { authority, now = new Date(), octokit = browserOctokit() }: { authority?: string; now?: Date; octokit?: Octokit } = {},
+): Promise<void> {
+  if (pages.length === 0) return
+  for (const { page } of pages) {
+    if (!isValidName(page.name)) throw new BookStoreError('invalid-name', `"${page.name}" cannot be used as a page name`)
+  }
+  const names = pages.map((p) => p.page.name)
+  if (new Set(names).size !== names.length) throw new BookStoreError('exists', 'Two new pages have the same name')
+  const message =
+    pages.length === 1 ? `Add page ${names[0]} to ${book}` : `Add ${pages.length} pages to ${book} (${names[0]} … ${names.at(-1)})`
+  try {
+    await commitFiles(octokit, {
+      owner,
+      repo,
+      message,
+      prepare: async (head) => {
+        const text = await head.readText(`${book}/${BOOK_FILE}`)
+        if (text === null) throw new BookStoreError('not-found', `${book}/${BOOK_FILE} was not found`)
+        const { meta, extra } = parseBook(text)
+        const existing = await Promise.all(names.map((n) => head.exists(pagePath(book, n))))
+        const clash = names.filter((n, i) => existing[i] || meta.pages.includes(n))
+        if (clash.length) throw new BookStoreError('exists', `These pages already exist: ${clash.join(', ')}`)
+        const files: CommitFile[] = []
+        for (const { page, imageBase64 } of pages) {
+          if (imageBase64) files.push({ path: uploadedImagePath(book, page.name), content: imageBase64, encoding: 'base64' })
+          files.push({ path: pagePath(book, page.name), content: buildPageTei({ name: book, title: meta.title, authority }, page, now) })
+        }
+        files.push({ path: `${book}/${BOOK_FILE}`, content: serializeBook({ ...meta, pages: [...meta.pages, ...names] }, extra) })
+        return files
+      },
+    })
+  } catch (error) {
+    if (error instanceof BookFormatError) throw new BookStoreError('failed', error.message)
+    throw asStoreError(error)
+  }
+}
+
+/**
+ * An image stored in the (private) repository, as an object URL. Plain URLs to
+ * a private repository do not work, so it is read through the API with the
+ * user's session. The caller revokes the URL.
+ */
+export async function repoImageObjectUrl(owner: string, repo: string, path: string): Promise<string> {
+  const encoded = path.split('/').map(encodeURIComponent).join('/')
+  const res = await fetch(`/api/gh/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encoded}`, {
+    headers: { accept: 'application/vnd.github.raw', [CSRF_HEADER]: '1' },
+    credentials: 'same-origin',
+  })
+  if (!res.ok) throw new BookStoreError(res.status === 404 ? 'not-found' : 'failed', `Could not read ${path} (HTTP ${res.status})`)
+  return URL.createObjectURL(await res.blob())
+}
