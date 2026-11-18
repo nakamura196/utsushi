@@ -1,7 +1,7 @@
 // Page routes (replaces the Next.js app/ directory).
-// The editor is split off as its own chunk: it pulls in OpenSeadragon, dnd-kit and OCR.
+// Each editor mode is its own chunk (src/pages/EditorModeSwitch.tsx): the OCR editor
+// pulls in OpenSeadragon, dnd-kit and OCR.
 
-import { lazy, Suspense, type ReactNode } from 'react'
 import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router'
 import { LocaleLayout } from './LocaleLayout'
 import { detectLocale } from './i18n/routing'
@@ -12,16 +12,9 @@ import Help from './pages/Help'
 import Documentation from './pages/Documentation'
 import News from './pages/News'
 import Simple from './pages/Simple'
+// Small: picks OCR or genetic mode from the repository and lazy-loads that editor.
+import EditorModeSwitch from './pages/EditorModeSwitch'
 
-const Editor = lazy(() => import('./pages/Editor'))
-
-function Loading() {
-  return <div className="flex items-center justify-center h-screen">Loading...</div>
-}
-
-function lazyPage(node: ReactNode) {
-  return <Suspense fallback={<Loading />}>{node}</Suspense>
-}
 
 /** `/` → `/en` or `/ja` from the browser's languages. */
 function RootRedirect() {
@@ -58,7 +51,7 @@ export const router = createBrowserRouter([
     element: <LocaleLayout />,
     children: [
       { index: true, element: <Home /> },
-      { path: 'editor', element: lazyPage(<Editor />) },
+      { path: 'editor', element: <EditorModeSwitch /> },
       { path: 'github', element: <GitHub /> },
       { path: 'help', element: <Help /> },
       { path: 'documentation', element: <Documentation /> },

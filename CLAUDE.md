@@ -69,6 +69,8 @@ In `apps/editor`:
   past GitHub's 1,000-entry cap.
 - Worker secrets (names only): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `SESSION_KEY`.
   A new `SESSION_KEY` signs everyone out once.
+- Editor modes: `/editor` reads `.tei-editor.json` at the repository root (`lib/editor-mode.ts`,
+  `src/pages/EditorModeSwitch.tsx`). No file = the OCR editor. Plan: `docs/plans/editor-modes.md`.
 - `NEXT_PUBLIC_OCR_MODEL_BASE` is still the name of the OCR model base URL (set by `build:cf`).
 
 ## Internationalization

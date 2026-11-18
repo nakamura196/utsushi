@@ -505,5 +505,13 @@
   "NewsPage": {
     "title": "News",
     "subtitle": "What's new in the TEI/IIIF editor"
+  },
+  "EditorMode": {
+    "errorTitle": "Could not tell which editor this repository uses",
+    "errorBody": "The file .tei-editor.json in this repository could not be read. The file was not opened, so nothing is lost.",
+    "retry": "Try again",
+    "geneticTitle": "Genetic edition",
+    "geneticNotReady": "This repository uses the genetic-edition editor, which is not available yet.",
+    "backToGitHub": "Back to GitHub files"
   }
 }
