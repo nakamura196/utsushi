@@ -1,15 +1,25 @@
 {
+  // tei-iiif-editor: one Worker for the whole site.
+  //   - Static files (the Vite build in dist/) are served by Workers Assets
+  //     without running the Worker. Unknown paths get index.html (SPA routing).
+  //   - Only /api/* runs the Worker (worker/src): GitHub sign-in, the
+  //     pass-through to api.github.com, and the image proxy.
+  // Secrets (wrangler secret put): GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, SESSION_KEY.
+  // Deploy: pnpm deploy:cf (builds without the ONNX models, which are over the
+  // 25 MiB per-file limit and are loaded from Hugging Face instead).
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "tei-iiif-editor",
-  "main": ".open-next/worker.js",
+  "main": "worker/src/index.ts",
   "compatibility_date": "2026-10-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "observability": { "enabled": true },
   "assets": {
-    "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "directory": "dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
   "vars": {
-    "NEXTAUTH_URL": "https://tei-editor.ldas.jp"
+    "APP_ORIGIN": "https://tei-editor.ldas.jp"
   },
   "routes": [
     { "pattern": "tei-editor.ldas.jp", "custom_domain": true }

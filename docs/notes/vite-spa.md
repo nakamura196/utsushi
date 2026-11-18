@@ -310,3 +310,102 @@ The smoke test is picked up, and skipped without a token.
 Still to do in Stage 2: signed-in flows against `wrangler dev`, one Worker for assets + API, removing the
 OpenNext `cf:*` scripts. `docs/DEVELOPMENT.md` still describes Jest. It is an older general guide; update it with
 Stage 3.
+
+## 2026-11-18 — Stage 2: signed-in flows pass in a real browser (vite dev + wrangler dev)
+
+What was added: `e2e/signed-in.spec.ts`, run by `pnpm smoke:browser` (`worker/scripts/browser-smoke.zsh`). The
+script starts `wrangler dev` with a throwaway SESSION_KEY and `APP_ORIGIN=http://localhost:3100`; Playwright
+starts `vite dev` on :3100. The spec seals the `gh auth token` into `tie_session` the way the OAuth callback does
+and puts it into the browser with `context.addCookies` (HttpOnly, Secure, Path=/api), so the browser itself sends
+the cookie and Origin. No dev OAuth App needed. The spec is skipped without `SESSION_KEY`/`GH_TOKEN`, so
+`pnpm e2e` is unchanged. Two tests: repo list + folder listing; open `docs/test.xml`, edit line 1, save, edit
+again, save.
+
+Bugs found (both invisible to unit tests and to `pnpm smoke:api`):
+
+- **Opening a GitHub file did nothing.** The editor decoded the file with `Buffer.from(…, 'base64')`. Next
+  polyfilled `Buffer` in the browser; Vite does not. The `ReferenceError` went into an empty `catch`, so the page
+  just showed "load a file". Same call in `GitHubFileBrowser.tsx` and `lib/github-tree-api.ts`. Fixed with
+  `lib/base64.ts` (`base64ToUtf8`, plus `utf8ToBase64` moved there from `github-routes.ts`). The empty `catch` now
+  logs. Unit test `__tests__/base64.test.ts` (non-BMP chars, GitHub's line-wrapped base64, same output as Buffer).
+- **Vite reloaded the page in the middle of a test.** Playwright writes trace resources (`.html`) under
+  `e2e/.artifacts/`, inside the Vite root, and Vite answers a new HTML file with a full reload. In-flight
+  `/api/gh` requests were aborted, and Octokit reports an aborted fetch as `500 with id UNKNOWN`, while the
+  Worker log showed only 200s. `server.watch.ignored` now excludes `e2e/.artifacts`, `e2e/.report`, `coverage`,
+  `dist`. Dev-only; not a production problem.
+
+Test-side pitfalls:
+
+- A full `page.goto` while repo pages 2..10 are loading aborts them the same way (`500 with id UNKNOWN`). The
+  spec waits for `networkidle` first. In the app the switch to a repo is a client-side route, so nothing is aborted.
+- Running the spec twice within a few minutes: the first save of the second run is squashed into the last
+  commit of the first run (same message, same author). That is the intended behaviour; the spec accepts either
+  parent for the first save and requires the second save to share the first one's parent.
+
+Checked: `pnpm smoke:browser` 2/2, twice in a row, no console errors. Commits on
+`nakamura196/tei-iiif-editor-squash-test`: run 1 `84f3c91 → c9ea46f → (squashed) f5e495a` (parent 84f3c91);
+last run `cb31314 → 5bda2fc → (squashed) 97fe5e9`. Second-save calls seen from the browser:
+`GET contents/docs%2Ftest.xml`, `GET git/ref/heads%2Fmain`, `GET commits/<sha>`, `GET user`, `POST git/trees`,
+`POST git/commits`, `PATCH git/refs/heads%2Fmain`. Vitest 288/288, `tsc`, lint clean.
+
+Not checked: the real OAuth round trip locally (needs a dev OAuth App; production sign-in already works on
+the same Worker code). The page image through `/api/iiif-proxy` was not asserted.
+
+Still to do in Stage 2: one Worker for assets + API (`run_worker_first`), removing the OpenNext `cf:*` scripts.
+
+## 2026-11-18 — Stage 2: one Worker for the site and the API (local only, not deployed)
+
+What changed: `apps/editor/wrangler.jsonc` now describes the only Worker, `tei-iiif-editor`:
+`main: worker/src/index.ts`, `assets.directory: dist`, `run_worker_first: ["/api/*"]`,
+`not_found_handling: "single-page-application"`, custom domain `tei-editor.ldas.jp`, `APP_ORIGIN` as a var.
+`worker/wrangler.jsonc` (the separate `tei-iiif-editor-api` with three path routes) is removed. Scripts:
+`cf:build`/`cf:preview`/`cf:deploy`/`api:deploy` removed; added `build:cf` (vite build without the ONNX files,
+model base = Hugging Face), `preview:cf` (build:cf + `wrangler dev` serving site and API on :8787) and `deploy:cf`.
+`dev:api` and the two smoke scripts use the root config; they `mkdir -p dist` first because wrangler refuses to
+start when the assets directory is missing.
+
+Non-obvious facts:
+
+- `/api/*` not matched by the Hono app returns the app's JSON 404, so the old Next routes (`/api/github/*`) now
+  answer 404 instead of falling through to `index.html`. Intended (they were the Stage 1 fallback).
+- The SPA fallback applies to navigation requests (`Sec-Fetch-Mode: navigate`, per the wrangler log); a missing
+  asset fetched by script still gets a 404, which is what we want for broken chunk URLs.
+- `build:cf` has to set the model base itself. Before, it had to be typed by hand on every deploy, and a deploy
+  without it failed (see 2026-11-14). The dist upload is 32 files, 76 KiB (`wrangler deploy --dry-run`).
+- Secrets on the production Worker `tei-iiif-editor` (names only): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
+  `NEXTAUTH_SECRET`. `SESSION_KEY` is missing and has to be put before the deploy. A new key signs everyone out once.
+
+Checked (local, `wrangler dev` on the root config over the `build:cf` output): `/`, `/en`, `/ja/editor`,
+`/tei/o/r/a.xml` → `index.html` (right `<html lang>` after the client runs); `/favicon.svg`, `/models/ndl.yaml`
+static; in the wrangler log only `/api/*` ran the Worker, the rest came from assets. `/api/auth/session` → `{}`,
+`/api/auth/signin` → 302 to GitHub with `redirect_uri` on the same origin, `/api/iiif-proxy` → a JPEG from
+the U-Tokyo IIIF server, `/api/nope` and `/api/github/repos` → JSON 404. Vitest 288/288, `tsc`, lint clean,
+`pnpm smoke:api` 1/1, `pnpm smoke:browser` 2/2 (save + squash-save on the test repo).
+
+Cutover, not done yet: put `SESSION_KEY` on `tei-iiif-editor`; `pnpm deploy:cf`; then take the three routes off
+`tei-iiif-editor-api` (routes win over the custom domain, so until then it still answers `/api/auth|gh|iiif-proxy`).
+Keep that Worker itself for the Stage 2 rollback. After: production smoke in both locales, and `wrangler tail`
+to confirm page loads do not invoke the Worker.
+
+## 2026-11-18 — Stage 2 cut over in production
+
+Before: `tei-iiif-editor` version `4a514a61-3ec6-4973-9d0b-0a91e038b0e0` (OpenNext), `tei-iiif-editor-api`
+`9577c9de-b1b8-4672-816e-623ddc3a2d7b` on three zone routes. Steps: `SESSION_KEY` put on `tei-iiif-editor`
+(new random key; everyone signs in again once); `pnpm deploy:cf` from the uncommitted working tree of
+`feat/vite-spa-stage2` → version `36d54ec4-da25-4503-9a0a-3494e02c1aaa`; the three routes of
+`tei-iiif-editor-api` deleted through the zone routes API (`wrangler` has no command for it; the wrangler OAuth
+token can do it). The `tei-iiif-editor-api` Worker itself is kept.
+
+Before the cutover: Vitest 288/288, e2e 4/4 (+2 signed-in skipped), `smoke:browser` 2/2, `smoke:api` 1/1.
+
+Checked in production: headless Chromium over 18 paths (every page in both locales, 404, `/tei/...` and
+locale-less redirects): right heading and `<html lang>`, no console errors. `/api/auth/session` → `{}`,
+`/api/auth/signin` → 302 with `redirect_uri=https://tei-editor.ldas.jp/api/auth/callback/github`,
+`/api/iiif-proxy` → JPEG, old `/api/github/*` → JSON 404, all JS/CSS from `index.html` 200.
+`wrangler tail` while loading 5 pages and 1 API call: one invocation, `/api/auth/session`, CPU 0 ms. Page loads
+do not run the Worker.
+
+Not checked by me: the real GitHub sign-in round trip and a save in production (needs a person's browser).
+
+Rollback: `wrangler rollback 4a514a61-3ec6-4973-9d0b-0a91e038b0e0 --name tei-iiif-editor` and put the three
+routes back on `tei-iiif-editor-api` (`wrangler deploy` of `apps/editor/worker/wrangler.jsonc` from `45efff6`).
