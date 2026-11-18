@@ -58,6 +58,9 @@ export default defineConfig({
   server: {
     port,
     strictPort: true,
+    // Playwright writes traces (with .html files) under e2e/; watching them makes
+    // Vite reload the page in the middle of a test, aborting in-flight requests.
+    watch: { ignored: ['**/e2e/.artifacts/**', '**/e2e/.report/**', '**/coverage/**', '**/dist/**'] },
     proxy: {
       '/api/auth': api,
       '/api/gh': api,

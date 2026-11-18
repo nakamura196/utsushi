@@ -1,4 +1,5 @@
 import { Octokit } from '@octokit/rest'
+import { base64ToUtf8 } from './base64'
 
 interface TreeItem {
   path?: string
@@ -211,7 +212,7 @@ export class GitHubTreeAPI {
       })
 
       // The content is base64 encoded
-      return Buffer.from(data.content, 'base64').toString('utf-8')
+      return base64ToUtf8(data.content)
     } catch (error) {
       console.error('Error fetching file content:', error)
       throw error

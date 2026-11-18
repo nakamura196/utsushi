@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { GitHubRepoList, GitHubRepo } from './GitHubRepoList'
 import { GitHubFileList, GitHubFile } from './GitHubFileList'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
+import { base64ToUtf8 } from '@/lib/base64'
 
 interface GitHubFileBrowserProps {
   onFileSelect: (owner: string, repo: string, path: string, content: string) => void
@@ -22,7 +23,7 @@ export function GitHubFileBrowser({ onFileSelect }: GitHubFileBrowserProps) {
       const data = await response.json()
       
       if (data.type === 'file' && data.content) {
-        const content = Buffer.from(data.content.content, 'base64').toString('utf-8')
+        const content = base64ToUtf8(data.content.content)
         onFileSelect(selectedRepo.owner, selectedRepo.name, file.path, content)
       }
     } catch (error) {

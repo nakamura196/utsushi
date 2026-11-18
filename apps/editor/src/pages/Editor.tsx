@@ -14,6 +14,7 @@ import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
 import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
 import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
+import { base64ToUtf8 } from '@/lib/base64'
 import { buildTileSource, type Bundle } from '@/lib/bundle'
 import {
   GitHubDocumentStore,
@@ -313,7 +314,7 @@ function HomeContent() {
           if (response.ok) {
             const data = await response.json()
             if (data.type === 'file') {
-              const content = Buffer.from(data.content.content, 'base64').toString('utf-8')
+              const content = base64ToUtf8(data.content.content)
               const doc = await parseTEIXML(content)
               setStore(new GitHubDocumentStore(
                 { owner: ghOwner, repo: ghRepo, path: ghPath },
@@ -333,7 +334,8 @@ function HomeContent() {
               return
             }
           }
-        } catch {
+        } catch (error) {
+          console.error('Error loading GitHub file:', error)
         }
       }
 
