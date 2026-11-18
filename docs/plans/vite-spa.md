@@ -1,13 +1,15 @@
 # Plan: Next.js → Vite SPA + one small Cloudflare Worker
 
-Status: draft (2026-11-13). Decided in the Studio consolidation discussion: tei-iiif-editor stays an
+Status: Stage 0 and Stage 1 done (Stage 1 merged as PR #69 on 2026-11-14 and running in
+production); Stage 2 next. Drafted 2026-11-13. Decided in the Studio consolidation discussion: tei-iiif-editor stays an
 independent app, but becomes a static SPA (Vite + React) plus a small Worker for the parts that need a server.
 
 ## Where we are
 
-- Production (`tei-editor.ldas.jp`) already runs on Cloudflare Workers through OpenNext, deployed from the
-  **unmerged** PR #67 (`feat/cloudflare-workers`) after the Vercel Hobby team was paused. Every page render
-  goes through the ~1.8 MiB (gz) OpenNext Worker.
+- Production (`tei-editor.ldas.jp`) runs on Cloudflare Workers through OpenNext (PR #67, merged) after the
+  Vercel Hobby team was paused. Every page render goes through the ~1.8 MiB (gz) OpenNext Worker.
+- Since 2026-11-14 (PR #69, merged) sign-in, GitHub calls and the image proxy go through the separate API
+  Worker `tei-iiif-editor-api`. The table below describes the state before Stage 1.
 - OCR models are not in the bundle; they load from Hugging Face (`NEXT_PUBLIC_OCR_MODEL_BASE`).
   `onnxruntime-web` loads from jsDelivr at runtime.
 - No database. TEI lives in GitHub repos or local folders/zip.
@@ -75,13 +77,13 @@ One Worker for both (fewer things to deploy). Static files are served without ru
 
 Each stage is one PR, goes to production on its own, and can be rolled back alone.
 
-### Stage 0 — settle the base
+### Stage 0 — settle the base (done)
 
 - Merge PR #67 (production runs from it; until it is merged, a deploy from `main` would drop it).
 - Baseline: `wrangler tail tei-iiif-editor --format json` for a working session; record CPU per route in
   `docs/notes/vite-spa.md` (experiment note).
 
-### Stage 1 — Worker for auth, GitHub, proxy (frontend still Next)
+### Stage 1 — Worker for auth, GitHub, proxy (frontend still Next) (done, PR #69)
 
 - New Hono Worker `tei-iiif-editor-api` on three routes: `tei-editor.ldas.jp/api/auth/*`, `/api/gh/*`,
   `/api/iiif-proxy*` (routes win over the custom domain; proven on Studio). Not `/api/*`, so the old Next

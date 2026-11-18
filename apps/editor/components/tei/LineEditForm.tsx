@@ -2,7 +2,7 @@
 
 import { TEILine, TEIZone } from '@/types/tei'
 import { ComboboxInput } from '@/components/ui/ComboboxInput'
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 
 interface LineEditFormProps {
   line: TEILine

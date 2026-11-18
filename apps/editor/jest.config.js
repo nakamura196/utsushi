@@ -15,6 +15,8 @@ const customJestConfig = {
     '^next/server$': '<rootDir>/__mocks__/next/server',
     '^lucide-react$': '<rootDir>/__mocks__/lucide-react',
     '^next-intl$': '<rootDir>/__mocks__/next-intl',
+    // Until the move to Vitest (Stage 2): the app now imports use-intl.
+    '^use-intl$': '<rootDir>/__mocks__/next-intl',
     '^@nakamura196/ndl-koten-ocr-web$':
       '<rootDir>/__mocks__/@nakamura196/ndl-koten-ocr-web',
     '^tesseract.js$': '<rootDir>/__mocks__/tesseract.js',

@@ -1,4 +1,4 @@
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
 import { Footer } from '@/components/layout/Footer'
 

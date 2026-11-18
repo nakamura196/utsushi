@@ -9,7 +9,7 @@ import { LayoutToggle, type Layout } from '@/components/ui/LayoutToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
 import { ExternalLink, HelpCircle, Download, MoreHorizontal } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 
 
 // lucide-react 1.x removed brand icons, so the GitHub mark is defined locally.

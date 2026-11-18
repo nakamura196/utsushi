@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom'
 import { render, screen } from '@testing-library/react'
-import NewsPage from '@/app/[locale]/news/page'
+import NewsPage from '@/src/pages/News'
 import { NEWS } from '@/content/news'
 
 // The page itself is what we verify; the header pulls in auth/theme machinery

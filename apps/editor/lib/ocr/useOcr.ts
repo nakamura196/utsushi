@@ -10,7 +10,7 @@
 // The hook never mutates the TEI document — callers apply the results.
 
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 import type { TEIZone } from '@tei-iiif-editor/shared-types'
 import { listEngines, getEngine } from './registry'
 import './engines' // side-effect: register built-in engines

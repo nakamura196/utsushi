@@ -1,8 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { useTranslations } from 'next-intl'
-import { useSearchParams, useRouter, usePathname } from 'next/navigation'
+import { useTranslations } from 'use-intl'
+import { useSearchParams, useRouter, usePathname } from '@/src/navigation'
 import { GitHubRepo } from './GitHubRepoList'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
 

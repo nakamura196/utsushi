@@ -5,16 +5,15 @@
   "scripts": {
     "copy-ocr-models": "node scripts/copy-ocr-models.mjs",
     "predev": "pnpm run copy-ocr-models",
-    "dev": "next dev",
+    "dev": "vite",
     "dev:api": "SESSION_KEY=$(openssl rand -base64 32) GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-local} GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-local} CLOUDFLARE_INCLUDE_PROCESS_ENV=true wrangler dev -c worker/wrangler.jsonc --port 8787 --var APP_ORIGIN:http://localhost:3000 --show-interactive-dev-session=false",
     "prebuild": "pnpm run copy-ocr-models",
-    "build": "next build",
-    "start": "next start",
+    "build": "vite build",
     "cf:build": "OCR_SKIP_ONNX=1 opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare deploy",
     "api:deploy": "wrangler deploy -c worker/wrangler.jsonc",
-    "lint": "next lint",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint app components lib src --ext .js,.jsx,.ts,.tsx",
     "type-check": "tsc --noEmit",
     "test": "jest && jest -c worker/jest.config.js",
     "test:api": "jest -c worker/jest.config.js",
@@ -24,7 +23,8 @@
     "e2e": "playwright test",
     "e2e:headed": "playwright test --headed",
     "e2e:report": "playwright show-report e2e/.report",
-    "demo:video": "playwright test e2e/ocr.spec.ts && node scripts/make-demo-mp4.mjs"
+    "demo:video": "playwright test e2e/ocr.spec.ts && node scripts/make-demo-mp4.mjs",
+    "preview": "vite preview"
   },
   "keywords": [],
   "author": "",
@@ -53,6 +53,7 @@
     "@types/xml2js": "^0.4.14",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "events": "3.3.0",
     "file-saver": "^2.0.5",
     "hono": "4.13.14",
     "jszip": "^3.10.2",
@@ -69,10 +70,12 @@
     "react-draggable": "^4.7.2",
     "react-resizable": "^4.0.2",
     "react-rnd": "^10.5.3",
+    "react-router": "8.5.1",
     "tailwind-merge": "^3.7.0",
     "tailwindcss": "^4.3.3",
     "tesseract.js": "^7",
     "typescript": "^5.9.3",
+    "use-intl": "4.14.9",
     "xml2js": "^0.6.2"
   },
   "devDependencies": {
@@ -83,10 +86,12 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",
     "@types/jest": "^30.0.0",
+    "@vitejs/plugin-react": "6.1.2",
     "eslint": "9.30.0",
     "eslint-config-next": "15.5.28",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
+    "vite": "8.3.5",
     "wrangler": "4.148.0"
   }
 }

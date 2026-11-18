@@ -190,3 +190,92 @@ Code is in the `feat/vite-spa` worktree, uncommitted.
   `POST git/commits` 201, `PATCH git/refs/heads%2Fmain` 200; ccf286a replaced by 84f3c91 (parent fdac01d).
 - CPU per request on the API Worker (wrangler tail, 30 requests incl. both saves): 0–3 ms, all `ok`.
 - Rollback target if needed later: `tei-iiif-editor` c2f5289d, then `wrangler delete tei-iiif-editor-api`.
+
+## 2026-11-14 — Stage 2 spike: OCR and Annotorious/OpenSeadragon both work under Vite
+
+Goal: check the two risky parts of Stage 2 before moving the frontend. Spike in `apps/editor/spike/`
+(own `vite.config.ts`, a one-page React app, `run.mjs` drives it in headless Chromium). It imports the real
+engine modules `lib/ocr/engines/ndl-koten.ts` and `tesseract.ts` unchanged, and sets up OpenSeadragon +
+Annotorious the same way as `app/[locale]/editor/page.tsx`. Added devDeps `vite` 8.3.5 and
+`@vitejs/plugin-react` 6.1.2 (pinned exact; both older than two weeks).
+
+What the Next/webpack config did, and the Vite equivalent:
+
+| webpack (next.config.js) | Vite |
+|---|---|
+| `externals: { 'onnxruntime-web': 'ort' }` | `resolve.alias` `onnxruntime-web` → a 10-line module re-exporting `window.ort` (`InferenceSession`, `Tensor`, `env`) |
+| `IgnorePlugin` for `./ocr.worker.ts` | 10-line `transform` plugin replacing `new URL("./ocr.worker.ts", import.meta.url)` with `"about:blank"`, plus `optimizeDeps.exclude` for the package so the plugin sees it in dev |
+| `asyncWebAssembly`, `.wasm`/`.onnx` asset rules | not needed: ort comes from the CDN, models from Hugging Face, tesseract.js loads its own worker/wasm from its CDN |
+| `NEXT_PUBLIC_OCR_MODEL_BASE` | `define` (later: `import.meta.env.VITE_…`) |
+
+Measured (sample `public/samples/ocr-sample/images/f1.png`; it is English text, so the NDL output is
+meaningless and only shows that the pipeline runs end to end). Same result in `vite` dev and
+`vite build` + `vite preview`:
+
+- NDL region (PARSeq only): ok, ~3.6 s including model download.
+- NDL full page (RTMDet + PARSeq): ok, 14 lines, 9.7–15.7 s (first run includes model download).
+- Tesseract: ok, 8 lines, 0.6–1.0 s.
+- OpenSeadragon opens the image; Annotorious loads, shows a programmatically added zone, and a new
+  rectangle drawn with two clicks (same gesture as `e2e/add-zone.spec.ts`) fires `createAnnotation`.
+- No page errors and no console errors (tesseract's "Parameter not found" warnings are its normal noise).
+- Build: 335 ms. Chunks (gz): app 79 KB, OpenSeadragon 67 KB, Annotorious 179 KB, NDL package 20 KB — all
+  except the app are split off as dynamic imports, as in Next.
+
+Non-obvious facts:
+
+- The NDL package imports `onnxruntime-web` as an ES namespace import (`import * as T from "onnxruntime-web"`)
+  and uses only `InferenceSession` and `Tensor`. A static shim is enough because the package is imported
+  dynamically after `ensureOrt()` has put `window.ort` in place.
+- Without the worker plugin the build fails: `[UNRESOLVED_ENTRY] Cannot resolve entry module
+  …/ndl-koten-ocr-web/dist/ocr.worker.ts` (Vite 8 bundles with Rolldown and follows the `new URL` pattern).
+- The CDN ort is 1.22.0 while `package.json` lists `onnxruntime-web` ^1.30.0 (unused at runtime). Unchanged
+  from today; worth aligning in Stage 3.
+- Vite 8 warns that a `.ts` config with ESM syntax is loaded as CommonJS; harmless, goes away with
+  `"type": "module"` or a `.mts` config.
+
+Not checked: OCR on a real Japanese page image through the IIIF proxy (canvas taint path), and Safari.
+Conclusion: neither part blocks Stage 2.
+
+## 2026-11-14 — Stage 2: pages on react-router, i18n on use-intl
+
+What changed (uncommitted, branch `feat/vite-spa-stage2`):
+
+- Pages moved from `app/[locale]/*/page.tsx` to `apps/editor/src/pages/*.tsx` (git sees renames).
+  Routes in `src/routes.tsx` (`createBrowserRouter`); entry `src/main.tsx`, `index.html`, `vite.config.mts`.
+  The editor page is a lazy chunk. Dropped `home-test`, `test`, `test-simple` and the `/tei/...` server page.
+- `/` → `/en` or `/ja` from `navigator.languages`; a path without a locale (`/editor?x`) gets one added
+  (`src/LocaleLayout.tsx`); `/tei/:owner/:repo/*` → `/{locale}/editor?gh_owner=…` on the client.
+  Unknown paths under a locale show a 404 page.
+- `next/navigation` → `src/navigation.ts` (same `useRouter/useSearchParams/usePathname/useParams` names on
+  react-router), `@/src/i18n/navigation` reimplemented (locale-prefixing `Link`/`useRouter`). Call sites only
+  changed import paths. `next-intl` → `use-intl` (import path only; messages for both locales are bundled
+  statically, ~52 KB raw).
+- `next-themes` replaced by a 60-line provider: it works without Next, but renders an inline `<script>` meant
+  for SSR and React logs an error for it on every load. Same storage key `theme`; `index.html` sets the class
+  before first paint.
+- Added `react-router` 8.5.1, `use-intl` 4.14.9 (same as next-intl's), `events` 3.3.0 (all exact).
+- `lint` now runs `eslint` directly with the existing `.eslintrc.json`.
+
+Non-obvious facts:
+
+- **xml2js (the TEI parser) needs Node's `events`, `timers` and `stream`.** Next/webpack polyfilled them
+  silently; Vite externalizes them, and `Parser` extends `events.EventEmitter`, so parsing would break at
+  runtime with only a build warning. Fixed with aliases: `events` → the browserify `events` package (what Next
+  used), `timers` and `stream` → tiny shims in `src/shims/`.
+- **`next lint` rewrites `tsconfig.json`** (puts back `jsx: preserve`, the `next` plugin and `.next/types`)
+  every time it runs, and the pre-commit hook runs it. Hence the switch to plain `eslint`.
+- `tsconfig.json` excludes the Next-only files still in the tree (`app/api`, the layouts, `lib/auth.ts`,
+  `middleware.ts`); they go in Stage 3.
+
+Checked:
+
+- `tsc`, lint: clean. Jest 236/236 (with `use-intl` mapped to the old next-intl mock until Vitest),
+  worker 49/49. Playwright e2e 4/4 against `vite` dev (add-zone, layout, ocr, undo; they load samples, so
+  xml2js parsing works). No console errors or warnings.
+- Headless walk over `vite build` + `vite preview`: every route in both locales renders its heading with
+  the right `<html lang>`; redirects for `/`, `/editor?x=1`, `/tei/o/r/a/b.xml`; 404 for unknown paths;
+  in-app link click keeps the locale.
+- Build: 0.4 s. Gzip: main chunk 197 KB, editor 103 KB, OpenSeadragon 67 KB, Annotorious 179 KB.
+
+Not done yet in Stage 2: Vitest, signed-in flows against `wrangler dev` (GitHub list/save), one Worker for
+assets + API (`run_worker_first`), removing `cf:*` OpenNext scripts. `cf:build` no longer works on this branch.

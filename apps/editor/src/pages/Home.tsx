@@ -1,8 +1,6 @@
-'use client'
-
 import { Link } from '@/src/i18n/navigation'
 import { GitHubLogoIcon } from '@radix-ui/react-icons'
-import { useTranslations, useLocale } from 'next-intl'
+import { useTranslations, useLocale } from 'use-intl'
 import { VideoEmbed, buttonClass } from '@nakamura196/react-ui'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
 import { Footer } from '@/components/layout/Footer'

@@ -7,7 +7,7 @@ import { useSession } from '@/lib/session'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 
 export function SimpleHeader() {
   const t = useTranslations('Common')

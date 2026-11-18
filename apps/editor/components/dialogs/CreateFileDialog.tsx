@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef } from 'react'
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 import { GitHubDirectoryBrowser } from '@/components/github/GitHubDirectoryBrowser'
 import { parseTEIXML } from '@/lib/tei-parser'
 import { fetchGitHubAPI } from '@/lib/github-fetch'

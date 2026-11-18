@@ -1,6 +1,6 @@
 'use client'
 
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 import type { OcrEngineMeta } from '@/lib/ocr/types'
 
 interface OcrEngineSelectProps {

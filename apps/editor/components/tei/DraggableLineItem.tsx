@@ -7,7 +7,7 @@ import { Loader2, ScanText } from 'lucide-react'
 import { TEILine, TEIZone } from '@/types/tei'
 import { LineEditForm } from './LineEditForm'
 import { LineInsertButton } from './LineInsertButton'
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 
 interface DraggableLineItemProps {
   line: TEILine

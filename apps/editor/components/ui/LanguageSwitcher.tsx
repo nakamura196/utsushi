@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { useParams, usePathname, useSearchParams } from 'next/navigation'
-import { useRouter } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useParams, usePathname, useSearchParams } from '@/src/navigation'
+import { useRouter } from '@/src/navigation'
+import { useTranslations } from 'use-intl'
 
 const languages = [
   { code: 'en', name: 'English', flag: '🇺🇸' },

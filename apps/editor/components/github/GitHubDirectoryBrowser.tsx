@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { GitHubRepoList, GitHubRepo } from './GitHubRepoList'
 import { GitHubFile } from './GitHubFileList'
-import { useTranslations } from 'next-intl'
+import { useTranslations } from 'use-intl'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
 
 interface TreeItem {
