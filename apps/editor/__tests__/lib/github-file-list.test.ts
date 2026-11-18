@@ -3,8 +3,6 @@
 // the tree-API fallback both fired only on an error and re-imposed the same cap.
 // On toyo_urenja_tei that hid every 函冊 from 144-07 onwards.
 
-import { NextRequest } from 'next/server'
-
 const OVER_CAP = 2391
 const DOC_NAMES = Array.from(
   { length: OVER_CAP },
@@ -82,13 +80,10 @@ let octokit = fakeOctokit()
 vi.mock('@octokit/rest', () => ({
   Octokit: vi.fn(function () { return octokit }),
 }))
-vi.mock('next-auth', () => ({
-  getServerSession: vi.fn().mockResolvedValue({ accessToken: 'TOKEN' }),
-}))
-vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 
+import type { Octokit } from '@octokit/rest'
 import { GitHubTreeAPI } from '@/lib/github-tree-api'
-import { GET } from '@/app/api/github/files/route'
+import { handleGitHubRoute } from '@/lib/github-routes'
 
 beforeEach(() => {
   octokit = fakeOctokit()
@@ -128,10 +123,12 @@ describe('GitHubTreeAPI.getFiles', () => {
   })
 })
 
-describe('GET /api/github/files', () => {
+describe('GET /api/github/files (lib/github-routes)', () => {
   async function listDocs() {
-    const res = await GET(
-      new NextRequest('http://localhost/api/github/files?owner=toyo-bunko&repo=repo&path=docs'),
+    const res = await handleGitHubRoute(
+      new URL('http://localhost/api/github/files?owner=toyo-bunko&repo=repo&path=docs'),
+      {},
+      octokit as unknown as Octokit,
     )
     return res.json()
   }

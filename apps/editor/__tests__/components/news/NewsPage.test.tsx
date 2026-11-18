@@ -6,7 +6,7 @@ import { NEWS } from '@/content/news'
 // that is irrelevant here.
 vi.mock('@/components/layout/SimpleHeader', () => ({ SimpleHeader: () => null }))
 
-// next-intl is globally mocked: useLocale() returns 'ja', t(key) echoes the key.
+// use-intl is globally mocked: useLocale() returns 'ja', t(key) echoes the key.
 
 describe('NewsPage (お知らせ)', () => {
   it('renders every entry with its localized title and date', () => {

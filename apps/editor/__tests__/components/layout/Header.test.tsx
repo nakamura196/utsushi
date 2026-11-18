@@ -15,7 +15,7 @@ vi.mock('@/src/i18n/navigation', () => ({
   Link: ({ children }: any) => <>{children}</>,
 }))
 
-// next-intl is globally mocked to echo the key, so t('moreActions') === 'moreActions'.
+// use-intl is globally mocked to echo the key, so t('moreActions') === 'moreActions'.
 function renderHeader(overrides: Partial<React.ComponentProps<typeof Header>> = {}) {
   const props = {
     onFileUpload: vi.fn(),

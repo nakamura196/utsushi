@@ -3,7 +3,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router/dom'
-import '@/app/globals.css'
+import './globals.css'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 import AuthSessionProvider from '@/components/providers/SessionProvider'
 import { SnackbarProvider } from '@/contexts/SnackbarContext'

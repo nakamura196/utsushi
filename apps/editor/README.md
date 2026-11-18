@@ -1,284 +1,159 @@
 # @tei-iiif-editor/editor
 
-The main Next.js application providing a web-based interface for editing TEI (Text Encoding Initiative) documents with IIIF (International Image Interoperability Framework) image support.
+The TEI-IIIF editor: a Vite + React single-page app and one Hono API Worker, served together by a Cloudflare Worker named `tei-iiif-editor`.
 
-## 🚀 Features
+## Features
 
-- **TEI Document Editor**: Visual editing interface for TEI XML documents
-- **IIIF Image Viewer**: High-resolution image viewing using OpenSeadragon
-- **Annotorious Integration**: Create and manage image annotations
-- **GitHub Authentication**: Secure OAuth integration with GitHub
-- **Real-time Editing**: Instant updates to document structure
-- **Drag & Drop Interface**: Reorder lines and zones with intuitive controls
-- **Responsive Design**: Mobile-friendly interface built with Tailwind CSS
+- **TEI document editor**: visual editing of TEI XML (lines, zones, attributes)
+- **IIIF image viewer**: OpenSeadragon, with Annotorious annotations
+- **GitHub sign-in**: OAuth, handled by the API Worker
+- **OCR**: browser-side OCR (NDL Koten OCR, Tesseract.js)
+- **Drag and drop**: reorder lines (dnd-kit)
+- **Japanese and English UI**
 
-## 🛠 Technology Stack
+## Technology
 
-- **Framework**: Next.js 15+ with App Router
-- **UI Library**: React 19+ with TypeScript
-- **Styling**: Tailwind CSS
-- **Authentication**: NextAuth.js with GitHub provider
-- **Image Viewer**: OpenSeadragon with Annotorious
-- **State Management**: React hooks and context
-- **Testing**: Jest with React Testing Library
+- **Build**: Vite 8, React 19, TypeScript
+- **Routing**: react-router (`src/routes.tsx`)
+- **i18n**: use-intl; messages in `messages/en.json` and `messages/ja.json`; URLs `/ja/...` and `/en/...`
+- **Styling**: Tailwind CSS 4 (`src/globals.css`); dark/light theme via `components/providers/ThemeProvider.tsx`
+- **API**: Hono on Cloudflare Workers (`worker/src`)
+- **Tests**: Vitest (unit), Playwright (end-to-end)
 
-## 📁 Directory Structure
+## Directory structure
 
 ```
 apps/editor/
-├── app/                        # Next.js App Router pages
-│   ├── api/                    # API routes
-│   │   ├── auth/              # NextAuth.js configuration
-│   │   └── github/            # GitHub API endpoints
-│   ├── globals.css            # Global styles
-│   ├── layout.tsx             # Root layout component
-│   └── page.tsx               # Main editor page
-├── components/                 # React components
-│   ├── auth/                  # Authentication components
-│   ├── editor/                # Editor-specific components
-│   ├── layout/                # Layout components
-│   └── ui/                    # Reusable UI components
-├── lib/                       # Utility libraries
-│   ├── auth.ts               # Authentication configuration
-│   ├── tei-parser.ts         # TEI XML parsing utilities
-│   └── utils.ts              # General utilities
-├── types/                     # TypeScript type definitions
-├── public/                    # Static assets
-└── __tests__/                # Test files
+├── index.html, vite.config.mts, vitest.config.mts, wrangler.jsonc
+├── src/
+│   ├── main.tsx, routes.tsx    # entry point and routes
+│   ├── pages/                  # Home, Editor, GitHub, Help, Documentation, News, Simple
+│   ├── i18n/                   # locale routing and navigation helpers
+│   ├── shims/                  # browser stand-ins for Node modules and onnxruntime-web
+│   └── globals.css
+├── components/                 # auth, dialogs, github, layout, ocr, providers, tei, ui, viewer
+├── lib/                        # TEI parsing/editing, GitHub client code, OCR, session
+├── messages/                   # en.json, ja.json
+├── worker/
+│   ├── src/                    # API Worker: app.ts, gh.ts, iiif-proxy.ts, seal.ts, index.ts
+│   ├── test/                   # Worker tests and the real-GitHub smoke test
+│   └── scripts/                # smoke.zsh, browser-smoke.zsh
+├── __tests__/, __mocks__/      # unit tests and module stubs
+├── e2e/                        # Playwright tests
+├── scripts/                    # copy-ocr-models.mjs, make-demo-mp4.mjs
+└── public/                     # static assets
 ```
 
-## ⚡ Getting Started
+## Getting started
 
-### Prerequisites
-
-- Node.js 18+
-- pnpm 9.15.2+
-- GitHub OAuth App (for GitHub integration)
-
-### Installation
-
-1. **Install dependencies** (from monorepo root):
-   ```bash
-   pnpm install
-   ```
-
-2. **Set up environment variables**:
-   ```bash
-   cp .env.example .env.local
-   ```
-   
-   Configure the following variables:
-   ```bash
-   GITHUB_CLIENT_ID=your_github_client_id
-   GITHUB_CLIENT_SECRET=your_github_client_secret
-   NEXTAUTH_SECRET=your_random_secret
-   NEXTAUTH_URL=http://localhost:3000
-   ```
-
-3. **Start the development server**:
-   ```bash
-   pnpm dev
-   ```
-
-4. **Open the application**:
-   Navigate to `http://localhost:3000`
-
-## 📖 Usage Guide
-
-### Loading TEI Documents
-
-#### From Local File
-1. Click the "Upload TEI File" button
-2. Select a TEI XML file from your computer
-3. The document will be parsed and displayed in the editor
-
-#### From GitHub Repository
-1. Click "Sign in with GitHub" if not already authenticated
-2. Use the GitHub file browser to navigate to your repository
-3. Select a TEI XML file to load it into the editor
-
-#### From URL Parameters
-Load a file directly using URL parameters:
-```
-http://localhost:3000?gh_owner=username&gh_repo=repository&gh_path=path/to/file.xml&page=1
-```
-
-### Working with Images
-
-The editor supports IIIF-compatible images:
-
-1. **IIIF Image URLs**: The editor automatically detects and loads IIIF images
-2. **Image Navigation**: Use the OpenSeadragon controls to zoom and pan
-3. **Page Navigation**: Use the pagination controls to switch between document pages
-
-### Creating Annotations
-
-#### Visual Zones
-1. Click the "Enable Drawing" button
-2. Draw rectangles on the image to create zones
-3. Zones are automatically assigned IDs and linked to the TEI structure
-
-#### Text Lines
-1. Click the "Add New Line" button to create text lines
-2. Edit line content by clicking on any line
-3. Set the `corresp` attribute to link lines with visual zones
-4. Drag and drop lines to reorder them
-
-### Editing TEI Content
-
-#### Line Editing
-- **Click to Edit**: Click any line to enter edit mode
-- **Rich Attributes**: Edit line attributes like `type`, `subtype`, and `n`
-- **Text Content**: Modify the actual text content of lines
-- **Save Changes**: Press Enter or click outside to save
-
-#### Zone Management
-- **Delete Zones**: Click the delete button on selected zones
-- **Resize Zones**: Drag the corners of zones to resize them
-- **Move Zones**: Drag zones to reposition them on the image
-
-### Saving Documents
-
-#### Download as XML
-1. Click the "Save TEI" button
-2. The TEI document will be downloaded as an XML file
-
-#### Save to GitHub
-1. Ensure you're authenticated with GitHub
-2. Click "Save to GitHub"
-3. The file will be committed to the connected repository
-
-## 🧪 Testing
-
-### Running Tests
+Prerequisites: Node.js 18+, pnpm 9.15.2, and a GitHub OAuth App if you want real GitHub sign-in.
 
 ```bash
-# Run all tests
-pnpm test
+pnpm install        # from the repository root
+pnpm dev            # from the repository root or apps/editor; Vite on http://localhost:3000
+```
 
-# Run tests in watch mode
+Without the API Worker, GitHub sign-in does not work, but local files can still be opened and edited.
+
+To run the API Worker as well, in a second terminal:
+
+```bash
+cd apps/editor
+export GITHUB_CLIENT_ID=<your OAuth App client id>
+export GITHUB_CLIENT_SECRET=<your OAuth App client secret>
+pnpm dev:api        # wrangler dev on http://localhost:8787
+```
+
+Vite forwards `/api/auth`, `/api/gh` and `/api/iiif-proxy` to port 8787. `dev:api` generates a random `SESSION_KEY` on each start, so you are signed out when it restarts. Set the OAuth App's callback URL to `http://localhost:3000/api/auth/callback/github`.
+
+To check the site and the API together as they run in production, use `pnpm preview:cf` (builds, then serves everything on http://localhost:8787; the callback URL is then `http://localhost:8787/api/auth/callback/github`).
+
+## Usage guide
+
+### Loading TEI documents
+
+- **Local file**: choose a TEI XML file; it is parsed and shown in the editor.
+- **GitHub**: sign in, browse your repositories, and pick a TEI XML file.
+- **URL parameters**: `/en/editor?gh_owner=<owner>&gh_repo=<repo>&gh_path=path/to/file.xml&page=1`
+
+### Images
+
+IIIF image URLs are detected automatically. Zoom and pan with the OpenSeadragon controls, and move between pages with the pagination controls.
+
+### Annotations
+
+- **Zones**: enable drawing and draw rectangles on the image. Zones can be moved, resized and deleted.
+- **Lines**: add a line, click a line to edit its text and attributes (`type`, `subtype`, `n`, `corresp`), and drag lines to reorder them.
+
+### Saving
+
+- **Download** the TEI document as an XML file.
+- **Save to GitHub** to commit it to the repository it came from (you must be signed in).
+
+## API Worker
+
+The Worker (`worker/src`) runs only for `/api/*`:
+
+| Route | Purpose |
+|-------|---------|
+| `GET /api/auth/signin` | Start GitHub OAuth |
+| `GET /api/auth/callback/github` | OAuth callback; sets the session cookie |
+| `GET /api/auth/session` | Current session (user name, not the token) |
+| `POST /api/auth/signout` | Clear the session |
+| `/api/gh/*` | Pass-through to `api.github.com` with the user's token |
+| `GET /api/iiif-proxy` | Image proxy |
+
+- The session is kept in a sealed (encrypted) cookie, using `SESSION_KEY`.
+- `/api/gh/*` only allows the GitHub calls the app uses (see `worker/src/gh.ts`). Write requests need the `x-tei-editor: 1` header and a same-origin request.
+- The old `/api/github/*` routes now run in the browser (`lib/github-routes.ts`, `lib/github-fetch.ts`), calling GitHub through `/api/gh`. The token never reaches the browser.
+
+## Configuration
+
+| Name | Where | Purpose |
+|------|-------|---------|
+| `GITHUB_CLIENT_ID` | Worker (secret) | GitHub OAuth App client ID |
+| `GITHUB_CLIENT_SECRET` | Worker (secret) | GitHub OAuth App client secret |
+| `SESSION_KEY` | Worker (secret) | 32 random bytes, base64-encoded; seals the session cookie |
+| `APP_ORIGIN` | Worker (`vars` in `wrangler.jsonc`) | Public origin, used for the OAuth redirect and the same-origin check |
+| `NEXT_PUBLIC_OCR_MODEL_BASE` | Build time | Base URL of the OCR models. The name is kept on purpose. If unset, models are read from `/models/` |
+
+Never commit secret values. Locally, keep them in 1Password and inject them with `op run`.
+
+## Testing
+
+```bash
+pnpm test            # unit tests (Vitest, both projects)
+pnpm test:api        # API Worker tests only
 pnpm test:watch
-
-# Run tests with coverage
 pnpm test:coverage
+pnpm e2e             # Playwright (also e2e:headed, e2e:report)
+pnpm lint            # ESLint
+pnpm type-check      # tsc --noEmit
 ```
 
-### Test Structure
+Vitest has two projects: `app` (jsdom, for components and `lib`) and `worker` (Node, for the API Worker and browser-side save code). `pnpm smoke:api` and `pnpm smoke:browser` run against real GitHub on a test repository and are for the maintainer only.
 
-```
-__tests__/
-├── components/                 # Component tests
-├── lib/                       # Utility function tests
-├── pages/                     # Page component tests
-└── setup.js                  # Test configuration
-```
+## Deployment
 
-## ⚙️ Configuration
+One Worker, `tei-iiif-editor`, serves both parts (`wrangler.jsonc`):
 
-### Environment Variables
+- the Vite build in `dist/` is served as static assets, with unknown paths falling back to `index.html`;
+- only `/api/*` runs the Worker code, so page loads do not use Worker CPU time;
+- the custom domain is `tei-editor.ldas.jp`.
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `GITHUB_CLIENT_ID` | GitHub OAuth App Client ID | Yes (for GitHub integration) |
-| `GITHUB_CLIENT_SECRET` | GitHub OAuth App Client Secret | Yes (for GitHub integration) |
-| `NEXTAUTH_SECRET` | Random secret for NextAuth.js | Yes |
-| `NEXTAUTH_URL` | Base URL of the application | Yes |
-
-### Next.js Configuration
-
-The application is configured with:
-
-- **TypeScript**: Strict mode enabled
-- **ESLint**: Next.js recommended configuration
-- **Tailwind CSS**: JIT mode with custom configuration
-- **PostCSS**: For CSS processing
-
-## 🔧 API Endpoints
-
-### Authentication
-- `GET /api/auth/[...nextauth]` - NextAuth.js authentication endpoints
-
-### GitHub Integration
-- `GET /api/github/files` - List files in a GitHub repository
-- `GET /api/github/repos` - List user repositories
-- `POST /api/github/save` - Save file to GitHub repository
-
-## 🎨 Styling
-
-The application uses Tailwind CSS with a custom configuration:
-
-### Color Scheme
-- **Primary**: Blue tones for main interface elements
-- **Secondary**: Gray tones for text and borders
-- **Accent**: Yellow/Orange for highlights and annotations
-- **Status**: Green for success, Red for errors
-
-### Responsive Design
-- **Mobile First**: Designed for mobile devices with progressive enhancement
-- **Breakpoints**: Standard Tailwind breakpoints (sm, md, lg, xl, 2xl)
-- **Touch Friendly**: Large touch targets and gesture support
-
-## 🔍 Development Guidelines
-
-### Component Structure
-```typescript
-// Component template
-interface ComponentProps {
-  // Props interface
-}
-
-export function Component({ prop }: ComponentProps) {
-  // Component implementation
-  return <div>Component content</div>
-}
-```
-
-### State Management
-- **Local State**: Use `useState` for component-specific state
-- **Shared State**: Pass props or use React Context for shared state
-- **Server State**: Use Next.js API routes and SWR/React Query for server data
-
-### Error Handling
-- **Client Errors**: Use error boundaries and user-friendly error messages
-- **API Errors**: Implement proper error responses and status codes
-- **Validation**: Validate user input on both client and server
-
-## 🚀 Deployment
-
-### Build for Production
+The maintainer deploys by hand:
 
 ```bash
-pnpm build
+cd apps/editor
+pnpm deploy:cf      # builds without the ONNX models (they are loaded from Hugging Face), then wrangler deploy
 ```
 
-### Environment Setup
+Merging to `main` does not deploy. The three secrets are set once with `wrangler secret put`.
 
-1. Configure environment variables for your deployment platform
-2. Ensure GitHub OAuth app is configured with production URLs
-3. Set up proper CORS and security headers
+## Resources
 
-### Deployment Platforms
-
-The application can be deployed to:
-- **Vercel** (recommended for Next.js apps)
-- **Netlify**
-- **Railway**
-- **Docker** containers
-- **Traditional hosting** with Node.js support
-
-## 🤝 Contributing
-
-1. Follow the established code style and patterns
-2. Add tests for new features
-3. Update documentation for API changes
-4. Use conventional commit messages
-5. Ensure all tests pass before submitting PRs
-
-## 📚 Additional Resources
-
-- [Next.js Documentation](https://nextjs.org/docs)
-- [React Documentation](https://react.dev)
-- [Tailwind CSS Documentation](https://tailwindcss.com/docs)
-- [NextAuth.js Documentation](https://next-auth.js.org)
+- [React](https://react.dev), [Vite](https://vite.dev), [Hono](https://hono.dev)
+- [Cloudflare Workers](https://developers.cloudflare.com/workers/)
+- [Tailwind CSS](https://tailwindcss.com/docs)
 - [TEI Guidelines](https://tei-c.org/guidelines/)
-- [IIIF API Documentation](https://iiif.io/api/)
+- [IIIF APIs](https://iiif.io/api/)
