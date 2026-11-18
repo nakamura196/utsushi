@@ -505,5 +505,13 @@
   "NewsPage": {
     "title": "お知らせ",
     "subtitle": "TEI/IIIF エディタの新機能・改善のお知らせ"
+  },
+  "EditorMode": {
+    "errorTitle": "このリポジトリで使う編集画面が分かりませんでした",
+    "errorBody": "リポジトリの .tei-editor.json を読めませんでした。ファイルは開いていないので、内容は失われていません。",
+    "retry": "もう一度試す",
+    "geneticTitle": "生成論的編集（genetic edition）",
+    "geneticNotReady": "このリポジトリは生成論的編集の画面を使います。この画面はまだ使えません。",
+    "backToGitHub": "GitHub のファイル一覧に戻る"
   }
 }
