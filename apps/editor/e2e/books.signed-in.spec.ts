@@ -139,7 +139,7 @@ test('add a book, then pages from the manifest, an image address and an upload',
   expect(uploaded).toContain('<graphic url="images/msch_96r.jpg"/>')
   expect(uploaded).toContain('lrx="64" lry="48"')
 
-  // --- opening a page goes to the genetic editor (placeholder until Stage 3) and back
+  // --- opening a page goes to the genetic editor and back
   await rows.nth(0).getByRole('link').click()
   await expect(page.locator('[data-editor-mode="genetic"]')).toBeVisible()
   await page.getByRole('link', { name: 'Back to the book' }).click()

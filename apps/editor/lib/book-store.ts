@@ -139,6 +139,11 @@ export async function getBook(owner: string, repo: string, name: string, fetcher
   return { name, meta, pages, unlisted }
 }
 
+/** A page's TEI as text, or null when the file does not exist. */
+export async function readPageText(owner: string, repo: string, path: string, fetcher: Fetcher = fetchGitHubAPI): Promise<string | null> {
+  return readText(fetcher, owner, repo, path)
+}
+
 /** The image and canvas of one page, from its TEI. */
 export async function getPageSummary(owner: string, repo: string, path: string, fetcher: Fetcher = fetchGitHubAPI): Promise<PageSummary> {
   const text = await readText(fetcher, owner, repo, path)
