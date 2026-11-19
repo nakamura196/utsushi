@@ -1,7 +1,8 @@
 // Genetic-edition mode (docs/plans/editor-modes.md, Stage 3).
 // Stage 3a: open a page in GE Editor TEI profile v1 and show its layers and signs.
 // Stage 3b: edit the text, tags, notes and order of signs, and save.
-// Stage 3c: draw, reshape and delete signs; undo and redo. Saving is
+// Stage 3c: draw, reshape and delete signs; undo and redo.
+// Stage 3d: add, rename, recolour, reorder and delete layers; move a sign to another layer. Saving is
 // allowed only for pages that `openGePage` marks editable (the file round-trips
 // through the model), and only when the file on GitHub is still the one opened.
 
@@ -13,7 +14,25 @@ import type { EditorModeConfig } from '@/lib/editor-mode'
 import { useSession, signIn } from '@/lib/session'
 import { BookStoreError, readPageText, repoImageObjectUrl, savePage } from '@/lib/book-store'
 import { openGePage, type GeLayer, type GePage, type OpenedGePage } from '@/lib/ge-profile'
-import { addSign, deleteSign, hasChanges, idsOnPage, moveSign, setShape, updateSign, type SignPatch } from '@/lib/ge-edit'
+import {
+  addLayer,
+  addSign,
+  deleteLayer,
+  deleteSign,
+  hasChanges,
+  idsOnPage,
+  layerDeleteBlock,
+  moveLayer,
+  moveSign,
+  moveSignToLayer,
+  newLayerId,
+  nextLayerColor,
+  setShape,
+  updateLayer,
+  updateSign,
+  type SignPatch,
+} from '@/lib/ge-edit'
+import { LayerEditor } from '@/components/genetic/LayerEditor'
 import { SignEditor } from '@/components/genetic/SignEditor'
 import { isAbsoluteUrl, layerColor, layerOfSign } from '@/lib/ge-view'
 import { GeViewer, type FocusRequest, type GeTool } from '@/components/genetic/GeViewer'
@@ -295,6 +314,30 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
     setSelectedId(id)
     setVisible((v) => (v.has(activeLayer) ? v : new Set(v).add(activeLayer)))
   }
+  const newLayer = () => {
+    if (!current) return
+    const d = current.draft
+    const id = newLayerId(idsOnPage(d))
+    change((x) => addLayer(x, id, t('newLayerName', { n: x.layers.length + 1 }), nextLayerColor(x)), null)
+    setActiveLayer(id)
+    setVisible((v) => new Set(v).add(id))
+    setSelectedId(null)
+  }
+  const removeLayer = (id: string) => {
+    if (!current) return
+    const layers = current.draft.layers
+    const i = layers.findIndex((l) => l.id === id)
+    change((d) => deleteLayer(d, id), null)
+    const neighbour = layers[i + 1] ?? layers[i - 1]
+    setActiveLayer(neighbour && neighbour.id !== id ? neighbour.id : null)
+  }
+  const moveSelectedToLayer = (layerId: string) => {
+    const id = selectedRef.current
+    if (!id) return
+    change((d) => moveSignToLayer(d, id, layerId), null)
+    setActiveLayer(layerId)
+    setVisible((v) => (v.has(layerId) ? v : new Set(v).add(layerId)))
+  }
   const removeSelected = () => {
     const id = selectedRef.current
     if (!id) return
@@ -564,7 +607,19 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
 
         <aside className="lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--ds-border)] flex flex-col min-h-0 max-h-[50vh] lg:max-h-none">
           <div className="p-2 border-b border-[var(--ds-border)]">
-            <h2 className="text-sm font-bold px-2 pb-1">{t('layers')}</h2>
+            <div className="flex items-center gap-2 px-2 pb-1">
+              <h2 className="text-sm font-bold flex-1">{t('layers')}</h2>
+              {opened.editable && (
+                <button
+                  type="button"
+                  className="px-2 py-0.5 text-xs rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer"
+                  onClick={newLayer}
+                  data-testid="ge-layer-add"
+                >
+                  {t('addLayer')}
+                </button>
+              )}
+            </div>
             {p.layers.length === 0 ? (
               <p className="text-sm text-[var(--ds-fg-muted)] px-2">{t('noLayers')}</p>
             ) : (
@@ -587,6 +642,22 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                   />
                 ))}
               </ul>
+            )}
+            {opened.editable && active && (
+              <LayerEditor
+                key={active.id}
+                layer={active}
+                index={p.layers.indexOf(active)}
+                count={p.layers.length}
+                disabled={false}
+                deleteBlock={layerDeleteBlock(p, active.id)}
+                onChange={(patch) =>
+                  // Typing into the name or colour field is one undo step; a tick of the box is its own.
+                  change((d) => updateLayer(d, active.id, patch), 'unlisted' in patch ? null : `layer:${Object.keys(patch).join(',')}:${active.id}`)
+                }
+                onMove={(delta) => change((d) => moveLayer(d, active.id, delta), null)}
+                onDelete={() => removeLayer(active.id)}
+              />
             )}
           </div>
 
@@ -648,6 +719,9 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               }
               onMove={(delta) => change((d) => moveSign(d, selected.id, delta), null)}
               onDelete={removeSelected}
+              layers={p.layers}
+              layerId={selectedLayer.id}
+              onMoveToLayer={moveSelectedToLayer}
             />
           )}
         </aside>

@@ -1,8 +1,9 @@
 // Edits to a genetic page (docs/plans/editor-modes.md): the text, tags, notes and
-// order of signs (Stage 3b); adding, reshaping and deleting signs (Stage 3c). Every function returns a new page and leaves the
+// order of signs (Stage 3b); adding, reshaping and deleting signs (Stage 3c); layers (Stage 3d).
+// Every function returns a new page and leaves the
 // given one as it was, so the editor can compare the draft with what was saved.
 
-import { serializeGePage, type GePage, type GeShape, type GeSign } from '@/lib/ge-profile'
+import { serializeGePage, type GeLayer, type GePage, type GeShape, type GeSign } from '@/lib/ge-profile'
 
 export type SignPatch = Partial<Pick<GeSign, 'text' | 'tags' | 'notes'>>
 
@@ -100,3 +101,106 @@ export function hasChanges(saved: GePage, draft: GePage): boolean {
 
 /** The time written to revisionDesc/change[@type="modified"], in the same form as Stage 2 (no milliseconds). */
 export const revisionTime = (now: Date) => now.toISOString().replace(/\.\d{3}Z$/, 'Z')
+
+// ---------------------------------------------------------------- layers (Stage 3d)
+//
+// The order of layers is also the order of writing stages: the writer lists one
+// listChange/change per layer, in layer order, so reordering layers reorders the
+// stages and renaming a layer renames its stage.
+
+export type LayerPatch = Partial<Pick<GeLayer, 'name' | 'color' | 'unlisted'>>
+
+/** Colours offered for new layers, in order; the first one no layer uses is taken. */
+export const LAYER_COLORS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6', '#9a6324']
+
+export function nextLayerColor(page: GePage): string {
+  const used = new Set(page.layers.map((l) => (l.color ?? '').toLowerCase()))
+  return LAYER_COLORS.find((c) => !used.has(c)) ?? LAYER_COLORS[page.layers.length % LAYER_COLORS.length]
+}
+
+/**
+ * A new layer id: `L_` + a UUID, as ge_editor names layers (`L_` + its layer id,
+ * which is a UUID v4). `random` is for tests.
+ */
+export function newLayerId(taken: Set<string>, random: () => string = () => crypto.randomUUID()): string {
+  let id = `L_${random()}`
+  // A UUID clash is practically impossible; a few tries are plenty.
+  for (let i = 0; i < 10 && taken.has(id); i++) id = `L_${random()}`
+  if (taken.has(id)) throw new Error('could not make a new layer id')
+  return id
+}
+
+/** Add an empty layer at the end (the last writing stage). Unchanged if the id is taken. */
+export function addLayer(page: GePage, id: string, name: string, color?: string): GePage {
+  if (idsOnPage(page).has(id)) return page
+  const layer: GeLayer = { id, name: name.trim(), color: color?.trim() || undefined, unlisted: false, signs: [] }
+  return { ...page, layers: [...page.layers, layer] }
+}
+
+/**
+ * Rename, recolour, or put a layer into / out of the layer list. A name or
+ * colour is trimmed; an empty colour removes it (the layer is drawn grey).
+ */
+export function updateLayer(page: GePage, id: string, patch: LayerPatch): GePage {
+  const i = page.layers.findIndex((l) => l.id === id)
+  if (i < 0) return page
+  const next: GeLayer = { ...page.layers[i] }
+  if (patch.name !== undefined) next.name = patch.name.trim()
+  if ('color' in patch) next.color = patch.color?.trim() || undefined
+  if (patch.unlisted !== undefined) next.unlisted = patch.unlisted
+  const layers = page.layers.slice()
+  layers[i] = next
+  return { ...page, layers }
+}
+
+/** Move a layer one place up (-1, an earlier stage) or down (+1). Unchanged at either end. */
+export function moveLayer(page: GePage, id: string, delta: -1 | 1): GePage {
+  const i = page.layers.findIndex((l) => l.id === id)
+  const j = i + delta
+  if (i < 0 || j < 0 || j >= page.layers.length) return page
+  const layers = page.layers.slice()
+  ;[layers[i], layers[j]] = [layers[j], layers[i]]
+  return { ...page, layers }
+}
+
+/**
+ * Why a layer cannot be deleted, or null if it can. A layer with signs is kept
+ * (as in ge_editor: move or delete the signs first), and so is a layer that a
+ * sign elsewhere names in `@corresp`, so no reference is left pointing nowhere.
+ */
+export function layerDeleteBlock(page: GePage, id: string): 'signs' | 'referenced' | null {
+  const layer = page.layers.find((l) => l.id === id)
+  if (!layer) return null
+  if (layer.signs.length > 0) return 'signs'
+  if (page.layers.some((l) => l.signs.some((s) => s.corresp === id))) return 'referenced'
+  return null
+}
+
+/** Delete an empty layer. Unchanged when `layerDeleteBlock` gives a reason. */
+export function deleteLayer(page: GePage, id: string): GePage {
+  if (!page.layers.some((l) => l.id === id) || layerDeleteBlock(page, id)) return page
+  return { ...page, layers: page.layers.filter((l) => l.id !== id) }
+}
+
+/**
+ * Move a sign to the end of another layer (the end of its reading order). If the
+ * sign named that layer in `@corresp`, the disagreement is resolved and
+ * `@corresp` is dropped; a `@corresp` naming some other layer is kept.
+ */
+export function moveSignToLayer(page: GePage, signId: string, layerId: string): GePage {
+  const from = page.layers.find((l) => l.signs.some((s) => s.id === signId))
+  if (!from || from.id === layerId || !page.layers.some((l) => l.id === layerId)) return page
+  const sign = from.signs.find((s) => s.id === signId)!
+  const moved: GeSign = { ...sign }
+  if (moved.corresp === layerId) delete moved.corresp
+  return {
+    ...page,
+    layers: page.layers.map((l) =>
+      l.id === from.id
+        ? { ...l, signs: l.signs.filter((s) => s.id !== signId) }
+        : l.id === layerId
+          ? { ...l, signs: [...l.signs, moved] }
+          : l,
+    ),
+  }
+}

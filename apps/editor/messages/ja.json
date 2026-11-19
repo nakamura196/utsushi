@@ -640,7 +640,26 @@
       "rect": "ドラッグして「{name}」に矩形を描きます。",
       "polygon": "クリックで「{name}」に点を置きます。最初の点をクリック・ダブルクリック・Enter で完了、Backspace で 1 点戻す、Esc で取り消し。",
       "polyline": "クリックで「{name}」に線の点を置きます。ダブルクリックか Enter で完了、Backspace で 1 点戻す、Esc で取り消し。",
-      "noLayer": "描き込むレイヤーを選んでください。"
-    }
+      "noLayer": "描く先のレイヤーを追加するか、選んでください。"
+    },
+    "addLayer": "レイヤーを追加",
+    "newLayerName": "レイヤー {n}",
+    "editLayer": "レイヤー {n}",
+    "deleteLayer": "削除",
+    "deleteLayerHint": "この空のレイヤーを削除します。「元に戻す」で戻せます。",
+    "deleteLayerBlocked": {
+      "signs": "削除できるのは空のレイヤーだけです。先に記号を移すか削除してください。",
+      "referenced": "ほかのレイヤーの記号がこのレイヤーを指しているので、残します。"
+    },
+    "layerName": "名前",
+    "layerColor": "色",
+    "layerColorPick": "色を選ぶ",
+    "layerColorText": "CSS の色（例: red、#e6194b）",
+    "layerColorPlaceholder": "例: red、#e6194b",
+    "layerColorInvalid": "ブラウザで表示できる色ではありません。",
+    "layerListed": "レイヤーの一覧に入れる（外すと、ファイルには残り、開いたときは隠れます）",
+    "layerOrderHint": "レイヤーの並び順が、ファイルの中の書かれた順（listChange）になります。",
+    "signLayer": "レイヤー",
+    "signLayerHint": "別のレイヤーに移すと、そのレイヤーの最後に入ります。"
   }
 }

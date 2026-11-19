@@ -640,7 +640,26 @@
       "rect": "Drag to draw a rectangle in \"{name}\".",
       "polygon": "Click to place points in \"{name}\". Click the first point, double-click or press Enter to finish; Backspace takes back a point, Esc cancels.",
       "polyline": "Click to place points of a line in \"{name}\". Double-click or press Enter to finish; Backspace takes back a point, Esc cancels.",
-      "noLayer": "Pick a layer to draw into."
-    }
+      "noLayer": "Add a layer, or pick one, to draw into."
+    },
+    "addLayer": "Add a layer",
+    "newLayerName": "Layer {n}",
+    "editLayer": "Layer {n}",
+    "deleteLayer": "Delete",
+    "deleteLayerHint": "Delete this empty layer. Undo brings it back.",
+    "deleteLayerBlocked": {
+      "signs": "Only an empty layer can be deleted: move or delete its signs first.",
+      "referenced": "A sign in another layer names this layer, so it is kept."
+    },
+    "layerName": "Name",
+    "layerColor": "Colour",
+    "layerColorPick": "Pick a colour",
+    "layerColorText": "Colour as CSS (e.g. red or #e6194b)",
+    "layerColorPlaceholder": "e.g. red or #e6194b",
+    "layerColorInvalid": "This is not a colour a browser can show.",
+    "layerListed": "In the layer list (unticked: kept in the file, hidden when the page opens)",
+    "layerOrderHint": "The order of layers is the order of writing stages (listChange) in the file.",
+    "signLayer": "Layer",
+    "signLayerHint": "Moving a sign puts it at the end of the other layer."
   }
 }
