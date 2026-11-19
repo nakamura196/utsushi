@@ -512,8 +512,6 @@
     "errorTitle": "このリポジトリで使う編集画面が分かりませんでした",
     "errorBody": "リポジトリの .tei-editor.json を読めませんでした。ファイルは開いていないので、内容は失われていません。",
     "retry": "もう一度試す",
-    "geneticTitle": "生成論的編集（genetic edition）",
-    "geneticNotReady": "このリポジトリは生成論的編集の画面を使います。この画面はまだ使えません。",
     "backToGitHub": "GitHub のファイル一覧に戻る",
     "backToBook": "本に戻る"
   },
@@ -572,5 +570,35 @@
     "uploadHint": "リポジトリの、ページの隣に保存します。保存の前に長辺 4000 px 以下の JPEG に縮めます。",
     "pageLabel": "ページ（本での表記）",
     "pageName": "ファイル名"
+  },
+  "Genetic": {
+    "loading": "読み込み中…",
+    "retry": "もう一度試す",
+    "noFile": "ファイルが指定されていません。",
+    "signInRequired": "この頁を開くには GitHub でログインしてください。",
+    "signIn": "GitHub でログイン",
+    "notFound": "{path} が見つかりませんでした。",
+    "notProfile": "このファイルは生成論的編集の画面では開けません: {reason}",
+    "counts": "レイヤー {layers}、領域 {signs}",
+    "viewOnly": "今は表示だけです。レイヤーと領域を見られますが、変更や保存はまだできません。",
+    "cannotSave": "この頁には、この画面で扱えない書き方が含まれています。表示はしますが、ここからは保存しません。ファイルの中身は失われません。",
+    "differenceDetails": "ファイルと違う箇所",
+    "differenceFile": "ファイル",
+    "differenceWritten": "この画面が書き出す形",
+    "imageFailed": "画像を読み込めませんでした: {url}",
+    "layers": "レイヤー",
+    "noLayers": "この頁にはまだレイヤーがありません。",
+    "showLayer": "レイヤー {name} を表示",
+    "noName": "（名前なし）",
+    "unlisted": "レイヤーの一覧に無いもの",
+    "signsOf": "{name} の領域",
+    "noSigns": "このレイヤーには領域がありません。",
+    "noText": "（文字なし）",
+    "note": "注",
+    "shape": {
+      "polygon": "多角形",
+      "polyline": "折れ線",
+      "freehand": "手書きの線"
+    }
   }
 }

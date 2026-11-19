@@ -1,6 +1,6 @@
 # Plan: editor modes (OCR correction, genetic edition, more later)
 
-Status: 2026-11-18. Stages 1 and 2 implemented (see "as built" sections below); later stages not started.
+Status: 2026-11-18. Stages 1, 2 and 3a implemented (see "as built" sections below); 3b onwards not started.
 
 ## Why
 
@@ -121,3 +121,56 @@ the folders in the public repository (GitHub Actions).
   (`{"mode": "genetic"}`), then checks the commits, book.json and the page TEI. Passed 2026-11-18
   (BGE Ms. fr. 225 manifest, a Gallica image, an uploaded PNG). Each run adds one `smoke-<time>` folder.
   `pnpm smoke:browser` (OCR save) also passes; it now allows the expected 404 for a missing `.tei-editor.json`.
+
+## Stage 3: design (2026-11-18)
+
+Measured first: ge_editor's 18 Firestore tasks, converted with `scripts/tei/convert-backup.ts`, hold 49 layers and
+6,392 signs: 5,209 rectangles, 1,067 polygons, 112 freehand lines, 4 polylines. Every sign has a `seg`; 443 have tags
+(`@ana`), 28 notes; 88 signs name a layer other than the one they are stored in (`@corresp`); 11 layers are unlisted.
+Annotorious v3 (already used by the OCR editor) can draw rectangles, polygons and polylines, but not freehand lines.
+
+- **Open only what can be written back.** A page is read into a model (`lib/ge-profile.ts`) and immediately written
+  back; the two are compared in canonical form (element paths, sorted attributes, non-blank text, comments and
+  processing instructions). If they differ, the page is shown but can never be saved from the editor. Without this,
+  saving a page that holds markup the editor does not know (a hand edit, a later profile addition) would drop that
+  markup silently.
+- **One writer.** The writer reproduces ge_editor's `buildProfileTei` and Stage 2's `buildPageTei` text exactly.
+  tei-iiif-editor becomes the owner of the profile code; ge_editor's copy is frozen once the data has moved (Stage 5).
+- **Saving (3b onwards) works like Stage 2:** one commit per save through `lib/github-commit.ts`, no editing lock.
+  If the page changed on GitHub since it was opened, the save stops and says so.
+- **Freehand lines are shown and their text, tags and notes can be edited, but they cannot be redrawn** (1.8 % of
+  signs). Whether drawing them is needed is to be asked of the people using the editor.
+- From ge_editor's sign list, the first versions carry text, tags, notes and order. Bulk operations on ticked signs,
+  "focus" and position nudging wait until users ask for them.
+
+Split into four PRs, each usable on its own:
+
+- 3a: show a page: layers (toggle), signs (list, on the image, pick from either), the round-trip check. Saves nothing.
+- 3b: edit text, tags, notes and order of signs; save.
+- 3c: draw, reshape and delete rectangles, polygons and polylines.
+- 3d: layers: add, rename, colour, reorder; the order of writing stages (`listChange`).
+
+## Stage 3a as built (2026-11-18)
+
+- `lib/ge-profile.ts`: `parseGePage`, `serializeGePage`, `canonicalLines`, `firstDifference`, `openGePage`
+  (returns `editable: false` with the first differing line when the round trip is not exact).
+  Coordinates are kept as numbers and written with `String(n)`, so `10.50` in a file counts as a difference
+  (the page becomes read-only rather than being rewritten).
+- `lib/ge-view.ts`: the tile source (only a whole-image IIIF request is swapped for the tiled `info.json`; a region
+  request or a plain image is loaded as one picture, because sign coordinates are in the graphic's own pixels),
+  and hit-testing (smallest shape under the point; lines within 6 screen pixels).
+- `src/pages/GeneticEditor.tsx` + `components/genetic/GeViewer.tsx`: the signs are one SVG overlay whose viewBox is
+  the surface size, laid over the image's bounds. Clicks come from OpenSeadragon's `canvas-click` and are hit-tested,
+  because OpenSeadragon captures the pointer. Unlisted layers are listed but hidden at first. The picked or hovered
+  sign is drawn in a strong orange, since GE Editor's layer colours are often pale.
+- Checked: all 18 converted ge_editor pages round-trip exactly
+  (`GE_TEI_DIR=<dir> pnpm vitest run __tests__/lib/ge-profile.test.ts`; the files are not committed), and so does
+  an empty Stage 2 page. Screenshots of a Gallica page (tiled `info.json`, 452 signs) and a BGE half page (region
+  URL, 375 signs) show the shapes in place.
+- Signed-in check: `pnpm smoke:genetic` (`e2e/genetic.signed-in.spec.ts`) writes two pages into
+  `nakamura196/tei-iiif-editor-books-test` (one with an image stored in the repository, one with a comment), then
+  checks layers, sign list, toggling, picking on the image and the "cannot be saved" notice. Passed 2026-11-18.
+- Build: genetic editor chunk 20 kB (was 0.7 kB); the OCR editor chunk is unchanged (264 kB) and holds no
+  genetic-mode code.
+- Found for Stage 5: one converted page (`MsCH_96r`) has a root-relative graphic `/data/images/...`; the editor
+  reads such a path from the repository, so the data move must turn it into a real URL or an uploaded image.
