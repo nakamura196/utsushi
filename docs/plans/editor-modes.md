@@ -174,3 +174,24 @@ Split into four PRs, each usable on its own:
   genetic-mode code.
 - Found for Stage 5: one converted page (`MsCH_96r`) has a root-relative graphic `/data/images/...`; the editor
   reads such a path from the repository, so the data move must turn it into a real URL or an uploaded image.
+
+## Stage 3b as built (2026-11-18)
+
+- `lib/ge-edit.ts`: `updateSign` (text, tags, notes), `moveSign` (one place up or down within its layer: the order
+  of signs is the reading order), `parseTags` (tags are typed separated by spaces; `@ana` is a list of tokens, so a
+  tag cannot hold a space; duplicates dropped), `hasChanges` (compares the files the two pages would write).
+- `lib/book-store.ts` `savePage`: one commit (`Edit <path>`) through `commitFiles`. Inside the commit, at the head,
+  the file must still be exactly the text that was opened (or last saved); otherwise nothing is written and the
+  editor says the page was changed on GitHub, keeping the edits on screen. A removed file counts as changed. The save
+  sets `revisionDesc/change[@type="modified"]/@when` (no milliseconds, as Stage 2's `created`).
+- `components/genetic/SignEditor.tsx`: the picked sign's text, tags, notes (add, edit, remove) and Move up / Move
+  down. Disabled on a page that does not round-trip, which also has no Save button.
+- Page: Save (also Ctrl/⌘+S), "Unsaved changes" / "Saved", Discard changes (asks first). Leaving by the back link
+  with unsaved edits asks first; closing or reloading the tab triggers the browser's own warning.
+- Checked: unit tests (edits round-trip, including `<`, `&`, quotes, line breaks and empty notes; `savePage` stops on
+  a changed or removed file and writes nothing). `pnpm smoke:genetic` now also edits a sign (text, tags, a note with
+  markup characters, order), saves, reads the file back from GitHub, saves a second time with Ctrl/⌘+S, checks that
+  a page that does not round-trip cannot be edited, and that a save stops when someone else saved the page in
+  between (the other person's file is left as it was). Passed 2026-11-18. `pnpm smoke:books` now ignores the expected
+  404s for folders without `book.json` (left by the genetic smoke runs).
+- Not done: moving a sign to another layer (with 3d), undo/redo, and editing several signs at once.

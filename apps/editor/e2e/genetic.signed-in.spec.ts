@@ -2,10 +2,11 @@ import { test, expect } from '@playwright/test'
 import { seal } from '../worker/src/seal'
 import { SESSION_COOKIE } from '../worker/src/app'
 
-// Genetic editor, Stage 3a (docs/plans/editor-modes.md), against real GitHub:
+// Genetic editor, Stages 3a and 3b (docs/plans/editor-modes.md), against real GitHub:
 // put two pages into the throwaway BOOKS_REPO, open them, and check that layers
-// and signs are shown, that picking works from the list and from the image, and
-// that a page the model cannot hold is marked as not saveable.
+// and signs are shown, that picking works from the list and from the image, that
+// editing a sign and saving writes the file, that a save stops when the file was
+// changed on GitHub meanwhile, and that a page the model cannot hold is not saveable.
 // Run with `pnpm smoke:genetic`. Each run adds one `smoke-genetic-<time>` folder.
 
 const [OWNER, REPO] = (process.env.BOOKS_REPO ?? 'nakamura196/tei-iiif-editor-books-test').split('/')
@@ -92,6 +93,16 @@ async function put(path: string, base64: string) {
 }
 const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64')
 
+async function get(path: string): Promise<{ text: string; sha: string }> {
+  const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}`, {
+    headers: { authorization: `Bearer ${GH_TOKEN}`, accept: 'application/vnd.github+json' },
+    cache: 'no-store',
+  })
+  if (!res.ok) throw new Error(`GET ${path}: ${res.status}`)
+  const body = (await res.json()) as { content: string; sha: string }
+  return { text: Buffer.from(body.content, 'base64').toString('utf8'), sha: body.sha }
+}
+
 test.beforeEach(async ({ context, baseURL }) => {
   const user = { login: GH_LOGIN ?? 'smoke', name: null, email: null, image: null }
   const value = await seal(SESSION_KEY!, SESSION_COOKIE, { token: GH_TOKEN!, user }, 600)
@@ -116,7 +127,7 @@ test('open a page: layers, signs, picking, and a page that cannot be saved', asy
 
   await open('p1')
   await expect(page.getByRole('heading', { name: 'Smoke page' })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByTestId('ge-view-only')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
   await expect(page.getByText('3 layers, 4 signs')).toBeVisible()
 
   const layers = page.getByTestId('ge-layer')
@@ -164,12 +175,69 @@ test('open a page: layers, signs, picking, and a page that cannot be saved', asy
   await page.getByRole('button', { name: /Je suis/ }).click()
   await expect(page.getByRole('button', { name: /Je suis/ })).toHaveClass(/bg-\[var\(--ds-primary\)\]/)
 
-  // A page with a comment opens, but is marked as not saveable.
+  // --- Stage 3b: edit the picked sign and save.
+  const editor = page.getByTestId('ge-sign-editor')
+  await expect(editor).toContainText('Sign 1')
+  await page.getByTestId('ge-sign-text').fill('Je suis né')
+  await page.getByTestId('ge-sign-tags').fill('A  B ')
+  await editor.getByRole('button', { name: 'Add a note' }).click()
+  await editor.getByLabel('Note 2').fill('second <note> & more')
+  await editor.getByRole('button', { name: 'Move down' }).click()
+  await expect(editor).toContainText('Sign 2')
+  await expect(page.getByTestId('ge-save-status')).toHaveText('Unsaved changes')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByTestId('ge-save-status')).toHaveText('Saved', { timeout: 30_000 })
+
+  const written = (await get(`${folder}/p1.xml`)).text
+  expect(written).toContain('<zone type="sign" xml:id="z_1" ulx="4" uly="4" lrx="28" lry="20" ana="A B">')
+  expect(written).toContain('<seg>Je suis né</seg>')
+  expect(written).toContain('<note corresp="#z_1">second &lt;note&gt; &amp; more</note>')
+  expect(written.indexOf('xml:id="z_2"')).toBeLessThan(written.indexOf('xml:id="z_1"'))
+  expect(written).toMatch(/<change type="modified" when="\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"\/>/)
+  // Everything else is as it was.
+  expect(written).toContain('<seg>rature</seg>')
+  expect(written).toContain('<zone type="layer" subtype="unlisted" xml:id="L_c" n="" change="#ch_L_c">')
+
+  // A second save after the first goes on top of it (the base moved with the save).
+  await page.getByTestId('ge-sign-text').fill('Je suis né !')
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(page.getByTestId('ge-save-status')).toHaveText('Saved', { timeout: 30_000 })
+  expect((await get(`${folder}/p1.xml`)).text).toContain('<seg>Je suis né !</seg>')
+
+  // A page with a comment opens, but is marked as not saveable, and cannot be edited.
   await open('p2')
   await expect(page.getByTestId('ge-read-only')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByTestId('ge-view-only')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
   await page.getByText('Where the file differs').click()
   await expect(page.getByTestId('ge-read-only')).toContainText('hand-made comment')
+  await page.getByRole('button', { name: /Je suis/ }).click()
+  await expect(page.getByTestId('ge-sign-text')).toBeDisabled()
+
+  // --- Someone else saves p1 while it is open here: our save stops and writes nothing.
+  await open('p1')
+  await expect(page.getByRole('heading', { name: 'Smoke page' })).toBeVisible({ timeout: 30_000 })
+  const before = await get(`${folder}/p1.xml`)
+  const theirs = before.text.replace('<seg>rature</seg>', '<seg>rature (theirs)</seg>')
+  const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${folder}/p1.xml`, {
+    method: 'PUT',
+    headers: { authorization: `Bearer ${GH_TOKEN}`, accept: 'application/vnd.github+json' },
+    body: JSON.stringify({ message: 'smoke: someone else edits p1', content: b64(theirs), sha: before.sha }),
+  })
+  expect(res.ok).toBe(true)
+  await page.getByRole('button', { name: /Je suis né !/ }).click()
+  await page.getByTestId('ge-sign-text').fill('mine')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByTestId('ge-save-error')).toContainText('was changed on GitHub', { timeout: 30_000 })
+  await expect(page.getByTestId('ge-save-status')).toHaveText('Unsaved changes')
+  expect((await get(`${folder}/p1.xml`)).text).toBe(theirs)
+
+  // "Discard changes" (after confirming) puts the sign back as it was opened.
+  await page.getByTestId('ge-sign-tags').fill('X')
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Discard changes' }).click()
+  await expect(page.getByTestId('ge-sign-text')).toHaveValue('Je suis né !')
+  await expect(page.getByTestId('ge-sign-tags')).toHaveValue('A B')
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
 
   expect(failed).toEqual([])
 })
