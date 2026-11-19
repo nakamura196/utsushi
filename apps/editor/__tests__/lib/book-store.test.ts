@@ -1,7 +1,8 @@
 import type { Octokit } from '@octokit/rest'
 import { utf8ToBase64 } from '@/lib/base64'
 import { commitFiles, CommitConflictError } from '@/lib/github-commit'
-import { addPages, BookStoreError, createBook, getBook, listBooks } from '@/lib/book-store'
+import { addPages, BookStoreError, createBook, getBook, listBooks, savePage } from '@/lib/book-store'
+import { openGePage, serializeGePage, type GePage } from '@/lib/ge-profile'
 import { parseBook } from '@/lib/books'
 
 vi.mock('@/lib/github-fetch', () => ({ fetchGitHubAPI: vi.fn() }))
@@ -180,6 +181,66 @@ function fakeFetcher(files: Record<string, string>) {
     return body({ type: 'directory', files: [...children].map(([name, type]) => ({ name, path: prefix + name, type })) })
   }
 }
+
+describe('savePage', () => {
+  const PAGE: GePage = {
+    title: 'T',
+    authority: 'A',
+    idno: 'p',
+    sourceDesc: 'S',
+    created: '2026-11-01T00:00:00Z',
+    graphic: 'https://i/p/full/full/0/default.jpg',
+    width: 10,
+    height: 20,
+    layers: [
+      {
+        id: 'L_a',
+        name: 'a',
+        unlisted: false,
+        signs: [{ id: 'z1', shape: { kind: 'rect', ulx: 0, uly: 0, lrx: 1, lry: 1 }, text: 'x', tags: [], notes: [] }],
+      },
+    ],
+  }
+  const ORIGINAL = serializeGePage(PAGE)
+  const edited: GePage = { ...PAGE, layers: [{ ...PAGE.layers[0], signs: [{ ...PAGE.layers[0].signs[0], text: 'y' }] }] }
+
+  it('writes the page with the time of the change, in one commit', async () => {
+    const { octokit, trees, asOctokit } = fakeRepo({ 'b/p.xml': ORIGINAL })
+    const result = await savePage('o', 'r', 'b/p.xml', {
+      expected: ORIGINAL,
+      page: edited,
+      octokit: asOctokit,
+      now: new Date('2026-11-18T01:02:03.456Z'),
+    })
+    const written = contentOf(trees[0], 'b/p.xml')!.content!
+    expect(written).toBe(result.text)
+    expect(written).toContain('<seg>y</seg>')
+    expect(written).toContain('<change type="created" when="2026-11-01T00:00:00Z"/>')
+    expect(written).toContain('<change type="modified" when="2026-11-18T01:02:03Z"/>')
+    expect(openGePage(written)).toMatchObject({ ok: true, editable: true })
+    expect(result.page.updated).toBe('2026-11-18T01:02:03Z')
+    expect(octokit.git.createCommit).toHaveBeenCalledWith(expect.objectContaining({ message: 'Edit b/p.xml' }))
+  })
+
+  it('stops when the file changed on GitHub or is gone, and writes nothing', async () => {
+    const cases: Record<string, string>[] = [{ 'b/p.xml': ORIGINAL.replace('<seg>x</seg>', '<seg>z</seg>') }, {}]
+    for (const files of cases) {
+      const { octokit, asOctokit } = fakeRepo(files)
+      await expect(savePage('o', 'r', 'b/p.xml', { expected: ORIGINAL, page: edited, octokit: asOctokit })).rejects.toMatchObject({
+        code: 'changed',
+      })
+      expect(octokit.git.createCommit).not.toHaveBeenCalled()
+    }
+  })
+
+  it('turns a 401 into "sign in again"', async () => {
+    const { octokit, asOctokit } = fakeRepo({ 'b/p.xml': ORIGINAL })
+    octokit.repos.get.mockRejectedValueOnce(Object.assign(new Error('Bad credentials'), { status: 401 }))
+    await expect(savePage('o', 'r', 'b/p.xml', { expected: ORIGINAL, page: edited, octokit: asOctokit })).rejects.toMatchObject({
+      code: 'unauthorized',
+    })
+  })
+})
 
 describe('reading books', () => {
   const files = {

@@ -174,3 +174,61 @@ Split into four PRs, each usable on its own:
   genetic-mode code.
 - Found for Stage 5: one converted page (`MsCH_96r`) has a root-relative graphic `/data/images/...`; the editor
   reads such a path from the repository, so the data move must turn it into a real URL or an uploaded image.
+
+## Stage 3b as built (2026-11-18)
+
+- `lib/ge-edit.ts`: `updateSign` (text, tags, notes), `moveSign` (one place up or down within its layer: the order
+  of signs is the reading order), `parseTags` (tags are typed separated by spaces; `@ana` is a list of tokens, so a
+  tag cannot hold a space; duplicates dropped), `hasChanges` (compares the files the two pages would write).
+- `lib/book-store.ts` `savePage`: one commit (`Edit <path>`) through `commitFiles`. Inside the commit, at the head,
+  the file must still be exactly the text that was opened (or last saved); otherwise nothing is written and the
+  editor says the page was changed on GitHub, keeping the edits on screen. A removed file counts as changed. The save
+  sets `revisionDesc/change[@type="modified"]/@when` (no milliseconds, as Stage 2's `created`).
+- `components/genetic/SignEditor.tsx`: the picked sign's text, tags, notes (add, edit, remove) and Move up / Move
+  down. Disabled on a page that does not round-trip, which also has no Save button.
+- Page: Save (also Ctrl/⌘+S), "Unsaved changes" / "Saved", Discard changes (asks first). Leaving by the back link
+  with unsaved edits asks first; closing or reloading the tab triggers the browser's own warning.
+- Checked: unit tests (edits round-trip, including `<`, `&`, quotes, line breaks and empty notes; `savePage` stops on
+  a changed or removed file and writes nothing). `pnpm smoke:genetic` now also edits a sign (text, tags, a note with
+  markup characters, order), saves, reads the file back from GitHub, saves a second time with Ctrl/⌘+S, checks that
+  a page that does not round-trip cannot be edited, and that a save stops when someone else saved the page in
+  between (the other person's file is left as it was). Passed 2026-11-18. `pnpm smoke:books` now ignores the expected
+  404s for folders without `book.json` (left by the genetic smoke runs).
+- Not done: moving a sign to another layer (with 3d), undo/redo, and editing several signs at once.
+
+## Stage 3c as built (2026-11-18)
+
+- `lib/ge-shape.ts` (geometry, no React): `fitShape` (round to whole pixels, keep inside the surface, put rectangle
+  corners in order), `rectFrom`, `isUsable` (a click without a drag, or a polygon with fewer than 3 distinct points,
+  gives nothing), handles (`handlePoints`, `handleAt`: 4 corners and 4 edges of a rectangle, each point of a polygon or
+  line, none for freehand), `dragHandle` (a rectangle dragged past its opposite side flips), `keepInside` (a moved
+  shape is shifted back inside, keeping its size), `removeVertex` (keeps at least 3 / 2 points), `newSignId`
+  (`z_` + 8 random letters/digits not on the page).
+- `lib/ge-edit.ts`: `addSign` (an empty sign at the end of the layer, i.e. the end of its reading order), `setShape`,
+  `deleteSign` (with its notes), `idsOnPage`.
+- `GeViewer`: tools Select / Rectangle / Polygon / Line (keys V, R, P, L; Esc back to Select). A rectangle is dragged;
+  polygon and line points are clicked, finished by clicking the first point (polygon), a double click or Enter;
+  Backspace takes back a point, Esc cancels. With Select, the picked sign shows handles; dragging a handle reshapes,
+  dragging inside moves; Alt/Option-click on a point removes it. Input comes from OpenSeadragon's
+  canvas-press/-drag/-release/-click; `preventDefaultAction` on canvas-drag stops panning while drawing. The shape
+  being drawn or dragged lives in the viewer only (refs mirror it, because OpenSeadragon's events come between
+  renders), and the page changes once, on release. The unpicked signs are memoised so a drag redraws only the picked
+  one and the handles.
+- Page: a tool bar over the image (only on a page that round-trips). New signs go to the layer whose signs are listed;
+  the new sign is picked so its text can be typed at once. Delete (button or Delete/Backspace key) removes the picked
+  sign. **Undo/redo** (buttons, Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Ctrl+Y): drawing without undo was too risky, so it came in
+  here rather than later. Typing into one field of one sign is one undo step. "Discard changes" can itself be undone.
+  In a text field the keys keep their usual meaning (the browser's own undo).
+- Found while testing: the hint next to the tools, once on one line, widened the image column past the screen, and
+  picking a sign then scrolled the whole row sideways (`scrollIntoView`), so clicks landed on the wrong place. The
+  column now has `min-w-0` and the hint is cut short; the smoke test checks that the image stays inside its column
+  and that switching tools does not change the tool bar's height.
+- Checked: unit tests (`__tests__/lib/ge-shape.test.ts`, new cases in `ge-edit.test.ts`; 407 tests in all).
+  `pnpm smoke:genetic` now has a second test that draws a rectangle, a polygon and a line, reshapes a rectangle by
+  its corner, deletes a polygon with the Delete key, undoes and redoes, saves, checks the exact coordinates in the
+  file on GitHub, and opens the saved file again as editable. Passed 2026-11-18. `SMOKE_SHOT=<dir>` keeps a
+  screenshot of the tool bar and handles.
+- Build: genetic editor chunk 28 kB (was 20 kB).
+- Not done: adding a point to an existing polygon or line, moving a sign to another layer (with 3d), drawing on a
+  page without layers (a Stage 2 page has none until 3d adds layers; the drawing tools are disabled there), touch
+  input (not tried), redrawing freehand lines.
