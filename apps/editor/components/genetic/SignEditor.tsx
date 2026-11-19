@@ -1,4 +1,4 @@
-// The picked sign's text, tags, notes and place in the layer (Stage 3b).
+// The picked sign's text, tags, notes and place in the layer (Stage 3b); delete (Stage 3c).
 // The parent gives it `key={sign.id}`, so the tag field's typed text starts
 // afresh for each sign.
 
@@ -19,6 +19,7 @@ export function SignEditor({
   disabled,
   onChange,
   onMove,
+  onDelete,
 }: {
   sign: GeSign
   /** 0-based place in its layer. */
@@ -27,6 +28,8 @@ export function SignEditor({
   disabled: boolean
   onChange: (patch: SignPatch) => void
   onMove: (delta: -1 | 1) => void
+  /** Remove the sign (and its notes). It can be undone. */
+  onDelete: () => void
 }) {
   const t = useTranslations('Genetic')
   // Kept as typed (with its spaces); the sign gets the parsed list.
@@ -47,6 +50,16 @@ export function SignEditor({
         </button>
         <button type="button" className={smallButton} disabled={disabled || index === count - 1} onClick={() => onMove(1)}>
           {t('moveDown')}
+        </button>
+        <button
+          type="button"
+          className={`${smallButton} text-red-700 dark:text-red-400`}
+          disabled={disabled}
+          title={t('deleteSignShortcut')}
+          onClick={onDelete}
+          data-testid="ge-sign-delete"
+        >
+          {t('deleteSign')}
         </button>
       </div>
 

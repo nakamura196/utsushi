@@ -1,6 +1,7 @@
 // Genetic-edition mode (docs/plans/editor-modes.md, Stage 3).
 // Stage 3a: open a page in GE Editor TEI profile v1 and show its layers and signs.
-// Stage 3b: edit the text, tags, notes and order of signs, and save. Saving is
+// Stage 3b: edit the text, tags, notes and order of signs, and save.
+// Stage 3c: draw, reshape and delete signs; undo and redo. Saving is
 // allowed only for pages that `openGePage` marks editable (the file round-trips
 // through the model), and only when the file on GitHub is still the one opened.
 
@@ -12,10 +13,12 @@ import type { EditorModeConfig } from '@/lib/editor-mode'
 import { useSession, signIn } from '@/lib/session'
 import { BookStoreError, readPageText, repoImageObjectUrl, savePage } from '@/lib/book-store'
 import { openGePage, type GeLayer, type GePage, type OpenedGePage } from '@/lib/ge-profile'
-import { hasChanges, moveSign, updateSign, type SignPatch } from '@/lib/ge-edit'
+import { addSign, deleteSign, hasChanges, idsOnPage, moveSign, setShape, updateSign, type SignPatch } from '@/lib/ge-edit'
 import { SignEditor } from '@/components/genetic/SignEditor'
 import { isAbsoluteUrl, layerColor, layerOfSign } from '@/lib/ge-view'
-import { GeViewer, type FocusRequest } from '@/components/genetic/GeViewer'
+import { GeViewer, type FocusRequest, type GeTool } from '@/components/genetic/GeViewer'
+import type { GeShape } from '@/lib/ge-profile'
+import { newSignId } from '@/lib/ge-shape'
 
 type Load =
   | { key: string; state: 'loading' }
@@ -29,7 +32,20 @@ interface Edit {
   baseText: string
   saved: GePage
   draft: GePage
+  /** Earlier drafts for undo, newest last, and drafts undone for redo. */
+  past: GePage[]
+  future: GePage[]
+  /** What the last change was; typing into one field of one sign is one undo step. */
+  lastKind: string | null
 }
+
+const HISTORY = 200
+const TOOLS: { tool: GeTool; key: string }[] = [
+  { tool: 'select', key: 'v' },
+  { tool: 'rect', key: 'r' },
+  { tool: 'polygon', key: 'p' },
+  { tool: 'polyline', key: 'l' },
+]
 
 type SaveState =
   | { state: 'idle' }
@@ -100,6 +116,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [focus, setFocus] = useState<FocusRequest | null>(null)
+  const [tool, setTool] = useState<GeTool>('select')
   const listRef = useRef<HTMLOListElement>(null)
 
   useEffect(() => {
@@ -113,7 +130,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
         const opened = openGePage(xml)
         if (!opened.ok) return setLoad({ key, state: 'error', message: t('notProfile', { reason: opened.error }) })
         setLoad({ key, state: 'ready', opened })
-        setEdit({ key, baseText: xml, saved: opened.page, draft: opened.page })
+        setEdit({ key, baseText: xml, saved: opened.page, draft: opened.page, past: [], future: [], lastKind: null })
         setSave({ state: 'idle' })
         const listed = opened.page.layers.filter((l) => !l.unlisted)
         setVisible(new Set(listed.map((l) => l.id)))
@@ -132,10 +149,43 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const editable = load?.key === key && load.state === 'ready' && load.opened.editable
   const dirty = useMemo(() => (current ? hasChanges(current.saved, current.draft) : false), [current])
 
-  const change = (fn: (p: GePage) => GePage) => {
-    setEdit((e) => (e && e.key === key ? { ...e, draft: fn(e.draft) } : e))
-    setSave((s) => (s.state === 'saved' ? { state: 'idle' } : s))
-  }
+  /**
+   * Apply an edit to the draft. `kind` names it for undo: consecutive edits of
+   * the same kind (typing into one field) are one step.
+   */
+  const change = useCallback(
+    (fn: (p: GePage) => GePage, kind: string | null = null) => {
+      setEdit((e) => {
+        if (!e || e.key !== key) return e
+        const draft = fn(e.draft)
+        if (draft === e.draft) return e
+        const merge = kind !== null && kind === e.lastKind
+        return {
+          ...e,
+          draft,
+          past: merge ? e.past : [...e.past, e.draft].slice(-HISTORY),
+          future: [],
+          lastKind: kind,
+        }
+      })
+      setSave((s) => (s.state === 'saved' ? { state: 'idle' } : s))
+    },
+    [key],
+  )
+  const undo = useCallback(() => {
+    setEdit((e) =>
+      e && e.past.length
+        ? { ...e, draft: e.past[e.past.length - 1], past: e.past.slice(0, -1), future: [e.draft, ...e.future], lastKind: null }
+        : e,
+    )
+  }, [])
+  const redo = useCallback(() => {
+    setEdit((e) =>
+      e && e.future.length
+        ? { ...e, draft: e.future[0], past: [...e.past, e.draft], future: e.future.slice(1), lastKind: null }
+        : e,
+    )
+  }, [])
 
   const doSave = useCallback(async () => {
     if (!current || !editable || !dirty || save.state === 'saving') return
@@ -145,7 +195,12 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
       // Keep edits made while the save was running: only the saved part becomes the base.
       setEdit((e) =>
         e && e.key === current.key
-          ? { ...e, baseText: result.text, saved: result.page, draft: e.draft === current.draft ? result.page : { ...e.draft, updated: result.page.updated } }
+          ? {
+              ...e,
+              baseText: result.text,
+              saved: result.page,
+              draft: e.draft === current.draft ? result.page : { ...e.draft, updated: result.page.updated },
+            }
           : e,
       )
       setSave({ state: 'saved' })
@@ -170,14 +225,36 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   }, [dirty])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+      const k = e.key.toLowerCase()
+      if ((e.metaKey || e.ctrlKey) && k === 's') {
         e.preventDefault()
         void doSave()
+        return
+      }
+      // The rest are for the image and the list; in a text field the keys type (and undo) as usual.
+      const target = e.target as HTMLElement | null
+      if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return
+      if (!editableRef.current) return
+      if ((e.metaKey || e.ctrlKey) && k === 'z') {
+        e.preventDefault()
+        if (e.shiftKey) redo()
+        else undo()
+      } else if ((e.metaKey || e.ctrlKey) && k === 'y') {
+        e.preventDefault()
+        redo()
+      } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+        const t = TOOLS.find((x) => x.key === k)
+        if (t) setTool(t.tool)
+        else if (k === 'escape') setTool('select')
+        else if ((k === 'delete' || k === 'backspace') && selectedRef.current) {
+          e.preventDefault()
+          removeSelected()
+        }
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [doSave])
+  })
 
   // Resolve the image: an image stored in the (private) repository is read through the API.
   const graphic = page?.graphic ?? ''
@@ -205,6 +282,25 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   }, [owner, repo, book, key, graphic])
 
   const active = useMemo(() => page?.layers.find((l) => l.id === activeLayer) ?? null, [page, activeLayer])
+  const editableRef = useRef(false)
+  editableRef.current = !!editable
+  const selectedRef = useRef<string | null>(null)
+  selectedRef.current = selectedId
+
+  // A new shape goes to the end of the layer whose signs are listed (the active layer).
+  const draw = (shape: GeShape) => {
+    if (!activeLayer || !current) return
+    const id = newSignId(idsOnPage(current.draft))
+    change((d) => addSign(d, activeLayer, shape, id), null)
+    setSelectedId(id)
+    setVisible((v) => (v.has(activeLayer) ? v : new Set(v).add(activeLayer)))
+  }
+  const removeSelected = () => {
+    const id = selectedRef.current
+    if (!id) return
+    change((d) => deleteSign(d, id), null)
+    setSelectedId(null)
+  }
 
   // A sign picked on the image: show its layer's list and scroll to it.
   const selectFromImage = (id: string | null) => {
@@ -319,7 +415,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                   className="text-xs underline cursor-pointer"
                   onClick={() => {
                     if (window.confirm(t('discardConfirm'))) {
-                      setEdit((e) => (e ? { ...e, draft: e.saved } : e))
+                      setEdit((e) => (e ? { ...e, draft: e.saved, past: [...e.past, e.draft], future: [], lastKind: null } : e))
                       setSave({ state: 'idle' })
                     }
                   }}
@@ -378,7 +474,69 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
       )}
 
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-        <section className="flex-1 min-h-[50vh] lg:min-h-0">
+        <section className="flex-1 min-w-0 min-h-[50vh] lg:min-h-0 flex flex-col">
+          {opened.editable && (
+            <div
+              className="px-2 py-1 border-b border-[var(--ds-border)] flex flex-nowrap items-center gap-1 text-sm overflow-hidden"
+              role="toolbar"
+              aria-label={t('tools')}
+              data-testid="ge-toolbar"
+            >
+              {TOOLS.map(({ tool: x, key: k }) => (
+                <button
+                  key={x}
+                  type="button"
+                  aria-pressed={tool === x}
+                  disabled={x !== 'select' && !active}
+                  title={`${t(`tool.${x}`)} (${k.toUpperCase()})`}
+                  className={`shrink-0 px-2 py-0.5 rounded border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    tool === x
+                      ? 'bg-[var(--ds-primary)] text-white border-[var(--ds-primary)]'
+                      : 'border-[var(--ds-border)] hover:bg-[var(--ds-surface)]'
+                  }`}
+                  onClick={() => setTool(x)}
+                  data-testid={`ge-tool-${x}`}
+                >
+                  {t(`tool.${x}`)}
+                </button>
+              ))}
+              <span className="mx-1 h-5 shrink-0 border-l border-[var(--ds-border)]" />
+              <button
+                type="button"
+                className="shrink-0 px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                disabled={!current?.past.length}
+                title={t('undoShortcut')}
+                onClick={undo}
+                data-testid="ge-undo"
+              >
+                {t('undo')}
+              </button>
+              <button
+                type="button"
+                className="shrink-0 px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                disabled={!current?.future.length}
+                title={t('redoShortcut')}
+                onClick={redo}
+                data-testid="ge-redo"
+              >
+                {t('redo')}
+              </button>
+              {/* One line, cut short when narrow: a wrapping hint would resize the image under the pointer. */}
+              {(() => {
+                const hint = !active
+                  ? t('hint.noLayer')
+                  : tool === 'select'
+                    ? t('hint.select')
+                    : t(`hint.${tool}`, { name: active.name || active.id })
+                return (
+                  <span className="ml-2 flex-1 min-w-0 truncate text-xs text-[var(--ds-fg-muted)]" title={hint} data-testid="ge-tool-hint">
+                    {hint}
+                  </span>
+                )
+              })()}
+            </div>
+          )}
+          <div className="flex-1 min-h-0">
           {imageReady?.failed ? (
             <div className="h-full flex items-center justify-center text-sm text-[var(--ds-fg-muted)] p-4 break-all">
               {t('imageFailed', { url: p.graphic })}
@@ -391,12 +549,17 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               selectedId={selectedId}
               hoverId={hoverId}
               focus={focus}
+              tool={active ? tool : 'select'}
+              editable={!!opened.editable}
               onSelect={selectFromImage}
+              onDraw={draw}
+              onReshape={(id, shape) => change((d) => setShape(d, id, shape), null)}
               onImageError={() => setImage({ key: `${key}|${p.graphic}`, failed: true })}
             />
           ) : (
             <div className="h-full flex items-center justify-center text-sm text-[var(--ds-fg-muted)]">{t('loading')}</div>
           )}
+          </div>
         </section>
 
         <aside className="lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--ds-border)] flex flex-col min-h-0 max-h-[50vh] lg:max-h-none">
@@ -480,8 +643,11 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               index={selectedIndex}
               count={selectedLayer.signs.length}
               disabled={!opened.editable}
-              onChange={(patch: SignPatch) => change((d) => updateSign(d, selected.id, patch))}
-              onMove={(delta) => change((d) => moveSign(d, selected.id, delta))}
+              onChange={(patch: SignPatch) =>
+                change((d) => updateSign(d, selected.id, patch), `${Object.keys(patch).join(',')}:${selected.id}`)
+              }
+              onMove={(delta) => change((d) => moveSign(d, selected.id, delta), null)}
+              onDelete={removeSelected}
             />
           )}
         </aside>

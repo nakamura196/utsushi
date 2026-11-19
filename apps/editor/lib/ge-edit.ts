@@ -1,8 +1,8 @@
-// Edits to a genetic page (docs/plans/editor-modes.md, Stage 3b): the text, tags,
-// notes and order of signs. Every function returns a new page and leaves the
+// Edits to a genetic page (docs/plans/editor-modes.md): the text, tags, notes and
+// order of signs (Stage 3b); adding, reshaping and deleting signs (Stage 3c). Every function returns a new page and leaves the
 // given one as it was, so the editor can compare the draft with what was saved.
 
-import { serializeGePage, type GePage, type GeSign } from '@/lib/ge-profile'
+import { serializeGePage, type GePage, type GeShape, type GeSign } from '@/lib/ge-profile'
 
 export type SignPatch = Partial<Pick<GeSign, 'text' | 'tags' | 'notes'>>
 
@@ -25,6 +25,47 @@ export function updateSign(page: GePage, id: string, patch: SignPatch): GePage {
     const next = signs.slice()
     next[i] = { ...signs[i], ...patch }
     return next
+  })
+}
+
+/** Replace the shape of one sign. */
+export function setShape(page: GePage, id: string, shape: GeShape): GePage {
+  return mapSigns(page, (signs) => {
+    const i = signs.findIndex((s) => s.id === id)
+    if (i < 0) return null
+    const next = signs.slice()
+    next[i] = { ...signs[i], shape }
+    return next
+  })
+}
+
+/** Every xml:id a sign or layer uses on the page. */
+export function idsOnPage(page: GePage): Set<string> {
+  const ids = new Set<string>()
+  for (const l of page.layers) {
+    ids.add(l.id)
+    for (const s of l.signs) ids.add(s.id)
+  }
+  return ids
+}
+
+/**
+ * Add a sign with the given shape at the end of a layer (the end of its reading
+ * order). `id` should come from `newSignId(idsOnPage(page))`. The page is
+ * unchanged when the layer does not exist or the id is taken.
+ */
+export function addSign(page: GePage, layerId: string, shape: GeShape, id: string): GePage {
+  if (!page.layers.some((l) => l.id === layerId) || idsOnPage(page).has(id)) return page
+  const sign: GeSign = { id, shape, text: '', tags: [], notes: [] }
+  return { ...page, layers: page.layers.map((l) => (l.id === layerId ? { ...l, signs: [...l.signs, sign] } : l)) }
+}
+
+/** Remove a sign, with its notes. */
+export function deleteSign(page: GePage, id: string): GePage {
+  return mapSigns(page, (signs) => {
+    const i = signs.findIndex((s) => s.id === id)
+    if (i < 0) return null
+    return signs.filter((s) => s.id !== id)
   })
 }
 

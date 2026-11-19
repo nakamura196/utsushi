@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasChanges, moveSign, parseTags, revisionTime, updateSign } from '@/lib/ge-edit'
+import { addSign, deleteSign, hasChanges, idsOnPage, moveSign, parseTags, revisionTime, setShape, updateSign } from '@/lib/ge-edit'
 import { openGePage, serializeGePage, type GePage, type GeSign } from '@/lib/ge-profile'
 
 const sign = (id: string, text: string, extra: Partial<GeSign> = {}): GeSign => ({
@@ -79,5 +79,43 @@ describe('an edited page still round-trips', () => {
     expect(opened.page.layers[0].signs.map((s) => s.id)).toEqual(['z1', 'z3', 'z2'])
     expect(opened.page.layers[0].signs[0]).toMatchObject({ text: 'a < b & "c"\nd', notes: ['x > y', ''] })
     expect(opened.page.layers[0].signs[2].tags).toEqual(['#A&B', '#C'])
+  })
+})
+
+describe('addSign / setShape / deleteSign (Stage 3c)', () => {
+  const poly = { kind: 'polygon' as const, points: [[1, 1], [20, 1], [10, 15]] as [number, number][] }
+
+  it('adds an empty sign at the end of the layer, and the page round-trips', () => {
+    const next = addSign(PAGE, 'L_a', poly, 'z_new')
+    expect(next.layers[0].signs.map((s) => s.id)).toEqual(['z1', 'z2', 'z3', 'z_new'])
+    expect(next.layers[0].signs[3]).toMatchObject({ text: '', tags: [], notes: [], shape: poly })
+    expect(next.layers[1]).toBe(PAGE.layers[1])
+    const xml = serializeGePage(next)
+    expect(xml).toContain('<zone type="sign" subtype="polygon" xml:id="z_new">')
+    expect(xml).toContain('<path points="1,1 20,1 10,15"/>')
+    const opened = openGePage(xml)
+    expect(opened.ok && opened.editable).toBe(true)
+  })
+
+  it('refuses an unknown layer or an id already on the page', () => {
+    expect(addSign(PAGE, 'L_x', poly, 'z_new')).toBe(PAGE)
+    expect(addSign(PAGE, 'L_a', poly, 'z4')).toBe(PAGE)
+    expect(addSign(PAGE, 'L_a', poly, 'L_b')).toBe(PAGE)
+    expect(idsOnPage(PAGE)).toEqual(new Set(['L_a', 'L_b', 'z1', 'z2', 'z3', 'z4']))
+  })
+
+  it('replaces a shape, including rect to polygon', () => {
+    const next = setShape(PAGE, 'z2', poly)
+    expect(next.layers[0].signs[1].shape).toEqual(poly)
+    expect(next.layers[0].signs[1].text).toBe('two')
+    expect(setShape(PAGE, 'nope', poly)).toBe(PAGE)
+  })
+
+  it('deletes a sign with its notes', () => {
+    const next = deleteSign(PAGE, 'z4')
+    expect(next.layers[1].signs).toEqual([])
+    expect(serializeGePage(next)).not.toContain('<note')
+    expect(deleteSign(PAGE, 'nope')).toBe(PAGE)
+    expect(hasChanges(PAGE, next)).toBe(true)
   })
 })
