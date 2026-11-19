@@ -2,12 +2,14 @@ import { test, expect } from '@playwright/test'
 import { seal } from '../worker/src/seal'
 import { SESSION_COOKIE } from '../worker/src/app'
 
-// Genetic editor, Stages 3a–3c (docs/plans/editor-modes.md), against real GitHub:
+// Genetic editor, Stages 3a–3d (docs/plans/editor-modes.md), against real GitHub:
 // put two pages into the throwaway BOOKS_REPO, open them, and check that layers
 // and signs are shown, that picking works from the list and from the image, that
 // editing a sign and saving writes the file, that a save stops when the file was
 // changed on GitHub meanwhile, and that a page the model cannot hold is not saveable.
 // The second test draws, reshapes and deletes signs, undoes and redoes, and saves.
+// The third starts from a page without layers (as Stage 2 writes it), adds,
+// renames, recolours, reorders and deletes layers, moves a sign between layers, and saves.
 // Run with `pnpm smoke:genetic`. Each run adds one `smoke-genetic-<time>` folder.
 
 const [OWNER, REPO] = (process.env.BOOKS_REPO ?? 'nakamura196/tei-iiif-editor-books-test').split('/')
@@ -348,6 +350,121 @@ test('draw, reshape and delete signs; undo and redo; save', async ({ page }) => 
   await open()
   await expect(page.getByText('3 layers, 6 signs')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByTestId('ge-read-only')).toHaveCount(0)
+
+  expect(failed).toEqual([])
+})
+
+// A page as Stage 2 writes it: no layers, so no tagsDecl, profileDesc or layer zones.
+const EMPTY_PAGE = PAGE.replace(/\n      <tagsDecl>[\s\S]*?<\/tagsDecl>/, '')
+  .replace(/\n    <profileDesc>[\s\S]*?<\/profileDesc>/, '')
+  .replace(/\n      <zone type="layer"[\s\S]*<\/zone>(?=\n    <\/surface>)/, '')
+
+test('layers: add, rename, recolour, reorder, delete; move a sign to another layer; save', async ({ page }) => {
+  expect(EMPTY_PAGE).not.toContain('zone')
+  expect(EMPTY_PAGE).not.toContain('listChange')
+  const failed: string[] = []
+  page.on('response', (r) => {
+    if (r.url().includes('/api/gh/') && r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${r.url()}`)
+  })
+  page.on('pageerror', (e) => failed.push(`pageerror ${e.message}`))
+  const folder = `smoke-genetic-layers-${Date.now()}`
+  await put(`${folder}/images/p1.png`, TINY_PNG)
+  await put(`${folder}/p1.xml`, b64(EMPTY_PAGE))
+  const open = () =>
+    page.goto(`/en/editor?${new URLSearchParams({ gh_owner: OWNER, gh_repo: REPO, gh_path: `${folder}/p1.xml` })}`)
+
+  await open()
+  await expect(page.getByRole('heading', { name: 'Smoke page' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('This page has no layers yet.')).toBeVisible()
+  await expect(page.getByTestId('ge-read-only')).toHaveCount(0)
+  await expect(page.getByTestId('ge-tool-rect')).toBeDisabled()
+
+  const layers = page.getByTestId('ge-layer')
+  const layerEditor = page.getByTestId('ge-layer-editor')
+  await page.getByTestId('ge-layer-add').click()
+  await expect(layers).toHaveCount(1)
+  await expect(layers.first()).toContainText('Layer 1')
+  await expect(page.getByTestId('ge-tool-rect')).toBeEnabled()
+  // Typed with spaces inside the name; the ends are trimmed when written.
+  await page.getByTestId('ge-layer-name').fill('Ink stage ')
+  await page.getByTestId('ge-layer-color').fill('#123456')
+  await expect(layers.first()).toContainText('Ink stage')
+
+  await page.getByTestId('ge-layer-add').click()
+  await expect(layers).toHaveCount(2)
+  await expect(layerEditor).toContainText('Layer 2')
+  await page.getByTestId('ge-layer-name').fill('Pencil')
+
+  // Draw a rectangle into Pencil (the active layer).
+  const overlay = page.getByTestId('ge-overlay')
+  let box = await overlay.boundingBox()
+  await expect
+    .poll(async () => {
+      const prev = box
+      box = await overlay.boundingBox()
+      return Boolean(prev && box && Math.abs(prev.x - box.x) + Math.abs(prev.width - box.width) < 0.5)
+    })
+    .toBe(true)
+  const xy = (x: number, y: number) => [box!.x + (x / 64) * box!.width, box!.y + (y / 48) * box!.height] as const
+  await page.getByTestId('ge-tool-rect').click()
+  await page.mouse.move(...xy(10, 10))
+  await page.mouse.down()
+  await page.mouse.move(...xy(30, 30), { steps: 8 })
+  await page.mouse.up()
+  await expect(page.getByTestId('ge-signs').getByRole('button')).toHaveCount(1)
+  await page.getByTestId('ge-sign-text').fill('moved')
+  await expect(page.getByTestId('ge-layer-delete')).toBeDisabled()
+
+  // Move the sign to Ink stage: the list now shows Ink stage, with the sign in it.
+  await page.getByTestId('ge-sign-layer').selectOption({ label: 'Ink stage' })
+  await expect(page.getByRole('heading', { name: 'Signs in Ink stage' })).toBeVisible()
+  await expect(page.getByTestId('ge-signs').getByRole('button')).toHaveCount(1)
+  await expect(layers.nth(0)).toContainText('1')
+  await expect(layers.nth(1)).toContainText('0')
+
+  // Pencil, now empty, goes up to be the first writing stage.
+  await layers.nth(1).getByRole('button').click()
+  await expect(layerEditor).toContainText('Layer 2')
+  await page.getByTestId('ge-layer-up').click()
+  await expect(layers.nth(0)).toContainText('Pencil')
+  await expect(layerEditor).toContainText('Layer 1')
+  await expect(page.getByTestId('ge-layer-up')).toBeDisabled()
+
+  // A third layer, deleted again; undo brings it back, redo removes it.
+  await page.getByTestId('ge-layer-add').click()
+  await expect(layers).toHaveCount(3)
+  await page.getByTestId('ge-layer-delete').click()
+  await expect(layers).toHaveCount(2)
+  await page.getByTestId('ge-undo').click()
+  await expect(layers).toHaveCount(3)
+  await page.getByTestId('ge-redo').click()
+  await expect(layers).toHaveCount(2)
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByTestId('ge-save-status')).toHaveText('Saved', { timeout: 30_000 })
+  const written = (await get(`${folder}/p1.xml`)).text
+  const ids = [...written.matchAll(/<zone type="layer" xml:id="(L_[^"]+)" n="([^"]*)"/g)].map((m) => [m[1], m[2]])
+  expect(ids.map((x) => x[1])).toEqual(['Pencil', 'Ink stage'])
+  const [[pencil], [ink]] = ids
+  // The writing stages follow the layer order and names.
+  expect(written).toMatch(
+    new RegExp(`<listChange ordered="true">\\s*<change xml:id="ch_${pencil}" n="Pencil"/>\\s*<change xml:id="ch_${ink}" n="Ink stage"/>\\s*</listChange>`),
+  )
+  expect(written).toContain(`<rendition xml:id="r_${ink}" scheme="css">color: #123456</rendition>`)
+  expect(written).toContain(`<zone type="layer" xml:id="${pencil}" n="Pencil" change="#ch_${pencil}" rendition="#r_${pencil}"/>`)
+  expect(written).toMatch(
+    new RegExp(`<zone type="layer" xml:id="${ink}"[^>]*>\\s*<zone type="sign" xml:id="z_[a-z0-9]{8}" ulx="10" uly="10" lrx="30" lry="30">\\s*<seg>moved</seg>`),
+  )
+  expect(written.match(/type="layer"/g)).toHaveLength(2)
+
+  await open()
+  await expect(page.getByText('2 layers, 1 signs')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('ge-read-only')).toHaveCount(0)
+  if (process.env.SMOKE_SHOT) {
+    await layers.nth(1).getByRole('button').click()
+    await expect(page.getByTestId('ge-overlay').locator('rect')).toHaveCount(1)
+    await page.screenshot({ path: `${process.env.SMOKE_SHOT}/genetic-layers.png` })
+  }
 
   expect(failed).toEqual([])
 })

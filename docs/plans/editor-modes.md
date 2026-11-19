@@ -232,3 +232,35 @@ Split into four PRs, each usable on its own:
 - Not done: adding a point to an existing polygon or line, moving a sign to another layer (with 3d), drawing on a
   page without layers (a Stage 2 page has none until 3d adds layers; the drawing tools are disabled there), touch
   input (not tried), redrawing freehand lines.
+
+## Stage 3d as built (2026-11-18)
+
+- The model needed no change: the writer already lists one `listChange/change` per layer, in layer order, named
+  after the layer. So the order of layers *is* the order of writing stages, and renaming a layer renames its stage.
+  A file whose `listChange` order differs from its layer order does not round-trip and stays read-only.
+- `lib/ge-edit.ts`: `addLayer` (empty, at the end = the last stage), `updateLayer` (name, colour, in / out of the
+  layer list; name and colour are trimmed, an empty colour removes the `rendition`), `moveLayer` (one place up or
+  down), `layerDeleteBlock` + `deleteLayer`, `moveSignToLayer`, `newLayerId`, `nextLayerColor`.
+- Ids and colours follow ge_editor: a new layer is `L_` + a UUID (ge_editor's layer ids are UUID v4). ge_editor gives
+  every new layer `red`; here the first unused colour of a small palette is taken, so layers can be told apart.
+- **Only an empty layer can be deleted** (as in ge_editor: move or delete its signs first), and not one that a sign
+  elsewhere names in `@corresp`, so no reference is left pointing nowhere.
+- **Moving a sign to another layer** puts it at the end of that layer (the end of its reading order). If the sign's
+  `@corresp` named that layer, the disagreement is resolved and `@corresp` is dropped; one naming another layer is kept.
+- `components/genetic/LayerEditor.tsx`, under the layer list, for the active layer: name, colour (a colour picker
+  and a CSS text field, since existing data may hold names such as `red`; a value the browser cannot show is
+  flagged but kept), "in the layer list" (the `unlisted` flag), Move up / Move down, Delete (disabled, with the
+  reason as its title, when the layer cannot be deleted). "Add a layer" next to the Layers heading; the new layer
+  becomes active and shown. The sign editor gained a Layer choice. All of these go through undo/redo; typing into
+  the name or colour field is one step.
+- This unblocks drawing on a Stage 2 page: add a layer, and the drawing tools come on.
+- Checked: unit tests (new `layers (Stage 3d)` cases in `ge-edit.test.ts`: the first layer on a page without
+  layers writes `tagsDecl`, `profileDesc/listChange` and the layer zone, and reopens as editable; names with `<`,
+  `&` and quotes round-trip; reorder moves both the layer zone and its stage; deletion rules; `@corresp` on a move;
+  414 tests in all). `pnpm smoke:genetic` has a third test: from a page without layers (as Stage 2 writes it), add
+  two layers, rename and recolour them, draw a sign, move it to the other layer, move the empty layer up, add and
+  delete a third layer with undo/redo, save, check the layer order, stages, colour and sign in the file on GitHub,
+  and open it again as editable. Passed 2026-11-18 (3/3). `SMOKE_SHOT=<dir>` keeps `genetic-layers.png`.
+- Build: genetic editor chunk 33 kB (was 28 kB).
+- Not done: dragging layers to reorder (buttons only), deleting a layer together with its signs, editing
+  `@corresp` by hand, choosing where in the target layer a moved sign goes.

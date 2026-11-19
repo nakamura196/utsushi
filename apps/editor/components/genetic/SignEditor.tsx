@@ -1,10 +1,11 @@
-// The picked sign's text, tags, notes and place in the layer (Stage 3b); delete (Stage 3c).
+// The picked sign's text, tags, notes and place in the layer (Stage 3b); delete (Stage 3c);
+// the layer it belongs to (Stage 3d).
 // The parent gives it `key={sign.id}`, so the tag field's typed text starts
 // afresh for each sign.
 
 import { useState } from 'react'
 import { useTranslations } from 'use-intl'
-import type { GeSign } from '@/lib/ge-profile'
+import type { GeLayer, GeSign } from '@/lib/ge-profile'
 import { parseTags, type SignPatch } from '@/lib/ge-edit'
 
 const field =
@@ -20,6 +21,9 @@ export function SignEditor({
   onChange,
   onMove,
   onDelete,
+  layers,
+  layerId,
+  onMoveToLayer,
 }: {
   sign: GeSign
   /** 0-based place in its layer. */
@@ -30,6 +34,11 @@ export function SignEditor({
   onMove: (delta: -1 | 1) => void
   /** Remove the sign (and its notes). It can be undone. */
   onDelete: () => void
+  /** The page's layers, for moving the sign to another one. */
+  layers: GeLayer[]
+  layerId: string
+  /** Move the sign to the end of another layer. */
+  onMoveToLayer: (layerId: string) => void
 }) {
   const t = useTranslations('Genetic')
   // Kept as typed (with its spaces); the sign gets the parsed list.
@@ -62,6 +71,24 @@ export function SignEditor({
           {t('deleteSign')}
         </button>
       </div>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-xs text-[var(--ds-fg-muted)]">{t('signLayer')}</span>
+        <select
+          className={field}
+          value={layerId}
+          disabled={disabled || layers.length < 2}
+          title={t('signLayerHint')}
+          onChange={(e) => onMoveToLayer(e.target.value)}
+          data-testid="ge-sign-layer"
+        >
+          {layers.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name || l.id}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <label className="flex flex-col gap-1">
         <span className="text-xs text-[var(--ds-fg-muted)]">{t('text')}</span>
