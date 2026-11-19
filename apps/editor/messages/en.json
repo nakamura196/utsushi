@@ -621,6 +621,26 @@
       "polygon": "polygon",
       "polyline": "line",
       "freehand": "freehand line"
+    },
+    "tools": "Drawing tools",
+    "tool": {
+      "select": "Select",
+      "rect": "Rectangle",
+      "polygon": "Polygon",
+      "polyline": "Line"
+    },
+    "undo": "Undo",
+    "redo": "Redo",
+    "undoShortcut": "Undo (Ctrl+Z / ⌘Z)",
+    "redoShortcut": "Redo (Ctrl+Shift+Z / ⇧⌘Z)",
+    "deleteSign": "Delete",
+    "deleteSignShortcut": "Delete this sign (Delete key). Undo brings it back.",
+    "hint": {
+      "select": "Click a sign to pick it. Drag its handles to reshape it, or drag inside it to move it. Alt/Option-click a point to remove it.",
+      "rect": "Drag to draw a rectangle in \"{name}\".",
+      "polygon": "Click to place points in \"{name}\". Click the first point, double-click or press Enter to finish; Backspace takes back a point, Esc cancels.",
+      "polyline": "Click to place points of a line in \"{name}\". Double-click or press Enter to finish; Backspace takes back a point, Esc cancels.",
+      "noLayer": "Pick a layer to draw into."
     }
   }
 }

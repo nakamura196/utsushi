@@ -621,6 +621,26 @@
       "polygon": "多角形",
       "polyline": "折れ線",
       "freehand": "手書きの線"
+    },
+    "tools": "描画の道具",
+    "tool": {
+      "select": "選択",
+      "rect": "矩形",
+      "polygon": "多角形",
+      "polyline": "線"
+    },
+    "undo": "元に戻す",
+    "redo": "やり直す",
+    "undoShortcut": "元に戻す (Ctrl+Z / ⌘Z)",
+    "redoShortcut": "やり直す (Ctrl+Shift+Z / ⇧⌘Z)",
+    "deleteSign": "削除",
+    "deleteSignShortcut": "この領域を削除します (Delete キー)。「元に戻す」で戻せます。",
+    "hint": {
+      "select": "領域をクリックして選びます。角や点を引くと形が変わり、内側を引くと移動します。Alt/Option を押しながら点をクリックすると、その点を消します。",
+      "rect": "ドラッグして「{name}」に矩形を描きます。",
+      "polygon": "クリックで「{name}」に点を置きます。最初の点をクリック・ダブルクリック・Enter で完了、Backspace で 1 点戻す、Esc で取り消し。",
+      "polyline": "クリックで「{name}」に線の点を置きます。ダブルクリックか Enter で完了、Backspace で 1 点戻す、Esc で取り消し。",
+      "noLayer": "描き込むレイヤーを選んでください。"
     }
   }
 }

@@ -2,11 +2,12 @@ import { test, expect } from '@playwright/test'
 import { seal } from '../worker/src/seal'
 import { SESSION_COOKIE } from '../worker/src/app'
 
-// Genetic editor, Stages 3a and 3b (docs/plans/editor-modes.md), against real GitHub:
+// Genetic editor, Stages 3a–3c (docs/plans/editor-modes.md), against real GitHub:
 // put two pages into the throwaway BOOKS_REPO, open them, and check that layers
 // and signs are shown, that picking works from the list and from the image, that
 // editing a sign and saving writes the file, that a save stops when the file was
 // changed on GitHub meanwhile, and that a page the model cannot hold is not saveable.
+// The second test draws, reshapes and deletes signs, undoes and redoes, and saves.
 // Run with `pnpm smoke:genetic`. Each run adds one `smoke-genetic-<time>` folder.
 
 const [OWNER, REPO] = (process.env.BOOKS_REPO ?? 'nakamura196/tei-iiif-editor-books-test').split('/')
@@ -238,6 +239,115 @@ test('open a page: layers, signs, picking, and a page that cannot be saved', asy
   await expect(page.getByTestId('ge-sign-text')).toHaveValue('Je suis né !')
   await expect(page.getByTestId('ge-sign-tags')).toHaveValue('A B')
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+
+  expect(failed).toEqual([])
+})
+
+test('draw, reshape and delete signs; undo and redo; save', async ({ page }) => {
+  const failed: string[] = []
+  page.on('response', (r) => {
+    if (r.url().includes('/api/gh/') && r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${r.url()}`)
+  })
+  page.on('pageerror', (e) => failed.push(`pageerror ${e.message}`))
+  const folder = `smoke-genetic-draw-${Date.now()}`
+  await put(`${folder}/images/p1.png`, TINY_PNG)
+  await put(`${folder}/p1.xml`, b64(PAGE))
+  const open = () =>
+    page.goto(`/en/editor?${new URLSearchParams({ gh_owner: OWNER, gh_repo: REPO, gh_path: `${folder}/p1.xml` })}`)
+
+  await open()
+  await expect(page.getByRole('heading', { name: 'Smoke page' })).toBeVisible({ timeout: 30_000 })
+  const overlay = page.getByTestId('ge-overlay')
+  await expect(overlay.locator('rect, polygon, polyline')).toHaveCount(3, { timeout: 30_000 })
+  let box = await overlay.boundingBox()
+  // Wait until the image stands still (opening animation, zoom to a picked sign), then measure.
+  const settle = () =>
+    expect
+      .poll(async () => {
+        const prev = box
+        box = await overlay.boundingBox()
+        return Boolean(prev && box && Math.abs(prev.x - box.x) + Math.abs(prev.width - box.width) < 0.5)
+      })
+      .toBe(true)
+  await settle()
+  const toolbarHeight = (await page.getByTestId('ge-toolbar').boundingBox())!.height
+  const xy = (x: number, y: number) => [box!.x + (x / 64) * box!.width, box!.y + (y / 48) * box!.height] as const
+  const click = (x: number, y: number) => page.mouse.click(...xy(x, y))
+  const dragFrom = async (a: [number, number], b: [number, number]) => {
+    await page.mouse.move(...xy(...a))
+    await page.mouse.down()
+    await page.mouse.move(...xy(...b), { steps: 8 })
+    await page.mouse.up()
+  }
+  const signs = page.getByTestId('ge-signs').getByRole('button')
+  const editor = page.getByTestId('ge-sign-editor')
+
+  // A rectangle goes to the end of the listed layer (First stage) and is picked, ready for its text.
+  await page.getByTestId('ge-tool-rect').click()
+  await expect(page.getByTestId('ge-viewer')).toHaveAttribute('data-tool', 'rect')
+  // Switching tools must not move the image (a wrapping hint once did).
+  expect((await page.getByTestId('ge-toolbar').boundingBox())!.height).toBe(toolbarHeight)
+  // …nor make the image wider than its column (a long one-line hint once did).
+  const viewerBox = (await page.getByTestId('ge-viewer').boundingBox())!
+  expect(viewerBox.x).toBeGreaterThanOrEqual(0)
+  expect(viewerBox.x + viewerBox.width).toBeLessThanOrEqual((await page.getByTestId('ge-signs').boundingBox())!.x)
+  await settle()
+  await dragFrom([40, 26], [60, 44])
+  await expect(signs).toHaveCount(3)
+  await expect(editor).toContainText('Sign 3')
+  await page.getByTestId('ge-sign-text').fill('drawn')
+  
+  // A polygon: three points, then the first point again.
+  await page.getByTestId('ge-tool-polygon').click()
+    await click(5, 24)
+  await click(20, 24)
+    await click(12, 34)
+  await expect(page.getByTestId('ge-pending')).toBeVisible()
+    await click(5, 24)
+  await expect(signs).toHaveCount(4)
+  await expect(page.getByTestId('ge-pending')).toHaveCount(0)
+  
+  // A line: two points and Enter.
+  await page.getByTestId('ge-tool-polyline').click()
+  await click(30, 22)
+  await click(38, 22)
+  await page.keyboard.press('Enter')
+  await expect(signs).toHaveCount(5)
+
+  // Reshape: pick the first rectangle and drag its lower-right corner.
+  await page.getByTestId('ge-tool-select').click()
+  await click(16, 12)
+  await expect(editor).toContainText('Sign 1')
+  await expect(page.getByTestId('ge-handle')).toHaveCount(8)
+  // SMOKE_SHOT=<dir> keeps a picture of the toolbar and the handles, for looking at by eye.
+  if (process.env.SMOKE_SHOT) await page.screenshot({ path: `${process.env.SMOKE_SHOT}/genetic-handles.png` })
+  await dragFrom([28, 20], [32, 22])
+
+  // Delete the polygon z_2 with the Delete key; undo brings it back, redo removes it again.
+  await click(48, 12)
+  await expect(editor).toContainText('Sign 2')
+  await page.keyboard.press('Delete')
+  await expect(signs).toHaveCount(4)
+  await page.getByTestId('ge-undo').click()
+  await expect(signs).toHaveCount(5)
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(signs).toHaveCount(4)
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByTestId('ge-save-status')).toHaveText('Saved', { timeout: 30_000 })
+  const written = (await get(`${folder}/p1.xml`)).text
+  expect(written).toContain('<zone type="sign" xml:id="z_1" ulx="4" uly="4" lrx="32" lry="22" ana="A">')
+  expect(written).not.toContain('xml:id="z_2"')
+  expect(written).toMatch(/<zone type="sign" xml:id="z_[a-z0-9]{8}" ulx="40" uly="26" lrx="60" lry="44">\s*<seg>drawn<\/seg>/)
+  expect(written).toMatch(/<zone type="sign" subtype="polygon" xml:id="z_[a-z0-9]{8}">\s*<path points="5,24 20,24 12,34"\/>/)
+  expect(written).toMatch(/<zone type="sign" subtype="polyline" xml:id="z_[a-z0-9]{8}">\s*<path points="30,22 38,22"\/>/)
+  // The new signs are at the end of the First stage, before the Second stage layer.
+  expect(written.indexOf('subtype="polyline"')).toBeLessThan(written.indexOf('xml:id="L_b"'))
+
+  // The saved file opens again as an editable page with the same signs.
+  await open()
+  await expect(page.getByText('3 layers, 6 signs')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('ge-read-only')).toHaveCount(0)
 
   expect(failed).toEqual([])
 })
