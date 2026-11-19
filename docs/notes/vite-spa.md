@@ -432,3 +432,14 @@ CPU, before and after (Workers Free limit 10 ms):
 | API routes | median 8–37 ms; most over 10 ms | 0–3 ms on every route (tail samples of 25 and 30 requests, 2026-11-14; 0 ms after the cutover) |
 
 Not checked yet: a full day of production analytics after the cutover (only tail samples so far).
+
+## 2026-11-19: main deployed (Next removed + editor modes)
+
+Deployed 05:40 UTC from main a70d93c (#76 and #78–#83): `tei-iiif-editor` version
+`00571446-e3db-45d2-bccc-203824d00ad9`. Before: `36d54ec4-da25-4503-9a0a-3494e02c1aaa` (rollback target).
+SESSION_KEY unchanged. Checks before: 414 tests, tsc, build:cf. After: `/`, `/ja`, `/en`, `/ja/editor`,
+`/ja/books`, `/en/books`, `/api/auth/session` and the main script all return 200.
+
+Pitfall: the first `deploy:cf` from the main checkout was refused ("Asset too large", 38.4 MiB ONNX). An
+untracked `apps/editor/public/models-ndl-lite/` (150 MB, local OCR models) is copied into `dist/`, and
+`OCR_SKIP_ONNX` does not cover it. Move that folder out (or deploy from a clean worktree) before deploying.
