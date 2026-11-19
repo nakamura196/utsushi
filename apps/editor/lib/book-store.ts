@@ -23,12 +23,14 @@ import {
   type NewPage,
   type PageSummary,
 } from '@/lib/books'
+import { serializeGePage, type GePage } from '@/lib/ge-profile'
+import { revisionTime } from '@/lib/ge-edit'
 
 type Fetcher = (input: string) => Promise<Response>
 
 export class BookStoreError extends Error {
   constructor(
-    readonly code: 'not-found' | 'exists' | 'invalid-name' | 'unauthorized' | 'failed',
+    readonly code: 'not-found' | 'exists' | 'invalid-name' | 'unauthorized' | 'changed' | 'failed',
     message: string,
   ) {
     super(message)
@@ -226,6 +228,43 @@ export async function addPages(
     if (error instanceof BookFormatError) throw new BookStoreError('failed', error.message)
     throw asStoreError(error)
   }
+}
+
+/**
+ * Save an edited genetic page in one commit. `expected` is the file's text as it
+ * was opened: if the file on GitHub is no longer that text (someone else saved
+ * it, or it was removed), nothing is written and a 'changed' error is thrown,
+ * so a save never overwrites another person's work. Returns the text written,
+ * which is the new `expected` for the next save.
+ */
+export async function savePage(
+  owner: string,
+  repo: string,
+  path: string,
+  { expected, page, now = new Date(), octokit = browserOctokit() }: { expected: string; page: GePage; now?: Date; octokit?: Octokit },
+): Promise<{ text: string; page: GePage }> {
+  const saved: GePage = { ...page, updated: revisionTime(now) }
+  const text = serializeGePage(saved)
+  try {
+    await commitFiles(octokit, {
+      owner,
+      repo,
+      message: `Edit ${path}`,
+      prepare: async (head) => {
+        const current = await head.readText(path)
+        if (current !== expected) {
+          throw new BookStoreError(
+            'changed',
+            current === null ? `${path} is no longer in the repository` : `${path} was changed on GitHub after it was opened`,
+          )
+        }
+        return [{ path, content: text }]
+      },
+    })
+  } catch (error) {
+    throw asStoreError(error)
+  }
+  return { text, page: saved }
 }
 
 /**

@@ -54,6 +54,9 @@ test('add a book, then pages from the manifest, an image address and an upload',
     if (!r.url().includes('/api/gh/') || r.status() < 400) return
     // Expected: "is this name free?" lookups at the head commit (lib/github-commit.ts).
     if (r.status() === 404 && r.request().method() === 'GET' && /\/contents\/[^?]+\?ref=[0-9a-f]{40}$/.test(r.url())) return
+    // Expected: listing books reads <folder>/book.json for every top-level folder; a folder without one
+    // (such as those left by `pnpm smoke:genetic`) is not a book.
+    if (r.status() === 404 && r.request().method() === 'GET' && /\/contents\/[^/?]+%2Fbook\.json$/.test(r.url())) return
     failed.push(`${r.status()} ${r.request().method()} ${r.url()}`)
   })
   const folder = `smoke-${Date.now()}`
