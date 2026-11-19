@@ -512,8 +512,6 @@
     "errorTitle": "Could not tell which editor this repository uses",
     "errorBody": "The file .tei-editor.json in this repository could not be read. The file was not opened, so nothing is lost.",
     "retry": "Try again",
-    "geneticTitle": "Genetic edition",
-    "geneticNotReady": "This repository uses the genetic-edition editor, which is not available yet.",
     "backToGitHub": "Back to GitHub files",
     "backToBook": "Back to the book"
   },
@@ -572,5 +570,35 @@
     "uploadHint": "Stored in the repository next to the page. Shrunk to at most 4000 px on the long edge (JPEG) before saving.",
     "pageLabel": "Page (as written in the book)",
     "pageName": "File name"
+  },
+  "Genetic": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "noFile": "No file is given.",
+    "signInRequired": "Sign in with GitHub to open this page.",
+    "signIn": "Sign in with GitHub",
+    "notFound": "{path} was not found.",
+    "notProfile": "This file cannot be opened in the genetic editor: {reason}",
+    "counts": "{layers} layers, {signs} signs",
+    "viewOnly": "View only for now: layers and signs are shown, nothing can be changed or saved yet.",
+    "cannotSave": "This page contains markup the genetic editor does not handle. It is shown, but it will not be saved from here, so nothing in the file is lost.",
+    "differenceDetails": "Where the file differs",
+    "differenceFile": "In the file",
+    "differenceWritten": "As the editor would write it",
+    "imageFailed": "The image could not be loaded: {url}",
+    "layers": "Layers",
+    "noLayers": "This page has no layers yet.",
+    "showLayer": "Show layer {name}",
+    "noName": "(no name)",
+    "unlisted": "not in the layer list",
+    "signsOf": "Signs in {name}",
+    "noSigns": "No signs in this layer.",
+    "noText": "(no text)",
+    "note": "Note",
+    "shape": {
+      "polygon": "polygon",
+      "polyline": "line",
+      "freehand": "freehand line"
+    }
   }
 }
