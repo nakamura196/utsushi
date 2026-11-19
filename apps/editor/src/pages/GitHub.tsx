@@ -8,6 +8,8 @@ import { useTranslations } from 'use-intl'
 import { GitHubRepoList, GitHubRepo } from '@/components/github/GitHubRepoList'
 import { GitHubFileList, GitHubFile } from '@/components/github/GitHubFileList'
 import { CreateFileDialog } from '@/components/dialogs/CreateFileDialog'
+import { Link } from '@/src/i18n/navigation'
+import { resolveEditorMode } from '@/lib/editor-mode'
 
 function GitHubBrowserContent() {
   const { data: session } = useSession()
@@ -16,6 +18,26 @@ function GitHubBrowserContent() {
   const t = useTranslations('GitHubBrowser')
   const [selectedRepo, setSelectedRepo] = useState<GitHubRepo | null>(null)
   const [showCreateDialog, setShowCreateDialog] = useState(false)
+  // Repositories organised by books (.tei-editor.json "genetic") get a link to the book view.
+  const [bookRepo, setBookRepo] = useState<string | null>(null)
+  const selectedKey = selectedRepo ? `${selectedRepo.owner}/${selectedRepo.name}` : null
+
+  useEffect(() => {
+    setBookRepo(null)
+    if (!selectedRepo || !session) return
+    let cancelled = false
+    const key = `${selectedRepo.owner}/${selectedRepo.name}`
+    resolveEditorMode(selectedRepo.owner, selectedRepo.name).then(
+      (config) => {
+        if (!cancelled && config.mode === 'genetic') setBookRepo(key)
+      },
+      () => {},
+    )
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedKey, session])
 
   // Load selected repo from URL on mount
   useEffect(() => {
@@ -120,6 +142,17 @@ function GitHubBrowserContent() {
 
           {/* File Browser */}
           <section className="flex-1 lg:basis-0 min-w-0 min-h-0 flex flex-col">
+            {selectedRepo && bookRepo === selectedKey && (
+              <div className="mb-3 p-3 rounded-lg border border-[var(--ds-primary)] bg-[var(--ds-bg)] text-sm flex flex-wrap items-center gap-3">
+                <span className="flex-1">{t('bookRepository')}</span>
+                <Link
+                  href={`/books?${new URLSearchParams({ owner: selectedRepo.owner, repo: selectedRepo.name }).toString()}`}
+                  className="px-3 py-1.5 rounded bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)]"
+                >
+                  {t('openBookView')}
+                </Link>
+              </div>
+            )}
             {selectedRepo ? (
               <GitHubFileList
                 fill

@@ -23,6 +23,8 @@ const ALLOW: Array<[method: string, path: RegExp]> = [
   ['GET', new RegExp(`^${REPO}/git/commits/[0-9a-f]{40}$`)],
   ['GET', new RegExp(`^${REPO}/git/ref/heads/.+$`)],
   ['GET', new RegExp(`^${REPO}/commits/[^/]+$`)],
+  // Uploaded page images are binary, so they go up as base64 blobs (lib/github-commit.ts).
+  ['POST', new RegExp(`^${REPO}/git/blobs$`)],
   ['POST', new RegExp(`^${REPO}/git/trees$`)],
   ['POST', new RegExp(`^${REPO}/git/commits$`)],
   // Squash-save moves the branch with a forced update (lib/github-squash-save.ts).
@@ -72,7 +74,8 @@ export async function passThrough(
   const upstream = await fetch(`https://api.github.com${path}${search}`, {
     method: request.method,
     headers,
-    // Bodies are small JSON (one TEI file at most); buffering avoids streaming-upload quirks.
+    // Bodies are JSON: a TEI file, or an uploaded page image as base64 (a few MB at most).
+    // Buffering avoids streaming-upload quirks.
     body: hasBody ? await request.arrayBuffer() : undefined,
     redirect: 'manual',
   })

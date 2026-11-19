@@ -2,6 +2,7 @@
 // Each editor mode is its own chunk (src/pages/EditorModeSwitch.tsx): the OCR editor
 // pulls in OpenSeadragon, dnd-kit and OCR.
 
+import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router'
 import { LocaleLayout } from './LocaleLayout'
 import { detectLocale } from './i18n/routing'
@@ -14,6 +15,8 @@ import News from './pages/News'
 import Simple from './pages/Simple'
 // Small: picks OCR or genetic mode from the repository and lazy-loads that editor.
 import EditorModeSwitch from './pages/EditorModeSwitch'
+// Book view of book-based modes (genetic); its own chunk, never loaded by OCR users.
+const Books = lazy(() => import('./pages/Books'))
 
 
 /** `/` → `/en` or `/ja` from the browser's languages. */
@@ -53,6 +56,14 @@ export const router = createBrowserRouter([
       { index: true, element: <Home /> },
       { path: 'editor', element: <EditorModeSwitch /> },
       { path: 'github', element: <GitHub /> },
+      {
+        path: 'books',
+        element: (
+          <Suspense fallback={<div className="flex items-center justify-center h-screen">Loading...</div>}>
+            <Books />
+          </Suspense>
+        ),
+      },
       { path: 'help', element: <Help /> },
       { path: 'documentation', element: <Documentation /> },
       { path: 'news', element: <News /> },

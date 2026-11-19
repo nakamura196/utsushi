@@ -18,6 +18,7 @@
     "test:api": "vitest run --project worker",
     "smoke:api": "zsh worker/scripts/smoke.zsh",
     "smoke:browser": "zsh worker/scripts/browser-smoke.zsh",
+    "smoke:books": "SMOKE_SPEC=e2e/books.signed-in.spec.ts zsh worker/scripts/browser-smoke.zsh",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test",

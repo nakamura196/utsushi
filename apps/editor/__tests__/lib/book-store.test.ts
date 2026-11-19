@@ -1,0 +1,215 @@
+import type { Octokit } from '@octokit/rest'
+import { utf8ToBase64 } from '@/lib/base64'
+import { commitFiles, CommitConflictError } from '@/lib/github-commit'
+import { addPages, BookStoreError, createBook, getBook, listBooks } from '@/lib/book-store'
+import { parseBook } from '@/lib/books'
+
+vi.mock('@/lib/github-fetch', () => ({ fetchGitHubAPI: vi.fn() }))
+
+/** A fake repository: files at the head commit, and the git calls commitFiles makes. */
+function fakeRepo(files: Record<string, string>, { refs = ['HEAD'], updateRefErrors = [] as number[] } = {}) {
+  const refQueue = [...refs]
+  const errors = [...updateRefErrors]
+  const trees: unknown[][] = []
+  const octokit = {
+    repos: {
+      get: vi.fn().mockResolvedValue({ data: { default_branch: 'main' } }),
+      getContent: vi.fn().mockImplementation(async ({ path }: { path: string }) => {
+        if (path in files) return { data: { type: 'file', content: utf8ToBase64(files[path]) } }
+        if (Object.keys(files).some((f) => f.startsWith(`${path}/`))) return { data: [] }
+        throw Object.assign(new Error('Not Found'), { status: 404 })
+      }),
+    },
+    git: {
+      getRef: vi.fn().mockImplementation(async () => ({ data: { object: { sha: refQueue.length > 1 ? refQueue.shift() : refQueue[0] } } })),
+      getCommit: vi.fn().mockResolvedValue({ data: { tree: { sha: 'BASETREE' } } }),
+      createBlob: vi.fn().mockResolvedValue({ data: { sha: 'BLOB' } }),
+      createTree: vi.fn().mockImplementation(async ({ tree }: { tree: unknown[] }) => {
+        trees.push(tree)
+        return { data: { sha: 'NEWTREE' } }
+      }),
+      createCommit: vi.fn().mockResolvedValue({ data: { sha: 'NEWCOMMIT' } }),
+      updateRef: vi.fn().mockImplementation(async () => {
+        const status = errors.shift()
+        if (status) throw Object.assign(new Error('Update is not a fast forward'), { status })
+        return { data: {} }
+      }),
+    },
+  }
+  return { octokit, trees, asOctokit: octokit as unknown as Octokit }
+}
+
+type TreeEntry = { path: string; content?: string; sha?: string }
+const contentOf = (tree: unknown[], path: string) => (tree as TreeEntry[]).find((e) => e.path === path)
+
+describe('commitFiles', () => {
+  it('makes one commit on the head and moves the branch without force', async () => {
+    const { octokit, asOctokit } = fakeRepo({})
+    const result = await commitFiles(asOctokit, {
+      owner: 'o',
+      repo: 'r',
+      message: 'm',
+      prepare: async () => [
+        { path: 'a.txt', content: 'A' },
+        { path: 'b.jpg', content: 'AAAA', encoding: 'base64' },
+      ],
+    })
+    expect(result.commitSha).toBe('NEWCOMMIT')
+    expect(octokit.git.createBlob).toHaveBeenCalledWith(expect.objectContaining({ content: 'AAAA', encoding: 'base64' }))
+    expect(octokit.git.createTree).toHaveBeenCalledWith(
+      expect.objectContaining({
+        base_tree: 'BASETREE',
+        tree: [
+          expect.objectContaining({ path: 'a.txt', content: 'A' }),
+          expect.objectContaining({ path: 'b.jpg', sha: 'BLOB' }),
+        ],
+      }),
+    )
+    expect(octokit.git.createCommit).toHaveBeenCalledWith(expect.objectContaining({ parents: ['HEAD'] }))
+    expect(octokit.git.updateRef).toHaveBeenCalledWith(expect.objectContaining({ ref: 'heads/main', sha: 'NEWCOMMIT', force: false }))
+  })
+
+  it('prepares again from the new head when someone committed in between', async () => {
+    const { octokit, asOctokit } = fakeRepo({}, { refs: ['H1', 'H2'], updateRefErrors: [422] })
+    const heads: string[] = []
+    await commitFiles(asOctokit, {
+      owner: 'o',
+      repo: 'r',
+      message: 'm',
+      prepare: async (head) => {
+        heads.push(head.headSha)
+        return [{ path: 'a', content: 'x' }]
+      },
+    })
+    expect(heads).toEqual(['H1', 'H2'])
+    expect(octokit.git.createCommit).toHaveBeenLastCalledWith(expect.objectContaining({ parents: ['H2'] }))
+  })
+
+  it('gives up after the attempts, and passes other errors through', async () => {
+    const busy = fakeRepo({}, { updateRefErrors: [422, 422, 422] })
+    await expect(
+      commitFiles(busy.asOctokit, { owner: 'o', repo: 'r', message: 'm', prepare: async () => [{ path: 'a', content: 'x' }] }),
+    ).rejects.toBeInstanceOf(CommitConflictError)
+
+    const denied = fakeRepo({}, { updateRefErrors: [403] })
+    await expect(
+      commitFiles(denied.asOctokit, { owner: 'o', repo: 'r', message: 'm', prepare: async () => [{ path: 'a', content: 'x' }] }),
+    ).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+const BOOK = JSON.stringify({ title: 'Ms. fr. 225', shelfmark: 'Ms. fr. 225', custom: true, pages: ['f-1r'] })
+
+describe('createBook', () => {
+  it('writes book.json with no pages', async () => {
+    const { trees, asOctokit } = fakeRepo({})
+    await createBook('o', 'r', 'ms-fr-225', { title: 'Ms. fr. 225', holder: 'BGE' }, asOctokit)
+    const entry = contentOf(trees[0], 'ms-fr-225/book.json')
+    expect(parseBook(entry!.content!).meta).toEqual({ title: 'Ms. fr. 225', holder: 'BGE', pages: [] })
+  })
+
+  it('refuses a folder that already exists, or a bad name', async () => {
+    const { octokit, asOctokit } = fakeRepo({ 'ms-fr-225/x.xml': '<TEI/>' })
+    await expect(createBook('o', 'r', 'ms-fr-225', { title: 'T' }, asOctokit)).rejects.toMatchObject({ code: 'exists' })
+    await expect(createBook('o', 'r', 'Bad Name', { title: 'T' }, asOctokit)).rejects.toMatchObject({ code: 'invalid-name' })
+    expect(octokit.git.createCommit).not.toHaveBeenCalled()
+  })
+
+  it('turns a 401 into "sign in again"', async () => {
+    const { octokit, asOctokit } = fakeRepo({})
+    octokit.repos.get.mockRejectedValue(Object.assign(new Error('Bad credentials'), { status: 401 }))
+    await expect(createBook('o', 'r', 'b', { title: 'T' }, asOctokit)).rejects.toMatchObject({ code: 'unauthorized' })
+  })
+})
+
+describe('addPages', () => {
+  const page = (name: string) => ({ name, label: name, graphic: `https://i/${name}/full/full/0/default.jpg`, width: 10, height: 20 })
+
+  it('writes the pages, an uploaded image and the new page order in one commit', async () => {
+    const { octokit, trees, asOctokit } = fakeRepo({ 'ms-fr-225/book.json': BOOK, 'ms-fr-225/f-1r.xml': '<TEI/>' })
+    await addPages(
+      'o',
+      'r',
+      'ms-fr-225',
+      [{ page: page('f-1v') }, { page: { ...page('f-2r'), graphic: 'images/f-2r.jpg' }, imageBase64: 'QUJD' }],
+      { octokit: asOctokit, now: new Date('2026-11-18T00:00:00Z') },
+    )
+    expect(octokit.git.createCommit).toHaveBeenCalledTimes(1)
+    const tree = trees[0] as TreeEntry[]
+    expect(tree.map((e) => e.path)).toEqual(['ms-fr-225/f-1v.xml', 'ms-fr-225/images/f-2r.jpg', 'ms-fr-225/f-2r.xml', 'ms-fr-225/book.json'])
+    expect(contentOf(tree, 'ms-fr-225/images/f-2r.jpg')!.sha).toBe('BLOB')
+    expect(contentOf(tree, 'ms-fr-225/f-1v.xml')!.content).toContain('<title>Ms. fr. 225, f-1v</title>')
+    const { meta, extra } = parseBook(contentOf(tree, 'ms-fr-225/book.json')!.content!)
+    expect(meta.pages).toEqual(['f-1r', 'f-1v', 'f-2r'])
+    expect(extra).toEqual({ custom: true })
+    expect(octokit.git.createCommit).toHaveBeenCalledWith(expect.objectContaining({ message: 'Add 2 pages to ms-fr-225 (f-1v … f-2r)' }))
+  })
+
+  it('refuses a page that exists, even when book.json does not list it', async () => {
+    const { octokit, asOctokit } = fakeRepo({ 'b/book.json': '{"title":"B","pages":[]}', 'b/p1.xml': '<TEI/>' })
+    await expect(addPages('o', 'r', 'b', [{ page: page('p1') }], { octokit: asOctokit })).rejects.toMatchObject({ code: 'exists' })
+    expect(octokit.git.createCommit).not.toHaveBeenCalled()
+  })
+
+  it('refuses duplicate names in one batch and a missing book', async () => {
+    const { asOctokit } = fakeRepo({})
+    await expect(addPages('o', 'r', 'b', [{ page: page('a') }, { page: page('a') }], { octokit: asOctokit })).rejects.toBeInstanceOf(
+      BookStoreError,
+    )
+    await expect(addPages('o', 'r', 'b', [{ page: page('a') }], { octokit: asOctokit })).rejects.toMatchObject({ code: 'not-found' })
+  })
+})
+
+/** fetchGitHubAPI-shaped fake over a set of files. */
+function fakeFetcher(files: Record<string, string>) {
+  return async (input: string) => {
+    const path = new URL(input, 'http://x').searchParams.get('path') ?? ''
+    // Not `new Response`: vitest.setup.js replaces it with a stub that has no `ok`.
+    const body = (data: unknown, status = 200) =>
+      ({ status, ok: status < 300, json: async () => data }) as unknown as Response
+    if (path in files) return body({ type: 'file', content: { content: utf8ToBase64(files[path]) } })
+    const prefix = path ? `${path}/` : ''
+    const children = new Map<string, string>()
+    for (const f of Object.keys(files)) {
+      if (!f.startsWith(prefix)) continue
+      const rest = f.slice(prefix.length)
+      const name = rest.split('/')[0]
+      children.set(name, rest.includes('/') ? 'dir' : 'file')
+    }
+    if (children.size === 0) return body({ error: 'Not Found' }, 404)
+    return body({ type: 'directory', files: [...children].map(([name, type]) => ({ name, path: prefix + name, type })) })
+  }
+}
+
+describe('reading books', () => {
+  const files = {
+    '.tei-editor.json': '{"mode":"genetic"}',
+    'README.md': '#',
+    'b-second/book.json': '{"title":"B","pages":["p1","gone"]}',
+    'b-second/p1.xml': '<TEI/>',
+    'b-second/stray.xml': '<TEI/>',
+    'b-second/images/p1.jpg': 'x',
+    'a-first/book.json': '{"title":"A","pages":[]}',
+    'broken/book.json': '{',
+    'not-a-book/notes.txt': 'x',
+  }
+
+  it('lists folders with a book.json, sorted by title; broken ones separately', async () => {
+    const listing = await listBooks('o', 'r', fakeFetcher(files))
+    expect(listing.books.map((b) => b.name)).toEqual(['a-first', 'b-second'])
+    expect(listing.broken).toEqual([{ name: 'broken', error: 'book.json is not valid JSON' }])
+  })
+
+  it('shows listed pages in order, flags missing files and lists stray TEI files', async () => {
+    const book = await getBook('o', 'r', 'b-second', fakeFetcher(files))
+    expect(book.pages).toEqual([
+      { name: 'p1', path: 'b-second/p1.xml', missing: false },
+      { name: 'gone', path: 'b-second/gone.xml', missing: true },
+    ])
+    expect(book.unlisted).toEqual([{ name: 'stray', path: 'b-second/stray.xml' }])
+  })
+
+  it('says when the book does not exist', async () => {
+    await expect(getBook('o', 'r', 'nope', fakeFetcher(files))).rejects.toMatchObject({ code: 'not-found' })
+  })
+})
