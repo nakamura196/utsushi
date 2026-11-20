@@ -262,14 +262,37 @@ export function canvasThumbnail(canvas: ManifestCanvas): string {
  * (…/{region}/{size}/{rotation}/{quality}.{format}) get a small size;
  * anything else is returned unchanged.
  */
-export function thumbnailFromImageUrl(url: string): string {
+export function thumbnailFromImageUrl(url: string, px = 200): string {
   const m = url.match(/^(.+)\/([^/]+)\/([^/]+)\/(!?\d+(?:\.\d+)?)\/([a-z]+\.(?:jpg|png|webp|tif|gif))(\?.*)?$/i)
   if (!m) return url
   const [, base, region, size, rotation, quality] = m
   const looksLikeRegion = region === 'full' || region === 'square' || /^(pct:)?[\d.]+,[\d.]+,[\d.]+,[\d.]+$/.test(region)
   const looksLikeSize = /^(full|max|\^?!?\d*,\d*|\^?max|pct:[\d.]+)$/.test(size)
   if (!looksLikeRegion || !looksLikeSize) return url
-  return `${base}/${region}/!200,200/${rotation}/${quality}`
+  return `${base}/${region}/!${px},${px}/${rotation}/${quality}`
+}
+
+/**
+ * What to show as a page's name in the book view. Page titles are written as
+ * "<book title>, <label>" (buildPageTei), and halves end in " (left)" / " (right)".
+ * The book title is dropped (the book is already on screen) and the half is
+ * returned separately so the interface can say it in its own language.
+ */
+export function pageDisplay(
+  title: string | undefined,
+  bookTitle: string,
+  name: string,
+): { label: string; side?: 'left' | 'right' } {
+  let label = (title ?? '').trim()
+  const prefix = `${bookTitle}, `
+  if (bookTitle && label.startsWith(prefix)) label = label.slice(prefix.length)
+  let side: 'left' | 'right' | undefined
+  const m = label.match(/^(.*?)\s*\((left|right)\)$/)
+  if (m) {
+    label = m[1]
+    side = m[2] as 'left' | 'right'
+  }
+  return { label: label || name, side }
 }
 
 // ---------------------------------------------------------------- page TEI

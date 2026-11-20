@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'use-intl'
+import { ArrowLeft, Layers, Plus } from 'lucide-react'
 import { useSearchParams } from '@/src/navigation'
 import { Link } from '@/src/i18n/navigation'
 import type { EditorModeConfig } from '@/lib/editor-mode'
@@ -376,6 +377,17 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
     </Link>
   )
 
+  const headerBackLink = (
+    <Link
+      href={book ? `/books?${new URLSearchParams({ owner, repo, book }).toString()}` : '/github'}
+      className="inline-flex items-center gap-1 px-2 py-1 -ml-1 rounded text-sm text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] hover:bg-[var(--ds-surface)]"
+      onClick={confirmLeave}
+    >
+      <ArrowLeft aria-hidden className="w-4 h-4" />
+      {book ? tm('backToBook') : tm('backToGitHub')}
+    </Link>
+  )
+
   if (!owner || !repo || !path) {
     return (
       <Centered>
@@ -423,14 +435,17 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   return (
     <main data-editor-mode="genetic" className="h-screen flex flex-col bg-[var(--ds-bg)]">
       <header className="px-3 py-2 border-b border-[var(--ds-border)] flex flex-wrap items-center gap-x-4 gap-y-1">
-        <h1 className="text-base font-bold truncate min-w-0" title={p.title}>
+        {headerBackLink}
+        {/* The repository path is for the curious; it stays in the tooltip. */}
+        <h1
+          className="text-base font-bold truncate min-w-0"
+          title={`${owner}/${repo}/${path}${config.profile ? ` (${config.profile})` : ''}`}
+        >
           {p.title || path}
         </h1>
-        <span className="text-xs text-[var(--ds-fg-muted)] break-all">
-          {owner}/{repo}/{path}
-          {config.profile ? ` (${config.profile})` : ''}
-        </span>
-        <span className="text-xs text-[var(--ds-fg-muted)]">{t('counts', { layers: p.layers.length, signs: signCount })}</span>
+        {(p.layers.length > 0 || signCount > 0) && (
+          <span className="text-xs text-[var(--ds-fg-muted)]">{t('counts', { layers: p.layers.length, signs: signCount })}</span>
+        )}
         <span className="ml-auto flex items-center gap-3 text-sm">
           {opened.editable && (
             <>
@@ -468,7 +483,6 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               )}
             </>
           )}
-          {backLink}
         </span>
       </header>
 
@@ -609,7 +623,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
           <div className="p-2 border-b border-[var(--ds-border)]">
             <div className="flex items-center gap-2 px-2 pb-1">
               <h2 className="text-sm font-bold flex-1">{t('layers')}</h2>
-              {opened.editable && (
+              {opened.editable && p.layers.length > 0 && (
                 <button
                   type="button"
                   className="px-2 py-0.5 text-xs rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer"
@@ -621,7 +635,25 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               )}
             </div>
             {p.layers.length === 0 ? (
-              <p className="text-sm text-[var(--ds-fg-muted)] px-2">{t('noLayers')}</p>
+              // First visit to a page: say what a layer is and offer the one next step.
+              <div className="m-2 p-4 rounded-lg border border-dashed border-[var(--ds-border)] bg-[var(--ds-surface)] flex flex-col items-start gap-2 text-sm">
+                <Layers aria-hidden className="w-6 h-6 text-[var(--ds-primary)]" />
+                <p className="font-medium">{t('noLayers')}</p>
+                {opened.editable && (
+                  <>
+                    <p className="text-[var(--ds-fg-muted)]">{t('noLayersHelp')}</p>
+                    <button
+                      type="button"
+                      className={`${buttonClass} inline-flex items-center gap-1.5`}
+                      onClick={newLayer}
+                      data-testid="ge-layer-add"
+                    >
+                      <Plus aria-hidden className="w-4 h-4" />
+                      {t('addLayer')}
+                    </button>
+                  </>
+                )}
+              </div>
             ) : (
               <ul className="text-sm">
                 {p.layers.map((l) => (
