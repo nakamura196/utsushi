@@ -6,6 +6,7 @@ import { app, SESSION_COOKIE, STATE_COOKIE, CSRF_HEADER, safeCallbackPath, type 
 import { seal, unseal } from '../src/seal'
 import { isAllowed } from '../src/gh'
 import { capStream, isBlockedHost } from '../src/iiif-proxy'
+import { isPresentationContext, USER_AGENT } from '../src/iiif-manifest'
 
 /** Bytes that make it through capStream(10) from a body of `size` bytes. */
 async function capTest(size: number): Promise<number> {
@@ -268,5 +269,58 @@ describe('/api/iiif-proxy', () => {
   it('cuts a body that grows past the cap while streaming', async () => {
     await expect(capTest(11)).rejects.toThrow('Image too large')
     await expect(capTest(10)).resolves.toBe(10)
+  })
+})
+
+describe('/api/iiif-manifest', () => {
+  const url = (u: string) => `/api/iiif-manifest?url=${encodeURIComponent(u)}`
+  const manifest = { '@context': 'http://iiif.io/api/presentation/2/context.json', '@id': 'https://lib.example/m', label: 'Ms. 1' }
+  const signedIn = async () => ({ headers: { cookie: await sessionCookie() } })
+
+  it('answers signed-in users only', async () => {
+    global.fetch = vi.fn(async () => Response.json(manifest)) as unknown as typeof fetch
+    expect((await req(url('https://lib.example/m'))).status).toBe(401)
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('refuses bad input and internal hosts', async () => {
+    const init = await signedIn()
+    expect((await req('/api/iiif-manifest', init)).status).toBe(400)
+    expect((await req(url('ftp://x'), init)).status).toBe(400)
+    expect((await req(url('http://169.254.169.254/x'), init)).status).toBe(403)
+  })
+
+  it('passes a IIIF manifest through as JSON, without the upstream headers', async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json(manifest, { headers: { 'access-control-allow-origin': '*, *', 'set-cookie': 'a=b' } }),
+    )
+    global.fetch = fetchMock as unknown as typeof fetch
+    const res = await req(url('https://lib.example/m'), await signedIn())
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('application/json')
+    expect(res.headers.get('set-cookie')).toBeNull()
+    expect(await res.json()).toEqual(manifest)
+    // The user's cookie never goes to the holder.
+    const sent = new Headers((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].headers)
+    expect(sent.get('cookie')).toBeNull()
+    expect(sent.get('user-agent')).toBe(USER_AGENT)
+  })
+
+  it('refuses anything that is not a IIIF manifest', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const init = await signedIn()
+    global.fetch = vi.fn(async () => new Response('<html>', { headers: { 'content-type': 'text/html' } })) as unknown as typeof fetch
+    expect((await req(url('https://lib.example/m'), init)).status).toBe(415)
+    global.fetch = vi.fn(async () => Response.json({ hello: 'world' })) as unknown as typeof fetch
+    expect((await req(url('https://lib.example/m'), init)).status).toBe(415)
+    global.fetch = vi.fn(async () => new Response('no', { status: 404 })) as unknown as typeof fetch
+    expect((await req(url('https://lib.example/m'), init)).status).toBe(502)
+  })
+
+  it('recognises Presentation 2 and 3 contexts', () => {
+    expect(isPresentationContext('http://iiif.io/api/presentation/3/context.json')).toBe(true)
+    expect(isPresentationContext(['http://www.w3.org/ns/anno.jsonld', 'http://iiif.io/api/presentation/3/context.json'])).toBe(true)
+    expect(isPresentationContext('http://iiif.io/api/image/3/context.json')).toBe(false)
+    expect(isPresentationContext(undefined)).toBe(false)
   })
 })

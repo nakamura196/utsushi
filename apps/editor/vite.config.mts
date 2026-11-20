@@ -65,6 +65,7 @@ export default defineConfig({
       '/api/auth': api,
       '/api/gh': api,
       '/api/iiif-proxy': api,
+      '/api/iiif-manifest': api,
     },
   },
   preview: { port, strictPort: true },
