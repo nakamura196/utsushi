@@ -581,7 +581,11 @@
     "noPagesTitle": "まだページがありません",
     "sideLeft": "左",
     "sideRight": "右",
-    "openPageHint": "頁を選ぶと、翻刻の画面が開きます。"
+    "openPageHint": "頁を選ぶと、翻刻の画面が開きます。",
+    "holderPlaceholder": "例: Bibliothèque de Genève",
+    "shelfmarkPlaceholder": "例: Ms. fr. 225",
+    "pageLabelPlaceholder": "例: f. 1r",
+    "pageNamePlaceholder": "例: f-1r"
   },
   "Genetic": {
     "loading": "読み込み中…",
@@ -649,10 +653,10 @@
     "deleteSign": "削除",
     "deleteSignShortcut": "この領域を削除します (Delete キー)。「元に戻す」で戻せます。",
     "hint": {
-      "select": "領域をクリックして選びます。角や点を引くと形が変わり、内側を引くと移動します。Alt/Option を押しながら点をクリックすると、その点を消します。",
+      "select": "領域をクリックで選択。角や点を引くと変形、内側を引くと移動、Alt/Option+クリックで点を削除。",
       "rect": "ドラッグして「{name}」に矩形を描きます。",
-      "polygon": "クリックで「{name}」に点を置きます。最初の点をクリック・ダブルクリック・Enter で完了、Backspace で 1 点戻す、Esc で取り消し。",
-      "polyline": "クリックで「{name}」に線の点を置きます。ダブルクリックか Enter で完了、Backspace で 1 点戻す、Esc で取り消し。",
+      "polygon": "クリックで「{name}」に点を置く。最初の点か Enter で完了、Backspace で 1 点戻す、Esc で中止。",
+      "polyline": "クリックで「{name}」に線の点を置く。ダブルクリックか Enter で完了、Backspace で 1 点戻す、Esc で中止。",
       "noLayer": "描く先のレイヤーを追加するか、選んでください。"
     },
     "addLayer": "レイヤーを追加",
@@ -661,8 +665,8 @@
     "deleteLayer": "削除",
     "deleteLayerHint": "この空のレイヤーを削除します。「元に戻す」で戻せます。",
     "deleteLayerBlocked": {
-      "signs": "削除できるのは空のレイヤーだけです。先に記号を移すか削除してください。",
-      "referenced": "ほかのレイヤーの記号がこのレイヤーを指しているので、残します。"
+      "signs": "削除できるのは空のレイヤーだけです。先に領域を別のレイヤーへ移すか、削除してください。",
+      "referenced": "ほかのレイヤーの領域がこのレイヤーを指しているので、削除できません。"
     },
     "layerName": "名前",
     "layerColor": "色",
@@ -674,5 +678,40 @@
     "layerOrderHint": "レイヤーの並び順が、ファイルの中の書かれた順（listChange）になります。",
     "signLayer": "レイヤー",
     "signLayerHint": "別のレイヤーに移すと、そのレイヤーの最後に入ります。"
+  },
+  "BookErrors": {
+    "bookFieldNotString": "book.json の「{key}」は文字列でなければなりません。",
+    "bookNotJson": "book.json を JSON として読めません。",
+    "bookNotObject": "book.json の中身が JSON のオブジェクトになっていません。",
+    "bookNoTitle": "book.json に書名（title）がありません。",
+    "bookPagesNotList": "book.json の「pages」が、ページ名の一覧になっていません。",
+    "manifestNotObject": "マニフェストの中身が JSON のオブジェクトになっていません。",
+    "canvasNoSize": "画像「{label}」の大きさが、マニフェストに書かれていません。",
+    "canvasNoService": "画像「{label}」には IIIF の画像サービスが無いため、半分に切り分けられません。",
+    "manifestBlocked": "マニフェストを読み込めませんでした。所蔵館のサイトが、ここからの読み込みを許していないのかもしれません。",
+    "manifestBlockedDetail": "マニフェストを読み込めませんでした（{detail}）。所蔵館のサイトが、ここからの読み込みを許していないのかもしれません。",
+    "notManifest": "このアドレスは IIIF マニフェストではありません。",
+    "manifestHttp": "マニフェストを読み込めませんでした（HTTP {status}）。",
+    "manifestNotJson": "マニフェストが JSON ではありません。",
+    "manifestNoCanvases": "マニフェストに、画像のあるページがありません。",
+    "imageTimeout": "画像の読み込みに時間がかかりすぎました。",
+    "imageNoSize": "画像の大きさが分かりませんでした。",
+    "imageUnreachable": "このアドレスから画像を読み込めませんでした。",
+    "notHttp": "http:// か https:// で始まるアドレスを入れてください。",
+    "infoUnreachable": "info.json を読み込めませんでした。",
+    "infoNoSize": "info.json に画像の大きさが書かれていません。",
+    "notImageFile": "このファイルは画像として読めません。",
+    "imagePrepare": "画像を保存の形に整えられませんでした。",
+    "signInAgain": "もう一度ログインしてください。",
+    "readFailed": "{path} を読み込めませんでした（HTTP {status}）。{detail}",
+    "noContent": "{path} の中身が返ってきませんでした。",
+    "notFound": "{path} が見つかりませんでした。",
+    "invalidFolder": "「{name}」はフォルダ名に使えません。",
+    "folderExists": "「{name}」は既にリポジトリにあります。",
+    "invalidPageName": "「{name}」はページ名に使えません。",
+    "duplicateNewPages": "追加するページの中に、同じ名前が 2 つあります。",
+    "pagesExist": "次のページは既にあります: {names}",
+    "pageGone": "{path} はもうリポジトリにありません。",
+    "pageChanged": "{path} は、開いたあとに GitHub で変更されました。"
   }
 }

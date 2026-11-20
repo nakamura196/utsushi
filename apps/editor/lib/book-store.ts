@@ -25,6 +25,7 @@ import {
 } from '@/lib/books'
 import { serializeGePage, type GePage } from '@/lib/ge-profile'
 import { revisionTime } from '@/lib/ge-edit'
+import type { ErrorText } from '@/lib/error-text'
 
 type Fetcher = (input: string) => Promise<Response>
 
@@ -32,6 +33,7 @@ export class BookStoreError extends Error {
   constructor(
     readonly code: 'not-found' | 'exists' | 'invalid-name' | 'unauthorized' | 'changed' | 'failed',
     message: string,
+    readonly text?: ErrorText,
   ) {
     super(message)
     this.name = 'BookStoreError'
@@ -60,10 +62,14 @@ async function getJson(fetcher: Fetcher, owner: string, repo: string, path: stri
   const q = new URLSearchParams({ owner, repo, path })
   const res = await fetcher(`/api/github/files?${q.toString()}`)
   if (res.status === 404) return null
-  if (res.status === 401) throw new BookStoreError('unauthorized', 'Please sign in again.')
+  if (res.status === 401) throw new BookStoreError('unauthorized', 'Please sign in again.', { key: 'signInAgain' })
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    throw new BookStoreError('failed', `Could not read ${path || '/'} (HTTP ${res.status}) ${body?.details ?? body?.error ?? ''}`.trim())
+    const detail = String(body?.details ?? body?.error ?? '')
+    throw new BookStoreError('failed', `Could not read ${path || '/'} (HTTP ${res.status}) ${detail}`.trim(), {
+      key: 'readFailed',
+      values: { path: path || '/', status: res.status, detail },
+    })
   }
   return res.json()
 }
@@ -78,7 +84,7 @@ async function readText(fetcher: Fetcher, owner: string, repo: string, path: str
   const body = await getJson(fetcher, owner, repo, path)
   if (!body || body.type !== 'file') return null
   const encoded = body.content?.content
-  if (typeof encoded !== 'string') throw new BookStoreError('failed', `${path} came back without content`)
+  if (typeof encoded !== 'string') throw new BookStoreError('failed', `${path} came back without content`, { key: 'noContent', values: { path } })
   return base64ToUtf8(encoded)
 }
 
@@ -132,7 +138,10 @@ export async function getBook(owner: string, repo: string, name: string, fetcher
     readText(fetcher, owner, repo, `${name}/${BOOK_FILE}`),
     listDir(fetcher, owner, repo, name),
   ])
-  if (text === null) throw new BookStoreError('not-found', `${name}/${BOOK_FILE} was not found`)
+  if (text === null) throw new BookStoreError('not-found', `${name}/${BOOK_FILE} was not found`, {
+      key: 'notFound',
+      values: { path: `${name}/${BOOK_FILE}` },
+    })
   const { meta } = parseBook(text)
   const xml = new Set((files ?? []).filter((f) => f.type === 'file' && f.name.endsWith('.xml')).map((f) => f.name.slice(0, -4)))
   const pages = meta.pages.map((p) => ({ name: p, path: pagePath(name, p), missing: !xml.has(p) }))
@@ -154,7 +163,7 @@ export async function getPageSummary(owner: string, repo: string, path: string, 
 
 function asStoreError(error: unknown): unknown {
   const status = (error as { status?: number })?.status
-  if (status === 401) return new BookStoreError('unauthorized', 'Please sign in again.')
+  if (status === 401) return new BookStoreError('unauthorized', 'Please sign in again.', { key: 'signInAgain' })
   return error
 }
 
@@ -165,14 +174,14 @@ export async function createBook(
   meta: Omit<BookMeta, 'pages'>,
   octokit: Octokit = browserOctokit(),
 ): Promise<void> {
-  if (!isValidName(name)) throw new BookStoreError('invalid-name', `"${name}" cannot be used as a folder name`)
+  if (!isValidName(name)) throw new BookStoreError('invalid-name', `"${name}" cannot be used as a folder name`, { key: 'invalidFolder', values: { name } })
   try {
     await commitFiles(octokit, {
       owner,
       repo,
       message: `Add book ${name}`,
       prepare: async (head) => {
-        if (await head.exists(name)) throw new BookStoreError('exists', `"${name}" already exists in the repository`)
+        if (await head.exists(name)) throw new BookStoreError('exists', `"${name}" already exists in the repository`, { key: 'folderExists', values: { name } })
         return [{ path: `${name}/${BOOK_FILE}`, content: serializeBook({ ...meta, pages: [] }) }]
       },
     })
@@ -197,10 +206,13 @@ export async function addPages(
 ): Promise<void> {
   if (pages.length === 0) return
   for (const { page } of pages) {
-    if (!isValidName(page.name)) throw new BookStoreError('invalid-name', `"${page.name}" cannot be used as a page name`)
+    if (!isValidName(page.name)) throw new BookStoreError('invalid-name', `"${page.name}" cannot be used as a page name`, {
+        key: 'invalidPageName',
+        values: { name: page.name },
+      })
   }
   const names = pages.map((p) => p.page.name)
-  if (new Set(names).size !== names.length) throw new BookStoreError('exists', 'Two new pages have the same name')
+  if (new Set(names).size !== names.length) throw new BookStoreError('exists', 'Two new pages have the same name', { key: 'duplicateNewPages' })
   const message =
     pages.length === 1 ? `Add page ${names[0]} to ${book}` : `Add ${pages.length} pages to ${book} (${names[0]} … ${names.at(-1)})`
   try {
@@ -210,11 +222,17 @@ export async function addPages(
       message,
       prepare: async (head) => {
         const text = await head.readText(`${book}/${BOOK_FILE}`)
-        if (text === null) throw new BookStoreError('not-found', `${book}/${BOOK_FILE} was not found`)
+        if (text === null) throw new BookStoreError('not-found', `${book}/${BOOK_FILE} was not found`, {
+          key: 'notFound',
+          values: { path: `${book}/${BOOK_FILE}` },
+        })
         const { meta, extra } = parseBook(text)
         const existing = await Promise.all(names.map((n) => head.exists(pagePath(book, n))))
         const clash = names.filter((n, i) => existing[i] || meta.pages.includes(n))
-        if (clash.length) throw new BookStoreError('exists', `These pages already exist: ${clash.join(', ')}`)
+        if (clash.length) throw new BookStoreError('exists', `These pages already exist: ${clash.join(', ')}`, {
+            key: 'pagesExist',
+            values: { names: clash.join(', ') },
+          })
         const files: CommitFile[] = []
         for (const { page, imageBase64 } of pages) {
           if (imageBase64) files.push({ path: uploadedImagePath(book, page.name), content: imageBase64, encoding: 'base64' })
@@ -225,7 +243,7 @@ export async function addPages(
       },
     })
   } catch (error) {
-    if (error instanceof BookFormatError) throw new BookStoreError('failed', error.message)
+    if (error instanceof BookFormatError) throw new BookStoreError('failed', error.message, error.text)
     throw asStoreError(error)
   }
 }
@@ -256,6 +274,7 @@ export async function savePage(
           throw new BookStoreError(
             'changed',
             current === null ? `${path} is no longer in the repository` : `${path} was changed on GitHub after it was opened`,
+            { key: current === null ? 'pageGone' : 'pageChanged', values: { path } },
           )
         }
         return [{ path, content: text }]
@@ -278,6 +297,9 @@ export async function repoImageObjectUrl(owner: string, repo: string, path: stri
     headers: { accept: 'application/vnd.github.raw', [CSRF_HEADER]: '1' },
     credentials: 'same-origin',
   })
-  if (!res.ok) throw new BookStoreError(res.status === 404 ? 'not-found' : 'failed', `Could not read ${path} (HTTP ${res.status})`)
+  if (!res.ok) throw new BookStoreError(res.status === 404 ? 'not-found' : 'failed', `Could not read ${path} (HTTP ${res.status})`, {
+      key: 'readFailed',
+      values: { path, status: res.status, detail: '' },
+    })
   return URL.createObjectURL(await res.blob())
 }

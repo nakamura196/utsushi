@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'use-intl'
+import { errorText } from '@/lib/error-text'
 import { ArrowLeft, Layers, Plus } from 'lucide-react'
 import { useSearchParams } from '@/src/navigation'
 import { Link } from '@/src/i18n/navigation'
@@ -117,6 +118,7 @@ function LayerRow({
 export default function GeneticEditor({ config }: { config: EditorModeConfig }) {
   const t = useTranslations('Genetic')
   const tm = useTranslations('EditorMode')
+  const te = useTranslations('BookErrors')
   const searchParams = useSearchParams()
   const { status } = useSession()
   const owner = searchParams.get('gh_owner') ?? ''
@@ -157,12 +159,12 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
         setActiveLayer(listed[0]?.id ?? opened.page.layers[0]?.id ?? null)
         setSelectedId(null)
       },
-      (e) => !cancelled && setLoad({ key, state: 'error', message: e instanceof Error ? e.message : String(e) }),
+      (e) => !cancelled && setLoad({ key, state: 'error', message: errorText(e, te) }),
     )
     return () => {
       cancelled = true
     }
-  }, [status, owner, repo, path, key, attempt, t])
+  }, [status, owner, repo, path, key, attempt, t, te])
 
   const current = edit?.key === key ? edit : null
   const page = load?.key === key && load.state === 'ready' && current ? current.draft : null
@@ -228,10 +230,10 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
       setSave({
         state: 'error',
         code: error instanceof BookStoreError ? error.code : 'other',
-        message: error instanceof Error ? error.message : String(error),
+        message: errorText(error, te),
       })
     }
-  }, [current, editable, dirty, save.state, owner, repo, path])
+  }, [current, editable, dirty, save.state, owner, repo, path, te])
 
   // Unsaved edits: warn before the tab is closed or reloaded; Ctrl/Cmd+S saves.
   useEffect(() => {
