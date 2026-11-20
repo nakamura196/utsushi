@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'use-intl'
+import { errorText } from '@/lib/error-text'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   canvasThumbnail,
@@ -21,10 +22,9 @@ import { fetchManifest, prepareUpload, resolvePastedImage } from '@/lib/page-ima
 type Tab = 'manifest' | 'url' | 'upload'
 type PartChoice = CanvasPart | 'both'
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const inputClass =
-  'w-full px-2 py-1.5 text-sm border border-[var(--ds-border)] rounded bg-[var(--ds-bg)] text-[var(--ds-fg)]'
+  'w-full px-2 py-1.5 text-sm border border-[var(--ds-border)] rounded bg-[var(--ds-bg)] text-[var(--ds-fg)] placeholder:text-[var(--ds-fg-muted)] placeholder:opacity-70'
 const buttonClass =
   'px-3 py-1.5 text-sm rounded bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed'
 const subtleButton =
@@ -49,6 +49,7 @@ export function AddPagesDialog({
   onAdded: () => void
 }) {
   const t = useTranslations('Books')
+  const te = useTranslations('BookErrors')
   const [tab, setTab] = useState<Tab>(book.meta.manifest ? 'manifest' : 'url')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -65,7 +66,7 @@ export function AddPagesDialog({
       await addPages(owner, repo, book.name, pages)
       onAdded()
     } catch (e) {
-      setError(errorText(e))
+      setError(errorText(e, te))
     } finally {
       setSaving(false)
     }
@@ -136,6 +137,7 @@ function ManifestTab({
   onSave: (pages: PageToAdd[]) => void
 }) {
   const t = useTranslations('Books')
+  const te = useTranslations('BookErrors')
   const [url, setUrl] = useState(initialUrl)
   const [manifest, setManifest] = useState<ParsedManifest | null>(null)
   const [loading, setLoading] = useState(false)
@@ -151,7 +153,7 @@ function ManifestTab({
     try {
       setManifest(await fetchManifest(target))
     } catch (e) {
-      setError(errorText(e))
+      setError(errorText(e, te))
     } finally {
       setLoading(false)
     }
@@ -185,7 +187,7 @@ function ManifestTab({
       const pages = picks.map((p, i) => ({ page: pageFromCanvas(p.canvas, p.part, names[i], manifest?.id || url) }))
       onSave(pages)
     } catch (e) {
-      setError(errorText(e))
+      setError(errorText(e, te))
     }
   }
 
@@ -287,6 +289,7 @@ function SingleImageTab({
   onSave: (pages: PageToAdd[]) => void
 }) {
   const t = useTranslations('Books')
+  const te = useTranslations('BookErrors')
   const [url, setUrl] = useState('')
   const [label, setLabel] = useState('')
   const [name, setName] = useState('')
@@ -311,7 +314,7 @@ function SingleImageTab({
       const r = await resolvePastedImage(url)
       setImage({ graphic: r.url, width: r.width, height: r.height, preview: r.url })
     } catch (e) {
-      setError(errorText(e))
+      setError(errorText(e, te))
     } finally {
       setBusy(false)
     }
@@ -331,7 +334,7 @@ function SingleImageTab({
         suggest(base)
       }
     } catch (e) {
-      setError(errorText(e))
+      setError(errorText(e, te))
     } finally {
       setBusy(false)
     }
@@ -412,7 +415,7 @@ function SingleImageTab({
                   setLabel(e.target.value)
                   suggest(e.target.value)
                 }}
-                placeholder="f. 1r"
+                placeholder={t('pageLabelPlaceholder')}
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -424,7 +427,7 @@ function SingleImageTab({
                   setName(e.target.value)
                   setNameEdited(true)
                 }}
-                placeholder="f-1r"
+                placeholder={t('pageNamePlaceholder')}
               />
             </label>
             {nameProblem && <p className="text-xs text-red-600">{nameProblem}</p>}

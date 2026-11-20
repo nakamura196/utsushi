@@ -581,7 +581,11 @@
     "noPagesTitle": "No pages yet",
     "sideLeft": "Left",
     "sideRight": "Right",
-    "openPageHint": "Choose a page to open it for transcription."
+    "openPageHint": "Choose a page to open it for transcription.",
+    "holderPlaceholder": "e.g. Bibliothèque de Genève",
+    "shelfmarkPlaceholder": "e.g. Ms. fr. 225",
+    "pageLabelPlaceholder": "e.g. f. 1r",
+    "pageNamePlaceholder": "e.g. f-1r"
   },
   "Genetic": {
     "loading": "Loading…",
@@ -649,10 +653,10 @@
     "deleteSign": "Delete",
     "deleteSignShortcut": "Delete this sign (Delete key). Undo brings it back.",
     "hint": {
-      "select": "Click a sign to pick it. Drag its handles to reshape it, or drag inside it to move it. Alt/Option-click a point to remove it.",
+      "select": "Click to pick a sign. Drag handles to reshape, inside to move; Alt/Option-click removes a point.",
       "rect": "Drag to draw a rectangle in \"{name}\".",
-      "polygon": "Click to place points in \"{name}\". Click the first point, double-click or press Enter to finish; Backspace takes back a point, Esc cancels.",
-      "polyline": "Click to place points of a line in \"{name}\". Double-click or press Enter to finish; Backspace takes back a point, Esc cancels.",
+      "polygon": "Click to place points in \"{name}\". First point or Enter finishes; Backspace undoes a point, Esc cancels.",
+      "polyline": "Click to place line points in \"{name}\". Double-click or Enter finishes; Backspace undoes a point, Esc cancels.",
       "noLayer": "Add a layer, or pick one, to draw into."
     },
     "addLayer": "Add a layer",
@@ -674,5 +678,40 @@
     "layerOrderHint": "The order of layers is the order of writing stages (listChange) in the file.",
     "signLayer": "Layer",
     "signLayerHint": "Moving a sign puts it at the end of the other layer."
+  },
+  "BookErrors": {
+    "bookFieldNotString": "\"{key}\" in book.json must be text.",
+    "bookNotJson": "book.json is not valid JSON.",
+    "bookNotObject": "book.json must be a JSON object.",
+    "bookNoTitle": "book.json has no title.",
+    "bookPagesNotList": "\"pages\" in book.json must be a list of page names.",
+    "manifestNotObject": "The manifest is not a JSON object.",
+    "canvasNoSize": "Image \"{label}\" has no size in the manifest.",
+    "canvasNoService": "Image \"{label}\" has no IIIF image service, so it cannot be cut in half.",
+    "manifestBlocked": "The manifest could not be loaded. The holder's site may not allow it to be read from here.",
+    "manifestBlockedDetail": "The manifest could not be loaded ({detail}). The holder's site may not allow it to be read from here.",
+    "notManifest": "This address is not a IIIF manifest.",
+    "manifestHttp": "The manifest could not be loaded (HTTP {status}).",
+    "manifestNotJson": "The manifest is not JSON.",
+    "manifestNoCanvases": "The manifest has no pages with images.",
+    "imageTimeout": "The image took too long to load.",
+    "imageNoSize": "The size of the image could not be found.",
+    "imageUnreachable": "The image could not be loaded from this address.",
+    "notHttp": "Please enter an address starting with http:// or https://.",
+    "infoUnreachable": "The info.json could not be loaded.",
+    "infoNoSize": "The info.json has no image size.",
+    "notImageFile": "This file could not be read as an image.",
+    "imagePrepare": "The image could not be prepared for saving.",
+    "signInAgain": "Please sign in again.",
+    "readFailed": "{path} could not be read (HTTP {status}). {detail}",
+    "noContent": "{path} came back without content.",
+    "notFound": "{path} was not found.",
+    "invalidFolder": "\"{name}\" cannot be used as a folder name.",
+    "folderExists": "\"{name}\" already exists in the repository.",
+    "invalidPageName": "\"{name}\" cannot be used as a page name.",
+    "duplicateNewPages": "Two of the new pages have the same name.",
+    "pagesExist": "These pages already exist: {names}",
+    "pageGone": "{path} is no longer in the repository.",
+    "pageChanged": "{path} was changed on GitHub after it was opened."
   }
 }

@@ -8,6 +8,8 @@
 // Everything here is pure (no network, no DOM) so it can be tested directly.
 // GitHub reads and writes are in lib/book-store.ts.
 
+import type { ErrorText } from '@/lib/error-text'
+
 export const BOOK_FILE = 'book.json'
 export const IMAGES_DIR = 'images'
 
@@ -26,7 +28,10 @@ export interface BookMeta {
 }
 
 export class BookFormatError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly text?: ErrorText,
+  ) {
     super(message)
     this.name = 'BookFormatError'
   }
@@ -39,7 +44,7 @@ export function isValidName(name: string): boolean {
 const optionalString = (data: Record<string, unknown>, key: string): string | undefined => {
   const v = data[key]
   if (v === undefined || v === null || v === '') return undefined
-  if (typeof v !== 'string') throw new BookFormatError(`"${key}" in ${BOOK_FILE} must be a string`)
+  if (typeof v !== 'string') throw new BookFormatError(`"${key}" in ${BOOK_FILE} must be a string`, { key: 'bookFieldNotString', values: { key } })
   return v
 }
 
@@ -52,19 +57,19 @@ export function parseBook(text: string): { meta: BookMeta; extra: Record<string,
   try {
     data = JSON.parse(text)
   } catch {
-    throw new BookFormatError(`${BOOK_FILE} is not valid JSON`)
+    throw new BookFormatError(`${BOOK_FILE} is not valid JSON`, { key: 'bookNotJson' })
   }
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-    throw new BookFormatError(`${BOOK_FILE} must be a JSON object`)
+    throw new BookFormatError(`${BOOK_FILE} must be a JSON object`, { key: 'bookNotObject' })
   }
   const obj = data as Record<string, unknown>
   const title = obj.title
   if (typeof title !== 'string' || title.trim() === '') {
-    throw new BookFormatError(`${BOOK_FILE} has no "title"`)
+    throw new BookFormatError(`${BOOK_FILE} has no "title"`, { key: 'bookNoTitle' })
   }
   const pages = obj.pages ?? []
   if (!Array.isArray(pages) || pages.some((p) => typeof p !== 'string' || !isValidName(p))) {
-    throw new BookFormatError(`"pages" in ${BOOK_FILE} must be a list of page names`)
+    throw new BookFormatError(`"pages" in ${BOOK_FILE} must be a list of page names`, { key: 'bookPagesNotList' })
   }
   const meta: BookMeta = { title, pages: pages as string[] }
   const holder = optionalString(obj, 'holder')
@@ -181,7 +186,7 @@ function thumbnailOf(v: unknown): string | undefined {
 /** Read a IIIF Presentation 2 or 3 manifest. Canvases without an image are left out. */
 export function parseManifest(data: unknown): ParsedManifest {
   const m = asObj(data)
-  if (!m) throw new BookFormatError('The manifest is not a JSON object')
+  if (!m) throw new BookFormatError('The manifest is not a JSON object', { key: 'manifestNotObject' })
   const id = str(m.id) || str(m['@id'])
   const label = labelText(m.label)
   const canvases: ManifestCanvas[] = []
@@ -432,12 +437,20 @@ export function pageFromCanvas(
   manifest?: string,
 ): NewPage {
   if (!canvas.width || !canvas.height) {
-    throw new BookFormatError(`Canvas "${canvas.label}" has no image size in the manifest`)
+    throw new BookFormatError(`Canvas "${canvas.label}" has no image size in the manifest`, {
+      key: 'canvasNoSize',
+      values: { label: canvas.label },
+    })
   }
   const region = partRegion(part, canvas.width, canvas.height)
   let graphic = canvas.imageUrl
   if (canvas.service) graphic = iiifImageUrl(canvas.service, region)
-  else if (region) throw new BookFormatError(`Canvas "${canvas.label}" has no IIIF image service, so it cannot be cut in half`)
+  else if (region) {
+    throw new BookFormatError(`Canvas "${canvas.label}" has no IIIF image service, so it cannot be cut in half`, {
+      key: 'canvasNoService',
+      values: { label: canvas.label },
+    })
+  }
   const half = part === 'left' ? ' (left)' : part === 'right' ? ' (right)' : ''
   return {
     name,

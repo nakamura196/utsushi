@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useTranslations } from 'use-intl'
+import { errorText } from '@/lib/error-text'
 import { BookOpen, ChevronRight, ExternalLink, ImagePlus, Library, Plus } from 'lucide-react'
 import { useSession, signIn } from '@/lib/session'
 import { useSearchParams } from '@/src/navigation'
@@ -27,9 +28,8 @@ import { fetchManifest } from '@/lib/page-image'
 import { PageThumbnail } from '@/components/books/PageThumbnail'
 import { AddPagesDialog } from '@/components/books/AddPagesDialog'
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const inputClass =
-  'w-full px-2 py-1.5 text-sm border border-[var(--ds-border)] rounded bg-[var(--ds-bg)] text-[var(--ds-fg)]'
+  'w-full px-2 py-1.5 text-sm border border-[var(--ds-border)] rounded bg-[var(--ds-bg)] text-[var(--ds-fg)] placeholder:text-[var(--ds-fg-muted)] placeholder:opacity-70'
 const buttonClass =
   'px-3 py-1.5 text-sm rounded bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed'
 const subtleButton =
@@ -68,6 +68,7 @@ function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void 
 
 export default function Books() {
   const t = useTranslations('Books')
+  const te = useTranslations('BookErrors')
   const searchParams = useSearchParams()
   const { status } = useSession()
   const owner = searchParams.get('owner') ?? ''
@@ -82,12 +83,12 @@ export default function Books() {
     let cancelled = false
     resolveEditorMode(owner, repo).then(
       (config) => !cancelled && setMode({ key, config }),
-      (e) => !cancelled && setMode({ key, error: errorText(e) }),
+      (e) => !cancelled && setMode({ key, error: errorText(e, te) }),
     )
     return () => {
       cancelled = true
     }
-  }, [status, owner, repo, key, attempt])
+  }, [status, owner, repo, key, attempt, te])
 
   if (!owner || !repo) {
     return (
@@ -222,6 +223,7 @@ function BookCover({ owner, repo, book }: { owner: string; repo: string; book: B
 
 function BookList({ owner, repo }: { owner: string; repo: string }) {
   const t = useTranslations('Books')
+  const te = useTranslations('BookErrors')
   const [listing, setListing] = useState<BookListing | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
@@ -229,8 +231,8 @@ function BookList({ owner, repo }: { owner: string; repo: string }) {
   const load = useCallback(() => {
     setError(null)
     setListing(null)
-    listBooks(owner, repo).then(setListing, (e) => setError(errorText(e)))
-  }, [owner, repo])
+    listBooks(owner, repo).then(setListing, (e) => setError(errorText(e, te)))
+  }, [owner, repo, te])
   useEffect(load, [load])
 
   const empty = listing !== null && listing.books.length === 0 && listing.broken.length === 0
@@ -300,6 +302,7 @@ function BookList({ owner, repo }: { owner: string; repo: string }) {
 
 function AddBookForm({ owner, repo, taken, onCancel }: { owner: string; repo: string; taken: Set<string>; onCancel: () => void }) {
   const t = useTranslations('Books')
+  const te = useTranslations('BookErrors')
   const router = useRouter()
   const [manifest, setManifest] = useState('')
   const [title, setTitle] = useState('')
@@ -323,7 +326,7 @@ function AddBookForm({ owner, repo, taken, onCancel }: { owner: string; repo: st
       const m = await fetchManifest(manifest)
       if (!title && m.label) setTitle(m.label)
     } catch (e) {
-      setError(errorText(e))
+      setError(errorText(e, te))
     } finally {
       setReading(false)
     }
@@ -343,7 +346,7 @@ function AddBookForm({ owner, repo, taken, onCancel }: { owner: string; repo: st
       })
       router.push(booksHref(owner, repo, folder))
     } catch (err) {
-      setError(errorText(err))
+      setError(errorText(err, te))
       setBusy(false)
     }
   }
@@ -368,11 +371,11 @@ function AddBookForm({ owner, repo, taken, onCancel }: { owner: string; repo: st
       <div className="flex flex-col sm:flex-row gap-3">
         <label className="flex-1 flex flex-col gap-1 text-sm">
           {t('holder')}
-          <input className={inputClass} value={holder} onChange={(e) => setHolder(e.target.value)} placeholder="Bibliothèque de Genève" />
+          <input className={inputClass} value={holder} onChange={(e) => setHolder(e.target.value)} placeholder={t('holderPlaceholder')} />
         </label>
         <label className="flex-1 flex flex-col gap-1 text-sm">
           {t('shelfmark')}
-          <input className={inputClass} value={shelfmark} onChange={(e) => setShelfmark(e.target.value)} placeholder="Ms. fr. 225" />
+          <input className={inputClass} value={shelfmark} onChange={(e) => setShelfmark(e.target.value)} placeholder={t('shelfmarkPlaceholder')} />
         </label>
       </div>
       <label className="flex flex-col gap-1 text-sm">
@@ -405,6 +408,7 @@ function AddBookForm({ owner, repo, taken, onCancel }: { owner: string; repo: st
 
 function BookPage({ owner, repo, name }: { owner: string; repo: string; name: string }) {
   const t = useTranslations('Books')
+  const te = useTranslations('BookErrors')
   const [book, setBook] = useState<BookDetail | null>(null)
   const [summaries, setSummaries] = useState<Record<string, PageSummary>>({})
   const [error, setError] = useState<string | null>(null)
@@ -426,12 +430,12 @@ function BookPage({ owner, repo, name }: { owner: string; repo: string; name: st
           if (!cancelled) setSummaries((prev) => ({ ...prev, [path]: s }))
         })
       },
-      (e) => !cancelled && setError(errorText(e)),
+      (e) => !cancelled && setError(errorText(e, te)),
     )
     return () => {
       cancelled = true
     }
-  }, [owner, repo, name])
+  }, [owner, repo, name, te])
   useEffect(load, [load])
 
   const usedCanvases = useMemo(
