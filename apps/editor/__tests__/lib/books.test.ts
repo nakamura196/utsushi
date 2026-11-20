@@ -10,6 +10,7 @@ import {
   slugify,
   summarizePageTei,
   thumbnailFromImageUrl,
+  pageDisplay,
   BookFormatError,
   type ManifestCanvas,
 } from '@/lib/books'
@@ -215,6 +216,19 @@ describe('thumbnailFromImageUrl', () => {
     ['https://site/images/MsCH_96r.jpg', 'https://site/images/MsCH_96r.jpg'],
     ['images/f1.jpg', 'images/f1.jpg'],
   ])('%s', (input, out) => expect(thumbnailFromImageUrl(input)).toBe(out))
+  it('takes a size', () =>
+    expect(thumbnailFromImageUrl('https://s/iiif/x/full/full/0/default.jpg', 400)).toBe('https://s/iiif/x/full/!400,400/0/default.jpg'))
+})
+
+describe('pageDisplay', () => {
+  it('drops the book title and splits off the half', () => {
+    expect(pageDisplay('Ms. fr. 225, Image 12 sur 86 (left)', 'Ms. fr. 225', 'x-l')).toEqual({ label: 'Image 12 sur 86', side: 'left' })
+    expect(pageDisplay('Ms. fr. 225, f. 1r', 'Ms. fr. 225', 'f-1r')).toEqual({ label: 'f. 1r', side: undefined })
+  })
+  it('keeps a title written by someone else, and falls back to the file name', () => {
+    expect(pageDisplay('Another title', 'Ms. fr. 225', 'p1')).toEqual({ label: 'Another title', side: undefined })
+    expect(pageDisplay(undefined, 'Ms. fr. 225', 'p1')).toEqual({ label: 'p1', side: undefined })
+  })
 })
 
 describe('page TEI', () => {

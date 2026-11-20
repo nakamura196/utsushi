@@ -12,8 +12,19 @@ export async function fetchManifest(url: string): Promise<ParsedManifest> {
   try {
     res = await fetch(url, { headers: { accept: 'application/ld+json, application/json' } })
   } catch {
-    // Most often the holder's site does not allow other sites to read it (CORS).
-    throw new BookFormatError('The manifest could not be loaded. The site may not allow it to be read from here.')
+    // Most often the holder's site does not allow other sites to read it (CORS), or its CORS header is
+    // broken. Ask our own server instead (worker/src/iiif-manifest.ts); it answers only signed-in users.
+    res = await fetch(`/api/iiif-manifest?url=${encodeURIComponent(url)}`).catch(() => {
+      throw new BookFormatError('The manifest could not be loaded. The site may not allow it to be read from here.')
+    })
+    if (!res.ok) {
+      const { error } = (await res.json().catch(() => ({}))) as { error?: string }
+      throw new BookFormatError(
+        res.status === 415
+          ? 'This address is not a IIIF manifest'
+          : `The manifest could not be loaded${error ? ` (${error})` : ''}. The site may not allow it to be read from here.`,
+      )
+    }
   }
   if (!res.ok) throw new BookFormatError(`The manifest could not be loaded (HTTP ${res.status})`)
   const data = await res.json().catch(() => {

@@ -47,7 +47,7 @@ Root: `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm type-check`.
 Husky runs lint, type-check and tests on commit, and the build on push.
 
 In `apps/editor`:
-- `pnpm dev` — Vite on :3000; `/api/auth`, `/api/gh`, `/api/iiif-proxy` are proxied to :8787
+- `pnpm dev` — Vite on :3000; `/api/auth`, `/api/gh`, `/api/iiif-proxy`, `/api/iiif-manifest` are proxied to :8787
 - `pnpm dev:api` — the API Worker under `wrangler dev` on :8787 (real sign-in needs `GITHUB_CLIENT_ID` and
   `GITHUB_CLIENT_SECRET` in the environment, via `op run`)
 - `pnpm preview:cf` — production-like build, site and API together on :8787
@@ -62,6 +62,7 @@ In `apps/editor`:
   `run_worker_first: ["/api/*"]`. Page loads are served as static assets and do not run the Worker.
 - Sign-in: GitHub OAuth (`repo`, `read:user`, `read:org`) in the Worker. The token is kept in a sealed cookie
   (`SESSION_KEY`); it never reaches the browser.
+- `/api/iiif-manifest` (signed in) reads a IIIF manifest for the browser when the holder's CORS header is broken; `lib/page-image.ts` uses it only after a direct read fails.
 - `/api/gh/*` passes calls through to api.github.com with the user's token. Writes need same origin and the
   `x-tei-editor: 1` header (CSRF).
 - The former `/api/github/*` routes now run in the browser (`lib/github-routes.ts`, called by

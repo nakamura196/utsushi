@@ -4,6 +4,7 @@
 //                      HttpOnly cookie and never reaches page JavaScript
 //   /api/gh/*          pass-through to api.github.com with that token
 //   /api/iiif-proxy    same-origin image fetch for OCR crops
+//   /api/iiif-manifest same-origin manifest fetch, when the holder's CORS header is broken (signed in)
 //
 // See docs/plans/vite-spa.md (Stage 1).
 
@@ -12,6 +13,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { seal, unseal } from './seal'
 import { isAllowed, passThrough } from './gh'
 import { iiifProxy } from './iiif-proxy'
+import { iiifManifest } from './iiif-manifest'
 
 export interface Env {
   GITHUB_CLIENT_ID: string
@@ -187,6 +189,15 @@ app.all('/api/gh/*', async (c) => {
 // --- image proxy ------------------------------------------------------------
 
 app.get('/api/iiif-proxy', (c) => iiifProxy(c.req.raw))
+
+// --- manifest fallback --------------------------------------------------------
+
+app.get('/api/iiif-manifest', async (c) => {
+  // Signed-in users only: adding pages needs a session anyway, and it keeps this from being an open relay.
+  const session = await readSession(c.env, getCookie(c, SESSION_COOKIE))
+  if (!session) return json({ error: 'Not signed in', code: 'NO_SESSION' }, 401)
+  return iiifManifest(c.req.raw)
+})
 
 app.notFound(() => json({ error: 'Not found' }, 404))
 app.onError((err) => {
