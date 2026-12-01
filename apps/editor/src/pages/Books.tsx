@@ -13,7 +13,17 @@ import { useSearchParams } from '@/src/navigation'
 import { Link, useRouter } from '@/src/i18n/navigation'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
 import { resolveEditorMode, type EditorModeConfig } from '@/lib/editor-mode'
-import { isValidName, pageDisplay, pagePath, slugify, type PageSummary } from '@/lib/books'
+import {
+  countProgress,
+  isValidName,
+  pageDisplay,
+  pagePath,
+  slugify,
+  summaryStatus,
+  type PageSummary,
+  type ProgressCounts,
+} from '@/lib/books'
+import { GE_PAGE_STATUSES, type GePageStatus } from '@/lib/ge-profile'
 import {
   createBook,
   getBook,
@@ -194,24 +204,59 @@ function EmptyState({
 const cardClass =
   'group block h-full rounded-lg border border-[var(--ds-border)] bg-[var(--ds-bg)] overflow-hidden transition hover:shadow-md hover:border-[var(--ds-primary)] focus-visible:outline-2 focus-visible:outline-[var(--ds-primary)]'
 
+const MAX_LIST_SUMMARY_PAGES = 200
+
+function statusBadgeStyle(status: GePageStatus): { pill: string; dot: string } {
+  if (status === 'done') {
+    return {
+      pill: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+      dot: 'bg-emerald-500',
+    }
+  }
+  if (status === 'in-progress') {
+    return {
+      pill: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+      dot: 'bg-amber-500',
+    }
+  }
+  return {
+    pill: 'bg-[var(--ds-surface)] text-[var(--ds-fg-muted)] border-[var(--ds-border)]',
+    dot: 'bg-neutral-400',
+  }
+}
+
+function StatusBadge({ status, label }: { status: GePageStatus; label: string }) {
+  const { pill, dot } = statusBadgeStyle(status)
+  return (
+    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded-full border shrink-0 ${pill}`} data-page-status={status}>
+      <span className={`w-1.5 h-1.5 rounded-full ${dot}`} aria-hidden />
+      {label}
+    </span>
+  )
+}
+
+function ProgressBar({ progress, compact = false }: { progress: ProgressCounts; compact?: boolean }) {
+  const donePct = progress.total > 0 ? (progress.done / progress.total) * 100 : 0
+  const inProgPct = progress.total > 0 ? (progress.inProgress / progress.total) * 100 : 0
+  return (
+    <div
+      className={`w-full rounded-full overflow-hidden bg-[var(--ds-surface)] border border-[var(--ds-border)] flex ${compact ? 'h-1.5' : 'h-2.5'}`}
+      role="progressbar"
+      aria-valuenow={progress.percent}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      {donePct > 0 && <div className="bg-emerald-500 h-full transition-all" style={{ width: `${donePct}%` }} />}
+      {inProgPct > 0 && <div className="bg-amber-400 h-full transition-all" style={{ width: `${inProgPct}%` }} />}
+    </div>
+  )
+}
+
 // ------------------------------------------------------------------ book list
 
 /** The first page's image stands in for a cover. */
-function BookCover({ owner, repo, book }: { owner: string; repo: string; book: BookEntry }) {
-  const first = book.meta.pages[0]
-  const [graphic, setGraphic] = useState<string | undefined>(undefined)
-  useEffect(() => {
-    if (!first) return
-    let cancelled = false
-    getPageSummary(owner, repo, pagePath(book.name, first)).then(
-      (s) => !cancelled && setGraphic(s.graphic),
-      () => {},
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [owner, repo, book.name, first])
-  if (!first) {
+function BookCover({ owner, repo, book, graphic }: { owner: string; repo: string; book: BookEntry; graphic?: string }) {
+  if (!book.meta.pages[0]) {
     return (
       <div className="w-full aspect-[3/4] flex items-center justify-center bg-[var(--ds-surface)] text-[var(--ds-fg-muted)]">
         <BookOpen aria-hidden className="w-10 h-10 opacity-50" />
@@ -225,15 +270,59 @@ function BookList({ owner, repo }: { owner: string; repo: string }) {
   const t = useTranslations('Books')
   const te = useTranslations('BookErrors')
   const [listing, setListing] = useState<BookListing | null>(null)
+  const [summaries, setSummaries] = useState<Record<string, PageSummary>>({})
+  const [summaryTotal, setSummaryTotal] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
 
   const load = useCallback(() => {
+    let cancelled = false
     setError(null)
     setListing(null)
-    listBooks(owner, repo).then(setListing, (e) => setError(errorText(e, te)))
+    setSummaries({})
+    setSummaryTotal(0)
+    listBooks(owner, repo).then(
+      async (l) => {
+        if (cancelled) return
+        setListing(l)
+        // Prioritize each book's first page so covers appear right away, then load remaining pages for progress.
+        const firstPaths: string[] = []
+        const restPaths: string[] = []
+        for (const b of l.books) {
+          b.meta.pages.forEach((p, idx) => {
+            const path = pagePath(b.name, p)
+            if (idx === 0) firstPaths.push(path)
+            else restPaths.push(path)
+          })
+        }
+        const paths = [...firstPaths, ...restPaths].slice(0, MAX_LIST_SUMMARY_PAGES)
+        setSummaryTotal(paths.length)
+        await mapLimit(paths, 6, async (path) => {
+          const s = await getPageSummary(owner, repo, path).catch(() => ({}))
+          if (!cancelled) setSummaries((prev) => ({ ...prev, [path]: s }))
+        })
+      },
+      (e) => !cancelled && setError(errorText(e, te)),
+    )
+    return () => {
+      cancelled = true
+    }
   }, [owner, repo, te])
   useEffect(load, [load])
+
+  const repoProgress = useMemo(() => {
+    if (!listing) return null
+    const allPaths = listing.books.flatMap((b) => b.meta.pages.map((p) => pagePath(b.name, p)))
+    if (allPaths.length === 0) return null
+    const loaded = allPaths.filter((p) => summaries[p])
+    if (loaded.length === 0) return null
+    return {
+      counts: countProgress(loaded.map((p) => summaryStatus(summaries[p]))),
+      loaded: loaded.length,
+      total: allPaths.length,
+      capped: allPaths.length > MAX_LIST_SUMMARY_PAGES,
+    }
+  }, [listing, summaries])
 
   const empty = listing !== null && listing.books.length === 0 && listing.broken.length === 0
   const addButton = (
@@ -253,6 +342,37 @@ function BookList({ owner, repo }: { owner: string; repo: string }) {
         </div>
         {listing && !empty && !showForm && addButton}
       </div>
+      {listing && !empty && summaryTotal > 0 && (
+        <section
+          className="rounded-lg border border-[var(--ds-border)] bg-[var(--ds-bg)] px-4 py-3 flex flex-col gap-2"
+          data-testid="books-progress"
+        >
+          {repoProgress ? (
+            <>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+                <span className="font-medium">
+                  {t('progressSummary', {
+                    done: repoProgress.counts.done,
+                    total: repoProgress.counts.total,
+                    percent: repoProgress.counts.percent,
+                  })}
+                </span>
+                <span className="text-xs text-[var(--ds-fg-muted)]">
+                  {t('progressBreakdown', {
+                    done: repoProgress.counts.done,
+                    inProgress: repoProgress.counts.inProgress,
+                    todo: repoProgress.counts.todo,
+                  })}
+                  {repoProgress.loaded < summaryTotal ? ` · ${t('progressLoading')}` : ''}
+                </span>
+              </div>
+              <ProgressBar progress={repoProgress.counts} />
+            </>
+          ) : (
+            <span className="text-xs text-[var(--ds-fg-muted)]">{t('progressLoading')}</span>
+          )}
+        </section>
+      )}
       {showForm && listing && (
         <AddBookForm
           owner={owner}
@@ -274,20 +394,33 @@ function BookList({ owner, repo }: { owner: string; repo: string }) {
       )}
       {listing && !empty && (
         <ul className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {listing.books.map((b) => (
-            <li key={b.name}>
-              <Link href={booksHref(owner, repo, b.name)} className={cardClass}>
-                <BookCover owner={owner} repo={repo} book={b} />
-                <div className="p-3 flex flex-col gap-0.5 border-t border-[var(--ds-border)]">
-                  <span className="font-medium leading-snug line-clamp-2 group-hover:text-[var(--ds-primary)]">{b.meta.title}</span>
-                  {(b.meta.holder || b.meta.shelfmark) && (
-                    <span className="text-xs text-[var(--ds-fg-muted)] truncate">{[b.meta.holder, b.meta.shelfmark].filter(Boolean).join(' · ')}</span>
-                  )}
-                  <span className="text-xs text-[var(--ds-fg-muted)]">{t('pageCount', { count: b.meta.pages.length })}</span>
-                </div>
-              </Link>
-            </li>
-          ))}
+          {listing.books.map((b) => {
+            const firstPath = b.meta.pages[0] ? pagePath(b.name, b.meta.pages[0]) : undefined
+            const loadedPages = b.meta.pages.map((p) => summaries[pagePath(b.name, p)]).filter((s): s is PageSummary => Boolean(s))
+            const bookProgress = loadedPages.length > 0 ? countProgress(loadedPages.map((s) => summaryStatus(s))) : null
+            return (
+              <li key={b.name}>
+                <Link href={booksHref(owner, repo, b.name)} className={cardClass}>
+                  <BookCover owner={owner} repo={repo} book={b} graphic={firstPath ? summaries[firstPath]?.graphic : undefined} />
+                  <div className="p-3 flex flex-col gap-1 border-t border-[var(--ds-border)]">
+                    <span className="font-medium leading-snug line-clamp-2 group-hover:text-[var(--ds-primary)]">{b.meta.title}</span>
+                    {(b.meta.holder || b.meta.shelfmark) && (
+                      <span className="text-xs text-[var(--ds-fg-muted)] truncate">{[b.meta.holder, b.meta.shelfmark].filter(Boolean).join(' · ')}</span>
+                    )}
+                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--ds-fg-muted)]">
+                      <span>{t('pageCount', { count: b.meta.pages.length })}</span>
+                      {bookProgress && (
+                        <span className="font-medium text-[var(--ds-fg)]">
+                          {t('progressShort', { done: bookProgress.done, total: b.meta.pages.length })}
+                        </span>
+                      )}
+                    </div>
+                    {bookProgress && <ProgressBar progress={{ ...bookProgress, total: b.meta.pages.length }} compact />}
+                  </div>
+                </Link>
+              </li>
+            )
+          })}
           {listing.broken.map((b) => (
             <li key={b.name} className="p-3 rounded-lg border border-red-300 bg-red-50 text-sm text-red-800 dark:bg-red-950 dark:text-red-200 break-words">
               <span className="font-medium">{b.name}</span>
@@ -411,8 +544,12 @@ function BookPage({ owner, repo, name }: { owner: string; repo: string; name: st
   const te = useTranslations('BookErrors')
   const [book, setBook] = useState<BookDetail | null>(null)
   const [summaries, setSummaries] = useState<Record<string, PageSummary>>({})
+  const [statusFilter, setStatusFilter] = useState<'all' | GePageStatus>('all')
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+
+  const statusLabel = (s: GePageStatus) =>
+    s === 'done' ? t('statusDone') : s === 'in-progress' ? t('statusInProgress') : t('statusTodo')
 
   const load = useCallback(() => {
     let cancelled = false
@@ -461,9 +598,23 @@ function BookPage({ owner, repo, name }: { owner: string; repo: string; name: st
     )
   }
   const allSummarized = book.pages.every((p) => p.missing || summaries[p.path])
+  const presentPages = book.pages.filter((p) => !p.missing)
+  const loadedPresent = presentPages.filter((p) => summaries[p.path])
+  const bookProgress = loadedPresent.length > 0 ? countProgress(loadedPresent.map((p) => summaryStatus(summaries[p.path]))) : null
+  const filteredPages = book.pages
+    .map((p, i) => ({ page: p, index: i + 1 }))
+    .filter(({ page }) => {
+      if (statusFilter === 'all') return true
+      if (page.missing) return false
+      const s = summaries[page.path]
+      return s ? summaryStatus(s) === statusFilter : false
+    })
 
   const card = (p: { name: string; path: string; missing?: boolean }, n?: number) => {
     const s = summaries[p.path]
+    const st = s && !p.missing ? summaryStatus(s) : null
+    const words = s?.wordCount ?? 0
+    const lines = s?.lineCount ?? 0
     const { label, side } = pageDisplay(s?.title, book.meta.title, p.name)
     const picture = (
       <div className="relative">
@@ -481,16 +632,24 @@ function BookPage({ owner, repo, name }: { owner: string; repo: string; name: st
       </div>
     )
     const caption = (
-      <div className="p-2.5 flex flex-col gap-0.5 border-t border-[var(--ds-border)]">
-        <span className={`text-sm font-medium truncate ${p.missing ? 'text-red-700 dark:text-red-400' : 'group-hover:text-[var(--ds-primary)]'}`} title={label}>
-          {s || p.missing ? label : ' '}
-        </span>
+      <div className="p-2.5 flex flex-col gap-1 border-t border-[var(--ds-border)]">
+        <div className="flex items-center justify-between gap-1.5 min-w-0">
+          <span className={`text-sm font-medium truncate ${p.missing ? 'text-red-700 dark:text-red-400' : 'group-hover:text-[var(--ds-primary)]'}`} title={label}>
+            {s || p.missing ? label : ' '}
+          </span>
+          {st && <StatusBadge status={st} label={statusLabel(st)} />}
+        </div>
         <span className="flex items-center gap-1.5 text-[11px] text-[var(--ds-fg-muted)] min-w-0">
           <span className="truncate" title={p.name}>
             {p.missing ? t('pageFileMissing') : p.name}
           </span>
           {s?.canvas && <span className="shrink-0 px-1 rounded border border-[var(--ds-border)]">IIIF</span>}
         </span>
+        {s && !p.missing && (words > 0 || lines > 0) && (
+          <span className="text-[11px] text-[var(--ds-fg-muted)]">
+            {lines > 0 ? t('pageCountsWithLines', { words, lines }) : t('pageCounts', { words })}
+          </span>
+        )}
       </div>
     )
     return (
@@ -556,8 +715,66 @@ function BookPage({ owner, repo, name }: { owner: string; repo: string; name: st
         />
       ) : (
         <>
+          {bookProgress && (
+            <section
+              className="rounded-lg border border-[var(--ds-border)] bg-[var(--ds-bg)] px-4 py-3 flex flex-col gap-2.5"
+              data-testid="book-progress"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+                <span className="font-medium">
+                  {t('progressSummary', {
+                    done: bookProgress.done,
+                    total: presentPages.length,
+                    percent: presentPages.length > 0 ? Math.round((bookProgress.done / presentPages.length) * 100) : 0,
+                  })}
+                </span>
+                <span className="text-xs text-[var(--ds-fg-muted)]">
+                  {t('progressBreakdown', {
+                    done: bookProgress.done,
+                    inProgress: bookProgress.inProgress,
+                    todo: bookProgress.todo,
+                  })}
+                  {!allSummarized ? ` · ${t('progressLoading')}` : ''}
+                </span>
+              </div>
+              <ProgressBar progress={{ ...bookProgress, total: presentPages.length }} />
+              <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label={t('filterAll')}>
+                {(['all', ...GE_PAGE_STATUSES] as const).map((f) => {
+                  const count =
+                    f === 'all'
+                      ? book.pages.length
+                      : f === 'done'
+                        ? bookProgress.done
+                        : f === 'in-progress'
+                          ? bookProgress.inProgress
+                          : bookProgress.todo
+                  const active = statusFilter === f
+                  const label = f === 'all' ? t('filterAll') : statusLabel(f)
+                  return (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setStatusFilter(f)}
+                      aria-pressed={active}
+                      className={`px-2.5 py-1 rounded-full border cursor-pointer transition ${
+                        active
+                          ? 'bg-[var(--ds-primary)] text-white border-[var(--ds-primary)]'
+                          : 'border-[var(--ds-border)] text-[var(--ds-fg-muted)] hover:bg-[var(--ds-surface)]'
+                      }`}
+                    >
+                      {label} ({count})
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )}
           <p className="text-xs text-[var(--ds-fg-muted)] -mt-2">{t('openPageHint')}</p>
-          <ol className={grid}>{book.pages.map((p, i) => card(p, i + 1))}</ol>
+          {filteredPages.length === 0 ? (
+            <p className="text-sm text-[var(--ds-fg-muted)] py-6 text-center">{t('noMatchingPages')}</p>
+          ) : (
+            <ol className={grid}>{filteredPages.map(({ page, index }) => card(page, index))}</ol>
+          )}
         </>
       )}
       {book.unlisted.length > 0 && (

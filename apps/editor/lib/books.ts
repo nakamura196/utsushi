@@ -9,6 +9,7 @@
 // GitHub reads and writes are in lib/book-store.ts.
 
 import type { ErrorText } from '@/lib/error-text'
+import { effectivePageStatus, isGePageStatus, type GePageStatus } from '@/lib/ge-profile'
 
 export const BOOK_FILE = 'book.json'
 export const IMAGES_DIR = 'images'
@@ -371,14 +372,53 @@ export function buildPageTei(
 `
 }
 
-/** What the book view needs from a page TEI: its image and canvas. */
+/** What the book view needs from a page TEI: its image, canvas, title, status, and counts. */
 export interface PageSummary {
   graphic?: string
   canvas?: string
   title?: string
+  /** Explicit status from `revisionDesc/@status`, when set. */
+  status?: GePageStatus
+  /** Non-label sign zones (words) in listed layers. */
+  wordCount?: number
+  /** Total sign zones (including labels) in listed layers. */
+  signCount?: number
+  /** Baselines in `zone[@type="lines"]`. */
+  lineCount?: number
+  /** Listed layer zones (`zone[@type="layer"]` without `subtype="unlisted"`). */
+  layerCount?: number
 }
 
-/** Read graphic/@url, surface/@sameAs and the title with a DOM parser. */
+export interface ProgressCounts {
+  total: number
+  done: number
+  inProgress: number
+  todo: number
+  /** Integer percentage (0–100) of `done / total`. */
+  percent: number
+}
+
+/** Tally page progress from a list of effective statuses. */
+export function countProgress(statuses: GePageStatus[]): ProgressCounts {
+  let done = 0
+  let inProgress = 0
+  let todo = 0
+  for (const s of statuses) {
+    if (s === 'done') done++
+    else if (s === 'in-progress') inProgress++
+    else todo++
+  }
+  const total = statuses.length
+  const percent = total > 0 ? Math.round((done / total) * 100) : 0
+  return { total, done, inProgress, todo, percent }
+}
+
+/** Effective status for a PageSummary (explicit status, or inferred from signCount). */
+export function summaryStatus(summary: PageSummary | undefined): GePageStatus {
+  return effectivePageStatus(summary?.status, summary?.signCount ?? 0)
+}
+
+/** Read graphic/@url, surface/@sameAs, title, status, and sign/line counts with a DOM parser. */
 export function summarizePageTei(xml: string, parser: DOMParser = new DOMParser()): PageSummary {
   const doc = parser.parseFromString(xml, 'application/xml')
   if (doc.getElementsByTagName('parsererror').length > 0) return {}
@@ -386,7 +426,45 @@ export function summarizePageTei(xml: string, parser: DOMParser = new DOMParser(
   const graphic = surface?.getElementsByTagNameNS('*', 'graphic')[0]?.getAttribute('url') ?? undefined
   const canvas = surface?.getAttribute('sameAs') ?? undefined
   const title = doc.getElementsByTagNameNS('*', 'title')[0]?.textContent?.trim() || undefined
-  return { graphic, canvas, title }
+
+  const revDesc = doc.getElementsByTagNameNS('*', 'revisionDesc')[0]
+  const rawStatus = revDesc?.getAttribute('status')
+  const status = isGePageStatus(rawStatus) ? rawStatus : undefined
+
+  let layerCount = 0
+  let signCount = 0
+  let wordCount = 0
+  let lineCount = 0
+  if (surface) {
+    for (const child of Array.from(surface.children)) {
+      if (child.localName !== 'zone') continue
+      const type = child.getAttribute('type')
+      if (type === 'lines') {
+        for (const ln of Array.from(child.children)) {
+          if (ln.localName === 'zone' && ln.getAttribute('type') === 'line') lineCount++
+        }
+      } else if (type === 'layer' && child.getAttribute('subtype') !== 'unlisted') {
+        layerCount++
+        for (const z of Array.from(child.children)) {
+          if (z.localName !== 'zone') continue
+          signCount++
+          const seg = Array.from(z.children).find((c) => c.localName === 'seg')
+          if (seg?.getAttribute('type') !== 'label') wordCount++
+        }
+      }
+    }
+  }
+
+  return {
+    graphic,
+    canvas,
+    title,
+    ...(status ? { status } : {}),
+    wordCount,
+    signCount,
+    lineCount,
+    layerCount,
+  }
 }
 
 /** "Image 1 sur 86", "Page 3 of 120", "12 / 300": a counter, not a folio name. */
