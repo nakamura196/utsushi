@@ -4,8 +4,9 @@
 // given one as it was, so the editor can compare the draft with what was saved.
 
 import { serializeGePage, type GeLayer, type GePage, type GeShape, type GeSign } from '@/lib/ge-profile'
+import { removeSignFromAllLines } from '@/lib/ge-lines'
 
-export type SignPatch = Partial<Pick<GeSign, 'text' | 'tags' | 'notes'>>
+export type SignPatch = Partial<Pick<GeSign, 'text' | 'tags' | 'notes' | 'isLabel'>>
 
 function mapSigns(page: GePage, fn: (signs: GeSign[]) => GeSign[] | null): GePage {
   let changed = false
@@ -18,15 +19,19 @@ function mapSigns(page: GePage, fn: (signs: GeSign[]) => GeSign[] | null): GePag
   return changed ? { ...page, layers } : page
 }
 
-/** Change the text, tags or notes of one sign. */
+/** Change the text, tags, notes or label flag of one sign. Turning a sign into a label removes it from any line. */
 export function updateSign(page: GePage, id: string, patch: SignPatch): GePage {
-  return mapSigns(page, (signs) => {
+  const next = mapSigns(page, (signs) => {
     const i = signs.findIndex((s) => s.id === id)
     if (i < 0) return null
-    const next = signs.slice()
-    next[i] = { ...signs[i], ...patch }
-    return next
+    const updated: GeSign = { ...signs[i], ...patch }
+    if (!updated.isLabel) delete updated.isLabel
+    const copy = signs.slice()
+    copy[i] = updated
+    return copy
   })
+  if (next === page) return page
+  return patch.isLabel ? removeSignFromAllLines(next, id) : next
 }
 
 /** Replace the shape of one sign. */
@@ -40,34 +45,39 @@ export function setShape(page: GePage, id: string, shape: GeShape): GePage {
   })
 }
 
-/** Every xml:id a sign or layer uses on the page. */
+/** Every xml:id a sign, layer or line uses on the page. */
 export function idsOnPage(page: GePage): Set<string> {
   const ids = new Set<string>()
   for (const l of page.layers) {
     ids.add(l.id)
     for (const s of l.signs) ids.add(s.id)
   }
+  for (const ln of page.lines ?? []) ids.add(ln.id)
   return ids
 }
 
 /**
  * Add a sign with the given shape at the end of a layer (the end of its reading
- * order). `id` should come from `newSignId(idsOnPage(page))`. The page is
- * unchanged when the layer does not exist or the id is taken.
+ * order). `id` should come from `newSignId(idsOnPage(page))`. Polylines and
+ * freehand lines default to `isLabel: true` (profile v2 sign-kind rule).
+ * The page is unchanged when the layer does not exist or the id is taken.
  */
 export function addSign(page: GePage, layerId: string, shape: GeShape, id: string): GePage {
   if (!page.layers.some((l) => l.id === layerId) || idsOnPage(page).has(id)) return page
-  const sign: GeSign = { id, shape, text: '', tags: [], notes: [] }
+  const isLabel = shape.kind === 'polyline' || shape.kind === 'freehand'
+  const sign: GeSign = { id, shape, text: '', ...(isLabel ? { isLabel: true } : {}), tags: [], notes: [] }
   return { ...page, layers: page.layers.map((l) => (l.id === layerId ? { ...l, signs: [...l.signs, sign] } : l)) }
 }
 
-/** Remove a sign, with its notes. */
+/** Remove a sign, with its notes and any reference to it in page lines. */
 export function deleteSign(page: GePage, id: string): GePage {
-  return mapSigns(page, (signs) => {
+  const next = mapSigns(page, (signs) => {
     const i = signs.findIndex((s) => s.id === id)
     if (i < 0) return null
     return signs.filter((s) => s.id !== id)
   })
+  if (next === page) return page
+  return removeSignFromAllLines(next, id)
 }
 
 /**
@@ -203,4 +213,60 @@ export function moveSignToLayer(page: GePage, signId: string, layerId: string): 
           : l,
     ),
   }
+}
+
+/** Move multiple signs to the end of `layerId`, keeping their current order. */
+export function moveSignsToLayer(page: GePage, signIds: ReadonlySet<string>, layerId: string): GePage {
+  if (signIds.size === 0 || !page.layers.some((l) => l.id === layerId)) return page
+  const moved: GeSign[] = []
+  let changed = false
+  const stripped = page.layers.map((l) => {
+    if (l.id === layerId) return l
+    const keep: GeSign[] = []
+    for (const s of l.signs) {
+      if (signIds.has(s.id)) {
+        const copy: GeSign = { ...s }
+        if (copy.corresp === layerId) delete copy.corresp
+        moved.push(copy)
+        changed = true
+      } else {
+        keep.push(s)
+      }
+    }
+    return keep.length === l.signs.length ? l : { ...l, signs: keep }
+  })
+  if (!changed) return page
+  return {
+    ...page,
+    layers: stripped.map((l) => (l.id === layerId ? { ...l, signs: [...l.signs, ...moved] } : l)),
+  }
+}
+
+/** Add tags to multiple signs at once, avoiding duplicates. */
+export function addTagsToSigns(page: GePage, signIds: ReadonlySet<string>, tags: string[]): GePage {
+  const clean = [...new Set(tags.map((t) => t.trim()).filter(Boolean))]
+  if (signIds.size === 0 || clean.length === 0) return page
+  return mapSigns(page, (signs) => {
+    let touched = false
+    const next = signs.map((s) => {
+      if (!signIds.has(s.id)) return s
+      const merged = [...new Set([...s.tags, ...clean])]
+      if (merged.length === s.tags.length) return s
+      touched = true
+      return { ...s, tags: merged }
+    })
+    return touched ? next : null
+  })
+}
+
+/** Delete multiple signs at once, also removing them from any baselines. */
+export function deleteSigns(page: GePage, signIds: ReadonlySet<string>): GePage {
+  if (signIds.size === 0) return page
+  let next = mapSigns(page, (signs) => {
+    const filtered = signs.filter((s) => !signIds.has(s.id))
+    return filtered.length === signs.length ? null : filtered
+  })
+  if (next === page) return page
+  for (const id of signIds) next = removeSignFromAllLines(next, id)
+  return next
 }

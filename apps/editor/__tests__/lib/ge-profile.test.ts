@@ -114,10 +114,152 @@ describe('parseGePage', () => {
     expect(shapeBounds(s3.shape)).toEqual({ x: 100, y: 190, w: 20, h: 40 })
   })
 
-  it('rejects files that are not profile v1', () => {
+  it('rejects files that are not profile v1 or v2', () => {
     expect(openGePage('<TEI xmlns="http://www.tei-c.org/ns/1.0"><teiHeader/></TEI>')).toMatchObject({ ok: false })
     expect(openGePage('<not-xml')).toMatchObject({ ok: false })
-    expect(openGePage(SAMPLE.replace('version="1"', 'version="2"'))).toMatchObject({ ok: false })
+    expect(openGePage(SAMPLE.replace('version="1"', 'version="3"'))).toMatchObject({ ok: false })
+  })
+})
+
+const SAMPLE_V2 = `<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>Sample v2</title>
+      </titleStmt>
+      <publicationStmt>
+        <authority>GE Editor</authority>
+        <idno type="ge-editor">sample-v2</idno>
+      </publicationStmt>
+      <sourceDesc>
+        <p>Transcribed in GE Editor.</p>
+      </sourceDesc>
+    </fileDesc>
+    <encodingDesc>
+      <appInfo>
+        <application ident="ge-editor-tei-profile" version="2">
+          <label>GE Editor TEI profile</label>
+        </application>
+      </appInfo>
+      <tagsDecl>
+        <rendition xml:id="r_L_a" scheme="css">color: #ff0000</rendition>
+        <rendition xml:id="ts_page" scheme="css">font-size: 40px</rendition>
+      </tagsDecl>
+    </encodingDesc>
+    <profileDesc>
+      <creation>
+        <listChange ordered="true">
+          <change xml:id="ch_L_a" n="Stage A"/>
+        </listChange>
+      </creation>
+    </profileDesc>
+  </teiHeader>
+  <facsimile>
+    <surface ulx="0" uly="0" lrx="3117" lry="4745">
+      <graphic url="https://example.org/iiif/p1/full/full/0/default.jpg"/>
+      <zone type="layer" xml:id="L_a" n="Stage A" change="#ch_L_a" rendition="#r_L_a">
+        <zone type="sign" xml:id="z_a" ulx="210" uly="352" lrx="388" lry="401">
+          <seg>rien</seg>
+        </zone>
+        <zone type="sign" xml:id="z_b" ulx="402" uly="349" lrx="470" lry="398">
+          <seg>de</seg>
+        </zone>
+        <zone type="sign" subtype="polyline" xml:id="z_strike">
+          <path points="210,375 388,375"/>
+          <seg type="label">line_strike</seg>
+        </zone>
+      </zone>
+      <zone type="lines" rendition="#ts_page">
+        <zone type="line" xml:id="ln_k3f9a2c1" n="1">
+          <path type="baseline" points="200,392 2890,392"/>
+          <zone type="word" corresp="#z_a"/>
+          <zone type="word" corresp="#z_b" ulx="420" style="font-size: 36px"/>
+        </zone>
+        <zone type="line" xml:id="ln_p0q7m4d2" n="2" style="font-size: 32px">
+          <path type="baseline" points="380,330 760,330"/>
+        </zone>
+      </zone>
+    </surface>
+  </facsimile>
+</TEI>
+`
+
+describe('profile v2 (lines and seg@type=label)', () => {
+  it('parses and round-trips v2 byte for byte', () => {
+    const p = parseGePage(SAMPLE_V2)
+    expect(p.profileVersion).toBe('2')
+    expect(p.typesetFontSize).toBe(40)
+    expect(p.layers[0].signs[0].isLabel).toBeUndefined()
+    expect(p.layers[0].signs[2].isLabel).toBe(true)
+    expect(p.lines).toEqual([
+      {
+        id: 'ln_k3f9a2c1',
+        n: '1',
+        baseline: [
+          [200, 392],
+          [2890, 392],
+        ],
+        words: [{ signId: 'z_a' }, { signId: 'z_b', ulx: 420, fontSize: 36 }],
+      },
+      {
+        id: 'ln_p0q7m4d2',
+        n: '2',
+        baseline: [
+          [380, 330],
+          [760, 330],
+        ],
+        fontSize: 32,
+        words: [],
+      },
+    ])
+    expect(serializeGePage(p)).toBe(SAMPLE_V2)
+    expect(openGePage(SAMPLE_V2)).toMatchObject({ ok: true, editable: true })
+  })
+
+  it('promotes a v1 page to v2 when lines or label signs are added', () => {
+    const p = parseGePage(SAMPLE)
+    p.layers[0].signs[3].isLabel = true
+    const xml = serializeGePage(p)
+    expect(xml).toContain('version="2"')
+    expect(xml).toContain('<seg type="label">line</seg>')
+    expect(openGePage(xml)).toMatchObject({ ok: true, editable: true })
+  })
+
+  it('marks v2 files read-only when line invariants or markup are violated', () => {
+    const invalidCases = [
+      // Sign in two lines
+      SAMPLE_V2.replace(
+        '<path type="baseline" points="380,330 760,330"/>',
+        '<path type="baseline" points="380,330 760,330"/>\n          <zone type="word" corresp="#z_a"/>',
+      ),
+      // Same sign twice in one line
+      SAMPLE_V2.replace(
+        '<zone type="word" corresp="#z_a"/>',
+        '<zone type="word" corresp="#z_a"/>\n          <zone type="word" corresp="#z_a"/>',
+      ),
+      // Unknown sign id
+      SAMPLE_V2.replace('corresp="#z_b"', 'corresp="#z_missing"'),
+      // Label sign placed in a line
+      SAMPLE_V2.replace('corresp="#z_b"', 'corresp="#z_strike"'),
+      // Duplicate line xml:id
+      SAMPLE_V2.replace('xml:id="ln_p0q7m4d2"', 'xml:id="ln_k3f9a2c1"'),
+      // Baseline with fewer than 2 points
+      SAMPLE_V2.replace('points="380,330 760,330"', 'points="380,330"'),
+      // v1 marker with v2 lines
+      SAMPLE_V2.replace('version="2"', 'version="1"'),
+      // Unexpected style CSS property
+      SAMPLE_V2.replace('style="font-size: 32px"', 'style="font-size: 32px; color: red"'),
+      // Unknown seg/@type
+      SAMPLE_V2.replace('<seg type="label">', '<seg type="other">'),
+      // Two zone[@type="lines"] blocks
+      SAMPLE_V2.replace('</surface>', '      <zone type="lines"/>\n    </surface>'),
+    ]
+    for (const xml of invalidCases) {
+      const opened = openGePage(xml)
+      expect(opened.ok).toBe(true)
+      expect(opened.ok && opened.editable).toBe(false)
+    }
   })
 })
 

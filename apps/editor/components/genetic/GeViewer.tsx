@@ -16,9 +16,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type OpenSeadragonNS from 'openseadragon'
-import type { GePage, GeShape } from '@/lib/ge-profile'
+import type { GeLine, GePage, GeShape } from '@/lib/ge-profile'
 import { shapeBounds } from '@/lib/ge-profile'
 import { geTileSource, hitsShape, layerColor, signAt } from '@/lib/ge-view'
+import {
+  effectiveFontSize,
+  fitBaseline,
+  lineBaselineY,
+  measureTypesetWidth,
+  signById,
+  TYPESET_FONT_FAMILY,
+  wordDisplayX,
+  type ProposedLine,
+} from '@/lib/ge-lines'
 import {
   dragHandle,
   fitShape,
@@ -36,7 +46,7 @@ import {
 type OSD = typeof OpenSeadragonNS
 type Viewer = OpenSeadragonNS.Viewer
 
-export type GeTool = 'select' | 'rect' | 'polygon' | 'polyline'
+export type GeTool = 'select' | 'rect' | 'polygon' | 'polyline' | 'baseline'
 
 export interface FocusRequest {
   id: string
@@ -45,19 +55,84 @@ export interface FocusRequest {
 }
 
 const HIGHLIGHT = '#ff5a00'
+const BASELINE_COLOR = '#0f766e'
+const BASELINE_SELECTED = '#0284c7'
 /** How near (screen pixels) a press must be to grab a handle, close a polygon or hit a line. */
 const GRAB_PX = 8
 const HIT_PX = 6
 
-function ShapeEl({ shape, color, strong, dashed }: { shape: GeShape; color: string; strong: number; dashed?: boolean }) {
+function distToSegment(x: number, y: number, [x1, y1]: Point, [x2, y2]: Point): number {
+  const dx = x2 - x1
+  const dy = y2 - y1
+  const len2 = dx * dx + dy * dy
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / len2))
+  return Math.hypot(x - (x1 + t * dx), y - (y1 + t * dy))
+}
+
+function baselineHit(line: GeLine, x: number, y: number, grabTol: number, hitTol: number): 'start' | 'end' | 'body' | null {
+  const pts = line.baseline
+  if (pts.length < 2) return null
+  if (Math.hypot(pts[0][0] - x, pts[0][1] - y) <= grabTol) return 'start'
+  const last = pts[pts.length - 1]
+  if (Math.hypot(last[0] - x, last[1] - y) <= grabTol) return 'end'
+  for (let i = 1; i < pts.length; i++) {
+    if (distToSegment(x, y, pts[i - 1], pts[i]) <= hitTol) return 'body'
+  }
+  return null
+}
+
+function typesetWordHit(
+  page: GePage,
+  visibleSignIds: ReadonlySet<string>,
+  x: number,
+  y: number,
+): { lineId: string; signId: string; x: number } | null {
+  const lines = page.lines ?? []
+  // Walk in reverse paint order so the word drawn on top is picked when words overlap.
+  for (let li = lines.length - 1; li >= 0; li--) {
+    const line = lines[li]
+    const wy = lineBaselineY(line)
+    for (let wi = line.words.length - 1; wi >= 0; wi--) {
+      const w = line.words[wi]
+      if (!visibleSignIds.has(w.signId)) continue
+      const sign = signById(page, w.signId)
+      if (!sign || !sign.text) continue
+      const fs = effectiveFontSize(page, line, w)
+      const wx = wordDisplayX(w, sign)
+      const width = Math.max(measureTypesetWidth(sign.text, fs), fs * 0.5)
+      if (x >= wx && x <= wx + width && y >= wy - fs && y <= wy + fs * 0.25) {
+        return { lineId: line.id, signId: w.signId, x: wx }
+      }
+    }
+  }
+  return null
+}
+
+function ShapeEl({
+  shape,
+  color,
+  strong,
+  dashed,
+  lineMember,
+}: {
+  shape: GeShape
+  color: string
+  strong: number
+  dashed?: boolean
+  lineMember?: boolean
+}) {
   // Layer colours from GE Editor are often pale; the picked sign gets a strong colour of its own.
+  const strokeColor = strong > 0 ? HIGHLIGHT : lineMember ? BASELINE_SELECTED : color
   const common = {
-    stroke: strong === 0 ? color : HIGHLIGHT,
-    strokeWidth: strong === 2 ? 3.5 : strong === 1 ? 2.5 : 1.5,
+    stroke: strokeColor,
+    strokeWidth: strong === 2 ? 3.5 : strong === 1 ? 2.5 : lineMember ? 2.2 : 1.5,
     strokeDasharray: dashed ? '6 4' : undefined,
     vectorEffect: 'non-scaling-stroke' as const,
   }
-  const fill = { fill: strong === 0 ? color : HIGHLIGHT, fillOpacity: strong === 2 ? 0.25 : strong === 1 ? 0.15 : 0.06 }
+  const fill = {
+    fill: strokeColor,
+    fillOpacity: strong === 2 ? 0.25 : strong === 1 ? 0.15 : lineMember ? 0.12 : 0.06,
+  }
   if (shape.kind === 'rect') {
     return <rect x={shape.ulx} y={shape.uly} width={shape.lrx - shape.ulx} height={shape.lry - shape.uly} {...common} {...fill} />
   }
@@ -70,6 +145,9 @@ function ShapeEl({ shape, color, strong, dashed }: { shape: GeShape; color: stri
 type Drag =
   | { kind: 'reshape'; id: string; handle: Handle; start: Point; from: GeShape; shape: GeShape }
   | { kind: 'rect'; start: Point; shape: GeShape }
+  | { kind: 'baseline'; start: Point; end: Point }
+  | { kind: 'move-baseline'; lineId: string; mode: 'body' | 'start' | 'end'; start: Point; from: Point[]; current: Point[] }
+  | { kind: 'move-word'; lineId: string; signId: string; startX: number; fromX: number; currentX: number }
 
 /** Points of a polygon or line being placed, and where the pointer is now. */
 interface Pending {
@@ -82,12 +160,22 @@ export function GeViewer({
   imageUrl,
   visible,
   selectedId,
+  selectedLineId,
   hoverId,
   focus,
   tool,
   editable,
+  typeset,
+  overlayOpacity = 1,
+  proposedLines = [],
+  overlaps,
   onSelect,
+  onSelectLine,
+  onToggleSignInLine,
   onDraw,
+  onDrawBaseline,
+  onMoveBaseline,
+  onMoveTypesetWord,
   onReshape,
   onImageError,
 }: {
@@ -96,14 +184,24 @@ export function GeViewer({
   imageUrl: string
   visible: ReadonlySet<string>
   selectedId: string | null
+  selectedLineId: string | null
   hoverId: string | null
   focus: FocusRequest | null
   /** Ignored (treated as "select") when the page is not editable. */
   tool: GeTool
   editable: boolean
+  typeset: boolean
+  overlayOpacity?: number
+  proposedLines?: ProposedLine[]
+  overlaps: ReadonlySet<string>
   onSelect: (id: string | null) => void
+  onSelectLine: (id: string | null) => void
+  onToggleSignInLine: (signId: string) => void
   /** A finished new shape (rounded, inside the surface). */
   onDraw: (shape: GeShape) => void
+  onDrawBaseline: (baseline: [Point, Point]) => void
+  onMoveBaseline: (lineId: string, baseline: Point[]) => void
+  onMoveTypesetWord: (lineId: string, signId: string, ulx: number) => void
   onReshape: (id: string, shape: GeShape) => void
   onImageError: () => void
 }) {
@@ -131,9 +229,54 @@ export function GeViewer({
   const [scale, setScale] = useState(1)
   const activeTool: GeTool = editable ? tool : 'select'
 
+  const visibleSignIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const l of page.layers) {
+      if (!visible.has(l.id)) continue
+      for (const s of l.signs) ids.add(s.id)
+    }
+    return ids
+  }, [page, visible])
+
   // The handlers are registered once; they read the latest values from here.
-  const latest = useRef({ page, visible, selectedId, activeTool, editable, onSelect, onDraw, onReshape, onImageError })
-  latest.current = { page, visible, selectedId, activeTool, editable, onSelect, onDraw, onReshape, onImageError }
+  const latest = useRef({
+    page,
+    visible,
+    visibleSignIds,
+    selectedId,
+    selectedLineId,
+    activeTool,
+    editable,
+    typeset,
+    onSelect,
+    onSelectLine,
+    onToggleSignInLine,
+    onDraw,
+    onDrawBaseline,
+    onMoveBaseline,
+    onMoveTypesetWord,
+    onReshape,
+    onImageError,
+  })
+  latest.current = {
+    page,
+    visible,
+    visibleSignIds,
+    selectedId,
+    selectedLineId,
+    activeTool,
+    editable,
+    typeset,
+    onSelect,
+    onSelectLine,
+    onToggleSignInLine,
+    onDraw,
+    onDrawBaseline,
+    onMoveBaseline,
+    onMoveTypesetWord,
+    onReshape,
+    onImageError,
+  }
 
   // A tool change drops points placed with the previous tool.
   useEffect(() => {
@@ -193,20 +336,52 @@ export function GeViewer({
       v.addHandler('resize', updateScale)
 
       v.addHandler('canvas-press', (e) => {
-        const { page: p, selectedId: sel, activeTool: t, editable: ed } = latest.current
+        const { page: p, visibleSignIds: visSigns, selectedId: sel, selectedLineId: selLineId, activeTool: t, editable: ed, typeset: ts } =
+          latest.current
         const at = toImage(e.position)
         if (!at || !ed) return
         if (t === 'rect') {
           setDrag({ kind: 'rect', start: at, shape: rectFrom(at, at) })
           return
         }
-        if (t !== 'select' || !sel) return
-        const sign = p.layers.flatMap((l) => l.signs).find((s) => s.id === sel)
-        if (!sign || !isReshapable(sign.shape)) return
-        const handle =
-          handleAt(sign.shape, at[0], at[1], imagePx(GRAB_PX)) ??
-          (hitsShape(sign.shape, at[0], at[1], imagePx(HIT_PX)) ? ({ kind: 'body' } as const) : null)
-        if (handle) setDrag({ kind: 'reshape', id: sign.id, handle, start: at, from: sign.shape, shape: sign.shape })
+        if (t === 'baseline') {
+          setDrag({ kind: 'baseline', start: at, end: at })
+          return
+        }
+        if (t !== 'select') return
+        const orig = e.originalEvent as MouseEvent | undefined
+        if (orig?.shiftKey) return
+        if (ts) {
+          const hitWord = typesetWordHit(p, visSigns, at[0], at[1])
+          if (hitWord) {
+            latest.current.onSelect(hitWord.signId)
+            latest.current.onSelectLine(hitWord.lineId)
+            setDrag({ kind: 'move-word', lineId: hitWord.lineId, signId: hitWord.signId, startX: at[0], fromX: hitWord.x, currentX: hitWord.x })
+            return
+          }
+        }
+        const selLine = selLineId ? (p.lines ?? []).find((l) => l.id === selLineId) : undefined
+        const bHit = selLine ? baselineHit(selLine, at[0], at[1], imagePx(GRAB_PX), imagePx(HIT_PX)) : null
+        // Priority: baseline endpoints -> selected sign handles -> baseline body -> selected sign body.
+        if (selLine && (bHit === 'start' || bHit === 'end')) {
+          setDrag({ kind: 'move-baseline', lineId: selLine.id, mode: bHit, start: at, from: selLine.baseline, current: selLine.baseline })
+          return
+        }
+        const sign = sel ? p.layers.flatMap((l) => l.signs).find((s) => s.id === sel) : undefined
+        if (sign && isReshapable(sign.shape) && !ts) {
+          const signHandle = handleAt(sign.shape, at[0], at[1], imagePx(GRAB_PX))
+          if (signHandle) {
+            setDrag({ kind: 'reshape', id: sign.id, handle: signHandle, start: at, from: sign.shape, shape: sign.shape })
+            return
+          }
+        }
+        if (selLine && bHit === 'body') {
+          setDrag({ kind: 'move-baseline', lineId: selLine.id, mode: 'body', start: at, from: selLine.baseline, current: selLine.baseline })
+          return
+        }
+        if (sign && isReshapable(sign.shape) && !ts && hitsShape(sign.shape, at[0], at[1], imagePx(HIT_PX))) {
+          setDrag({ kind: 'reshape', id: sign.id, handle: { kind: 'body' }, start: at, from: sign.shape, shape: sign.shape })
+        }
       })
 
       v.addHandler('canvas-drag', (e) => {
@@ -216,6 +391,30 @@ export function GeViewer({
         const at = toImage(e.position)
         if (!at) return
         const { page: p } = latest.current
+        if (d.kind === 'baseline') {
+          setDrag({ ...d, end: [at[0], d.start[1]] })
+          return
+        }
+        if (d.kind === 'move-word') {
+          const nextX = Math.max(0, Math.min(p.width, d.fromX + (at[0] - d.startX)))
+          setDrag({ ...d, currentX: nextX })
+          return
+        }
+        if (d.kind === 'move-baseline') {
+          const dx = at[0] - d.start[0]
+          const dy = at[1] - d.start[1]
+          let nextPts: Point[]
+          if (d.mode === 'body') {
+            nextPts = d.from.map(([x, y]) => [x, Math.max(0, Math.min(p.height, y + dy))])
+          } else if (d.mode === 'start') {
+            nextPts = d.from.map(([x, y], idx) => (idx === 0 ? [Math.max(0, Math.min(p.width, x + dx)), y] : [x, y]))
+          } else {
+            const lastIdx = d.from.length - 1
+            nextPts = d.from.map(([x, y], idx) => (idx === lastIdx ? [Math.max(0, Math.min(p.width, x + dx)), y] : [x, y]))
+          }
+          setDrag({ ...d, current: nextPts })
+          return
+        }
         let shape: GeShape
         if (d.kind === 'rect') shape = rectFrom(d.start, at)
         else {
@@ -230,6 +429,32 @@ export function GeViewer({
         if (!d) return
         setDrag(null)
         const { page: p } = latest.current
+        if (d.kind === 'baseline') {
+          if (Math.abs(d.end[0] - d.start[0]) >= 2) {
+            const fitted = fitBaseline([d.start, d.end], p.width, p.height)
+            if (fitted.length >= 2 && fitted[0][0] !== fitted[1][0]) {
+              latest.current.onDrawBaseline([fitted[0], fitted[1]])
+            }
+          }
+          return
+        }
+        if (d.kind === 'move-word') {
+          const rounded = Math.round(d.currentX)
+          if (rounded !== Math.round(d.fromX)) {
+            latest.current.onMoveTypesetWord(d.lineId, d.signId, rounded)
+          }
+          return
+        }
+        if (d.kind === 'move-baseline') {
+          const fitted = fitBaseline(d.current, p.width, p.height)
+          const nonDegenerate =
+            fitted.length >= 2 &&
+            Math.hypot(fitted[fitted.length - 1][0] - fitted[0][0], fitted[fitted.length - 1][1] - fitted[0][1]) >= 2
+          if (nonDegenerate && JSON.stringify(fitted) !== JSON.stringify(d.from)) {
+            latest.current.onMoveBaseline(d.lineId, fitted)
+          }
+          return
+        }
         const shape = fitShape(d.shape, p.width, p.height)
         if (d.kind === 'rect') {
           if (isUsable(shape)) latest.current.onDraw(shape)
@@ -240,7 +465,16 @@ export function GeViewer({
 
       v.addHandler('canvas-click', (e) => {
         if (!e.quick) return
-        const { page: p, visible: vis, activeTool: t, selectedId: sel, editable: ed } = latest.current
+        const {
+          page: p,
+          visible: vis,
+          visibleSignIds: visSigns,
+          activeTool: t,
+          selectedId: sel,
+          selectedLineId: selLineId,
+          editable: ed,
+          typeset: ts,
+        } = latest.current
         const pend = pendingRef.current
         const at = toImage(e.position)
         if (!at) return
@@ -256,8 +490,16 @@ export function GeViewer({
           return
         }
         if (t !== 'select') return
-        // Alt/Option-click on a point of the picked polygon or line removes that point.
         const orig = e.originalEvent as MouseEvent | undefined
+        // Shift-click on a sign toggles its membership in the selected line.
+        if (ed && orig?.shiftKey && selLineId) {
+          const hitSign = signAt(p.layers, vis, at[0], at[1], imagePx(HIT_PX))
+          if (hitSign) {
+            latest.current.onToggleSignInLine(hitSign.id)
+            return
+          }
+        }
+        // Alt/Option-click on a point of the picked polygon or line removes that point.
         if (ed && orig?.altKey && sel) {
           const sign = p.layers.flatMap((l) => l.signs).find((s) => s.id === sel)
           const h = sign && handleAt(sign.shape, at[0], at[1], imagePx(GRAB_PX))
@@ -267,7 +509,25 @@ export function GeViewer({
             return
           }
         }
-        latest.current.onSelect(signAt(p.layers, vis, at[0], at[1], imagePx(HIT_PX))?.id ?? null)
+        if (ts) {
+          const hitWord = typesetWordHit(p, visSigns, at[0], at[1])
+          if (hitWord) {
+            latest.current.onSelect(hitWord.signId)
+            latest.current.onSelectLine(hitWord.lineId)
+            return
+          }
+        }
+        const hitSign = signAt(p.layers, vis, at[0], at[1], imagePx(HIT_PX))
+        if (hitSign) {
+          latest.current.onSelect(hitSign.id)
+          return
+        }
+        const hitLine = (p.lines ?? []).find((ln) => baselineHit(ln, at[0], at[1], imagePx(GRAB_PX), imagePx(HIT_PX)) !== null)
+        if (hitLine) {
+          latest.current.onSelectLine(hitLine.id)
+          return
+        }
+        latest.current.onSelect(null)
       })
 
       // A double click ends a polygon or line. Its two clicks have already placed
@@ -357,17 +617,24 @@ export function GeViewer({
   }, [focus, overlay, page])
 
   // The many unpicked signs do not change while zooming or dragging, so they are kept as one element.
+  const selectedLineWords = useMemo(() => {
+    const ln = selectedLineId ? (page.lines ?? []).find((l) => l.id === selectedLineId) : undefined
+    return new Set(ln?.words.map((w) => w.signId) ?? [])
+  }, [page.lines, selectedLineId])
+
   const drawn = useMemo(() => page.layers.filter((l) => visible.has(l.id)), [page, visible])
   const base = useMemo(
     () =>
       drawn.map((l) => (
         <g key={l.id} data-layer={l.id}>
           {l.signs.map((s) =>
-            s.id === selectedId || s.id === hoverId ? null : <ShapeEl key={s.id} shape={s.shape} color={layerColor(l)} strong={0} />,
+            s.id === selectedId || s.id === hoverId ? null : (
+              <ShapeEl key={s.id} shape={s.shape} color={layerColor(l)} strong={0} lineMember={selectedLineWords.has(s.id)} />
+            ),
           )}
         </g>
       )),
-    [drawn, selectedId, hoverId],
+    [drawn, selectedId, hoverId, selectedLineWords],
   )
   // The selected and hovered signs are drawn last, so they are on top; a sign being reshaped is drawn as dragged.
   const top = drawn.flatMap((l) =>
@@ -377,12 +644,16 @@ export function GeViewer({
   )
   const selectedTop = top.find((x) => x.s.id === selectedId)
   const handles =
-    editable && activeTool === 'select' && selectedTop && isReshapable(selectedTop.shape) ? handlePoints(selectedTop.shape) : []
+    editable && activeTool === 'select' && !typeset && selectedTop && isReshapable(selectedTop.shape)
+      ? handlePoints(selectedTop.shape)
+      : []
   const hs = 7 * scale // handle size in image pixels (7 screen pixels)
   const pendingShape: GeShape | null =
     pending && (activeTool === 'polygon' || activeTool === 'polyline')
       ? { kind: 'polyline', points: pending.hover ? [...pending.points, pending.hover] : pending.points }
       : null
+
+  const lines = page.lines ?? []
 
   return (
     <div className="relative w-full h-full bg-[var(--ds-surface-2)]">
@@ -392,6 +663,7 @@ export function GeViewer({
         style={{ cursor: activeTool === 'select' ? undefined : 'crosshair' }}
         data-testid="ge-viewer"
         data-tool={activeTool}
+        data-typeset={typeset ? 'true' : 'false'}
       />
       {overlay &&
         createPortal(
@@ -402,10 +674,168 @@ export function GeViewer({
             height="100%"
             style={{ display: 'block', overflow: 'visible' }}
           >
-            {base}
-            {top.map(({ s, shape, color }) => (
-              <ShapeEl key={s.id} shape={shape} color={color} strong={s.id === selectedId ? 2 : 1} />
-            ))}
+            <g opacity={typeset ? Math.min(overlayOpacity, 0.32) : overlayOpacity}>
+              {base}
+              {top.map(({ s, shape, color }) => (
+                <ShapeEl key={s.id} shape={shape} color={color} strong={s.id === selectedId ? 2 : 1} />
+              ))}
+            </g>
+
+            {lines.length > 0 && (
+              <g data-testid="ge-baselines">
+                {lines.map((ln) => {
+                  const pts = drag?.kind === 'move-baseline' && drag.lineId === ln.id ? drag.current : ln.baseline
+                  if (pts.length < 2) return null
+                  const isSel = ln.id === selectedLineId
+                  const ptsStr = pts.map(([x, y]) => `${x},${y}`).join(' ')
+                  const badgeSize = Math.max(12 * scale, 10)
+                  return (
+                    <g key={ln.id} data-testid="ge-baseline" data-line={ln.id}>
+                      <polyline
+                        points={ptsStr}
+                        fill="none"
+                        stroke={isSel ? BASELINE_SELECTED : BASELINE_COLOR}
+                        strokeWidth={isSel ? 3 : 1.75}
+                        strokeDasharray={typeset && !isSel ? '4 4' : undefined}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                      {ln.n && (
+                        <g transform={`translate(${pts[0][0]}, ${pts[0][1]})`}>
+                          <rect
+                            x={-badgeSize * 1.95}
+                            y={-badgeSize * 0.6}
+                            width={badgeSize * 1.25}
+                            height={badgeSize * 1.15}
+                            rx={badgeSize * 0.25}
+                            fill={isSel ? BASELINE_SELECTED : BASELINE_COLOR}
+                            fillOpacity={0.92}
+                          />
+                          <text
+                            x={-badgeSize * 1.325}
+                            y={badgeSize * 0.22}
+                            textAnchor="middle"
+                            fontSize={badgeSize * 0.8}
+                            fontFamily="sans-serif"
+                            fontWeight="bold"
+                            fill="#ffffff"
+                          >
+                            {ln.n}
+                          </text>
+                        </g>
+                      )}
+                      {editable && activeTool === 'select' && isSel && (
+                        <>
+                          <circle
+                            cx={pts[0][0]}
+                            cy={pts[0][1]}
+                            r={hs * 0.65}
+                            fill="#ffffff"
+                            stroke={BASELINE_SELECTED}
+                            strokeWidth={2}
+                            vectorEffect="non-scaling-stroke"
+                            data-testid="ge-baseline-handle"
+                          />
+                          <circle
+                            cx={pts[pts.length - 1][0]}
+                            cy={pts[pts.length - 1][1]}
+                            r={hs * 0.65}
+                            fill="#ffffff"
+                            stroke={BASELINE_SELECTED}
+                            strokeWidth={2}
+                            vectorEffect="non-scaling-stroke"
+                            data-testid="ge-baseline-handle"
+                          />
+                        </>
+                      )}
+                    </g>
+                  )
+                })}
+              </g>
+            )}
+
+            {drag?.kind === 'baseline' && (
+              <line
+                x1={drag.start[0]}
+                y1={drag.start[1]}
+                x2={drag.end[0]}
+                y2={drag.end[1]}
+                stroke={BASELINE_SELECTED}
+                strokeWidth={2.5}
+                strokeDasharray="6 4"
+                vectorEffect="non-scaling-stroke"
+                data-testid="ge-baseline-pending"
+              />
+            )}
+
+            {proposedLines.length > 0 && (
+              <g data-testid="ge-proposed-baselines">
+                {proposedLines.map((prop, idx) => (
+                  <line
+                    key={idx}
+                    x1={prop.baseline[0][0]}
+                    y1={prop.baseline[0][1]}
+                    x2={prop.baseline[1][0]}
+                    y2={prop.baseline[1][1]}
+                    stroke="#d97706"
+                    strokeWidth={2.25}
+                    strokeDasharray="8 5"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+              </g>
+            )}
+
+            {typeset && lines.length > 0 && (
+              <g data-testid="ge-typeset-layer">
+                {lines.map((ln) => {
+                  const pts = drag?.kind === 'move-baseline' && drag.lineId === ln.id ? drag.current : ln.baseline
+                  const wy = pts.length > 0 ? pts.reduce((s, [, y]) => s + y, 0) / pts.length : 0
+                  return ln.words.map((w) => {
+                    if (!visibleSignIds.has(w.signId)) return null
+                    const sign = signById(page, w.signId)
+                    if (!sign || !sign.text) return null
+                    const fs = effectiveFontSize(page, ln, w)
+                    const wx = drag?.kind === 'move-word' && drag.signId === w.signId ? drag.currentX : wordDisplayX(w, sign)
+                    const width = measureTypesetWidth(sign.text, fs)
+                    const isOverlap = overlaps.has(w.signId)
+                    const isSel = w.signId === selectedId
+                    const pad = fs * 0.08
+                    return (
+                      <g
+                        key={`${ln.id}:${w.signId}`}
+                        data-testid="ge-typeset-word"
+                        data-sign={w.signId}
+                        data-overlap={isOverlap ? 'true' : undefined}
+                      >
+                        <rect
+                          x={wx - pad}
+                          y={wy - fs * 0.92}
+                          width={Math.max(width + pad * 2, fs * 0.4)}
+                          height={fs * 1.15}
+                          rx={fs * 0.08}
+                          fill={isOverlap ? 'rgba(254, 226, 226, 0.72)' : 'rgba(255, 255, 255, 0.94)'}
+                          stroke={isSel ? BASELINE_SELECTED : isOverlap ? '#dc2626' : 'rgba(15, 23, 42, 0.16)'}
+                          strokeWidth={isSel ? 2 : isOverlap ? 1.5 : 0.75}
+                          strokeDasharray={isOverlap && !isSel ? '4 2' : undefined}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                        <text
+                          x={wx}
+                          y={wy}
+                          fontSize={fs}
+                          fontFamily={TYPESET_FONT_FAMILY}
+                          dominantBaseline="alphabetic"
+                          fill={isOverlap ? '#991b1b' : '#111827'}
+                        >
+                          {sign.text}
+                        </text>
+                      </g>
+                    )
+                  })
+                })}
+              </g>
+            )}
+
             {handles.map(({ handle, at }, i) => (
               <rect
                 key={i}

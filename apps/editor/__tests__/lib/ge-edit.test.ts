@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest'
 import {
   addLayer,
   addSign,
+  addTagsToSigns,
   deleteLayer,
   deleteSign,
+  deleteSigns,
   hasChanges,
   idsOnPage,
   layerDeleteBlock,
   moveLayer,
   moveSign,
+  moveSignsToLayer,
   moveSignToLayer,
   newLayerId,
   nextLayerColor,
@@ -233,5 +236,32 @@ describe('layers (Stage 3d)', () => {
     expect(newLayerId(new Set())).toMatch(/^L_./) // crypto.randomUUID is stubbed in vitest.setup.js
     expect(nextLayerColor(EMPTY)).toBe(LAYER_COLORS[0])
     expect(nextLayerColor(addLayer(EMPTY, 'L_x', 'x', LAYER_COLORS[0].toUpperCase()))).toBe(LAYER_COLORS[1])
+  })
+})
+
+describe('batch sign operations', () => {
+  it('moves multiple signs to another layer preserving order', () => {
+    const next = moveSignsToLayer(PAGE, new Set(['z1', 'z3']), 'L_b')
+    expect(next.layers[0].signs.map((s) => s.id)).toEqual(['z2'])
+    expect(next.layers[1].signs.map((s) => s.id)).toEqual(['z4', 'z1', 'z3'])
+    expect(moveSignsToLayer(PAGE, new Set(['z4']), 'L_b')).toBe(PAGE)
+  })
+
+  it('adds tags to multiple signs without duplicating existing tags', () => {
+    const next = addTagsToSigns(PAGE, new Set(['z1', 'z4']), ['#A', '#C'])
+    expect(next.layers[0].signs[0].tags).toEqual(['#A', '#C'])
+    expect(next.layers[0].signs[1].tags).toEqual([])
+    expect(next.layers[1].signs[0].tags).toEqual(['#A', '#C'])
+  })
+
+  it('deletes multiple signs at once and removes them from baselines', () => {
+    const withLines: GePage = {
+      ...PAGE,
+      lines: [{ id: 'ln_1', n: '1', baseline: [[0, 10], [100, 10]], words: [{ signId: 'z1' }, { signId: 'z2' }] }],
+    }
+    const next = deleteSigns(withLines, new Set(['z1', 'z4']))
+    expect(next.layers[0].signs.map((s) => s.id)).toEqual(['z2', 'z3'])
+    expect(next.layers[1].signs).toEqual([])
+    expect(next.lines?.[0].words.map((w) => w.signId)).toEqual(['z2'])
   })
 })
