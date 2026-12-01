@@ -19,12 +19,24 @@ import {
 
 describe('book.json', () => {
   it('round-trips and keeps keys it does not know', () => {
-    const text = JSON.stringify({ title: 'P 7075 (1)', manifest: 'https://m', note: { a: 1 }, pages: ['f001r', 'f001v'] })
+    const text = JSON.stringify({
+      title: 'P 7075 (1)',
+      manifest: 'https://m',
+      dimensions: { width: 165, height: 220, unit: 'mm' },
+      note: { a: 1 },
+      pages: ['f001r', 'f001v'],
+    })
     const { meta, extra } = parseBook(text)
-    expect(meta).toEqual({ title: 'P 7075 (1)', manifest: 'https://m', pages: ['f001r', 'f001v'] })
+    expect(meta).toEqual({
+      title: 'P 7075 (1)',
+      manifest: 'https://m',
+      dimensions: { width: 165, height: 220, unit: 'mm' },
+      pages: ['f001r', 'f001v'],
+    })
     expect(extra).toEqual({ note: { a: 1 } })
     const again = parseBook(serializeBook({ ...meta, pages: [...meta.pages, 'f002r'] }, extra))
     expect(again.meta.pages).toEqual(['f001r', 'f001v', 'f002r'])
+    expect(again.meta.dimensions).toEqual({ width: 165, height: 220, unit: 'mm' })
     expect(again.extra).toEqual({ note: { a: 1 } })
   })
 
