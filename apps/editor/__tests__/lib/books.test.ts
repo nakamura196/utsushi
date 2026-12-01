@@ -1,5 +1,6 @@
 import {
   buildPageTei,
+  countProgress,
   iiifImageUrl,
   isValidName,
   namesForCanvases,
@@ -9,6 +10,7 @@ import {
   serializeBook,
   slugify,
   summarizePageTei,
+  summaryStatus,
   thumbnailFromImageUrl,
   pageDisplay,
   BookFormatError,
@@ -257,6 +259,10 @@ describe('page TEI', () => {
       graphic: 'https://s/i/full/full/0/default.jpg?a=1&b=2',
       canvas: 'https://c/1',
       title: 'Ms. fr. 225 & co, f. 1r',
+      wordCount: 0,
+      signCount: 0,
+      lineCount: 0,
+      layerCount: 0,
     })
   })
 
@@ -264,7 +270,66 @@ describe('page TEI', () => {
     const plain = buildPageTei({ name: 'b', title: 'B' }, { name: 'p', label: '', graphic: 'images/p.jpg', width: 1, height: 2 })
     expect(plain).toContain('<facsimile>')
     expect(plain).not.toContain('sameAs')
-    expect(summarizePageTei(plain)).toEqual({ graphic: 'images/p.jpg', canvas: undefined, title: 'B, p' })
+    expect(summarizePageTei(plain)).toEqual({
+      graphic: 'images/p.jpg',
+      canvas: undefined,
+      title: 'B, p',
+      wordCount: 0,
+      signCount: 0,
+      lineCount: 0,
+      layerCount: 0,
+    })
+  })
+
+  it('extracts status, word/sign/line/layer counts and tallies progress', () => {
+    const rich = `<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc><titleStmt><title>f. 1r</title></titleStmt></fileDesc>
+    <revisionDesc status="done"><change type="modified" when="2026-12-01T00:00:00Z"/></revisionDesc>
+  </teiHeader>
+  <facsimile>
+    <surface ulx="0" uly="0" lrx="100" lry="100">
+      <graphic url="images/f1.jpg"/>
+      <zone type="layer" xml:id="L_1" n="base">
+        <zone type="sign" xml:id="z_1" ulx="0" uly="0" lrx="10" lry="10"><seg>word</seg></zone>
+        <zone type="sign" xml:id="z_2" ulx="10" uly="0" lrx="20" lry="10"><seg type="label">line_strike</seg></zone>
+      </zone>
+      <zone type="layer" subtype="unlisted" xml:id="L_u" n="old">
+        <zone type="sign" xml:id="z_u" ulx="0" uly="0" lrx="5" lry="5"><seg>ignored</seg></zone>
+      </zone>
+      <zone type="lines">
+        <zone type="line" xml:id="ln_1" n="1">
+          <path type="baseline" points="0,10 100,10"/>
+          <zone type="word" corresp="#z_1"/>
+        </zone>
+      </zone>
+    </surface>
+  </facsimile>
+</TEI>`
+    const s = summarizePageTei(rich)
+    expect(s).toEqual({
+      graphic: 'images/f1.jpg',
+      canvas: undefined,
+      title: 'f. 1r',
+      status: 'done',
+      wordCount: 1,
+      signCount: 2,
+      lineCount: 1,
+      layerCount: 1,
+    })
+    expect(summaryStatus(s)).toBe('done')
+    expect(summaryStatus({ signCount: 5 })).toBe('in-progress')
+    expect(summaryStatus({ signCount: 0 })).toBe('todo')
+    expect(summaryStatus({ status: 'todo', signCount: 5 })).toBe('todo')
+    expect(countProgress(['done', 'in-progress', 'todo', 'done'])).toEqual({
+      total: 4,
+      done: 2,
+      inProgress: 1,
+      todo: 1,
+      percent: 50,
+    })
+    expect(countProgress([])).toEqual({ total: 0, done: 0, inProgress: 0, todo: 0, percent: 0 })
   })
 
   it('returns nothing for broken XML', () => {

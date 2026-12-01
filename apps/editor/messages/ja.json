@@ -585,7 +585,18 @@
     "holderPlaceholder": "例: Bibliothèque de Genève",
     "shelfmarkPlaceholder": "例: Ms. fr. 225",
     "pageLabelPlaceholder": "例: f. 1r",
-    "pageNamePlaceholder": "例: f-1r"
+    "pageNamePlaceholder": "例: f-1r",
+    "statusTodo": "未着手",
+    "statusInProgress": "作業中",
+    "statusDone": "完了",
+    "filterAll": "すべて",
+    "progressSummary": "完了 {done} / {total} ページ（{percent}%）",
+    "progressBreakdown": "完了 {done} · 作業中 {inProgress} · 未着手 {todo}",
+    "progressShort": "完了 {done}/{total}",
+    "progressLoading": "進捗を集計中…",
+    "pageCounts": "{words} 語",
+    "pageCountsWithLines": "{words} 語 · {lines} 行",
+    "noMatchingPages": "この状態のページはありません。"
   },
   "Genetic": {
     "loading": "読み込み中…",
@@ -733,7 +744,11 @@
     "batchMove": "移動",
     "batchAddTags": "タグを一括追加",
     "batchApply": "追加",
-    "batchDelete": "一括削除"
+    "batchDelete": "一括削除",
+    "pageStatusLabel": "ページの状態",
+    "statusTodo": "未着手",
+    "statusInProgress": "作業中",
+    "statusDone": "完了"
   },
   "BookErrors": {
     "bookFieldNotString": "book.json の「{key}」は文字列でなければなりません。",

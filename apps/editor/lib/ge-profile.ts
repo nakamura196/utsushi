@@ -18,6 +18,22 @@ export const PROFILE_IDENT = 'ge-editor-tei-profile'
 export const PROFILE_VERSION = '1'
 export const PROFILE_VERSION_V2 = '2'
 export type GeProfileVersion = '1' | '2'
+export const GE_PAGE_STATUSES = ['todo', 'in-progress', 'done'] as const
+export type GePageStatus = (typeof GE_PAGE_STATUSES)[number]
+
+export function isGePageStatus(value: unknown): value is GePageStatus {
+  return typeof value === 'string' && (GE_PAGE_STATUSES as readonly string[]).includes(value)
+}
+
+/**
+ * Effective display status for a page: explicit `@status` when set, otherwise
+ * inferred (`in-progress` when the page already has signs, `todo` when empty).
+ */
+export function effectivePageStatus(status: GePageStatus | undefined, signCount: number): GePageStatus {
+  if (status) return status
+  return signCount > 0 ? 'in-progress' : 'todo'
+}
+
 const TEI_NS = 'http://www.tei-c.org/ns/1.0'
 const XML_NS = 'http://www.w3.org/XML/1998/namespace'
 
@@ -84,6 +100,8 @@ export interface GePage {
   sourceDesc: string
   created?: string
   updated?: string
+  /** Editorial workflow status from `revisionDesc/@status` (`todo` | `in-progress` | `done`). */
+  status?: GePageStatus
   /** facsimile/@sameAs: the book's IIIF manifest. */
   manifest?: string
   /** surface/@sameAs: the canvas. */
@@ -222,7 +240,10 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
       colors.set(id, (r.textContent ?? '').replace(/^\s*color:\s*/, ''))
     }
   }
-  const revisions = teiChildren(first(header, 'revisionDesc') ?? tei, 'change')
+  const revDesc = first(header, 'revisionDesc')
+  const rawStatus = revDesc?.getAttribute('status')
+  const status: GePageStatus | undefined = isGePageStatus(rawStatus) ? rawStatus : undefined
+  const revisions = teiChildren(revDesc ?? tei, 'change')
 
   const facsimile = first(tei, 'facsimile')
   const surface = first(facsimile, 'surface')
@@ -267,6 +288,7 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
     sourceDesc: first(first(fileDesc, 'sourceDesc'), 'p')?.textContent ?? '',
     created: revisions.find((c) => c.getAttribute('type') === 'created')?.getAttribute('when') ?? undefined,
     updated: revisions.find((c) => c.getAttribute('type') === 'modified')?.getAttribute('when') ?? undefined,
+    ...(status ? { status } : {}),
     manifest: facsimile?.getAttribute('sameAs') ?? undefined,
     canvas: surface.getAttribute('sameAs') ?? undefined,
     graphic: graphic?.getAttribute('url') ?? '',
@@ -356,6 +378,12 @@ export function serializeGePage(p: GePage): string {
   const rev: string[] = []
   if (p.created) rev.push(`      <change type="created" when="${esc(p.created)}"/>`)
   if (p.updated) rev.push(`      <change type="modified" when="${esc(p.updated)}"/>`)
+  const revStatusAttr = p.status ? ` status="${esc(p.status)}"` : ''
+  const revisionDesc = rev.length
+    ? `\n    <revisionDesc${revStatusAttr}>\n${rev.join('\n')}\n    </revisionDesc>`
+    : p.status
+      ? `\n    <revisionDesc${revStatusAttr}/>`
+      : ''
   // An empty listChange is not valid TEI, so profileDesc waits for the first layer.
   const profileDesc = changes.length
     ? `\n    <profileDesc>\n      <creation>\n        <listChange ordered="true">\n${changes.join('\n')}\n        </listChange>\n      </creation>\n    </profileDesc>`
@@ -384,7 +412,7 @@ export function serializeGePage(p: GePage): string {
           <label>GE Editor TEI profile</label>
         </application>
       </appInfo>${renditions.length ? `\n      <tagsDecl>\n${renditions.join('\n')}\n      </tagsDecl>` : ''}
-    </encodingDesc>${profileDesc}${rev.length ? `\n    <revisionDesc>\n${rev.join('\n')}\n    </revisionDesc>` : ''}
+    </encodingDesc>${profileDesc}${revisionDesc}
   </teiHeader>
   <facsimile${facsAttr}>
     <surface ulx="0" uly="0" lrx="${fmt(p.width)}" lry="${fmt(p.height)}"${surfaceAttr}>

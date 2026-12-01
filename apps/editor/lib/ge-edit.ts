@@ -3,7 +3,7 @@
 // Every function returns a new page and leaves the
 // given one as it was, so the editor can compare the draft with what was saved.
 
-import { serializeGePage, type GeLayer, type GePage, type GeShape, type GeSign } from '@/lib/ge-profile'
+import { serializeGePage, type GeLayer, type GePage, type GePageStatus, type GeShape, type GeSign } from '@/lib/ge-profile'
 import { removeSignFromAllLines } from '@/lib/ge-lines'
 
 export type SignPatch = Partial<Pick<GeSign, 'text' | 'tags' | 'notes' | 'isLabel'>>
@@ -269,4 +269,10 @@ export function deleteSigns(page: GePage, signIds: ReadonlySet<string>): GePage 
   if (next === page) return page
   for (const id of signIds) next = removeSignFromAllLines(next, id)
   return next
+}
+
+/** Update the page's editorial workflow status (`revisionDesc/@status`). */
+export function setPageStatus(page: GePage, status: GePageStatus): GePage {
+  if (page.status === status) return page
+  return { ...page, status }
 }

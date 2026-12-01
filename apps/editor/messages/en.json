@@ -585,7 +585,18 @@
     "holderPlaceholder": "e.g. Bibliothèque de Genève",
     "shelfmarkPlaceholder": "e.g. Ms. fr. 225",
     "pageLabelPlaceholder": "e.g. f. 1r",
-    "pageNamePlaceholder": "e.g. f-1r"
+    "pageNamePlaceholder": "e.g. f-1r",
+    "statusTodo": "Not started",
+    "statusInProgress": "In progress",
+    "statusDone": "Done",
+    "filterAll": "All",
+    "progressSummary": "{done} / {total} pages done ({percent}%)",
+    "progressBreakdown": "{done} done · {inProgress} in progress · {todo} not started",
+    "progressShort": "{done}/{total} done",
+    "progressLoading": "Loading progress…",
+    "pageCounts": "{words} words",
+    "pageCountsWithLines": "{words} words · {lines} lines",
+    "noMatchingPages": "No pages with this status."
   },
   "Genetic": {
     "loading": "Loading…",
@@ -733,7 +744,11 @@
     "batchMove": "Move",
     "batchAddTags": "Add tags to selected",
     "batchApply": "Add",
-    "batchDelete": "Delete selected"
+    "batchDelete": "Delete selected",
+    "pageStatusLabel": "Page status",
+    "statusTodo": "Not started",
+    "statusInProgress": "In progress",
+    "statusDone": "Done"
   },
   "BookErrors": {
     "bookFieldNotString": "\"{key}\" in book.json must be text.",

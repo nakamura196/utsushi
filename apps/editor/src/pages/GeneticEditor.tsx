@@ -15,7 +15,16 @@ import { Link } from '@/src/i18n/navigation'
 import type { EditorModeConfig } from '@/lib/editor-mode'
 import { useSession, signIn } from '@/lib/session'
 import { BookStoreError, readPageText, repoImageObjectUrl, savePage } from '@/lib/book-store'
-import { openGePage, serializeGePage, type GeLayer, type GePage, type OpenedGePage } from '@/lib/ge-profile'
+import {
+  effectivePageStatus,
+  GE_PAGE_STATUSES,
+  openGePage,
+  serializeGePage,
+  type GeLayer,
+  type GePage,
+  type GePageStatus,
+  type OpenedGePage,
+} from '@/lib/ge-profile'
 import {
   addLayer,
   addSign,
@@ -33,6 +42,7 @@ import {
   newLayerId,
   nextLayerColor,
   parseTags,
+  setPageStatus,
   setShape,
   updateLayer,
   updateSign,
@@ -526,6 +536,16 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const selected = selectedLayer && selectedIndex >= 0 ? selectedLayer.signs[selectedIndex] : null
   const imageReady = image?.key === `${key}|${p.graphic}` ? image : null
   const signCount = p.layers.reduce((n, l) => n + l.signs.length, 0)
+  const listedSignCount = p.layers.filter((l) => !l.unlisted).reduce((n, l) => n + l.signs.length, 0)
+  const pageStatus = effectivePageStatus(p.status, listedSignCount)
+  const statusDotClass =
+    pageStatus === 'done'
+      ? 'bg-emerald-500'
+      : pageStatus === 'in-progress'
+        ? 'bg-amber-500'
+        : 'bg-neutral-400'
+  const statusLabel = (s: GePageStatus) =>
+    s === 'done' ? t('statusDone') : s === 'in-progress' ? t('statusInProgress') : t('statusTodo')
 
   return (
     <main data-editor-mode="genetic" className="h-screen flex flex-col bg-[var(--ds-bg)]">
@@ -542,6 +562,33 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
           <span className="text-xs text-[var(--ds-fg-muted)]">{t('counts', { layers: p.layers.length, signs: signCount })}</span>
         )}
         <span className="ml-auto flex items-center gap-3 text-sm">
+          {opened.editable ? (
+            <label className="inline-flex items-center gap-1.5 text-xs">
+              <span className={`w-2 h-2 rounded-full shrink-0 ${statusDotClass}`} aria-hidden />
+              <span className="sr-only">{t('pageStatusLabel')}</span>
+              <select
+                value={pageStatus}
+                onChange={(e) => change((pg) => setPageStatus(pg, e.target.value as GePageStatus), 'status')}
+                className="px-2 py-1 text-xs rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-fg)] cursor-pointer"
+                aria-label={t('pageStatusLabel')}
+                data-testid="ge-page-status"
+              >
+                {GE_PAGE_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {statusLabel(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <span
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs rounded-full border border-[var(--ds-border)] text-[var(--ds-fg-muted)]"
+              data-testid="ge-page-status"
+            >
+              <span className={`w-2 h-2 rounded-full shrink-0 ${statusDotClass}`} aria-hidden />
+              {statusLabel(pageStatus)}
+            </span>
+          )}
           <button
             type="button"
             className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer"

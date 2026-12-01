@@ -327,6 +327,22 @@ describe('round trip', () => {
     expect(again.layers[0].signs[0].text).toBe('changed')
     expect(canonicalLines(serializeGePage(again))).toEqual(canonicalLines(serializeGePage(p)))
   })
+
+  it('round-trips revisionDesc/@status and rejects unknown status values as read-only', () => {
+    for (const st of ['todo', 'in-progress', 'done'] as const) {
+      const p: GePage = parseGePage(SAMPLE)
+      p.status = st
+      const xml = serializeGePage(p)
+      expect(xml).toContain(`<revisionDesc status="${st}">`)
+      const opened = openGePage(xml)
+      expect(opened).toMatchObject({ ok: true, editable: true })
+      if (opened.ok) expect(opened.page.status).toBe(st)
+    }
+    const unknownStatus = SAMPLE.replace('<revisionDesc>', '<revisionDesc status="archived">')
+    const opened = openGePage(unknownStatus)
+    expect(opened.ok).toBe(true)
+    expect(opened.ok && opened.editable).toBe(false)
+  })
 })
 
 // Optional: check real files (e.g. ge_editor's Firestore export converted with
