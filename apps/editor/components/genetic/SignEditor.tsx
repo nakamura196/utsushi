@@ -3,8 +3,9 @@
 // The parent gives it `key={sign.id}`, so the tag field's typed text starts
 // afresh for each sign.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslations } from 'use-intl'
+import { Crosshair } from 'lucide-react'
 import type { GeLayer, GeSign } from '@/lib/ge-profile'
 import { parseTags, type SignPatch } from '@/lib/ge-edit'
 
@@ -20,6 +21,8 @@ export function SignEditor({
   disabled,
   onChange,
   onMove,
+  onMoveToIndex,
+  onFocus,
   onDelete,
   layers,
   layerId,
@@ -32,6 +35,10 @@ export function SignEditor({
   disabled: boolean
   onChange: (patch: SignPatch) => void
   onMove: (delta: -1 | 1) => void
+  /** Move the sign directly to a 0-based index in its layer. */
+  onMoveToIndex?: (targetIndex: number) => void
+  /** Center the image viewer on this sign. */
+  onFocus?: () => void
   /** Remove the sign (and its notes). It can be undone. */
   onDelete: () => void
   /** The page's layers, for moving the sign to another one. */
@@ -43,8 +50,24 @@ export function SignEditor({
   const t = useTranslations('Genetic')
   // Kept as typed (with its spaces); the sign gets the parsed list.
   const [tagText, setTagText] = useState(sign.tags.join(' '))
+  const [jumpInput, setJumpInput] = useState(String(index + 1))
+  useEffect(() => {
+    setJumpInput(String(index + 1))
+  }, [index])
   // The tags changed from outside (e.g. "Discard changes"): show them instead of the old typing.
   if (parseTags(tagText).join(' ') !== sign.tags.join(' ')) setTagText(sign.tags.join(' '))
+
+  const commitJump = () => {
+    if (!onMoveToIndex || disabled) return
+    const parsed = Number.parseInt(jumpInput.trim(), 10)
+    if (!Number.isFinite(parsed)) {
+      setJumpInput(String(index + 1))
+      return
+    }
+    const clamped = Math.max(1, Math.min(count, parsed))
+    setJumpInput(String(clamped))
+    if (clamped - 1 !== index) onMoveToIndex(clamped - 1)
+  }
 
   return (
     <form
@@ -52,8 +75,20 @@ export function SignEditor({
       data-testid="ge-sign-editor"
       onSubmit={(e) => e.preventDefault()}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         <h3 className="font-bold flex-1 min-w-0 truncate">{t('editSign', { n: index + 1 })}</h3>
+        {onFocus && (
+          <button
+            type="button"
+            className={smallButton}
+            title={t('focusSign')}
+            aria-label={t('focusSign')}
+            onClick={onFocus}
+            data-testid="ge-sign-focus"
+          >
+            <Crosshair aria-hidden className="w-3.5 h-3.5" />
+          </button>
+        )}
         <button type="button" className={smallButton} disabled={disabled || index === 0} onClick={() => onMove(-1)}>
           {t('moveUp')}
         </button>
@@ -71,6 +106,37 @@ export function SignEditor({
           {t('deleteSign')}
         </button>
       </div>
+      {onMoveToIndex && count > 1 && !disabled && (
+        <div className="flex items-center gap-1.5 text-xs">
+          <label className="text-[var(--ds-fg-muted)] shrink-0" htmlFor="ge-sign-jump-input">
+            {t('moveToIndex')}
+          </label>
+          <input
+            id="ge-sign-jump-input"
+            type="number"
+            min={1}
+            max={count}
+            value={jumpInput}
+            onChange={(e) => setJumpInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                commitJump()
+              }
+            }}
+            className="w-16 rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-1.5 py-0.5 text-xs tabular-nums"
+            data-testid="ge-sign-jump-input"
+          />
+          <button
+            type="button"
+            className={smallButton}
+            onClick={commitJump}
+            data-testid="ge-sign-jump-apply"
+          >
+            {t('batchMove')}
+          </button>
+        </div>
+      )}
 
       <label className="flex flex-col gap-1">
         <span className="text-xs text-[var(--ds-fg-muted)]">{t('signLayer')}</span>

@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'use-intl'
 import { errorText } from '@/lib/error-text'
-import { ArrowLeft, Download, Layers, Plus } from 'lucide-react'
+import { ArrowLeft, Download, GripVertical, Layers, Plus } from 'lucide-react'
 import { useSearchParams } from '@/src/navigation'
 import { Link } from '@/src/i18n/navigation'
 import type { EditorModeConfig } from '@/lib/editor-mode'
@@ -27,6 +27,7 @@ import {
 } from '@/lib/ge-profile'
 import {
   addLayer,
+  addNoteToSigns,
   addSign,
   addTagsToSigns,
   deleteLayer,
@@ -37,7 +38,9 @@ import {
   layerDeleteBlock,
   moveLayer,
   moveSign,
+  moveSignsToIndex,
   moveSignsToLayer,
+  moveSignToIndex,
   moveSignToLayer,
   newLayerId,
   nextLayerColor,
@@ -178,7 +181,11 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const [overlayOpacity, setOverlayOpacity] = useState(1)
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set())
   const [batchTagInput, setBatchTagInput] = useState('')
+  const [batchNoteInput, setBatchNoteInput] = useState('')
+  const [batchIndexInput, setBatchIndexInput] = useState('')
   const [batchTargetLayer, setBatchTargetLayer] = useState('')
+  const [dragSignId, setDragSignId] = useState<string | null>(null)
+  const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null)
   const [proposedLines, setProposedLines] = useState<ProposedLine[]>([])
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [focus, setFocus] = useState<FocusRequest | null>(null)
@@ -362,11 +369,12 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const selectedRef = useRef<string | null>(null)
   selectedRef.current = selectedId
 
-  // A new shape goes to the end of the layer whose signs are listed (the active layer).
+  // Insert a new shape right after the currently selected sign when it is in
+  // the active layer; otherwise append to the end of the active layer.
   const draw = (shape: GeShape) => {
     if (!activeLayer || !current) return
     const id = newSignId(idsOnPage(current.draft))
-    change((d) => addSign(d, activeLayer, shape, id), null)
+    change((d) => addSign(d, activeLayer, shape, id, selectedId), null)
     setSelectedId(id)
     setVisible((v) => (v.has(activeLayer) ? v : new Set(v).add(activeLayer)))
   }
@@ -1065,6 +1073,46 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                     )}
                     <div className="flex items-center gap-1.5">
                       <input
+                        type="number"
+                        min={1}
+                        max={Math.max(1, active.signs.length)}
+                        className="flex-1 min-w-0 rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-1.5 py-0.5 text-xs tabular-nums"
+                        value={batchIndexInput}
+                        placeholder={t('batchMoveToIndex', { max: active.signs.length })}
+                        aria-label={t('batchMoveToIndex', { max: active.signs.length })}
+                        onChange={(e) => setBatchIndexInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            const parsed = Number.parseInt(batchIndexInput.trim(), 10)
+                            if (!Number.isFinite(parsed)) return
+                            const ids = new Set(checkedIds)
+                            change((d) => moveSignsToIndex(d, active.id, ids, parsed - 1), null)
+                            setBatchIndexInput('')
+                            setCheckedIds(new Set())
+                          }
+                        }}
+                        data-testid="ge-batch-index-input"
+                      />
+                      <button
+                        type="button"
+                        className="px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-bg)] cursor-pointer shrink-0 disabled:opacity-40"
+                        disabled={!Number.isFinite(Number.parseInt(batchIndexInput.trim(), 10))}
+                        onClick={() => {
+                          const parsed = Number.parseInt(batchIndexInput.trim(), 10)
+                          if (!Number.isFinite(parsed)) return
+                          const ids = new Set(checkedIds)
+                          change((d) => moveSignsToIndex(d, active.id, ids, parsed - 1), null)
+                          setBatchIndexInput('')
+                          setCheckedIds(new Set())
+                        }}
+                        data-testid="ge-batch-index-apply"
+                      >
+                        {t('batchMove')}
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <input
                         className="flex-1 min-w-0 rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-1.5 py-0.5 text-xs"
                         value={batchTagInput}
                         placeholder={t('batchAddTags')}
@@ -1089,6 +1137,32 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                         {t('batchApply')}
                       </button>
                     </div>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        className="flex-1 min-w-0 rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-1.5 py-0.5 text-xs"
+                        value={batchNoteInput}
+                        placeholder={t('batchAddNote')}
+                        aria-label={t('batchAddNote')}
+                        onChange={(e) => setBatchNoteInput(e.target.value)}
+                        data-testid="ge-batch-note-input"
+                      />
+                      <button
+                        type="button"
+                        className="px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-bg)] cursor-pointer shrink-0 disabled:opacity-40"
+                        disabled={!batchNoteInput.trim()}
+                        onClick={() => {
+                          const note = batchNoteInput.trim()
+                          if (!note) return
+                          const ids = new Set(checkedIds)
+                          change((d) => addNoteToSigns(d, ids, note), null)
+                          setBatchNoteInput('')
+                          setCheckedIds(new Set())
+                        }}
+                        data-testid="ge-batch-note-apply"
+                      >
+                        {t('batchApply')}
+                      </button>
+                    </div>
                   </div>
                 )
               })()}
@@ -1097,23 +1171,70 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               ) : (
                 <ol ref={listRef} className="flex-1 min-h-0 overflow-y-auto text-sm px-2 pb-2" data-testid="ge-signs">
                   {active.signs.map((s, i) => (
-                    <li key={s.id} data-sign={s.id} className="flex items-start gap-1">
+                    <li
+                      key={s.id}
+                      data-sign={s.id}
+                      draggable={opened.editable}
+                      onDragStart={(e) => {
+                        if (!opened.editable) return
+                        setDragSignId(s.id)
+                        e.dataTransfer.effectAllowed = 'move'
+                        e.dataTransfer.setData('text/plain', s.id)
+                      }}
+                      onDragOver={(e) => {
+                        if (!opened.editable || !dragSignId) return
+                        e.preventDefault()
+                        e.dataTransfer.dropEffect = 'move'
+                        if (dropTargetIndex !== i) setDropTargetIndex(i)
+                      }}
+                      onDrop={(e) => {
+                        if (!opened.editable || !dragSignId) return
+                        e.preventDefault()
+                        if (checkedIds.has(dragSignId) && checkedIds.size > 1) {
+                          // Compute target position in the remaining list before index i
+                          const ids = new Set(checkedIds)
+                          const beforeCount = active.signs.slice(0, i).filter((x) => !ids.has(x.id)).length
+                          change((d) => moveSignsToIndex(d, active.id, ids, beforeCount), null)
+                          setCheckedIds(new Set())
+                        } else if (dragSignId !== s.id) {
+                          change((d) => moveSignToIndex(d, dragSignId, i), null)
+                        }
+                        setDragSignId(null)
+                        setDropTargetIndex(null)
+                      }}
+                      onDragEnd={() => {
+                        setDragSignId(null)
+                        setDropTargetIndex(null)
+                      }}
+                      className={`flex items-start gap-1 rounded ${
+                        dropTargetIndex === i && dragSignId && dragSignId !== s.id ? 'border-t-2 border-[var(--ds-primary)]' : ''
+                      } ${dragSignId === s.id ? 'opacity-50' : ''}`}
+                    >
                       {opened.editable && (
-                        <input
-                          type="checkbox"
-                          className="mt-2 ml-1 shrink-0 cursor-pointer"
-                          checked={checkedIds.has(s.id)}
-                          aria-label={s.text || t('noText')}
-                          onChange={(e) =>
-                            setCheckedIds((prev) => {
-                              const next = new Set(prev)
-                              if (e.target.checked) next.add(s.id)
-                              else next.delete(s.id)
-                              return next
-                            })
-                          }
-                          data-testid="ge-sign-check"
-                        />
+                        <>
+                          <span
+                            className="mt-1.5 text-[var(--ds-fg-muted)] opacity-50 hover:opacity-100 cursor-grab active:cursor-grabbing shrink-0"
+                            title={t('dragToReorder')}
+                            aria-hidden
+                          >
+                            <GripVertical className="w-3.5 h-3.5" />
+                          </span>
+                          <input
+                            type="checkbox"
+                            className="mt-2 shrink-0 cursor-pointer"
+                            checked={checkedIds.has(s.id)}
+                            aria-label={s.text || t('noText')}
+                            onChange={(e) =>
+                              setCheckedIds((prev) => {
+                                const next = new Set(prev)
+                                if (e.target.checked) next.add(s.id)
+                                else next.delete(s.id)
+                                return next
+                              })
+                            }
+                            data-testid="ge-sign-check"
+                          />
+                        </>
                       )}
                       <button
                         type="button"
@@ -1165,6 +1286,8 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                 change((d) => updateSign(d, selected.id, patch), `${Object.keys(patch).join(',')}:${selected.id}`)
               }
               onMove={(delta) => change((d) => moveSign(d, selected.id, delta), null)}
+              onMoveToIndex={(targetIndex) => change((d) => moveSignToIndex(d, selected.id, targetIndex), null)}
+              onFocus={() => setFocus((f) => ({ id: selected.id, n: (f?.n ?? 0) + 1 }))}
               onDelete={removeSelected}
               layers={p.layers}
               layerId={selectedLayer.id}

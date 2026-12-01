@@ -57,16 +57,28 @@ export function idsOnPage(page: GePage): Set<string> {
 }
 
 /**
- * Add a sign with the given shape at the end of a layer (the end of its reading
- * order). `id` should come from `newSignId(idsOnPage(page))`. Polylines and
- * freehand lines default to `isLabel: true` (profile v2 sign-kind rule).
+ * Add a sign with the given shape to a layer. When `afterSignId` is given and
+ * belongs to that layer, the new sign is inserted immediately after it;
+ * otherwise it is appended at the end of the layer's reading order.
+ * `id` should come from `newSignId(idsOnPage(page))`. Polylines and freehand
+ * lines default to `isLabel: true` (profile v2 sign-kind rule).
  * The page is unchanged when the layer does not exist or the id is taken.
  */
-export function addSign(page: GePage, layerId: string, shape: GeShape, id: string): GePage {
+export function addSign(page: GePage, layerId: string, shape: GeShape, id: string, afterSignId?: string | null): GePage {
   if (!page.layers.some((l) => l.id === layerId) || idsOnPage(page).has(id)) return page
   const isLabel = shape.kind === 'polyline' || shape.kind === 'freehand'
   const sign: GeSign = { id, shape, text: '', ...(isLabel ? { isLabel: true } : {}), tags: [], notes: [] }
-  return { ...page, layers: page.layers.map((l) => (l.id === layerId ? { ...l, signs: [...l.signs, sign] } : l)) }
+  return {
+    ...page,
+    layers: page.layers.map((l) => {
+      if (l.id !== layerId) return l
+      const idx = afterSignId ? l.signs.findIndex((s) => s.id === afterSignId) : -1
+      if (idx < 0) return { ...l, signs: [...l.signs, sign] }
+      const next = l.signs.slice()
+      next.splice(idx + 1, 0, sign)
+      return { ...l, signs: next }
+    }),
+  }
 }
 
 /** Remove a sign, with its notes and any reference to it in page lines. */
@@ -94,6 +106,45 @@ export function moveSign(page: GePage, id: string, delta: -1 | 1): GePage {
     ;[next[i], next[j]] = [next[j], next[i]]
     return next
   })
+}
+
+/**
+ * Move a single sign to 0-based `targetIndex` within its layer (clamped to valid bounds).
+ */
+export function moveSignToIndex(page: GePage, id: string, targetIndex: number): GePage {
+  if (!Number.isFinite(targetIndex)) return page
+  return mapSigns(page, (signs) => {
+    const from = signs.findIndex((s) => s.id === id)
+    if (from < 0) return null
+    const to = Math.max(0, Math.min(signs.length - 1, Math.trunc(targetIndex)))
+    if (from === to) return null
+    const next = signs.slice()
+    const [item] = next.splice(from, 1)
+    next.splice(to, 0, item)
+    return next
+  })
+}
+
+/**
+ * Move multiple selected signs within `layerId` to 0-based `targetIndex` (in the
+ * post-removal list, clamped to `[0, remaining.length]`), preserving their
+ * relative order. Matches ge_editor's "move to selected index inside layer".
+ */
+export function moveSignsToIndex(page: GePage, layerId: string, signIds: ReadonlySet<string>, targetIndex: number): GePage {
+  if (signIds.size === 0 || !Number.isFinite(targetIndex)) return page
+  const layer = page.layers.find((l) => l.id === layerId)
+  if (!layer) return page
+  const moving = layer.signs.filter((s) => signIds.has(s.id))
+  if (moving.length === 0) return page
+  const remaining = layer.signs.filter((s) => !signIds.has(s.id))
+  const to = Math.max(0, Math.min(remaining.length, Math.trunc(targetIndex)))
+  const next = remaining.slice()
+  next.splice(to, 0, ...moving)
+  if (next.every((s, i) => s === layer.signs[i])) return page
+  return {
+    ...page,
+    layers: page.layers.map((l) => (l.id === layerId ? { ...l, signs: next } : l)),
+  }
 }
 
 /**
@@ -269,6 +320,21 @@ export function deleteSigns(page: GePage, signIds: ReadonlySet<string>): GePage 
   if (next === page) return page
   for (const id of signIds) next = removeSignFromAllLines(next, id)
   return next
+}
+
+/** Append a note (comment) to multiple signs at once. */
+export function addNoteToSigns(page: GePage, signIds: ReadonlySet<string>, note: string): GePage {
+  const trimmed = note.trim()
+  if (signIds.size === 0 || !trimmed) return page
+  return mapSigns(page, (signs) => {
+    let touched = false
+    const next = signs.map((s) => {
+      if (!signIds.has(s.id)) return s
+      touched = true
+      return { ...s, notes: [...s.notes, trimmed] }
+    })
+    return touched ? next : null
+  })
 }
 
 /** Update the page's editorial workflow status (`revisionDesc/@status`). */
