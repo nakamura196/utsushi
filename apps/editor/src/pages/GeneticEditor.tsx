@@ -9,37 +9,62 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'use-intl'
 import { errorText } from '@/lib/error-text'
-import { ArrowLeft, Layers, Plus } from 'lucide-react'
+import { ArrowLeft, Download, Layers, Plus } from 'lucide-react'
 import { useSearchParams } from '@/src/navigation'
 import { Link } from '@/src/i18n/navigation'
 import type { EditorModeConfig } from '@/lib/editor-mode'
 import { useSession, signIn } from '@/lib/session'
 import { BookStoreError, readPageText, repoImageObjectUrl, savePage } from '@/lib/book-store'
-import { openGePage, type GeLayer, type GePage, type OpenedGePage } from '@/lib/ge-profile'
+import { openGePage, serializeGePage, type GeLayer, type GePage, type OpenedGePage } from '@/lib/ge-profile'
 import {
   addLayer,
   addSign,
+  addTagsToSigns,
   deleteLayer,
   deleteSign,
+  deleteSigns,
   hasChanges,
   idsOnPage,
   layerDeleteBlock,
   moveLayer,
   moveSign,
+  moveSignsToLayer,
   moveSignToLayer,
   newLayerId,
   nextLayerColor,
+  parseTags,
   setShape,
   updateLayer,
   updateSign,
   type SignPatch,
 } from '@/lib/ge-edit'
 import { LayerEditor } from '@/components/genetic/LayerEditor'
+import { LinesPanel } from '@/components/genetic/LinesPanel'
 import { SignEditor } from '@/components/genetic/SignEditor'
 import { isAbsoluteUrl, layerColor, layerOfSign } from '@/lib/ge-view'
 import { GeViewer, type FocusRequest, type GeTool } from '@/components/genetic/GeViewer'
 import type { GeShape } from '@/lib/ge-profile'
-import { newSignId } from '@/lib/ge-shape'
+import { newSignId, type Point } from '@/lib/ge-shape'
+import {
+  addLine,
+  addWordToLine,
+  applyProposedLines,
+  deleteLine,
+  detectLineOverlaps,
+  findCandidateSignsForBaseline,
+  lineOfSign,
+  moveLine,
+  moveWordInLine,
+  newLineId,
+  proposeBaselines,
+  removeWordFromLine,
+  renumberLines,
+  setPageFontSize,
+  toggleWordInLine,
+  updateLine,
+  updateLineWord,
+  type ProposedLine,
+} from '@/lib/ge-lines'
 
 type Load =
   | { key: string; state: 'loading' }
@@ -66,6 +91,7 @@ const TOOLS: { tool: GeTool; key: string }[] = [
   { tool: 'rect', key: 'r' },
   { tool: 'polygon', key: 'p' },
   { tool: 'polyline', key: 'l' },
+  { tool: 'baseline', key: 'b' },
 ]
 
 type SaveState =
@@ -136,6 +162,14 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const [visible, setVisible] = useState<Set<string>>(new Set())
   const [activeLayer, setActiveLayer] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
+  const [sideTab, setSideTab] = useState<'layers' | 'lines'>('layers')
+  const [typeset, setTypeset] = useState(false)
+  const [overlayOpacity, setOverlayOpacity] = useState(1)
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set())
+  const [batchTagInput, setBatchTagInput] = useState('')
+  const [batchTargetLayer, setBatchTargetLayer] = useState('')
+  const [proposedLines, setProposedLines] = useState<ProposedLine[]>([])
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [focus, setFocus] = useState<FocusRequest | null>(null)
   const [tool, setTool] = useState<GeTool>('select')
@@ -158,6 +192,11 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
         setVisible(new Set(listed.map((l) => l.id)))
         setActiveLayer(listed[0]?.id ?? opened.page.layers[0]?.id ?? null)
         setSelectedId(null)
+        setSelectedLineId(opened.page.lines?.[0]?.id ?? null)
+        setTypeset(false)
+        setCheckedIds(new Set())
+        setBatchTagInput('')
+        setProposedLines([])
       },
       (e) => !cancelled && setLoad({ key, state: 'error', message: errorText(e, te) }),
     )
@@ -256,6 +295,10 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
       // The rest are for the image and the list; in a text field the keys type (and undo) as usual.
       const target = e.target as HTMLElement | null
       if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && k === 't') {
+        setTypeset((v) => !v)
+        return
+      }
       if (!editableRef.current) return
       if ((e.metaKey || e.ctrlKey) && k === 'z') {
         e.preventDefault()
@@ -348,12 +391,62 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
     setSelectedId(null)
   }
 
+  const drawBaseline = (baseline: [Point, Point]) => {
+    if (!current) return
+    const d = current.draft
+    const id = newLineId(idsOnPage(d))
+    const candidates = findCandidateSignsForBaseline(d, visible, baseline[0][0], baseline[1][0], baseline[0][1])
+    change((x) => addLine(x, id, baseline, candidates), null)
+    setSelectedLineId(id)
+    setSideTab('lines')
+  }
+  const removeLine = (id: string) => {
+    if (!current) return
+    const lines = current.draft.lines ?? []
+    const i = lines.findIndex((l) => l.id === id)
+    change((d) => deleteLine(d, id), null)
+    const neighbour = lines[i + 1] ?? lines[i - 1]
+    setSelectedLineId(neighbour && neighbour.id !== id ? neighbour.id : null)
+  }
+  const selectLine = (id: string | null) => {
+    setSelectedLineId(id)
+    if (id) setSideTab('lines')
+  }
+  const downloadCurrentXml = () => {
+    if (!page) return
+    const xml = serializeGePage(page)
+    const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    const baseName = (path.split('/').pop() || `${page.idno || 'page'}.xml`).replace(/[^\w.-]+/g, '_')
+    a.href = url
+    a.download = baseName.endsWith('.xml') ? baseName : `${baseName}.xml`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  // Always clear checked selection when switching active layer (prevents cross-layer stale selection).
+  useEffect(() => {
+    setCheckedIds(new Set())
+  }, [activeLayer])
+
+  const overlaps = useMemo(() => {
+    const set = new Set<string>()
+    if (!page?.lines) return set
+    for (const ln of page.lines) {
+      for (const sid of detectLineOverlaps(page, ln)) set.add(sid)
+    }
+    return set
+  }, [page])
+
   // A sign picked on the image: show its layer's list and scroll to it.
   const selectFromImage = (id: string | null) => {
     setSelectedId(id)
     if (!id || !page) return
     const layer = layerOfSign(page, id)
     if (layer) setActiveLayer(layer.id)
+    const line = lineOfSign(page, id)
+    if (line && sideTab === 'lines') setSelectedLineId(line.id)
   }
   useEffect(() => {
     if (!selectedId) return
@@ -449,6 +542,16 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
           <span className="text-xs text-[var(--ds-fg-muted)]">{t('counts', { layers: p.layers.length, signs: signCount })}</span>
         )}
         <span className="ml-auto flex items-center gap-3 text-sm">
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer"
+            onClick={downloadCurrentXml}
+            title={t('downloadXmlTitle')}
+            data-testid="ge-download-xml"
+          >
+            <Download aria-hidden className="w-3.5 h-3.5" />
+            {t('downloadXml')}
+          </button>
           {opened.editable && (
             <>
               <span className="text-xs text-[var(--ds-fg-muted)]" data-testid="ge-save-status" role="status">
@@ -534,65 +637,110 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
 
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
         <section className="flex-1 min-w-0 min-h-[50vh] lg:min-h-0 flex flex-col">
-          {opened.editable && (
+          {(opened.editable || (p.lines && p.lines.length > 0)) && (
             <div
               className="px-2 py-1 border-b border-[var(--ds-border)] flex flex-nowrap items-center gap-1 text-sm overflow-hidden"
               role="toolbar"
               aria-label={t('tools')}
               data-testid="ge-toolbar"
             >
-              {TOOLS.map(({ tool: x, key: k }) => (
-                <button
-                  key={x}
-                  type="button"
-                  aria-pressed={tool === x}
-                  disabled={x !== 'select' && !active}
-                  title={`${t(`tool.${x}`)} (${k.toUpperCase()})`}
-                  className={`shrink-0 px-2 py-0.5 rounded border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                    tool === x
-                      ? 'bg-[var(--ds-primary)] text-white border-[var(--ds-primary)]'
-                      : 'border-[var(--ds-border)] hover:bg-[var(--ds-surface)]'
-                  }`}
-                  onClick={() => setTool(x)}
-                  data-testid={`ge-tool-${x}`}
-                >
-                  {t(`tool.${x}`)}
-                </button>
-              ))}
-              <span className="mx-1 h-5 shrink-0 border-l border-[var(--ds-border)]" />
+              {opened.editable && (
+                <>
+                  {TOOLS.map(({ tool: x, key: k }) => (
+                    <button
+                      key={x}
+                      type="button"
+                      aria-pressed={tool === x}
+                      disabled={x !== 'select' && x !== 'baseline' && !active}
+                      title={`${t(`tool.${x}`)} (${k.toUpperCase()})`}
+                      className={`shrink-0 px-2 py-0.5 rounded border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        tool === x
+                          ? 'bg-[var(--ds-primary)] text-white border-[var(--ds-primary)]'
+                          : 'border-[var(--ds-border)] hover:bg-[var(--ds-surface)]'
+                      }`}
+                      onClick={() => setTool(x)}
+                      data-testid={`ge-tool-${x}`}
+                    >
+                      {t(`tool.${x}`)}
+                    </button>
+                  ))}
+                  <span className="mx-1 h-5 shrink-0 border-l border-[var(--ds-border)]" />
+                </>
+              )}
               <button
                 type="button"
-                className="shrink-0 px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                disabled={!current?.past.length}
-                title={t('undoShortcut')}
-                onClick={undo}
-                data-testid="ge-undo"
+                aria-pressed={typeset}
+                title={t('typesetShortcut')}
+                className={`shrink-0 px-2 py-0.5 rounded border cursor-pointer ${
+                  typeset
+                    ? 'bg-teal-700 text-white border-teal-700'
+                    : 'border-[var(--ds-border)] hover:bg-[var(--ds-surface)]'
+                }`}
+                onClick={() => setTypeset((v) => !v)}
+                data-testid="ge-toggle-typeset"
               >
-                {t('undo')}
+                {t('typeset')}
               </button>
-              <button
-                type="button"
-                className="shrink-0 px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                disabled={!current?.future.length}
-                title={t('redoShortcut')}
-                onClick={redo}
-                data-testid="ge-redo"
+              <label
+                className="shrink-0 flex items-center gap-1 text-xs text-[var(--ds-fg-muted)] px-1"
+                title={t('overlayOpacity')}
               >
-                {t('redo')}
-              </button>
-              {/* One line, cut short when narrow: a wrapping hint would resize the image under the pointer. */}
-              {(() => {
-                const hint = !active
-                  ? t('hint.noLayer')
-                  : tool === 'select'
-                    ? t('hint.select')
-                    : t(`hint.${tool}`, { name: active.name || active.id })
-                return (
-                  <span className="ml-2 flex-1 min-w-0 truncate text-xs text-[var(--ds-fg-muted)]" title={hint} data-testid="ge-tool-hint">
-                    {hint}
-                  </span>
-                )
-              })()}
+                <span className="hidden xl:inline">{t('overlayOpacity')}</span>
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  step={5}
+                  value={Math.round(overlayOpacity * 100)}
+                  onChange={(e) => setOverlayOpacity(Number(e.target.value) / 100)}
+                  className="w-14 h-4 accent-[var(--ds-primary)] cursor-pointer"
+                  aria-label={t('overlayOpacity')}
+                  data-testid="ge-opacity-slider"
+                />
+              </label>
+              {opened.editable && (
+                <>
+                  <span className="mx-1 h-5 shrink-0 border-l border-[var(--ds-border)]" />
+                  <button
+                    type="button"
+                    className="shrink-0 px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    disabled={!current?.past.length}
+                    title={t('undoShortcut')}
+                    onClick={undo}
+                    data-testid="ge-undo"
+                  >
+                    {t('undo')}
+                  </button>
+                  <button
+                    type="button"
+                    className="shrink-0 px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    disabled={!current?.future.length}
+                    title={t('redoShortcut')}
+                    onClick={redo}
+                    data-testid="ge-redo"
+                  >
+                    {t('redo')}
+                  </button>
+                  {/* One line, cut short when narrow: a wrapping hint would resize the image under the pointer. */}
+                  {(() => {
+                    const hint =
+                      tool === 'baseline'
+                        ? t('hint.baseline')
+                        : !active
+                          ? t('hint.noLayer')
+                          : tool === 'select'
+                            ? typeset
+                              ? t('hint.selectTypeset')
+                              : t('hint.select')
+                            : t(`hint.${tool}`, { name: active.name || active.id })
+                    return (
+                      <span className="ml-2 flex-1 min-w-0 truncate text-xs text-[var(--ds-fg-muted)]" title={hint} data-testid="ge-tool-hint">
+                        {hint}
+                      </span>
+                    )
+                  })()}
+                </>
+              )}
             </div>
           )}
           <div className="flex-1 min-h-0">
@@ -606,12 +754,24 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               imageUrl={imageReady.url}
               visible={visible}
               selectedId={selectedId}
+              selectedLineId={selectedLineId}
               hoverId={hoverId}
               focus={focus}
-              tool={active ? tool : 'select'}
+              tool={tool === 'baseline' ? 'baseline' : active ? tool : 'select'}
               editable={!!opened.editable}
+              typeset={typeset}
+              overlayOpacity={overlayOpacity}
+              proposedLines={proposedLines}
+              overlaps={overlaps}
               onSelect={selectFromImage}
+              onSelectLine={selectLine}
+              onToggleSignInLine={(signId) => {
+                if (selectedLineId) change((d) => toggleWordInLine(d, selectedLineId, signId), null)
+              }}
               onDraw={draw}
+              onDrawBaseline={drawBaseline}
+              onMoveBaseline={(lineId, baseline) => change((d) => updateLine(d, lineId, { baseline }), null)}
+              onMoveTypesetWord={(lineId, signId, ulx) => change((d) => updateLineWord(d, lineId, signId, { ulx }), null)}
               onReshape={(id, shape) => change((d) => setShape(d, id, shape), null)}
               onImageError={() => setImage({ key: `${key}|${p.graphic}`, failed: true })}
             />
@@ -622,7 +782,89 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
         </section>
 
         <aside className="lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--ds-border)] flex flex-col min-h-0 max-h-[50vh] lg:max-h-none">
-          <div className="p-2 border-b border-[var(--ds-border)]">
+          <div className="flex border-b border-[var(--ds-border)] text-sm shrink-0" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sideTab === 'layers'}
+              className={`flex-1 py-1.5 px-3 text-center cursor-pointer border-b-2 ${
+                sideTab === 'layers'
+                  ? 'border-[var(--ds-primary)] font-semibold text-[var(--ds-fg)]'
+                  : 'border-transparent text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)]'
+              }`}
+              onClick={() => setSideTab('layers')}
+              data-testid="ge-tab-layers"
+            >
+              {t('tabLayers')} ({p.layers.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sideTab === 'lines'}
+              className={`flex-1 py-1.5 px-3 text-center cursor-pointer border-b-2 ${
+                sideTab === 'lines'
+                  ? 'border-teal-600 font-semibold text-[var(--ds-fg)]'
+                  : 'border-transparent text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)]'
+              }`}
+              onClick={() => setSideTab('lines')}
+              data-testid="ge-tab-lines"
+            >
+              {t('tabLines')} ({p.lines?.length ?? 0})
+            </button>
+          </div>
+
+          {sideTab === 'lines' ? (
+            <LinesPanel
+              page={p}
+              editable={!!opened.editable}
+              selectedLineId={selectedLineId}
+              selectedSign={selected}
+              overlaps={overlaps}
+              proposedLines={proposedLines}
+              onSelectLine={setSelectedLineId}
+              onSelectSign={(id) => {
+                setSelectedId(id)
+                setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }))
+                const layer = layerOfSign(p, id)
+                if (layer) {
+                  setActiveLayer(layer.id)
+                  if (!visible.has(layer.id)) setVisible((v) => new Set(v).add(layer.id))
+                }
+              }}
+              onStartBaselineTool={() => setTool('baseline')}
+              onProposeLines={() => setProposedLines(proposeBaselines(p, visible))}
+              onAcceptAllProposed={() => {
+                const props = proposedLines
+                if (props.length === 0) return
+                change((d) => applyProposedLines(d, props), null)
+                setProposedLines([])
+              }}
+              onAcceptProposed={(idx) => {
+                const prop = proposedLines[idx]
+                if (!prop || !current) return
+                const id = newLineId(idsOnPage(current.draft))
+                change((d) => addLine(d, id, prop.baseline, prop.wordSignIds), null)
+                setSelectedLineId(id)
+                setProposedLines((prev) => prev.filter((_, i) => i !== idx))
+              }}
+              onCancelProposed={() => setProposedLines([])}
+              onPageFontSize={(size) => change((d) => setPageFontSize(d, size), 'pageFontSize')}
+              onRenumber={() => change((d) => renumberLines(d), null)}
+              onUpdateLine={(lineId, patch) =>
+                change((d) => updateLine(d, lineId, patch), `line:${Object.keys(patch).join(',')}:${lineId}`)
+              }
+              onMoveLine={(lineId, delta) => change((d) => moveLine(d, lineId, delta), null)}
+              onDeleteLine={removeLine}
+              onAddWord={(lineId, signId) => change((d) => addWordToLine(d, lineId, signId), null)}
+              onRemoveWord={(lineId, signId) => change((d) => removeWordFromLine(d, lineId, signId), null)}
+              onMoveWord={(lineId, signId, delta) => change((d) => moveWordInLine(d, lineId, signId, delta), null)}
+              onUpdateWord={(lineId, signId, patch) =>
+                change((d) => updateLineWord(d, lineId, signId, patch), `word:${Object.keys(patch).join(',')}:${lineId}:${signId}`)
+              }
+            />
+          ) : (
+            <>
+              <div className="p-2 border-b border-[var(--ds-border)] shrink-0 max-h-[36%] overflow-y-auto">
             <div className="flex items-center gap-2 px-2 pb-1">
               <h2 className="text-sm font-bold flex-1">{t('layers')}</h2>
               {opened.editable && p.layers.length > 0 && (
@@ -696,17 +938,139 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
           </div>
 
           {active && (
-            <div className="flex-1 min-h-0 flex flex-col">
-              <h2 className="text-sm font-bold px-4 py-2">{t('signsOf', { name: active.name || active.id })}</h2>
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex items-center gap-2 px-4 py-2">
+                <h2 className="text-sm font-bold flex-1 truncate">{t('signsOf', { name: active.name || active.id })}</h2>
+                {opened.editable && active.signs.length > 0 && (
+                  <button
+                    type="button"
+                    className="px-2 py-0.5 text-xs rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer shrink-0"
+                    onClick={() => {
+                      const allChecked = active.signs.every((s) => checkedIds.has(s.id))
+                      setCheckedIds(allChecked ? new Set() : new Set(active.signs.map((s) => s.id)))
+                    }}
+                    data-testid="ge-signs-select-all"
+                  >
+                    {active.signs.every((s) => checkedIds.has(s.id)) ? t('clearChecked') : t('selectAllSigns')}
+                  </button>
+                )}
+              </div>
+              {opened.editable && checkedIds.size > 0 && (() => {
+                const otherLayers = p.layers.filter((l) => l.id !== active.id)
+                const targetId = otherLayers.some((l) => l.id === batchTargetLayer) ? batchTargetLayer : (otherLayers[0]?.id ?? '')
+                return (
+                  <div
+                    className="mx-2 mb-2 p-2 rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] flex flex-col gap-1.5 text-xs"
+                    data-testid="ge-batch-bar"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium flex-1">{t('checkedCount', { count: checkedIds.size })}</span>
+                      <button
+                        type="button"
+                        className="px-1.5 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-bg)] cursor-pointer"
+                        onClick={() => setCheckedIds(new Set())}
+                      >
+                        {t('clearChecked')}
+                      </button>
+                      <button
+                        type="button"
+                        className="px-1.5 py-0.5 rounded border border-[var(--ds-border)] text-red-700 dark:text-red-400 hover:bg-[var(--ds-bg)] cursor-pointer"
+                        onClick={() => {
+                          const ids = new Set(checkedIds)
+                          change((d) => deleteSigns(d, ids), null)
+                          if (selectedId && ids.has(selectedId)) setSelectedId(null)
+                          setCheckedIds(new Set())
+                        }}
+                        data-testid="ge-batch-delete"
+                      >
+                        {t('batchDelete')}
+                      </button>
+                    </div>
+                    {otherLayers.length > 0 && (
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          className="flex-1 min-w-0 rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-1.5 py-0.5 text-xs"
+                          value={targetId}
+                          aria-label={t('batchMoveToLayer')}
+                          onChange={(e) => setBatchTargetLayer(e.target.value)}
+                          data-testid="ge-batch-layer-select"
+                        >
+                          {otherLayers.map((l) => (
+                            <option key={l.id} value={l.id}>
+                              {l.name || l.id}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="px-2 py-0.5 rounded bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)] cursor-pointer shrink-0"
+                          onClick={() => {
+                            if (!targetId) return
+                            const ids = new Set(checkedIds)
+                            change((d) => moveSignsToLayer(d, ids, targetId), null)
+                            setCheckedIds(new Set())
+                          }}
+                          data-testid="ge-batch-move"
+                        >
+                          {t('batchMove')}
+                        </button>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        className="flex-1 min-w-0 rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-1.5 py-0.5 text-xs"
+                        value={batchTagInput}
+                        placeholder={t('batchAddTags')}
+                        aria-label={t('batchAddTags')}
+                        onChange={(e) => setBatchTagInput(e.target.value)}
+                        data-testid="ge-batch-tag-input"
+                      />
+                      <button
+                        type="button"
+                        className="px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-bg)] cursor-pointer shrink-0 disabled:opacity-40"
+                        disabled={parseTags(batchTagInput).length === 0}
+                        onClick={() => {
+                          const tags = parseTags(batchTagInput)
+                          if (tags.length === 0) return
+                          const ids = new Set(checkedIds)
+                          change((d) => addTagsToSigns(d, ids, tags), null)
+                          setBatchTagInput('')
+                          setCheckedIds(new Set())
+                        }}
+                        data-testid="ge-batch-tag-apply"
+                      >
+                        {t('batchApply')}
+                      </button>
+                    </div>
+                  </div>
+                )
+              })()}
               {active.signs.length === 0 ? (
                 <p className="text-sm text-[var(--ds-fg-muted)] px-4">{t('noSigns')}</p>
               ) : (
                 <ol ref={listRef} className="flex-1 min-h-0 overflow-y-auto text-sm px-2 pb-2" data-testid="ge-signs">
                   {active.signs.map((s, i) => (
-                    <li key={s.id} data-sign={s.id}>
+                    <li key={s.id} data-sign={s.id} className="flex items-start gap-1">
+                      {opened.editable && (
+                        <input
+                          type="checkbox"
+                          className="mt-2 ml-1 shrink-0 cursor-pointer"
+                          checked={checkedIds.has(s.id)}
+                          aria-label={s.text || t('noText')}
+                          onChange={(e) =>
+                            setCheckedIds((prev) => {
+                              const next = new Set(prev)
+                              if (e.target.checked) next.add(s.id)
+                              else next.delete(s.id)
+                              return next
+                            })
+                          }
+                          data-testid="ge-sign-check"
+                        />
+                      )}
                       <button
                         type="button"
-                        className={`w-full text-left px-2 py-1 rounded flex gap-2 cursor-pointer ${
+                        className={`flex-1 min-w-0 text-left px-2 py-1 rounded flex gap-2 cursor-pointer ${
                           s.id === selectedId ? 'bg-[var(--ds-primary)] text-white' : 'hover:bg-[var(--ds-surface)]'
                         }`}
                         onMouseEnter={() => setHoverId(s.id)}
@@ -720,8 +1084,10 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                         <span className="w-8 shrink-0 text-right tabular-nums opacity-60">{i + 1}</span>
                         <span className="flex-1 min-w-0">
                           <span className="block break-words">{s.text || <span className="opacity-60">{t('noText')}</span>}</span>
-                          {(s.tags.length > 0 || s.shape.kind !== 'rect') && (
+                          {(s.tags.length > 0 || s.shape.kind !== 'rect' || s.isLabel) && (
                             <span className="block text-xs opacity-70">
+                              {s.isLabel && t('labelBadge')}
+                              {s.isLabel && (s.shape.kind !== 'rect' || s.tags.length > 0) && ' · '}
                               {s.shape.kind !== 'rect' && t(`shape.${s.shape.kind}`)}
                               {s.shape.kind !== 'rect' && s.tags.length > 0 && ' · '}
                               {s.tags.join(' ')}
@@ -757,6 +1123,8 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               layerId={selectedLayer.id}
               onMoveToLayer={moveSelectedToLayer}
             />
+          )}
+            </>
           )}
         </aside>
       </div>

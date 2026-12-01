@@ -1,17 +1,23 @@
-// GE Editor TEI profile, version 1: read a page file into a model and write it back.
+// GE Editor TEI profile, versions 1 and 2: read a page file into a model and write it back.
 //
-// The profile is defined in ge_editor `docs/tei-profile.md`; the writer below
+// Version 1 is defined in ge_editor `docs/tei-profile.md`; the writer below
 // produces the same text as ge_editor's `utils/tei/profile.ts` (buildProfileTei)
 // and as Stage 2's `buildPageTei` (lib/books.ts) for a page without layers.
+// Version 2 adds `seg[@type="label"]` (sign names vs transcribed text) and
+// page-level baselines / typeset layout (`zone[@type="lines"]`,
+// `tagsDecl/rendition#ts_page`) as specified in `docs/plans/genetic-baselines.md`.
 //
 // Safety rule (docs/plans/editor-modes.md, Stage 3): a page is editable only if
 // writing the model back gives the same TEI as the file (compared in canonical
-// form, so whitespace and attribute order do not matter). Anything the model
-// cannot hold — a comment, an extra element, an unexpected attribute — makes the
-// page read-only, so saving can never drop it silently.
+// form, so whitespace and attribute order do not matter) and line invariants
+// hold (every word refers to one non-label sign, and a sign belongs to at most
+// one line). Anything the model cannot hold — a comment, an extra element, an
+// unexpected attribute — makes the page read-only, so saving can never drop it silently.
 
 export const PROFILE_IDENT = 'ge-editor-tei-profile'
 export const PROFILE_VERSION = '1'
+export const PROFILE_VERSION_V2 = '2'
+export type GeProfileVersion = '1' | '2'
 const TEI_NS = 'http://www.tei-c.org/ns/1.0'
 const XML_NS = 'http://www.w3.org/XML/1998/namespace'
 
@@ -25,6 +31,8 @@ export interface GeSign {
   shape: GeShape
   /** zone/seg text. */
   text: string
+  /** True when `seg[@type="label"]` (a sign name, not transcribed text; profile v2). */
+  isLabel?: boolean
   /** zone/@ana, e.g. witness sigla. */
   tags: string[]
   /** note[@corresp] right after the zone, in order. */
@@ -45,7 +53,31 @@ export interface GeLayer {
   signs: GeSign[]
 }
 
+export interface GeLineWord {
+  /** Sign xml:id (from `zone[@type="word"]/@corresp` without "#"). */
+  signId: string
+  /** Left edge of the typeset word in image pixels (`@ulx`). Absent = the sign's left edge. */
+  ulx?: number
+  /** Per-word font size in image pixels (`@style="font-size: <n>px"`). */
+  fontSize?: number
+}
+
+export interface GeLine {
+  /** xml:id, e.g. `ln_k3f9a2c1`. */
+  id: string
+  /** Line number shown to people (`@n`). */
+  n: string
+  /** `path[@type="baseline"]/@points`, in image pixels. */
+  baseline: [number, number][]
+  /** Per-line font size in image pixels (`@style="font-size: <n>px"`). */
+  fontSize?: number
+  /** Words on this line, in visual order. */
+  words: GeLineWord[]
+}
+
 export interface GePage {
+  /** Profile version read from the file ('1' or '2'). Defaults to '1' unless v2 features are present. */
+  profileVersion?: GeProfileVersion
   title: string
   authority: string
   idno: string
@@ -60,6 +92,10 @@ export interface GePage {
   width: number
   height: number
   layers: GeLayer[]
+  /** Page default typeset font size in image pixels (`tagsDecl/rendition#ts_page`). */
+  typesetFontSize?: number
+  /** Page-level baselines and typeset words (`zone[@type="lines"]`). */
+  lines?: GeLine[]
 }
 
 export class GeProfileError extends Error {
@@ -83,7 +119,7 @@ const xmlId = (el: Element) => el.getAttributeNS(XML_NS, 'id') ?? el.getAttribut
 
 const num = (el: Element, name: string) => {
   const v = el.getAttribute(name)
-  const n = v === null ? NaN : Number(v)
+  const n = v === null || v.trim() === '' ? NaN : Number(v)
   if (!Number.isFinite(n)) throw new GeProfileError(`<${el.localName}> has no number in @${name}`)
   return n
 }
@@ -94,6 +130,14 @@ function parsePoints(s: string): [number, number][] {
   const out: [number, number][] = []
   for (let i = 0; i < nums.length; i += 2) out.push([nums[i], nums[i + 1]])
   return out
+}
+
+function parseFontSize(s: string | null): number | undefined {
+  if (!s) return undefined
+  const m = s.trim().match(/^font-size:\s*(\d+(?:\.\d+)?)px$/)
+  if (!m) return undefined
+  const n = Number(m[1])
+  return Number.isFinite(n) && n > 0 ? n : undefined
 }
 
 function readSign(zone: Element): GeSign {
@@ -107,22 +151,48 @@ function readSign(zone: Element): GeSign {
   } else {
     throw new GeProfileError(`unknown sign subtype "${subtype}"`)
   }
+  const seg = first(zone, 'seg')
+  const isLabel = seg?.getAttribute('type') === 'label'
   const ana = zone.getAttribute('ana')
   const corresp = zone.getAttribute('corresp')
   return {
     id: xmlId(zone),
     shape,
-    text: first(zone, 'seg')?.textContent ?? '',
+    text: seg?.textContent ?? '',
+    ...(isLabel ? { isLabel: true } : {}),
     tags: ana ? ana.split(/\s+/).filter(Boolean) : [],
     notes: [],
     corresp: corresp ? corresp.replace(/^#/, '') : undefined,
   }
 }
 
+function readLine(zone: Element): GeLine {
+  const path = teiChildren(zone, 'path').find((p) => p.getAttribute('type') === 'baseline')
+  const words: GeLineWord[] = []
+  for (const child of teiChildren(zone, 'zone')) {
+    if (child.getAttribute('type') !== 'word') continue
+    const corresp = child.getAttribute('corresp') ?? ''
+    const word: GeLineWord = { signId: corresp.replace(/^#/, '') }
+    if (child.hasAttribute('ulx')) word.ulx = num(child, 'ulx')
+    const fs = parseFontSize(child.getAttribute('style'))
+    if (fs !== undefined) word.fontSize = fs
+    words.push(word)
+  }
+  const line: GeLine = {
+    id: xmlId(zone),
+    n: zone.getAttribute('n') ?? '',
+    baseline: path ? parsePoints(path.getAttribute('points') ?? '') : [],
+    words,
+  }
+  const fs = parseFontSize(zone.getAttribute('style'))
+  if (fs !== undefined) line.fontSize = fs
+  return line
+}
+
 /**
- * Read a page in profile v1. Throws GeProfileError when the file is not a
- * profile file at all. A file that reads but does not round-trip is reported by
- * `openGePage`, not here.
+ * Read a page in profile v1 or v2. Throws GeProfileError when the file is not a
+ * profile file at all. A file that reads but does not round-trip (or breaks line
+ * invariants) is reported by `openGePage`, not here.
  */
 export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): GePage {
   const doc = parser.parseFromString(xml, 'application/xml')
@@ -136,14 +206,21 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
     (a) => a.getAttribute('ident') === PROFILE_IDENT,
   )
   if (!app) throw new GeProfileError('the file has no GE Editor TEI profile marker')
-  if (app.getAttribute('version') !== PROFILE_VERSION) {
-    throw new GeProfileError(`profile version ${app.getAttribute('version')} is not supported`)
+  const version = app.getAttribute('version')
+  if (version !== PROFILE_VERSION && version !== PROFILE_VERSION_V2) {
+    throw new GeProfileError(`profile version ${version} is not supported`)
   }
 
   const pub = first(fileDesc, 'publicationStmt')
   const colors = new Map<string, string>()
+  let tsPageFontSize: number | undefined
   for (const r of Array.from(tei.getElementsByTagNameNS(TEI_NS, 'rendition'))) {
-    colors.set(xmlId(r), (r.textContent ?? '').replace(/^\s*color:\s*/, ''))
+    const id = xmlId(r)
+    if (id === 'ts_page') {
+      tsPageFontSize = parseFontSize(r.textContent ?? '')
+    } else {
+      colors.set(id, (r.textContent ?? '').replace(/^\s*color:\s*/, ''))
+    }
   }
   const revisions = teiChildren(first(header, 'revisionDesc') ?? tei, 'change')
 
@@ -152,9 +229,16 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
   if (!surface) throw new GeProfileError('the file has no facsimile/surface')
   const graphic = first(surface, 'graphic')
 
-  const layers: GeLayer[] = teiChildren(surface, 'zone').map((lz) => {
+  const layers: GeLayer[] = []
+  let linesZone: Element | null = null
+  for (const z of teiChildren(surface, 'zone')) {
+    if (z.getAttribute('type') === 'lines') {
+      if (!linesZone) linesZone = z
+      // A second zone[@type='lines'] is left unmodelled; the round-trip check catches it.
+      continue
+    }
     const signs: GeSign[] = []
-    for (const child of teiChildren(lz)) {
+    for (const child of teiChildren(z)) {
       if (child.localName === 'zone') signs.push(readSign(child))
       else if (child.localName === 'note') {
         const last = signs[signs.length - 1]
@@ -162,17 +246,21 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
         // A note elsewhere is not modelled; the round-trip check will catch it.
       }
     }
-    const rendition = lz.getAttribute('rendition')
-    return {
-      id: xmlId(lz),
-      name: lz.getAttribute('n') ?? '',
+    const rendition = z.getAttribute('rendition')
+    layers.push({
+      id: xmlId(z),
+      name: z.getAttribute('n') ?? '',
       color: rendition ? colors.get(rendition.replace(/^#/, '')) : undefined,
-      unlisted: lz.getAttribute('subtype') === 'unlisted',
+      unlisted: z.getAttribute('subtype') === 'unlisted',
       signs,
-    }
-  })
+    })
+  }
+
+  const lines = linesZone ? teiChildren(linesZone, 'zone').filter((c) => c.getAttribute('type') === 'line').map(readLine) : undefined
+  const typesetFontSize = linesZone?.getAttribute('rendition') === '#ts_page' ? tsPageFontSize : undefined
 
   return {
+    profileVersion: version,
     title: first(first(fileDesc, 'titleStmt'), 'title')?.textContent ?? '',
     authority: first(pub, 'authority')?.textContent ?? '',
     idno: first(pub, 'idno')?.textContent ?? '',
@@ -185,6 +273,8 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
     width: num(surface, 'lrx'),
     height: num(surface, 'lry'),
     layers,
+    ...(typesetFontSize !== undefined ? { typesetFontSize } : {}),
+    ...(lines && lines.length > 0 ? { lines } : {}),
   }
 }
 
@@ -212,13 +302,30 @@ function signXml(sign: GeSign, ind: string): string {
   if (sign.corresp) a.push(`corresp="#${esc(sign.corresp)}"`)
   const lines = [`${ind}<zone ${a.join(' ')}>`]
   if (s.kind !== 'rect') lines.push(`${ind}  <path points="${s.points.map(([x, y]) => `${fmt(x)},${fmt(y)}`).join(' ')}"/>`)
-  lines.push(`${ind}  <seg>${escText(sign.text)}</seg>`, `${ind}</zone>`)
+  lines.push(`${ind}  <seg${sign.isLabel ? ' type="label"' : ''}>${escText(sign.text)}</seg>`, `${ind}</zone>`)
   for (const n of sign.notes) lines.push(`${ind}<note corresp="#${esc(sign.id)}">${escText(n)}</note>`)
   return lines.join('\n')
 }
 
-/** Write a page in profile v1 (same layout as ge_editor's buildProfileTei). */
+function lineXml(line: GeLine, ind: string): string {
+  const a = ['type="line"', `xml:id="${esc(line.id)}"`, `n="${esc(line.n)}"`]
+  if (line.fontSize !== undefined) a.push(`style="font-size: ${fmt(line.fontSize)}px"`)
+  const body = [`${ind}  <path type="baseline" points="${line.baseline.map(([x, y]) => `${fmt(x)},${fmt(y)}`).join(' ')}"/>`]
+  for (const w of line.words) {
+    const wa = ['type="word"', `corresp="#${esc(w.signId)}"`]
+    if (w.ulx !== undefined) wa.push(`ulx="${fmt(w.ulx)}"`)
+    if (w.fontSize !== undefined) wa.push(`style="font-size: ${fmt(w.fontSize)}px"`)
+    body.push(`${ind}  <zone ${wa.join(' ')}/>`)
+  }
+  return `${ind}<zone ${a.join(' ')}>\n${body.join('\n')}\n${ind}</zone>`
+}
+
+/** Write a page in profile v1 or v2 (promotes to v2 when v2 features are present). */
 export function serializeGePage(p: GePage): string {
+  const hasLines = Boolean(p.lines && p.lines.length > 0)
+  const hasLabels = p.layers.some((l) => l.signs.some((s) => s.isLabel))
+  const version: GeProfileVersion = hasLines || hasLabels ? PROFILE_VERSION_V2 : (p.profileVersion ?? PROFILE_VERSION)
+
   const renditions: string[] = []
   const changes: string[] = []
   const zones: string[] = []
@@ -237,6 +344,14 @@ export function serializeGePage(p: GePage): string {
         ? `      <zone ${la.join(' ')}/>`
         : `      <zone ${la.join(' ')}>\n${layer.signs.map((s) => signXml(s, '        ')).join('\n')}\n      </zone>`,
     )
+  }
+  if (hasLines && p.lines) {
+    const linesAttrs = ['type="lines"']
+    if (p.typesetFontSize !== undefined) {
+      renditions.push(`        <rendition xml:id="ts_page" scheme="css">font-size: ${fmt(p.typesetFontSize)}px</rendition>`)
+      linesAttrs.push('rendition="#ts_page"')
+    }
+    zones.push(`      <zone ${linesAttrs.join(' ')}>\n${p.lines.map((ln) => lineXml(ln, '        ')).join('\n')}\n      </zone>`)
   }
   const rev: string[] = []
   if (p.created) rev.push(`      <change type="created" when="${esc(p.created)}"/>`)
@@ -265,7 +380,7 @@ export function serializeGePage(p: GePage): string {
     </fileDesc>
     <encodingDesc>
       <appInfo>
-        <application ident="${PROFILE_IDENT}" version="${PROFILE_VERSION}">
+        <application ident="${PROFILE_IDENT}" version="${version}">
           <label>GE Editor TEI profile</label>
         </application>
       </appInfo>${renditions.length ? `\n      <tagsDecl>\n${renditions.join('\n')}\n      </tagsDecl>` : ''}
@@ -341,8 +456,59 @@ export type OpenedGePage =
   | { ok: false; error: string }
 
 /**
+ * Check profile v2 line invariants:
+ * - each line has a unique non-empty id and at least two baseline points;
+ * - each word refers to an existing non-label sign;
+ * - a sign belongs to at most one line (and appears at most once).
+ * Returns a RoundTripDifference describing the first violation, or null.
+ */
+export function validateGeLines(page: GePage): RoundTripDifference | null {
+  const lines = page.lines
+  if (!lines || lines.length === 0) return null
+  const signsById = new Map<string, GeSign>()
+  const usedIds = new Set<string>(['ts_page'])
+  for (const layer of page.layers) {
+    usedIds.add(layer.id)
+    usedIds.add(`ch_${layer.id}`)
+    if (layer.color) usedIds.add(`r_${layer.id}`)
+    for (const sign of layer.signs) {
+      usedIds.add(sign.id)
+      signsById.set(sign.id, sign)
+    }
+  }
+  const seenSigns = new Set<string>()
+  for (const line of lines) {
+    if (!line.id) {
+      return { index: -1, file: 'line zone has no xml:id', written: 'every line needs a unique xml:id' }
+    }
+    if (usedIds.has(line.id)) {
+      return { index: -1, file: `duplicate xml:id "${line.id}"`, written: 'every line xml:id must be unique on the page' }
+    }
+    usedIds.add(line.id)
+    if (line.baseline.length < 2) {
+      return { index: -1, file: `line "${line.id}" baseline has ${line.baseline.length} point(s)`, written: 'at least two baseline points' }
+    }
+    for (const w of line.words) {
+      const sign = signsById.get(w.signId)
+      if (!sign) {
+        return { index: -1, file: `word corresp="#${w.signId}" in line "${line.id}" does not match any sign`, written: 'corresp must point to an existing sign' }
+      }
+      if (sign.isLabel) {
+        return { index: -1, file: `word corresp="#${w.signId}" in line "${line.id}" points to a label sign`, written: 'label signs cannot belong to a line' }
+      }
+      if (seenSigns.has(w.signId)) {
+        return { index: -1, file: `sign "${w.signId}" appears in more than one line entry`, written: 'each sign may belong to at most one line' }
+      }
+      seenSigns.add(w.signId)
+    }
+  }
+  return null
+}
+
+/**
  * Open a page file. `editable` is true only when writing the model back gives
- * the same document; otherwise the page can be shown but must not be saved.
+ * the same document and all line invariants hold; otherwise the page can be
+ * shown but must not be saved.
  */
 export function openGePage(xml: string, parser: DOMParser = new DOMParser()): OpenedGePage {
   let page: GePage
@@ -351,7 +517,7 @@ export function openGePage(xml: string, parser: DOMParser = new DOMParser()): Op
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
-  const difference = firstDifference(xml, serializeGePage(page), parser)
+  const difference = firstDifference(xml, serializeGePage(page), parser) ?? validateGeLines(page)
   return difference ? { ok: true, page, editable: false, difference } : { ok: true, page, editable: true }
 }
 

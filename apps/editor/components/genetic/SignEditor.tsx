@@ -48,7 +48,7 @@ export function SignEditor({
 
   return (
     <form
-      className="p-3 border-t border-[var(--ds-border)] flex flex-col gap-2 text-sm shrink-0 max-h-[60%] overflow-y-auto"
+      className="p-3 border-t border-[var(--ds-border)] flex flex-col gap-2 text-sm shrink-0 max-h-[44%] overflow-y-auto"
       data-testid="ge-sign-editor"
       onSubmit={(e) => e.preventDefault()}
     >
@@ -100,6 +100,18 @@ export function SignEditor({
           onChange={(e) => onChange({ text: e.target.value })}
           data-testid="ge-sign-text"
         />
+      </label>
+
+      <label className="flex items-start gap-2 text-xs" title={t('signIsLabelHint')}>
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={Boolean(sign.isLabel)}
+          disabled={disabled}
+          onChange={(e) => onChange({ isLabel: e.target.checked })}
+          data-testid="ge-sign-is-label"
+        />
+        <span>{t('signIsLabel')}</span>
       </label>
 
       <label className="flex flex-col gap-1">
