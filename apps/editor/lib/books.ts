@@ -18,12 +18,20 @@ export const IMAGES_DIR = 'images'
 export const NAME_PATTERN = /^[a-z0-9][a-z0-9._-]*$/
 const NAME_MAX = 80
 
+export interface BookDimensions {
+  width: number
+  height: number
+  unit: 'mm'
+}
+
 export interface BookMeta {
   title: string
   holder?: string
   shelfmark?: string
   /** IIIF Presentation manifest of the whole book, when the holder publishes one. */
   manifest?: string
+  /** Optional physical leaf dimensions in mm shared by pages of this book. */
+  dimensions?: BookDimensions
   /** Page names (file names without `.xml`) in reading order. */
   pages: string[]
 }
@@ -79,9 +87,22 @@ export function parseBook(text: string): { meta: BookMeta; extra: Record<string,
   if (holder) meta.holder = holder
   if (shelfmark) meta.shelfmark = shelfmark
   if (manifest) meta.manifest = manifest
+  if (obj.dimensions !== undefined && obj.dimensions !== null) {
+    if (typeof obj.dimensions !== 'object' || Array.isArray(obj.dimensions)) {
+      throw new BookFormatError(`"dimensions" in ${BOOK_FILE} must be an object`, { key: 'bookNotObject' })
+    }
+    const d = obj.dimensions as Record<string, unknown>
+    const width = Number(d.width)
+    const height = Number(d.height)
+    const unit = d.unit === undefined ? 'mm' : d.unit
+    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0 || unit !== 'mm') {
+      throw new BookFormatError(`"dimensions" in ${BOOK_FILE} must have positive width/height in mm`)
+    }
+    meta.dimensions = { width, height, unit: 'mm' }
+  }
   const extra: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(obj)) {
-    if (!['title', 'holder', 'shelfmark', 'manifest', 'pages'].includes(k)) extra[k] = v
+    if (!['title', 'holder', 'shelfmark', 'manifest', 'dimensions', 'pages'].includes(k)) extra[k] = v
   }
   return { meta, extra }
 }
@@ -91,6 +112,7 @@ export function serializeBook(meta: BookMeta, extra: Record<string, unknown> = {
   if (meta.holder) out.holder = meta.holder
   if (meta.shelfmark) out.shelfmark = meta.shelfmark
   if (meta.manifest) out.manifest = meta.manifest
+  if (meta.dimensions) out.dimensions = meta.dimensions
   Object.assign(out, extra)
   out.pages = meta.pages
   return `${JSON.stringify(out, null, 2)}\n`

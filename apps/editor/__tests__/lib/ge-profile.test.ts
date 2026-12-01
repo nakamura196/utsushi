@@ -343,6 +343,56 @@ describe('round trip', () => {
     expect(opened.ok).toBe(true)
     expect(opened.ok && opened.editable).toBe(false)
   })
+
+  it('round-trips sourceDesc/msDesc with physical leaf dimensions (mm) and rejects unexpected markup', () => {
+    const msDescBlock = `<sourceDesc>
+        <msDesc>
+          <msIdentifier>
+            <repository>Bibliothèque de Genève</repository>
+            <idno>Ms. fr. 225</idno>
+          </msIdentifier>
+          <physDesc>
+            <objectDesc>
+              <supportDesc>
+                <extent>
+                  <dimensions type="leaf" unit="mm">
+                    <height>220</height>
+                    <width>165</width>
+                  </dimensions>
+                </extent>
+              </supportDesc>
+            </objectDesc>
+          </physDesc>
+        </msDesc>
+      </sourceDesc>`
+    const withMsDescOnly = SAMPLE.replace(
+      '<sourceDesc>\n        <p>Transcribed in GE Editor.</p>\n      </sourceDesc>',
+      msDescBlock,
+    )
+    const openedOnly = openGePage(withMsDescOnly)
+    expect(openedOnly).toMatchObject({ ok: true, editable: true })
+    if (openedOnly.ok) {
+      expect(openedOnly.page.msDesc).toEqual({
+        repository: 'Bibliothèque de Genève',
+        idno: 'Ms. fr. 225',
+        dimensions: { width: 165, height: 220 },
+      })
+      expect(openedOnly.page.sourceDesc).toBe('')
+    }
+
+    // Both <p> and <msDesc> together also round-trip cleanly
+    const withBoth = SAMPLE.replace(
+      '<sourceDesc>\n        <p>Transcribed in GE Editor.</p>\n      </sourceDesc>',
+      msDescBlock.replace('<sourceDesc>', '<sourceDesc>\n        <p>Transcribed in GE Editor.</p>'),
+    )
+    expect(openGePage(withBoth)).toMatchObject({ ok: true, editable: true })
+
+    // Unexpected unit="cm" is caught as read-only rather than silently dropped
+    const badUnit = withMsDescOnly.replace('unit="mm"', 'unit="cm"')
+    const openedBad = openGePage(badUnit)
+    expect(openedBad.ok).toBe(true)
+    expect(openedBad.ok && openedBad.editable).toBe(false)
+  })
 })
 
 // Optional: check real files (e.g. ge_editor's Firestore export converted with

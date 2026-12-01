@@ -91,6 +91,19 @@ export interface GeLine {
   words: GeLineWord[]
 }
 
+export interface GeLeafDimensions {
+  /** Leaf width in mm (`dimensions[@type="leaf" @unit="mm"]/width`). */
+  width: number
+  /** Leaf height in mm (`dimensions[@type="leaf" @unit="mm"]/height`). */
+  height: number
+}
+
+export interface GeMsDesc {
+  repository?: string
+  idno?: string
+  dimensions?: GeLeafDimensions
+}
+
 export interface GePage {
   /** Profile version read from the file ('1' or '2'). Defaults to '1' unless v2 features are present. */
   profileVersion?: GeProfileVersion
@@ -98,6 +111,8 @@ export interface GePage {
   authority: string
   idno: string
   sourceDesc: string
+  /** Optional manuscript description and physical leaf dimensions (`sourceDesc/msDesc`). */
+  msDesc?: GeMsDesc
   created?: string
   updated?: string
   /** Editorial workflow status from `revisionDesc/@status` (`todo` | `in-progress` | `done`). */
@@ -182,6 +197,47 @@ function readSign(zone: Element): GeSign {
     notes: [],
     corresp: corresp ? corresp.replace(/^#/, '') : undefined,
   }
+}
+
+function parsePositiveNum(text: string | null | undefined): number | undefined {
+  if (!text) return undefined
+  const n = Number(text.trim())
+  return Number.isFinite(n) && n > 0 ? n : undefined
+}
+
+function readMsDesc(el: Element | null): GeMsDesc | undefined {
+  if (!el) return undefined
+  const msId = first(el, 'msIdentifier')
+  const repository = first(msId, 'repository')?.textContent ?? undefined
+  const idno = first(msId, 'idno')?.textContent ?? undefined
+  const dimsEl = first(first(first(first(first(el, 'physDesc'), 'objectDesc'), 'supportDesc'), 'extent'), 'dimensions')
+  let dimensions: GeLeafDimensions | undefined
+  if (dimsEl && dimsEl.getAttribute('type') === 'leaf' && dimsEl.getAttribute('unit') === 'mm') {
+    const height = parsePositiveNum(first(dimsEl, 'height')?.textContent)
+    const width = parsePositiveNum(first(dimsEl, 'width')?.textContent)
+    if (height !== undefined && width !== undefined) dimensions = { width, height }
+  }
+  const out: GeMsDesc = {}
+  if (repository !== undefined) out.repository = repository
+  if (idno !== undefined) out.idno = idno
+  if (dimensions) out.dimensions = dimensions
+  return out
+}
+
+function msDescXml(ms: GeMsDesc): string {
+  const parts: string[] = []
+  if (ms.repository !== undefined || ms.idno !== undefined) {
+    const idLines: string[] = []
+    if (ms.repository !== undefined) idLines.push(`            <repository>${escText(ms.repository)}</repository>`)
+    if (ms.idno !== undefined) idLines.push(`            <idno>${escText(ms.idno)}</idno>`)
+    parts.push(`          <msIdentifier>\n${idLines.join('\n')}\n          </msIdentifier>`)
+  }
+  if (ms.dimensions) {
+    parts.push(
+      `          <physDesc>\n            <objectDesc>\n              <supportDesc>\n                <extent>\n                  <dimensions type="leaf" unit="mm">\n                    <height>${fmt(ms.dimensions.height)}</height>\n                    <width>${fmt(ms.dimensions.width)}</width>\n                  </dimensions>\n                </extent>\n              </supportDesc>\n            </objectDesc>\n          </physDesc>`,
+    )
+  }
+  return parts.length > 0 ? `        <msDesc>\n${parts.join('\n')}\n        </msDesc>` : '        <msDesc/>'
 }
 
 function readLine(zone: Element): GeLine {
@@ -280,12 +336,16 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
   const lines = linesZone ? teiChildren(linesZone, 'zone').filter((c) => c.getAttribute('type') === 'line').map(readLine) : undefined
   const typesetFontSize = linesZone?.getAttribute('rendition') === '#ts_page' ? tsPageFontSize : undefined
 
+  const sourceDescEl = first(fileDesc, 'sourceDesc')
+  const msDesc = readMsDesc(first(sourceDescEl, 'msDesc'))
+
   return {
     profileVersion: version,
     title: first(first(fileDesc, 'titleStmt'), 'title')?.textContent ?? '',
     authority: first(pub, 'authority')?.textContent ?? '',
     idno: first(pub, 'idno')?.textContent ?? '',
-    sourceDesc: first(first(fileDesc, 'sourceDesc'), 'p')?.textContent ?? '',
+    sourceDesc: first(sourceDescEl, 'p')?.textContent ?? '',
+    ...(msDesc ? { msDesc } : {}),
     created: revisions.find((c) => c.getAttribute('type') === 'created')?.getAttribute('when') ?? undefined,
     updated: revisions.find((c) => c.getAttribute('type') === 'modified')?.getAttribute('when') ?? undefined,
     ...(status ? { status } : {}),
@@ -391,6 +451,11 @@ export function serializeGePage(p: GePage): string {
   const facsAttr = p.manifest ? ` sameAs="${esc(p.manifest)}"` : ''
   const surfaceAttr = p.canvas ? ` sameAs="${esc(p.canvas)}"` : ''
 
+  const sourceParts: string[] = []
+  if (p.sourceDesc || !p.msDesc) sourceParts.push(`        <p>${escText(p.sourceDesc)}</p>`)
+  if (p.msDesc) sourceParts.push(msDescXml(p.msDesc))
+  const sourceDescBody = sourceParts.join('\n')
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <TEI xmlns="http://www.tei-c.org/ns/1.0">
   <teiHeader>
@@ -403,7 +468,7 @@ export function serializeGePage(p: GePage): string {
         <idno type="ge-editor">${escText(p.idno)}</idno>
       </publicationStmt>
       <sourceDesc>
-        <p>${escText(p.sourceDesc)}</p>
+${sourceDescBody}
       </sourceDesc>
     </fileDesc>
     <encodingDesc>
