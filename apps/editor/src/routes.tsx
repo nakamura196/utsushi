@@ -31,7 +31,11 @@ function RootRedirect() {
  */
 function TeiRedirect() {
   const { owner = '', repo = '', '*': path = '' } = useParams()
+  const { search } = useLocation()
+  const incoming = new URLSearchParams(search)
+  const branch = (incoming.get('gh_branch') || incoming.get('branch') || '').trim()
   const q = new URLSearchParams({ gh_owner: owner, gh_repo: repo, gh_path: path })
+  if (branch) q.set('gh_branch', branch)
   return <Navigate to={`/${detectLocale()}/editor?${q.toString()}`} replace />
 }
 

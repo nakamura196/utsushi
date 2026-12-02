@@ -5,14 +5,17 @@ import { useTranslations } from 'use-intl'
 import { GitHubDirectoryBrowser } from '@/components/github/GitHubDirectoryBrowser'
 import { parseTEIXML } from '@/lib/tei-parser'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
+import { type BranchTarget, branchFor } from '@/lib/branch-target'
 
 interface CreateFileDialogProps {
   isOpen: boolean
   onClose: () => void
-  onFileCreated: (owner: string, repo: string, path: string) => void
+  onFileCreated: (owner: string, repo: string, path: string, branch?: string) => void
+  /** Branch currently open; used only when the chosen repo is the same one. */
+  branchTarget?: BranchTarget
 }
 
-export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileDialogProps) {
+export function CreateFileDialog({ isOpen, onClose, onFileCreated, branchTarget }: CreateFileDialogProps) {
   const t = useTranslations('CreateFile')
   const [step, setStep] = useState<'input' | 'select-location'>('input')
   const [fileContent, setFileContent] = useState('')
@@ -80,6 +83,8 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
       const fullPath = selectedLocation.path 
         ? `${selectedLocation.path}/${fileName}`
         : fileName
+      // Stay on the open branch when creating into the same repository.
+      const branch = branchFor(branchTarget, selectedLocation.owner, selectedLocation.repo)
 
       const response = await fetchGitHubAPI('/api/github/files', {
         method: 'PUT',
@@ -92,6 +97,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
           path: fullPath,
           content: fileContent,
           message: `Create ${fileName}`,
+          ...(branch ? { branch } : {}),
         }),
       })
 
@@ -101,7 +107,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
         throw new Error(data.error || 'Failed to create file')
       }
 
-      onFileCreated(selectedLocation.owner, selectedLocation.repo, fullPath)
+      onFileCreated(selectedLocation.owner, selectedLocation.repo, fullPath, branch)
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create file')
@@ -238,6 +244,7 @@ export function CreateFileDialog({ isOpen, onClose, onFileCreated }: CreateFileD
                 <div className="border border-[var(--ds-border)] rounded-lg overflow-hidden" style={{ height: '400px' }}>
                   <GitHubDirectoryBrowser
                     onDirectorySelect={handleSelectLocation}
+                    branchTarget={branchTarget}
                   />
                 </div>
               </div>

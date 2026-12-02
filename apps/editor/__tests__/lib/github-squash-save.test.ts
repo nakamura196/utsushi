@@ -112,4 +112,17 @@ describe('commitReplacingPreviousSave', () => {
     await expect(run(octokit)).resolves.toBeNull()
     expect(octokit.git.updateRef).not.toHaveBeenCalled()
   })
+
+  it('targets the specified branch without touching the default branch', async () => {
+    const octokit = fakeOctokit()
+    await expect(run(octokit, { branch: 'feat/ocr-trial' })).resolves.toEqual({
+      commitSha: 'NEWCOMMIT',
+      replacedCommitSha: 'HEAD',
+    })
+    expect(octokit.repos.get).not.toHaveBeenCalled()
+    expect(octokit.git.getRef).toHaveBeenCalledWith(expect.objectContaining({ ref: 'heads/feat/ocr-trial' }))
+    expect(octokit.git.updateRef).toHaveBeenCalledWith(
+      expect.objectContaining({ ref: 'heads/feat/ocr-trial', sha: 'NEWCOMMIT', force: true }),
+    )
+  })
 })

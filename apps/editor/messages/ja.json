@@ -116,7 +116,9 @@
     "createNewFile": "新規ファイル作成",
     "repositories": "リポジトリ",
     "bookRepository": "このリポジトリは本ごとに整理されています。",
-    "openBookView": "本の一覧を開く"
+    "openBookView": "本の一覧を開く",
+    "branch": "ブランチ",
+    "defaultBranchLabel": "{branch}（既定）"
   },
   "CreateFile": {
     "title": "新規TEI/XMLファイル作成",

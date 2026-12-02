@@ -163,9 +163,10 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const owner = searchParams.get('gh_owner') ?? ''
   const repo = searchParams.get('gh_repo') ?? ''
   const path = searchParams.get('gh_path') ?? ''
+  const branch = (searchParams.get('gh_branch') || searchParams.get('branch') || '').trim() || undefined
   // Page files are <book>/<page>.xml (docs/plans/editor-modes.md).
   const book = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
-  const key = `${owner}/${repo}/${path}`
+  const key = `${owner}/${repo}@${branch ?? ''}/${path}`
 
   const [load, setLoad] = useState<Load | null>(null)
   const [edit, setEdit] = useState<Edit | null>(null)
@@ -197,7 +198,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
     if (status !== 'authenticated' || !owner || !repo || !path) return
     let cancelled = false
     setLoad({ key, state: 'loading' })
-    readPageText(owner, repo, path).then(
+    readPageText(owner, repo, path, undefined, branch).then(
       (xml) => {
         if (cancelled) return
         if (xml === null) return setLoad({ key, state: 'error', message: t('notFound', { path }) })
@@ -221,7 +222,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
     return () => {
       cancelled = true
     }
-  }, [status, owner, repo, path, key, attempt, t, te])
+  }, [status, owner, repo, path, branch, key, attempt, t, te])
 
   const current = edit?.key === key ? edit : null
   const page = load?.key === key && load.state === 'ready' && current ? current.draft : null
@@ -270,7 +271,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
     if (!current || !editable || !dirty || save.state === 'saving') return
     setSave({ state: 'saving' })
     try {
-      const result = await savePage(owner, repo, path, { expected: current.baseText, page: current.draft })
+      const result = await savePage(owner, repo, path, { expected: current.baseText, page: current.draft, branch })
       // Keep edits made while the save was running: only the saved part becomes the base.
       setEdit((e) =>
         e && e.key === current.key
@@ -290,7 +291,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
         message: errorText(error, te),
       })
     }
-  }, [current, editable, dirty, save.state, owner, repo, path, te])
+  }, [current, editable, dirty, save.state, owner, repo, path, branch, te])
 
   // Unsaved edits: warn before the tab is closed or reloaded; Ctrl/Cmd+S saves.
   useEffect(() => {
@@ -351,7 +352,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
     let objectUrl: string | null = null
     let cancelled = false
     setImage({ key: imageKey })
-    repoImageObjectUrl(owner, repo, book ? `${book}/${graphic}` : graphic).then(
+    repoImageObjectUrl(owner, repo, book ? `${book}/${graphic}` : graphic, branch).then(
       (u) => {
         if (cancelled) URL.revokeObjectURL(u)
         else setImage({ key: imageKey, url: (objectUrl = u) })
@@ -362,7 +363,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
       cancelled = true
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [owner, repo, book, key, graphic])
+  }, [owner, repo, book, branch, key, graphic])
 
   const active = useMemo(() => page?.layers.find((l) => l.id === activeLayer) ?? null, [page, activeLayer])
   const editableRef = useRef(false)
@@ -477,23 +478,34 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const confirmLeave = (e: React.MouseEvent) => {
     if (dirty && !window.confirm(t('leaveUnsaved'))) e.preventDefault()
   }
+  const booksBackUrl = () => {
+    const q = new URLSearchParams({ owner, repo, book })
+    if (branch) q.set('branch', branch)
+    return `/books?${q.toString()}`
+  }
+  const githubBackUrl = () => {
+    if (!owner || !repo) return '/github'
+    const q = new URLSearchParams({ owner, repo })
+    if (branch) q.set('branch', branch)
+    return `/github?${q.toString()}`
+  }
   const backLink = book ? (
     <Link
-      href={`/books?${new URLSearchParams({ owner, repo, book }).toString()}`}
+      href={booksBackUrl()}
       className="text-[var(--ds-primary)] underline"
       onClick={confirmLeave}
     >
       {tm('backToBook')}
     </Link>
   ) : (
-    <Link href="/github" className="text-[var(--ds-primary)] underline" onClick={confirmLeave}>
+    <Link href={githubBackUrl()} className="text-[var(--ds-primary)] underline" onClick={confirmLeave}>
       {tm('backToGitHub')}
     </Link>
   )
 
   const headerBackLink = (
     <Link
-      href={book ? `/books?${new URLSearchParams({ owner, repo, book }).toString()}` : '/github'}
+      href={book ? booksBackUrl() : githubBackUrl()}
       className="inline-flex items-center gap-1 px-2 py-1 -ml-1 rounded text-sm text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] hover:bg-[var(--ds-surface)]"
       onClick={confirmLeave}
     >
@@ -563,10 +575,18 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
         {/* The repository path is for the curious; it stays in the tooltip. */}
         <h1
           className="text-base font-bold truncate min-w-0"
-          title={`${owner}/${repo}/${path}${config.profile ? ` (${config.profile})` : ''}`}
+          title={`${owner}/${repo}${branch ? `@${branch}` : ''}/${path}${config.profile ? ` (${config.profile})` : ''}`}
         >
           {p.title || path}
         </h1>
+        {branch && (
+          <span
+            className="inline-flex items-center px-2 py-0.5 text-xs font-mono rounded-full border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300 shrink-0"
+            data-testid="ge-branch-badge"
+          >
+            {branch}
+          </span>
+        )}
         {(p.layers.length > 0 || signCount > 0) && (
           <span className="text-xs text-[var(--ds-fg-muted)]">{t('counts', { layers: p.layers.length, signs: signCount })}</span>
         )}

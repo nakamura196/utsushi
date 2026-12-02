@@ -5,6 +5,7 @@ import { GitHubRepoList, GitHubRepo } from './GitHubRepoList'
 import { GitHubFile } from './GitHubFileList'
 import { useTranslations } from 'use-intl'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
+import { type BranchTarget, branchFor } from '@/lib/branch-target'
 
 interface TreeItem {
   path: string
@@ -22,9 +23,11 @@ interface ContentItem {
 
 interface GitHubDirectoryBrowserProps {
   onDirectorySelect: (owner: string, repo: string, path: string) => void
+  /** Branch currently open; used only when the chosen repo is the same one. */
+  branchTarget?: BranchTarget
 }
 
-export function GitHubDirectoryBrowser({ onDirectorySelect }: GitHubDirectoryBrowserProps) {
+export function GitHubDirectoryBrowser({ onDirectorySelect, branchTarget }: GitHubDirectoryBrowserProps) {
   const t = useTranslations('GitHubBrowser')
   const [selectedRepo, setSelectedRepo] = useState<GitHubRepo | null>(null)
   const [currentPath, setCurrentPath] = useState('')
@@ -46,6 +49,8 @@ export function GitHubDirectoryBrowser({ onDirectorySelect }: GitHubDirectoryBro
       if (path) {
         url.searchParams.append('path', path)
       }
+      const branch = branchFor(branchTarget, selectedRepo.owner, selectedRepo.name)
+      if (branch) url.searchParams.append('ref', branch)
 
       const response = await fetchGitHubAPI(url.toString())
       if (!response.ok) {

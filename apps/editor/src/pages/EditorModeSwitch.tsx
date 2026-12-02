@@ -37,8 +37,9 @@ export default function EditorModeSwitch() {
   const t = useTranslations('EditorMode')
   const owner = searchParams.get('gh_owner')
   const repo = searchParams.get('gh_repo')
+  const branch = (searchParams.get('gh_branch') || searchParams.get('branch') || '').trim() || undefined
   const needsLookup = Boolean(owner && repo) && sessionStatus === 'authenticated'
-  const key = `${owner}/${repo}`.toLowerCase()
+  const key = `${owner?.toLowerCase() ?? ''}/${repo?.toLowerCase() ?? ''}@${branch ?? ''}`
 
   const [state, setState] = useState<State>({ status: 'pending' })
   const [attempt, setAttempt] = useState(0)
@@ -48,7 +49,8 @@ export default function EditorModeSwitch() {
     // Fetch the OCR chunk alongside the lookup; most repositories use it.
     void loadOcrEditor()
     let cancelled = false
-    resolveEditorMode(owner, repo).then(
+    const lookup = branch ? resolveEditorMode(owner, repo, undefined, branch) : resolveEditorMode(owner, repo)
+    lookup.then(
       (config) => {
         if (!cancelled) setState({ status: 'ready', key, config })
       },
@@ -61,7 +63,7 @@ export default function EditorModeSwitch() {
     return () => {
       cancelled = true
     }
-  }, [needsLookup, owner, repo, key, attempt])
+  }, [needsLookup, owner, repo, branch, key, attempt])
 
   const retry = useCallback(() => {
     setState({ status: 'pending' })

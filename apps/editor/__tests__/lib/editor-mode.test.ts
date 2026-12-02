@@ -114,4 +114,28 @@ describe('resolveEditorMode', () => {
     await expect(resolveEditorMode('o', 'r', fetcher)).resolves.toMatchObject({ mode: 'ocr' })
     expect(fetcher).toHaveBeenCalledTimes(2)
   })
+
+  it('caches each branch separately and passes ref to the API', async () => {
+    const fetcher = vi.fn(async (input: string) => {
+      const url = new URL(input, 'http://x')
+      if (url.searchParams.get('ref') === 'feat/trial') {
+        return respond(200, fileBody('{"mode":"genetic","profile":"ge-v1"}'))
+      }
+      return respond(404)
+    })
+    await expect(resolveEditorMode('toyo-bunko', 'ocr-repo', fetcher)).resolves.toEqual({
+      mode: 'ocr',
+      source: 'default',
+    })
+    await expect(resolveEditorMode('toyo-bunko', 'ocr-repo', fetcher, 'feat/trial')).resolves.toEqual({
+      mode: 'genetic',
+      profile: 'ge-v1',
+      source: 'file',
+    })
+    // Both branches are cached independently.
+    await resolveEditorMode('toyo-bunko', 'ocr-repo', fetcher, 'feat/trial')
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    const trialUrl = new URL(String(fetcher.mock.calls[1][0]), 'http://x')
+    expect(trialUrl.searchParams.get('ref')).toBe('feat/trial')
+  })
 })

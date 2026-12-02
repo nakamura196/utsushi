@@ -78,6 +78,11 @@ In `apps/editor`:
   `lib/ge-profile.ts` (GE Editor TEI profile v1: read, write, round-trip check; a page that does not round-trip must
   never be saved), `lib/ge-edit.ts`, `lib/ge-shape.ts` (drawing geometry), `lib/ge-view.ts`. `savePage` (`lib/book-store.ts`) writes only if the file on
   GitHub is still the one opened.
+- Branches: an optional branch comes from the URL (`branch` on `/github` and `/books`, `gh_branch` on `/editor`;
+  both are accepted as aliases). Every read passes it as `ref`, every write as `branch` (`GitHubFileRef.branch`,
+  `commitFiles`, squash save); empty means the default branch, which is the daily production use and must not change.
+  A dialog that can write into any repository applies the branch only to the same repository
+  (`lib/branch-target.ts`). **Any new read or write path must carry the branch**; there is no fallback to the default.
 - `NEXT_PUBLIC_OCR_MODEL_BASE` is still the name of the OCR model base URL (set by `build:cf`).
 
 ## Internationalization

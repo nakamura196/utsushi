@@ -117,3 +117,16 @@ it('OCR editor saves to another repository: it stays mounted during the new look
   await act(async () => second.resolve({ mode: 'ocr', source: 'default' }))
   expect(screen.getByTestId('ocr-editor')).toBe(editor)
 })
+
+it('passes gh_branch to resolveEditorMode when present in the URL', async () => {
+  params = new URLSearchParams({
+    gh_owner: 'toyo-bunko',
+    gh_repo: 'toyo_urenja_tei',
+    gh_path: 'docs/001.xml',
+    gh_branch: 'feat/trial',
+  })
+  mockResolve.mockResolvedValue({ mode: 'genetic', profile: 'ge-v1', source: 'file' })
+  render(<EditorModeSwitch />)
+  expect(await screen.findByTestId('genetic-editor')).toHaveTextContent('ge-v1')
+  expect(mockResolve).toHaveBeenCalledWith('toyo-bunko', 'toyo_urenja_tei', undefined, 'feat/trial')
+})

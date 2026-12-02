@@ -12,6 +12,7 @@ const isAbsolute = (url: string) => /^[a-z][a-z0-9+.-]*:/i.test(url)
 export function PageThumbnail({
   owner,
   repo,
+  branch,
   book,
   graphic,
   alt,
@@ -20,6 +21,7 @@ export function PageThumbnail({
 }: {
   owner: string
   repo: string
+  branch?: string
   book: string
   graphic?: string
   alt: string
@@ -37,7 +39,7 @@ export function PageThumbnail({
     if (!graphic || !local) return
     let url: string | null = null
     let cancelled = false
-    repoImageObjectUrl(owner, repo, `${book}/${graphic}`).then(
+    repoImageObjectUrl(owner, repo, `${book}/${graphic}`, branch).then(
       (u) => {
         if (cancelled) URL.revokeObjectURL(u)
         else setObjectUrl((url = u))
@@ -48,7 +50,7 @@ export function PageThumbnail({
       cancelled = true
       if (url) URL.revokeObjectURL(url)
     }
-  }, [owner, repo, book, graphic, local])
+  }, [owner, repo, branch, book, graphic, local])
 
   const src = !graphic ? null : local ? objectUrl : thumbnailFromImageUrl(graphic, px)
   // Until the image arrives the box pulses, so a slow image server looks like "loading", not "no image".

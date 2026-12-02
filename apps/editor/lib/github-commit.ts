@@ -44,17 +44,20 @@ export async function commitFiles(
     repo,
     message,
     prepare,
+    branch,
     attempts = 3,
   }: {
     owner: string
     repo: string
     message: string
     prepare: (reader: HeadReader) => Promise<CommitFile[]>
+    /** Target branch name. Defaults to the repository's default branch. */
+    branch?: string
     attempts?: number
   },
 ): Promise<{ commitSha: string }> {
-  const { data: repoInfo } = await octokit.repos.get({ owner, repo })
-  const ref = `heads/${repoInfo.default_branch}`
+  const targetBranch = branch || (await octokit.repos.get({ owner, repo })).data.default_branch
+  const ref = `heads/${targetBranch}`
 
   for (let attempt = 1; ; attempt++) {
     const { data: refData } = await octokit.git.getRef({ owner, repo, ref })

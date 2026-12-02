@@ -11,6 +11,7 @@ import { ImageViewer } from '@/components/viewer/ImageViewer'
 import { useTranslations } from 'use-intl'
 import { useSnackbar } from '@/contexts/SnackbarContext'
 import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
+import { type BranchTarget, branchFor } from '@/lib/branch-target'
 import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
 import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
@@ -181,6 +182,9 @@ function HomeContent() {
   // source of truth for where the document came from and where it saves.
   const currentGitHubFile =
     store.kind === 'github' ? (store as GitHubDocumentStore).ref : null
+  const currentBranchTarget: BranchTarget | undefined = currentGitHubFile?.branch
+    ? { owner: currentGitHubFile.owner, repo: currentGitHubFile.repo, branch: currentGitHubFile.branch }
+    : undefined
   
   // Collect unique types and subtypes from all pages
   const availableTypes = useMemo(() => {
@@ -227,20 +231,30 @@ function HomeContent() {
         const currentOwner = params.get('gh_owner')
         const currentRepo = params.get('gh_repo')
         const currentPath = params.get('gh_path')
-        
-        if (currentOwner !== currentGitHubFile.owner || 
-            currentRepo !== currentGitHubFile.repo || 
-            currentPath !== currentGitHubFile.path) {
+        const currentBranch = params.get('gh_branch') || undefined
+        const targetBranch = currentGitHubFile.branch || undefined
+
+        if (currentOwner !== currentGitHubFile.owner ||
+            currentRepo !== currentGitHubFile.repo ||
+            currentPath !== currentGitHubFile.path ||
+            currentBranch !== targetBranch) {
           params.set('gh_owner', currentGitHubFile.owner)
           params.set('gh_repo', currentGitHubFile.repo)
           params.set('gh_path', currentGitHubFile.path)
+          if (targetBranch) {
+            params.set('gh_branch', targetBranch)
+          } else {
+            params.delete('gh_branch')
+          }
+          params.delete('branch')
           shouldUpdate = true
         }
       } else {
-        if (params.has('gh_owner') || params.has('gh_repo') || params.has('gh_path')) {
+        if (params.has('gh_owner') || params.has('gh_repo') || params.has('gh_path') || params.has('gh_branch')) {
           params.delete('gh_owner')
           params.delete('gh_repo')
           params.delete('gh_path')
+          params.delete('gh_branch')
           shouldUpdate = true
         }
       }
@@ -295,29 +309,31 @@ function HomeContent() {
       const ghOwner = searchParams.get('gh_owner')
       const ghRepo = searchParams.get('gh_repo')
       const ghPath = searchParams.get('gh_path')
+      const ghBranch = (searchParams.get('gh_branch') || searchParams.get('branch') || '').trim() || undefined
 
-      // Skip if we've already attempted to load this file
+      // Skip if we've already attempted to load this file on the same branch
       if (isInitialLoadComplete &&
           currentGitHubFile &&
           currentGitHubFile.owner === ghOwner &&
           currentGitHubFile.repo === ghRepo &&
-          currentGitHubFile.path === ghPath) {
+          currentGitHubFile.path === ghPath &&
+          (currentGitHubFile.branch || undefined) === ghBranch) {
         return
       }
 
       if (ghOwner && ghRepo && ghPath && session) {
         // Load GitHub file
         try {
-          const response = await fetchGitHubAPI(
-            `/api/github/files?owner=${ghOwner}&repo=${ghRepo}&path=${ghPath}`
-          )
+          const q = new URLSearchParams({ owner: ghOwner, repo: ghRepo, path: ghPath })
+          if (ghBranch) q.set('ref', ghBranch)
+          const response = await fetchGitHubAPI(`/api/github/files?${q.toString()}`)
           if (response.ok) {
             const data = await response.json()
             if (data.type === 'file') {
               const content = base64ToUtf8(data.content.content)
               const doc = await parseTEIXML(content)
               setStore(new GitHubDocumentStore(
-                { owner: ghOwner, repo: ghRepo, path: ghPath },
+                { owner: ghOwner, repo: ghRepo, path: ghPath, ...(ghBranch ? { branch: ghBranch } : {}) },
                 t('updateFileCommitMessage', { path: ghPath }),
               ))
               loadTeiDoc(materializeLinesForZones(doc))
@@ -1215,6 +1231,9 @@ function HomeContent() {
   const handleSaveToNewLocation = async (owner: string, repo: string, path: string, message: string) => {
     if (!teiDoc) return
 
+    // Stay on the open branch when saving into the same repository.
+    const branch = branchFor(currentBranchTarget, owner, repo)
+
     try {
       const response = await fetchGitHubAPI('/api/github/files', {
         method: 'PUT',
@@ -1227,6 +1246,7 @@ function HomeContent() {
           path,
           content: generateTEIXML(teiDoc),
           message,
+          ...(branch ? { branch } : {}),
         }),
       })
 
@@ -1239,7 +1259,7 @@ function HomeContent() {
 
       // The document is now backed by this GitHub file.
       setStore(new GitHubDocumentStore(
-        { owner, repo, path },
+        { owner, repo, path, ...(branch ? { branch } : {}) },
         t('updateFileCommitMessage', { path }),
       ))
       showSnackbar(t('successfullySavedToGitHub'), 'success')
@@ -1334,6 +1354,7 @@ function HomeContent() {
         onClose={() => setShowSaveToGitHubDialog(false)}
         onSave={handleSaveToNewLocation}
         fileName={localFileName || 'document.xml'}
+        branchTarget={currentBranchTarget}
       />
 
       {/* Load XML Dialog */}

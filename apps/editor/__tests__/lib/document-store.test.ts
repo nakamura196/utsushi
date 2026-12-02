@@ -181,9 +181,12 @@ describe('GitHubDocumentStore', () => {
     await store.save('<TEI>edited</TEI>')
 
     expect(mockedFetch).toHaveBeenCalledTimes(2)
-    expect(mockedFetch.mock.calls[0][0]).toContain(
-      'owner=me&repo=docs&path=tei/sample.xml',
-    )
+    const shaQuery = new URL(mockedFetch.mock.calls[0][0], 'http://x').searchParams
+    expect(Object.fromEntries(shaQuery)).toEqual({
+      owner: 'me',
+      repo: 'docs',
+      path: 'tei/sample.xml',
+    })
     const [url, init] = mockedFetch.mock.calls[1]
     expect(url).toBe('/api/github/files')
     expect(init.method).toBe('PUT')
@@ -210,6 +213,31 @@ describe('GitHubDocumentStore', () => {
       .mockResolvedValueOnce(fakeResponse(500))
     const store = new GitHubDocumentStore(ref, 'msg')
     await expect(store.save('<TEI/>')).rejects.toThrow(/commit/i)
+  })
+
+  it('reads SHA from and commits to the specified branch', async () => {
+    mockedFetch
+      .mockResolvedValueOnce(fakeResponse(200, { content: { sha: 'BRANCH_SHA' } }))
+      .mockResolvedValueOnce(fakeResponse(200))
+    const store = new GitHubDocumentStore(
+      { ...ref, branch: 'feat/ocr-trial' },
+      'Update tei/sample.xml',
+    )
+
+    await store.save('<TEI>branch</TEI>')
+
+    expect(mockedFetch).toHaveBeenCalledTimes(2)
+    const getUrl = new URL(String(mockedFetch.mock.calls[0][0]), 'http://x')
+    expect(getUrl.searchParams.get('ref')).toBe('feat/ocr-trial')
+    const [, init] = mockedFetch.mock.calls[1]
+    expect(JSON.parse(init.body)).toMatchObject({
+      owner: 'me',
+      repo: 'docs',
+      path: 'tei/sample.xml',
+      branch: 'feat/ocr-trial',
+      sha: 'BRANCH_SHA',
+      squashConsecutive: true,
+    })
   })
 })
 
