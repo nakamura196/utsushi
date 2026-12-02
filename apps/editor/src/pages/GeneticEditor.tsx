@@ -185,6 +185,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const [batchIndexInput, setBatchIndexInput] = useState('')
   const [batchTargetLayer, setBatchTargetLayer] = useState('')
   const [dragSignId, setDragSignId] = useState<string | null>(null)
+  const dragSignIdRef = useRef<string | null>(null)
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null)
   const [proposedLines, setProposedLines] = useState<ProposedLine[]>([])
   const [hoverId, setHoverId] = useState<string | null>(null)
@@ -1177,32 +1178,37 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                       draggable={opened.editable}
                       onDragStart={(e) => {
                         if (!opened.editable) return
+                        dragSignIdRef.current = s.id
                         setDragSignId(s.id)
                         e.dataTransfer.effectAllowed = 'move'
                         e.dataTransfer.setData('text/plain', s.id)
                       }}
                       onDragOver={(e) => {
-                        if (!opened.editable || !dragSignId) return
+                        const activeDrag = dragSignIdRef.current || dragSignId
+                        if (!opened.editable || !activeDrag) return
                         e.preventDefault()
                         e.dataTransfer.dropEffect = 'move'
                         if (dropTargetIndex !== i) setDropTargetIndex(i)
                       }}
                       onDrop={(e) => {
-                        if (!opened.editable || !dragSignId) return
+                        const activeDrag = dragSignIdRef.current || dragSignId || e.dataTransfer.getData('text/plain')
+                        if (!opened.editable || !activeDrag) return
                         e.preventDefault()
-                        if (checkedIds.has(dragSignId) && checkedIds.size > 1) {
+                        if (checkedIds.has(activeDrag) && checkedIds.size > 1) {
                           // Compute target position in the remaining list before index i
                           const ids = new Set(checkedIds)
                           const beforeCount = active.signs.slice(0, i).filter((x) => !ids.has(x.id)).length
                           change((d) => moveSignsToIndex(d, active.id, ids, beforeCount), null)
                           setCheckedIds(new Set())
-                        } else if (dragSignId !== s.id) {
-                          change((d) => moveSignToIndex(d, dragSignId, i), null)
+                        } else if (activeDrag !== s.id) {
+                          change((d) => moveSignToIndex(d, activeDrag, i), null)
                         }
+                        dragSignIdRef.current = null
                         setDragSignId(null)
                         setDropTargetIndex(null)
                       }}
                       onDragEnd={() => {
+                        dragSignIdRef.current = null
                         setDragSignId(null)
                         setDropTargetIndex(null)
                       }}
@@ -1275,7 +1281,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
             </div>
           )}
 
-          {selected && selectedLayer && selectedLayer.id === activeLayer && (
+          {selected && selectedLayer && selectedLayer.id === activeLayer && checkedIds.size === 0 && (
             <SignEditor
               key={selected.id}
               sign={selected}
