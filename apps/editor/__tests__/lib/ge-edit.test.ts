@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addLayer,
+  addNoteToSigns,
   addSign,
   addTagsToSigns,
   deleteLayer,
@@ -11,7 +12,9 @@ import {
   layerDeleteBlock,
   moveLayer,
   moveSign,
+  moveSignsToIndex,
   moveSignsToLayer,
+  moveSignToIndex,
   moveSignToLayer,
   newLayerId,
   nextLayerColor,
@@ -263,5 +266,31 @@ describe('batch sign operations', () => {
     expect(next.layers[0].signs.map((s) => s.id)).toEqual(['z2', 'z3'])
     expect(next.layers[1].signs).toEqual([])
     expect(next.lines?.[0].words.map((w) => w.signId)).toEqual(['z2'])
+  })
+
+  it('inserts a new sign right after afterSignId when present in the target layer', () => {
+    const shape = { kind: 'rect' as const, ulx: 1, uly: 2, lrx: 3, lry: 4 }
+    const next = addSign(PAGE, 'L_a', shape, 'z_new', 'z1')
+    expect(next.layers[0].signs.map((s) => s.id)).toEqual(['z1', 'z_new', 'z2', 'z3'])
+    // Falls back to end when afterSignId is in another layer or absent
+    const end = addSign(PAGE, 'L_a', shape, 'z_end', 'z4')
+    expect(end.layers[0].signs.map((s) => s.id)).toEqual(['z1', 'z2', 'z3', 'z_end'])
+  })
+
+  it('jumps a single sign or multiple signs to a target index inside a layer', () => {
+    const jumped = moveSignToIndex(PAGE, 'z3', 0)
+    expect(jumped.layers[0].signs.map((s) => s.id)).toEqual(['z3', 'z1', 'z2'])
+    expect(moveSignToIndex(PAGE, 'z1', 0)).toBe(PAGE)
+
+    const batchMoved = moveSignsToIndex(PAGE, 'L_a', new Set(['z1', 'z3']), 1)
+    expect(batchMoved.layers[0].signs.map((s) => s.id)).toEqual(['z2', 'z1', 'z3'])
+  })
+
+  it('appends a note to multiple signs at once', () => {
+    const next = addNoteToSigns(PAGE, new Set(['z1', 'z4']), ' 共通の注記 ')
+    expect(next.layers[0].signs[0].notes).toEqual(['共通の注記'])
+    expect(next.layers[0].signs[1].notes).toEqual([])
+    expect(next.layers[1].signs[0].notes).toEqual(['n', '共通の注記'])
+    expect(addNoteToSigns(PAGE, new Set(['z1']), '   ')).toBe(PAGE)
   })
 })
