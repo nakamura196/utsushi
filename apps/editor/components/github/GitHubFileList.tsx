@@ -55,9 +55,11 @@ export function GitHubFileList({
   const [branches, setBranches] = useState<{ name: string; protected?: boolean }[]>([])
   const [defaultBranch, setDefaultBranch] = useState<string>(repo.defaultBranch || 'main')
 
+  const hasBranchSwitch = Boolean(onBranchChange)
+
   // Load branches for the selected repository (only when switching is enabled)
   useEffect(() => {
-    if (!onBranchChange) return
+    if (!hasBranchSwitch) return
     let cancelled = false
     setBranches([])
     setDefaultBranch(repo.defaultBranch || 'main')
@@ -79,7 +81,7 @@ export function GitHubFileList({
     return () => {
       cancelled = true
     }
-  }, [repo.owner, repo.name, repo.defaultBranch, onBranchChange])
+  }, [repo.owner, repo.name, repo.defaultBranch, hasBranchSwitch])
 
   // Update URL with search query
   const updateURL = (query: string) => {

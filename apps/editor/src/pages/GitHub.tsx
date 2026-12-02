@@ -1,4 +1,4 @@
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useCallback, Suspense } from 'react'
 import { useSession } from '@/lib/session'
 import { useRouter } from '@/src/i18n/navigation'
 import { useSearchParams } from '@/src/navigation'
@@ -71,6 +71,8 @@ function GitHubBrowserContent() {
     if (repo) {
       // Update URL with selected repo; clear branch when switching to another repository.
       const params = new URLSearchParams(window.location.search)
+      const alreadyMatching = params.get('owner') === repo.owner && params.get('repo') === repo.name
+      if (isSameRepo && alreadyMatching) return
       params.set('owner', repo.owner)
       params.set('repo', repo.name)
       if (!isSameRepo) {
@@ -84,7 +86,7 @@ function GitHubBrowserContent() {
     }
   }
 
-  const handleBranchChange = (nextBranch: string | undefined) => {
+  const handleBranchChange = useCallback((nextBranch: string | undefined) => {
     const params = new URLSearchParams(window.location.search)
     params.delete('gh_branch')
     if (nextBranch) {
@@ -93,7 +95,7 @@ function GitHubBrowserContent() {
       params.delete('branch')
     }
     router.push(`/github?${params.toString()}`)
-  }
+  }, [router])
 
   const handleFileSelect = (file: GitHubFile) => {
     if (!selectedRepo || file.type !== 'file') return
