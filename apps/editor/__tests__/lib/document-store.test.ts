@@ -181,9 +181,12 @@ describe('GitHubDocumentStore', () => {
     await store.save('<TEI>edited</TEI>')
 
     expect(mockedFetch).toHaveBeenCalledTimes(2)
-    expect(mockedFetch.mock.calls[0][0]).toContain(
-      'owner=me&repo=docs&path=tei/sample.xml',
-    )
+    const shaQuery = new URL(mockedFetch.mock.calls[0][0], 'http://x').searchParams
+    expect(Object.fromEntries(shaQuery)).toEqual({
+      owner: 'me',
+      repo: 'docs',
+      path: 'tei/sample.xml',
+    })
     const [url, init] = mockedFetch.mock.calls[1]
     expect(url).toBe('/api/github/files')
     expect(init.method).toBe('PUT')

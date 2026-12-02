@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslations } from 'use-intl'
 import { useSearchParams, useRouter, usePathname } from '@/src/navigation'
 import { GitHubRepo } from './GitHubRepoList'
@@ -44,6 +44,9 @@ export function GitHubFileList({
   const [files, setFiles] = useState<GitHubFile[]>([])
   const [currentPath, setCurrentPath] = useState('')
   const [loading, setLoading] = useState(false)
+  // Only the latest request may update the list; an older response (for
+  // example from the branch the user just switched away from) is dropped.
+  const requestSeq = useRef(0)
   const [error, setError] = useState<string | null>(null)
   const [pathHistory, setPathHistory] = useState<string[]>([])
   const [totalFiles, setTotalFiles] = useState(0)
@@ -95,6 +98,7 @@ export function GitHubFileList({
   }
 
   const searchFiles = useCallback(async (query: string) => {
+    const seq = ++requestSeq.current
     setIsSearching(true)
     setError(null)
     try {
@@ -106,16 +110,19 @@ export function GitHubFileList({
       })
       if (branch) q.set('ref', branch)
       const response = await fetchGitHubAPI(`/api/github/search?${q.toString()}`)
-      
+      if (seq !== requestSeq.current) return
+
       if (!response.ok) throw new Error('Failed to search files')
-      
+
       const data = await response.json()
+      if (seq !== requestSeq.current) return
       setSearchResults(data.files || [])
     } catch (err) {
+      if (seq !== requestSeq.current) return
       setError(err instanceof Error ? err.message : 'Search failed')
       setSearchResults([])
     } finally {
-      setIsSearching(false)
+      if (seq === requestSeq.current) setIsSearching(false)
     }
   }, [repo.owner, repo.name, branch])
 
@@ -150,6 +157,7 @@ export function GitHubFileList({
   }
 
   const fetchFiles = async (path: string) => {
+    const seq = ++requestSeq.current
     setLoading(true)
     setError(null)
     try {
@@ -157,10 +165,12 @@ export function GitHubFileList({
       if (path) q.set('path', path)
       if (branch) q.set('ref', branch)
       const response = await fetchGitHubAPI(`/api/github/files?${q.toString()}`)
-      
+      if (seq !== requestSeq.current) return
+
       if (!response.ok) throw new Error('Failed to fetch files')
-      
+
       const data = await response.json()
+      if (seq !== requestSeq.current) return
       
       // Handle different response formats
       let fileList = []
@@ -184,12 +194,13 @@ export function GitHubFileList({
       setFiles(filteredFiles)
       setCurrentPath(path)
     } catch (err) {
+      if (seq !== requestSeq.current) return
       setError(err instanceof Error ? err.message : 'An error occurred')
       setFiles([])
       setTotalFiles(0)
       setIsTruncated(false)
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
   }
 

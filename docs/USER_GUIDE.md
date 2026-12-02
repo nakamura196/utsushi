@@ -247,6 +247,26 @@ For more control over commits:
 2. Use GitHub's web interface or command line tools
 3. Commit with custom messages and descriptions
 
+### Working on a Branch
+
+By default the editor reads and writes the repository's default branch (usually `main`).
+To work on another branch, choose it in either way:
+
+- In the GitHub view, pick it from the **Branch** selector above the file list
+- Add `branch=<name>` to the URL (for example `/en/github?owner=…&repo=…&branch=test`)
+
+While a branch is selected, a yellow badge with its name appears in the editor header.
+No badge means you are on the default branch.
+
+Where saves go while a branch is selected:
+
+- Saving the open file, and saving or adding pages in the book view: the selected branch
+- "Save to GitHub" into another path of the same repository: the selected branch
+- "Create new file" in the same repository: the selected branch
+- Saving or creating in a different repository: that repository's default branch
+
+Changes saved to a branch reach the default branch only when the branch is merged.
+
 ### Repository Organization
 
 Organize your TEI files in GitHub:

@@ -11,6 +11,7 @@ import { ImageViewer } from '@/components/viewer/ImageViewer'
 import { useTranslations } from 'use-intl'
 import { useSnackbar } from '@/contexts/SnackbarContext'
 import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
+import { type BranchTarget, branchFor } from '@/lib/branch-target'
 import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
 import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
@@ -181,6 +182,9 @@ function HomeContent() {
   // source of truth for where the document came from and where it saves.
   const currentGitHubFile =
     store.kind === 'github' ? (store as GitHubDocumentStore).ref : null
+  const currentBranchTarget: BranchTarget | undefined = currentGitHubFile?.branch
+    ? { owner: currentGitHubFile.owner, repo: currentGitHubFile.repo, branch: currentGitHubFile.branch }
+    : undefined
   
   // Collect unique types and subtypes from all pages
   const availableTypes = useMemo(() => {
@@ -1227,6 +1231,9 @@ function HomeContent() {
   const handleSaveToNewLocation = async (owner: string, repo: string, path: string, message: string) => {
     if (!teiDoc) return
 
+    // Stay on the open branch when saving into the same repository.
+    const branch = branchFor(currentBranchTarget, owner, repo)
+
     try {
       const response = await fetchGitHubAPI('/api/github/files', {
         method: 'PUT',
@@ -1239,6 +1246,7 @@ function HomeContent() {
           path,
           content: generateTEIXML(teiDoc),
           message,
+          ...(branch ? { branch } : {}),
         }),
       })
 
@@ -1251,7 +1259,7 @@ function HomeContent() {
 
       // The document is now backed by this GitHub file.
       setStore(new GitHubDocumentStore(
-        { owner, repo, path },
+        { owner, repo, path, ...(branch ? { branch } : {}) },
         t('updateFileCommitMessage', { path }),
       ))
       showSnackbar(t('successfullySavedToGitHub'), 'success')
@@ -1346,6 +1354,7 @@ function HomeContent() {
         onClose={() => setShowSaveToGitHubDialog(false)}
         onSave={handleSaveToNewLocation}
         fileName={localFileName || 'document.xml'}
+        branchTarget={currentBranchTarget}
       />
 
       {/* Load XML Dialog */}

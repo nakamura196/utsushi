@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useTranslations } from 'use-intl'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
 import { loadAllRepos } from '@/lib/github-repos'
+import { type BranchTarget, branchFor } from '@/lib/branch-target'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -29,9 +30,11 @@ interface SaveToGitHubDialogProps {
   onClose: () => void
   onSave: (owner: string, repo: string, path: string, message: string) => Promise<void>
   fileName?: string
+  /** Branch currently open; used only when the chosen repo is the same one. */
+  branchTarget?: BranchTarget
 }
 
-export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document.xml' }: SaveToGitHubDialogProps) {
+export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document.xml', branchTarget }: SaveToGitHubDialogProps) {
   const t = useTranslations('SaveToGitHub')
   const [repositories, setRepositories] = useState<Repository[]>([])
   const [selectedRepo, setSelectedRepo] = useState<Repository | null>(null)
@@ -88,11 +91,12 @@ export function SaveToGitHubDialog({ open, onClose, onSave, fileName = 'document
     try {
       const owner = repo.full_name.split('/')[0]
       const repoName = repo.name
-      const url = path
-        ? `/api/github/files?owner=${owner}&repo=${repoName}&path=${path}`
-        : `/api/github/files?owner=${owner}&repo=${repoName}`
-      
-      const response = await fetchGitHubAPI(url)
+      const q = new URLSearchParams({ owner, repo: repoName })
+      if (path) q.set('path', path)
+      const branch = branchFor(branchTarget, owner, repoName)
+      if (branch) q.set('ref', branch)
+
+      const response = await fetchGitHubAPI(`/api/github/files?${q.toString()}`)
       if (response.status === 401) return
       if (!response.ok) throw new Error('Failed to load files')
       const data = await response.json()

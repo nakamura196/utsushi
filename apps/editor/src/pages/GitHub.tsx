@@ -108,9 +108,10 @@ function GitHubBrowserContent() {
     router.push(`/editor?${q.toString()}`)
   }
 
-  const handleFileCreated = (owner: string, repo: string, path: string) => {
+  const handleFileCreated = (owner: string, repo: string, path: string, branch?: string) => {
     // Navigate to the editor with the newly created file
     const q = new URLSearchParams({ gh_owner: owner, gh_repo: repo, gh_path: path })
+    if (branch) q.set('gh_branch', branch)
     router.push(`/editor?${q.toString()}`)
   }
 
@@ -208,6 +209,11 @@ function GitHubBrowserContent() {
         isOpen={showCreateDialog}
         onClose={() => setShowCreateDialog(false)}
         onFileCreated={handleFileCreated}
+        branchTarget={
+          selectedRepo && selectedBranch
+            ? { owner: selectedRepo.owner, repo: selectedRepo.name, branch: selectedBranch }
+            : undefined
+        }
       />
     </div>
   )

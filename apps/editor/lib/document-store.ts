@@ -132,10 +132,9 @@ export class GitHubDocumentStore implements DocumentStore {
     const { owner, repo, path, branch } = this.ref
 
     // A commit needs the blob's current SHA on the target branch.
-    const refQuery = branch ? `&ref=${encodeURIComponent(branch)}` : ''
-    const getRes = await fetchGitHubAPI(
-      `/api/github/files?owner=${owner}&repo=${repo}&path=${path}${refQuery}`,
-    )
+    const q = new URLSearchParams({ owner, repo, path })
+    if (branch) q.set('ref', branch)
+    const getRes = await fetchGitHubAPI(`/api/github/files?${q.toString()}`)
     if (getRes.status === 401) throw new Error('UNAUTHORIZED')
     if (!getRes.ok) throw new Error('Failed to read the current GitHub file')
     const fileData = await getRes.json()
