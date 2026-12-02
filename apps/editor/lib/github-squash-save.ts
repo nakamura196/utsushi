@@ -25,6 +25,8 @@ export interface SquashSaveInput {
   message: string
   /** Blob SHA of the file the client edited (conflict detection). */
   sha?: string
+  /** Target branch name. Defaults to the repository's default branch. */
+  branch?: string
   now?: Date
 }
 
@@ -35,10 +37,10 @@ export interface SquashSaveResult {
 
 export async function commitReplacingPreviousSave(
   octokit: Octokit,
-  { owner, repo, path, content, message, sha, now = new Date() }: SquashSaveInput,
+  { owner, repo, path, content, message, sha, branch, now = new Date() }: SquashSaveInput,
 ): Promise<SquashSaveResult | null> {
-  const { data: repoInfo } = await octokit.repos.get({ owner, repo })
-  const ref = `heads/${repoInfo.default_branch}`
+  const targetBranch = branch || (await octokit.repos.get({ owner, repo })).data.default_branch
+  const ref = `heads/${targetBranch}`
 
   const { data: refData } = await octokit.git.getRef({ owner, repo, ref })
   const headSha = refData.object.sha

@@ -69,13 +69,15 @@ export function parseModeConfig(text: string): EditorModeConfig {
 
 type Fetcher = (input: string) => Promise<Response>
 
-/** Read `.tei-editor.json` from the repository's default branch. */
+/** Read `.tei-editor.json` from the repository's given branch (or default branch when omitted). */
 export async function fetchModeConfig(
   owner: string,
   repo: string,
   fetcher: Fetcher = fetchGitHubAPI,
+  ref?: string,
 ): Promise<EditorModeConfig> {
   const q = new URLSearchParams({ owner, repo, path: MODE_CONFIG_PATH })
+  if (ref) q.set('ref', ref)
   let response: Response
   try {
     response = await fetcher(`/api/github/files?${q.toString()}`)
@@ -99,18 +101,20 @@ export async function fetchModeConfig(
   return parseModeConfig(base64ToUtf8(encoded))
 }
 
-// One lookup per repository per page load. GitHub names are case-insensitive.
+// One lookup per repository + branch per page load. GitHub owner/repo names are
+// case-insensitive, while branch names are case-sensitive.
 const cache = new Map<string, Promise<EditorModeConfig>>()
 
 export function resolveEditorMode(
   owner: string,
   repo: string,
   fetcher: Fetcher = fetchGitHubAPI,
+  ref?: string,
 ): Promise<EditorModeConfig> {
-  const key = `${owner}/${repo}`.toLowerCase()
+  const key = `${owner.toLowerCase()}/${repo.toLowerCase()}@${ref ?? ''}`
   const hit = cache.get(key)
   if (hit) return hit
-  const pending = fetchModeConfig(owner, repo, fetcher)
+  const pending = fetchModeConfig(owner, repo, fetcher, ref)
   cache.set(key, pending)
   // Failures are not remembered, so "retry" asks GitHub again.
   pending.catch(() => cache.delete(key))

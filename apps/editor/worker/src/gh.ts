@@ -16,6 +16,7 @@ const ALLOW: Array<[method: string, path: RegExp]> = [
   ['GET', /^\/user$/],
   ['GET', /^\/user\/repos$/],
   ['GET', new RegExp(`^${REPO}$`)],
+  ['GET', new RegExp(`^${REPO}/branches$`)],
   ['GET', new RegExp(`^${REPO}/contents(/.*)?$`)],
   ['PUT', new RegExp(`^${REPO}/contents/.+$`)],
   ['GET', new RegExp(`^${REPO}/git/trees/[0-9a-f]{40}$`)],

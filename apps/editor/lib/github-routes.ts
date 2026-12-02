@@ -107,18 +107,43 @@ async function listRepos(octokit: Octokit, params: URLSearchParams): Promise<Res
   }
 }
 
+async function listBranches(octokit: Octokit, params: URLSearchParams): Promise<Response> {
+  const owner = params.get('owner')
+  const repo = params.get('repo')
+  if (!owner || !repo) return json({ error: 'Owner and repo are required' }, 400)
+  try {
+    const [{ data: repoInfo }, { data: branchList }] = await Promise.all([
+      octokit.repos.get({ owner, repo }),
+      octokit.repos.listBranches({ owner, repo, per_page: 100 }),
+    ])
+    return json({
+      defaultBranch: repoInfo.default_branch,
+      branches: branchList.map((b) => ({ name: b.name, protected: b.protected })),
+    })
+  } catch (error) {
+    const reauth = unauthorizedResponse(error)
+    if (reauth) return reauth
+    const status = (error as GitHubError)?.status ?? 500
+    return json(
+      { error: 'Failed to fetch branches', details: error instanceof Error ? error.message : 'Unknown error', status },
+      status,
+    )
+  }
+}
+
 async function searchFiles(octokit: Octokit, params: URLSearchParams): Promise<Response> {
   const owner = params.get('owner')
   const repo = params.get('repo')
   const query = params.get('q') || ''
   const extension = params.get('extension') || 'xml'
+  const ref = params.get('ref') || undefined
   if (!owner || !repo || !query) {
     return json({ error: 'Owner, repo, and query are required' }, 400)
   }
   try {
     // GitHub's search API does not match partial file names well, so list the
     // whole tree and filter here.
-    const allFiles = await new GitHubTreeAPI(octokit).getFiles(owner, repo, '', true)
+    const allFiles = await new GitHubTreeAPI(octokit).getFiles(owner, repo, '', true, ref)
     const q = query.toLowerCase()
     const filtered = allFiles.filter(
       (file) =>
@@ -144,8 +169,8 @@ async function searchFiles(octokit: Octokit, params: URLSearchParams): Promise<R
   }
 }
 
-async function listViaTreeApi(octokit: Octokit, owner: string, repo: string, path: string) {
-  const files = await new GitHubTreeAPI(octokit).getFiles(owner, repo, path, false)
+async function listViaTreeApi(octokit: Octokit, owner: string, repo: string, path: string, ref?: string) {
+  const files = await new GitHubTreeAPI(octokit).getFiles(owner, repo, path, false, ref)
   return { type: 'directory' as const, files, totalFiles: files.length, truncated: false, method: 'tree-api' as const }
 }
 
@@ -153,17 +178,18 @@ async function getFiles(octokit: Octokit, params: URLSearchParams): Promise<Resp
   const owner = params.get('owner')
   const repo = params.get('repo')
   const path = params.get('path') || ''
+  const ref = params.get('ref') || undefined
   if (!owner || !repo) return json({ error: 'Owner and repo are required' }, 400)
 
   try {
     try {
-      const { data } = await octokit.repos.getContent({ owner, repo, path })
+      const { data } = await octokit.repos.getContent({ owner, repo, path, ...(ref ? { ref } : {}) })
       if (!Array.isArray(data)) return json({ type: 'file', content: data })
 
       // The contents API caps a listing at CONTENTS_API_MAX_FILES without saying
       // so; a listing that lands on the cap is re-read through the tree API.
       if (data.length >= CONTENTS_API_MAX_FILES) {
-        return json(await listViaTreeApi(octokit, owner, repo, path))
+        return json(await listViaTreeApi(octokit, owner, repo, path, ref))
       }
       const files = data.map((item) => ({
         name: item.name,
@@ -176,7 +202,7 @@ async function getFiles(octokit: Octokit, params: URLSearchParams): Promise<Resp
     } catch (contentsError) {
       const e = contentsError as GitHubError
       if (e.status === 403 || e.message?.includes('too many files')) {
-        return json(await listViaTreeApi(octokit, owner, repo, path))
+        return json(await listViaTreeApi(octokit, owner, repo, path, ref))
       }
       throw contentsError
     }
@@ -192,14 +218,23 @@ async function getFiles(octokit: Octokit, params: URLSearchParams): Promise<Resp
 }
 
 async function putFile(octokit: Octokit, body: string): Promise<Response> {
-  const { owner, repo, path, content, message, sha, squashConsecutive } = JSON.parse(body || '{}')
+  const { owner, repo, path, content, message, sha, branch, squashConsecutive } = JSON.parse(body || '{}')
   if (!owner || !repo || !path || !content || !message) {
     return json({ error: 'Missing required fields' }, 400)
   }
+  const targetBranch = typeof branch === 'string' && branch.trim() ? branch.trim() : undefined
   try {
     // Repeated saves of the same file fold into the previous commit.
     if (squashConsecutive) {
-      const squashed = await commitReplacingPreviousSave(octokit, { owner, repo, path, content, message, sha }).catch(
+      const squashed = await commitReplacingPreviousSave(octokit, {
+        owner,
+        repo,
+        path,
+        content,
+        message,
+        sha,
+        branch: targetBranch,
+      }).catch(
         (error) => {
           if ((error as GitHubError)?.status === 401) throw error
           console.warn('Squashing the save failed; making a normal commit', error)
@@ -215,6 +250,7 @@ async function putFile(octokit: Octokit, body: string): Promise<Response> {
       message,
       content: utf8ToBase64(content),
       sha,
+      ...(targetBranch ? { branch: targetBranch } : {}),
     })
     return json({ commit: data.commit, content: data.content })
   } catch (error) {
@@ -235,6 +271,7 @@ export async function handleGitHubRoute(
   const method = (init.method || 'GET').toUpperCase()
   const route = url.pathname.replace(/\/+$/, '')
   if (route === '/api/github/repos' && method === 'GET') return listRepos(octokit, url.searchParams)
+  if (route === '/api/github/branches' && method === 'GET') return listBranches(octokit, url.searchParams)
   if (route === '/api/github/search' && method === 'GET') return searchFiles(octokit, url.searchParams)
   if (route === '/api/github/files' && method === 'GET') return getFiles(octokit, url.searchParams)
   if (route === '/api/github/files' && method === 'PUT') return putFile(octokit, String(init.body ?? ''))

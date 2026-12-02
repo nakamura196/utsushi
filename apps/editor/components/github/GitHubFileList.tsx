@@ -16,6 +16,10 @@ export interface GitHubFile {
 
 interface GitHubFileListProps {
   repo: GitHubRepo
+  /** Optional branch name; when omitted, GitHub's default branch is used. */
+  branch?: string
+  /** Called when the user picks another branch (undefined = default branch). */
+  onBranchChange?: (branch: string | undefined) => void
   onFileSelect: (file: GitHubFile) => void
   fileFilter?: (file: GitHubFile) => boolean
   className?: string
@@ -25,6 +29,8 @@ interface GitHubFileListProps {
 
 export function GitHubFileList({ 
   repo, 
+  branch,
+  onBranchChange,
   onFileSelect, 
   fileFilter = (file) => file.type === 'dir' || file.name.toLowerCase().endsWith('.xml'),
   className,
@@ -46,6 +52,34 @@ export function GitHubFileList({
   const [isSearching, setIsSearching] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<GitHubFile[]>([])
+  const [branches, setBranches] = useState<{ name: string; protected?: boolean }[]>([])
+  const [defaultBranch, setDefaultBranch] = useState<string>(repo.defaultBranch || 'main')
+
+  // Load branches for the selected repository (only when switching is enabled)
+  useEffect(() => {
+    if (!onBranchChange) return
+    let cancelled = false
+    setBranches([])
+    setDefaultBranch(repo.defaultBranch || 'main')
+    const q = new URLSearchParams({ owner: repo.owner, repo: repo.name })
+    fetchGitHubAPI(`/api/github/branches?${q.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return
+        if (typeof data.defaultBranch === 'string' && data.defaultBranch) {
+          setDefaultBranch(data.defaultBranch)
+        }
+        if (Array.isArray(data.branches)) {
+          setBranches(data.branches)
+        }
+      })
+      .catch(() => {
+        // Branch selector is optional; silently degrade if unavailable.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [repo.owner, repo.name, repo.defaultBranch, onBranchChange])
 
   // Update URL with search query
   const updateURL = (query: string) => {
@@ -62,9 +96,14 @@ export function GitHubFileList({
     setIsSearching(true)
     setError(null)
     try {
-      const response = await fetchGitHubAPI(
-        `/api/github/search?owner=${repo.owner}&repo=${repo.name}&q=${encodeURIComponent(query)}&extension=xml`
-      )
+      const q = new URLSearchParams({
+        owner: repo.owner,
+        repo: repo.name,
+        q: query,
+        extension: 'xml',
+      })
+      if (branch) q.set('ref', branch)
+      const response = await fetchGitHubAPI(`/api/github/search?${q.toString()}`)
       
       if (!response.ok) throw new Error('Failed to search files')
       
@@ -76,7 +115,7 @@ export function GitHubFileList({
     } finally {
       setIsSearching(false)
     }
-  }, [repo.owner, repo.name])
+  }, [repo.owner, repo.name, branch])
 
   // Initialize from URL parameters
   useEffect(() => {
@@ -88,7 +127,7 @@ export function GitHubFileList({
     }
   }, [searchParams, searchFiles])
 
-  // Reset and fetch files when repo changes
+  // Reset and fetch files when repo or branch changes
   useEffect(() => {
     setCurrentPath('')
     setPathHistory([])
@@ -98,7 +137,7 @@ export function GitHubFileList({
     setSearchQuery('')
     fetchFiles('')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repo.id])
+  }, [repo.owner, repo.name, branch])
 
   // Handle search when user presses Enter
   const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -112,9 +151,10 @@ export function GitHubFileList({
     setLoading(true)
     setError(null)
     try {
-      const response = await fetchGitHubAPI(
-        `/api/github/files?owner=${repo.owner}&repo=${repo.name}${path ? `&path=${path}` : ''}`
-      )
+      const q = new URLSearchParams({ owner: repo.owner, repo: repo.name })
+      if (path) q.set('path', path)
+      if (branch) q.set('ref', branch)
+      const response = await fetchGitHubAPI(`/api/github/files?${q.toString()}`)
       
       if (!response.ok) throw new Error('Failed to fetch files')
       
@@ -180,6 +220,25 @@ export function GitHubFileList({
   // Use search results when in search mode, otherwise use directory files
   const displayFiles = isSearchMode ? searchResults : files
 
+  const branchOptions = (() => {
+    const names = new Set<string>()
+    const ordered: string[] = []
+    const push = (name: string) => {
+      if (!name || names.has(name)) return
+      names.add(name)
+      ordered.push(name)
+    }
+    push(defaultBranch)
+    for (const b of branches) push(b.name)
+    if (branch) push(branch)
+    return ordered
+  })()
+  const activeBranch = branch || defaultBranch
+  const isNonDefaultBranch = Boolean(branch && branch !== defaultBranch)
+  const githubRepoUrl = branch
+    ? `https://github.com/${repo.owner}/${repo.name}/tree/${branch.split('/').map(encodeURIComponent).join('/')}`
+    : `https://github.com/${repo.owner}/${repo.name}`
+
   return (
     <div className={`${fill ? 'flex flex-col min-h-0' : ''} ${className ?? ''}`}>
       {/* Header */}
@@ -187,8 +246,8 @@ export function GitHubFileList({
         {!isSearchMode ? (
           <>
             {/* Directory View Header */}
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-sm font-medium text-[var(--ds-fg)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h3 className="text-sm font-medium text-[var(--ds-fg)] min-w-0">
                 {t('filesIn')} {repo.name}
                 {currentPath && (
                   <span className="text-[var(--ds-fg-muted)]">
@@ -196,9 +255,34 @@ export function GitHubFileList({
                   </span>
                 )}
               </h3>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {onBranchChange && (branches.length > 0 || branch) && (
+                  <label className="inline-flex items-center gap-1.5 text-sm">
+                    <span className="sr-only">{t('branch')}</span>
+                    <select
+                      aria-label={t('branch')}
+                      data-testid="github-branch-select"
+                      value={activeBranch}
+                      onChange={(e) => {
+                        const next = e.target.value
+                        onBranchChange(next === defaultBranch ? undefined : next)
+                      }}
+                      className={`px-2 py-1 text-sm font-mono rounded-md border cursor-pointer ${
+                        isNonDefaultBranch
+                          ? 'border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-600 dark:bg-amber-950/60 dark:text-amber-200'
+                          : 'border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-fg)]'
+                      }`}
+                    >
+                      {branchOptions.map((name) => (
+                        <option key={name} value={name}>
+                          {name === defaultBranch ? t('defaultBranchLabel', { branch: name }) : name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <a
-                  href={`https://github.com/${repo.owner}/${repo.name}`}
+                  href={githubRepoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3 py-1 text-sm text-[var(--ds-fg-muted)] border border-[var(--ds-border)] rounded-md hover:bg-[var(--ds-surface)] transition-colors flex items-center gap-1 cursor-pointer"

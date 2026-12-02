@@ -109,6 +109,8 @@ export interface GitHubFileRef {
   owner: string
   repo: string
   path: string
+  /** Optional branch name; when omitted, GitHub's default branch is used. */
+  branch?: string
 }
 
 /** A document backed by a GitHub file. `save()` commits to the repository. */
@@ -127,11 +129,12 @@ export class GitHubDocumentStore implements DocumentStore {
   }
 
   async save(xml: string): Promise<void> {
-    const { owner, repo, path } = this.ref
+    const { owner, repo, path, branch } = this.ref
 
-    // A commit needs the blob's current SHA.
+    // A commit needs the blob's current SHA on the target branch.
+    const refQuery = branch ? `&ref=${encodeURIComponent(branch)}` : ''
     const getRes = await fetchGitHubAPI(
-      `/api/github/files?owner=${owner}&repo=${repo}&path=${path}`,
+      `/api/github/files?owner=${owner}&repo=${repo}&path=${path}${refQuery}`,
     )
     if (getRes.status === 401) throw new Error('UNAUTHORIZED')
     if (!getRes.ok) throw new Error('Failed to read the current GitHub file')
@@ -148,6 +151,7 @@ export class GitHubDocumentStore implements DocumentStore {
         content: xml,
         message: this.commitMessage,
         sha,
+        ...(branch ? { branch } : {}),
         // Consecutive saves in one sitting become a single commit.
         squashConsecutive: true,
       }),

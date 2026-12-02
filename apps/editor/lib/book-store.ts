@@ -58,8 +58,9 @@ interface DirEntry {
   type: string
 }
 
-async function getJson(fetcher: Fetcher, owner: string, repo: string, path: string) {
+async function getJson(fetcher: Fetcher, owner: string, repo: string, path: string, branch?: string) {
   const q = new URLSearchParams({ owner, repo, path })
+  if (branch) q.set('ref', branch)
   const res = await fetcher(`/api/github/files?${q.toString()}`)
   if (res.status === 404) return null
   if (res.status === 401) throw new BookStoreError('unauthorized', 'Please sign in again.', { key: 'signInAgain' })
@@ -74,14 +75,14 @@ async function getJson(fetcher: Fetcher, owner: string, repo: string, path: stri
   return res.json()
 }
 
-async function listDir(fetcher: Fetcher, owner: string, repo: string, path: string): Promise<DirEntry[] | null> {
-  const body = await getJson(fetcher, owner, repo, path)
+async function listDir(fetcher: Fetcher, owner: string, repo: string, path: string, branch?: string): Promise<DirEntry[] | null> {
+  const body = await getJson(fetcher, owner, repo, path, branch)
   if (!body || body.type !== 'directory') return null
   return body.files as DirEntry[]
 }
 
-async function readText(fetcher: Fetcher, owner: string, repo: string, path: string): Promise<string | null> {
-  const body = await getJson(fetcher, owner, repo, path)
+async function readText(fetcher: Fetcher, owner: string, repo: string, path: string, branch?: string): Promise<string | null> {
+  const body = await getJson(fetcher, owner, repo, path, branch)
   if (!body || body.type !== 'file') return null
   const encoded = body.content?.content
   if (typeof encoded !== 'string') throw new BookStoreError('failed', `${path} came back without content`, { key: 'noContent', values: { path } })
@@ -103,12 +104,12 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) =>
 }
 
 /** Every top-level folder that has a book.json. */
-export async function listBooks(owner: string, repo: string, fetcher: Fetcher = fetchGitHubAPI): Promise<BookListing> {
-  const root = (await listDir(fetcher, owner, repo, '')) ?? []
+export async function listBooks(owner: string, repo: string, fetcher: Fetcher = fetchGitHubAPI, branch?: string): Promise<BookListing> {
+  const root = (await listDir(fetcher, owner, repo, '', branch)) ?? []
   const dirs = root.filter((e) => e.type === 'dir' && !e.name.startsWith('.'))
   const results = await mapLimit(dirs, 6, async (dir) => {
     try {
-      const text = await readText(fetcher, owner, repo, `${dir.name}/${BOOK_FILE}`)
+      const text = await readText(fetcher, owner, repo, `${dir.name}/${BOOK_FILE}`, branch)
       if (text === null) return null
       return { name: dir.name, meta: parseBook(text).meta }
     } catch (error) {
@@ -133,10 +134,10 @@ export interface BookDetail extends BookEntry {
   unlisted: { name: string; path: string }[]
 }
 
-export async function getBook(owner: string, repo: string, name: string, fetcher: Fetcher = fetchGitHubAPI): Promise<BookDetail> {
+export async function getBook(owner: string, repo: string, name: string, fetcher: Fetcher = fetchGitHubAPI, branch?: string): Promise<BookDetail> {
   const [text, files] = await Promise.all([
-    readText(fetcher, owner, repo, `${name}/${BOOK_FILE}`),
-    listDir(fetcher, owner, repo, name),
+    readText(fetcher, owner, repo, `${name}/${BOOK_FILE}`, branch),
+    listDir(fetcher, owner, repo, name, branch),
   ])
   if (text === null) throw new BookStoreError('not-found', `${name}/${BOOK_FILE} was not found`, {
       key: 'notFound',
@@ -151,13 +152,13 @@ export async function getBook(owner: string, repo: string, name: string, fetcher
 }
 
 /** A page's TEI as text, or null when the file does not exist. */
-export async function readPageText(owner: string, repo: string, path: string, fetcher: Fetcher = fetchGitHubAPI): Promise<string | null> {
-  return readText(fetcher, owner, repo, path)
+export async function readPageText(owner: string, repo: string, path: string, fetcher: Fetcher = fetchGitHubAPI, branch?: string): Promise<string | null> {
+  return readText(fetcher, owner, repo, path, branch)
 }
 
 /** The image and canvas of one page, from its TEI. */
-export async function getPageSummary(owner: string, repo: string, path: string, fetcher: Fetcher = fetchGitHubAPI): Promise<PageSummary> {
-  const text = await readText(fetcher, owner, repo, path)
+export async function getPageSummary(owner: string, repo: string, path: string, fetcher: Fetcher = fetchGitHubAPI, branch?: string): Promise<PageSummary> {
+  const text = await readText(fetcher, owner, repo, path, branch)
   return text === null ? {} : summarizePageTei(text)
 }
 
@@ -173,12 +174,14 @@ export async function createBook(
   name: string,
   meta: Omit<BookMeta, 'pages'>,
   octokit: Octokit = browserOctokit(),
+  branch?: string,
 ): Promise<void> {
   if (!isValidName(name)) throw new BookStoreError('invalid-name', `"${name}" cannot be used as a folder name`, { key: 'invalidFolder', values: { name } })
   try {
     await commitFiles(octokit, {
       owner,
       repo,
+      branch,
       message: `Add book ${name}`,
       prepare: async (head) => {
         if (await head.exists(name)) throw new BookStoreError('exists', `"${name}" already exists in the repository`, { key: 'folderExists', values: { name } })
@@ -202,7 +205,7 @@ export async function addPages(
   repo: string,
   book: string,
   pages: PageToAdd[],
-  { authority, now = new Date(), octokit = browserOctokit() }: { authority?: string; now?: Date; octokit?: Octokit } = {},
+  { authority, now = new Date(), octokit = browserOctokit(), branch }: { authority?: string; now?: Date; octokit?: Octokit; branch?: string } = {},
 ): Promise<void> {
   if (pages.length === 0) return
   for (const { page } of pages) {
@@ -219,6 +222,7 @@ export async function addPages(
     await commitFiles(octokit, {
       owner,
       repo,
+      branch,
       message,
       prepare: async (head) => {
         const text = await head.readText(`${book}/${BOOK_FILE}`)
@@ -259,7 +263,7 @@ export async function savePage(
   owner: string,
   repo: string,
   path: string,
-  { expected, page, now = new Date(), octokit = browserOctokit() }: { expected: string; page: GePage; now?: Date; octokit?: Octokit },
+  { expected, page, now = new Date(), octokit = browserOctokit(), branch }: { expected: string; page: GePage; now?: Date; octokit?: Octokit; branch?: string },
 ): Promise<{ text: string; page: GePage }> {
   const saved: GePage = { ...page, updated: revisionTime(now) }
   const text = serializeGePage(saved)
@@ -267,6 +271,7 @@ export async function savePage(
     await commitFiles(octokit, {
       owner,
       repo,
+      branch,
       message: `Edit ${path}`,
       prepare: async (head) => {
         const current = await head.readText(path)
@@ -291,9 +296,10 @@ export async function savePage(
  * a private repository do not work, so it is read through the API with the
  * user's session. The caller revokes the URL.
  */
-export async function repoImageObjectUrl(owner: string, repo: string, path: string): Promise<string> {
+export async function repoImageObjectUrl(owner: string, repo: string, path: string, branch?: string): Promise<string> {
   const encoded = path.split('/').map(encodeURIComponent).join('/')
-  const res = await fetch(`/api/gh/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encoded}`, {
+  const refQuery = branch ? `?ref=${encodeURIComponent(branch)}` : ''
+  const res = await fetch(`/api/gh/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encoded}${refQuery}`, {
     headers: { accept: 'application/vnd.github.raw', [CSRF_HEADER]: '1' },
     credentials: 'same-origin',
   })

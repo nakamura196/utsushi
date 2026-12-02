@@ -97,6 +97,22 @@ describe('commitFiles', () => {
       commitFiles(denied.asOctokit, { owner: 'o', repo: 'r', message: 'm', prepare: async () => [{ path: 'a', content: 'x' }] }),
     ).rejects.toMatchObject({ status: 403 })
   })
+
+  it('commits to the specified branch without touching the default branch', async () => {
+    const { octokit, asOctokit } = fakeRepo({})
+    await commitFiles(asOctokit, {
+      owner: 'o',
+      repo: 'r',
+      branch: 'feat/trial',
+      message: 'm',
+      prepare: async () => [{ path: 'a.txt', content: 'A' }],
+    })
+    expect(octokit.repos.get).not.toHaveBeenCalled()
+    expect(octokit.git.getRef).toHaveBeenCalledWith(expect.objectContaining({ ref: 'heads/feat/trial' }))
+    expect(octokit.git.updateRef).toHaveBeenCalledWith(
+      expect.objectContaining({ ref: 'heads/feat/trial', sha: 'NEWCOMMIT', force: false }),
+    )
+  })
 })
 
 const BOOK = JSON.stringify({ title: 'Ms. fr. 225', shelfmark: 'Ms. fr. 225', custom: true, pages: ['f-1r'] })

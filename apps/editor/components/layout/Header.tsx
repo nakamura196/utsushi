@@ -27,6 +27,7 @@ interface HeaderProps {
     owner: string
     repo: string
     path: string
+    branch?: string
   }
   onFileUpload: () => void
   onSave: () => void
@@ -100,11 +101,19 @@ export function Header({
               <div className="text-sm text-[var(--ds-fg-muted)] hidden sm:flex items-center gap-2 min-w-0 overflow-hidden">
                 <div className="flex items-center min-w-0">
                   <span className="font-medium flex-shrink-0">{currentFile.repo}</span>
+                  {currentFile.branch && (
+                    <span
+                      className="ml-1.5 px-1.5 py-0.5 text-xs font-mono rounded-full border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300 flex-shrink-0"
+                      data-testid="header-branch-badge"
+                    >
+                      {currentFile.branch}
+                    </span>
+                  )}
                   <span className="mx-1 flex-shrink-0">/</span>
                   <span className="truncate">{currentFile.path}</span>
                 </div>
                 <a
-                  href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/main/${currentFile.path}`}
+                  href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/${(currentFile.branch || 'main').split('/').map(encodeURIComponent).join('/')}/${currentFile.path}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] transition-colors flex-shrink-0"
@@ -223,11 +232,18 @@ export function Header({
                 <div className="text-sm text-[var(--ds-fg-muted)] bg-[var(--ds-surface)] p-2 rounded">
                   <div className="flex items-center justify-between">
                     <div className="min-w-0 flex-1">
-                      <div className="font-medium">{currentFile.repo}</div>
+                      <div className="font-medium flex items-center gap-1.5 flex-wrap">
+                        <span>{currentFile.repo}</span>
+                        {currentFile.branch && (
+                          <span className="px-1.5 py-0.5 text-xs font-mono rounded-full border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                            {currentFile.branch}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-xs truncate">{currentFile.path}</div>
                     </div>
                     <a
-                      href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/main/${currentFile.path}`}
+                      href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/${(currentFile.branch || 'main').split('/').map(encodeURIComponent).join('/')}/${currentFile.path}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="ml-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] transition-colors"

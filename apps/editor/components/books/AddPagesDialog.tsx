@@ -33,6 +33,7 @@ const subtleButton =
 export function AddPagesDialog({
   owner,
   repo,
+  branch,
   book,
   usedCanvases,
   open,
@@ -41,6 +42,7 @@ export function AddPagesDialog({
 }: {
   owner: string
   repo: string
+  branch?: string
   book: BookDetail
   /** Canvas URIs that already have a page in this book. */
   usedCanvases: Set<string>
@@ -63,7 +65,7 @@ export function AddPagesDialog({
     setSaving(true)
     setError(null)
     try {
-      await addPages(owner, repo, book.name, pages)
+      await addPages(owner, repo, book.name, pages, { branch })
       onAdded()
     } catch (e) {
       setError(errorText(e, te))

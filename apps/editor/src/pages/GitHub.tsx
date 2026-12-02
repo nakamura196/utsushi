@@ -18,16 +18,17 @@ function GitHubBrowserContent() {
   const t = useTranslations('GitHubBrowser')
   const [selectedRepo, setSelectedRepo] = useState<GitHubRepo | null>(null)
   const [showCreateDialog, setShowCreateDialog] = useState(false)
+  const selectedBranch = (searchParams.get('branch') || searchParams.get('gh_branch') || '').trim() || undefined
   // Repositories organised by books (.tei-editor.json "genetic") get a link to the book view.
   const [bookRepo, setBookRepo] = useState<string | null>(null)
-  const selectedKey = selectedRepo ? `${selectedRepo.owner}/${selectedRepo.name}` : null
+  const selectedKey = selectedRepo ? `${selectedRepo.owner}/${selectedRepo.name}@${selectedBranch ?? ''}` : null
 
   useEffect(() => {
     setBookRepo(null)
     if (!selectedRepo || !session) return
     let cancelled = false
-    const key = `${selectedRepo.owner}/${selectedRepo.name}`
-    resolveEditorMode(selectedRepo.owner, selectedRepo.name).then(
+    const key = `${selectedRepo.owner}/${selectedRepo.name}@${selectedBranch ?? ''}`
+    resolveEditorMode(selectedRepo.owner, selectedRepo.name, undefined, selectedBranch).then(
       (config) => {
         if (!cancelled && config.mode === 'genetic') setBookRepo(key)
       },
@@ -45,29 +46,37 @@ function GitHubBrowserContent() {
     const repo = searchParams.get('repo')
     
     if (owner && repo && session) {
-      // Set temporary repo object - will be replaced when repo list loads
-      setSelectedRepo({
-        id: 0, // Temporary ID, will be updated when repo list loads
-        name: repo,
-        fullName: `${owner}/${repo}`,
-        owner: owner,
-        defaultBranch: 'main',
-        description: null,
-        private: false,
-        updatedAt: new Date().toISOString()
-      })
+      setSelectedRepo((prev) =>
+        prev && prev.owner === owner && prev.name === repo
+          ? prev
+          : {
+              id: 0, // Temporary ID, will be updated when repo list loads
+              name: repo,
+              fullName: `${owner}/${repo}`,
+              owner: owner,
+              defaultBranch: 'main',
+              description: null,
+              private: false,
+              updatedAt: new Date().toISOString(),
+            },
+      )
     }
   }, [searchParams, session])
 
   // Update URL when repo is selected
   const handleRepoSelect = (repo: GitHubRepo | null) => {
+    const isSameRepo = Boolean(repo && selectedRepo && repo.owner === selectedRepo.owner && repo.name === selectedRepo.name)
     setSelectedRepo(repo)
     
     if (repo) {
-      // Update URL with selected repo
+      // Update URL with selected repo; clear branch when switching to another repository.
       const params = new URLSearchParams(window.location.search)
       params.set('owner', repo.owner)
       params.set('repo', repo.name)
+      if (!isSameRepo) {
+        params.delete('branch')
+        params.delete('gh_branch')
+      }
       router.push(`/github?${params.toString()}`)
     } else {
       // Clear URL params if no repo selected
@@ -75,15 +84,32 @@ function GitHubBrowserContent() {
     }
   }
 
+  const handleBranchChange = (nextBranch: string | undefined) => {
+    const params = new URLSearchParams(window.location.search)
+    params.delete('gh_branch')
+    if (nextBranch) {
+      params.set('branch', nextBranch)
+    } else {
+      params.delete('branch')
+    }
+    router.push(`/github?${params.toString()}`)
+  }
+
   const handleFileSelect = (file: GitHubFile) => {
     if (!selectedRepo || file.type !== 'file') return
-    
-    router.push(`/editor?gh_owner=${selectedRepo.owner}&gh_repo=${selectedRepo.name}&gh_path=${file.path}`)
+    const q = new URLSearchParams({
+      gh_owner: selectedRepo.owner,
+      gh_repo: selectedRepo.name,
+      gh_path: file.path,
+    })
+    if (selectedBranch) q.set('gh_branch', selectedBranch)
+    router.push(`/editor?${q.toString()}`)
   }
 
   const handleFileCreated = (owner: string, repo: string, path: string) => {
     // Navigate to the editor with the newly created file
-    router.push(`/editor?gh_owner=${owner}&gh_repo=${repo}&gh_path=${path}`)
+    const q = new URLSearchParams({ gh_owner: owner, gh_repo: repo, gh_path: path })
+    router.push(`/editor?${q.toString()}`)
   }
 
   if (!session) {
@@ -146,7 +172,11 @@ function GitHubBrowserContent() {
               <div className="mb-3 p-3 rounded-lg border border-[var(--ds-primary)] bg-[var(--ds-bg)] text-sm flex flex-wrap items-center gap-3">
                 <span className="flex-1">{t('bookRepository')}</span>
                 <Link
-                  href={`/books?${new URLSearchParams({ owner: selectedRepo.owner, repo: selectedRepo.name }).toString()}`}
+                  href={`/books?${new URLSearchParams({
+                    owner: selectedRepo.owner,
+                    repo: selectedRepo.name,
+                    ...(selectedBranch ? { branch: selectedBranch } : {}),
+                  }).toString()}`}
                   className="px-3 py-1.5 rounded bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)]"
                 >
                   {t('openBookView')}
@@ -158,6 +188,8 @@ function GitHubBrowserContent() {
                 fill
                 className="flex-1"
                 repo={selectedRepo}
+                branch={selectedBranch}
+                onBranchChange={handleBranchChange}
                 onFileSelect={handleFileSelect}
               />
             ) : (

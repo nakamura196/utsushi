@@ -45,13 +45,22 @@ const buttonClass =
 const subtleButton =
   'px-3 py-1.5 text-sm rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-50'
 
-export const booksHref = (owner: string, repo: string, book?: string) => {
+export const booksHref = (owner: string, repo: string, book?: string, branch?: string) => {
   const q = new URLSearchParams({ owner, repo })
+  if (branch) q.set('branch', branch)
   if (book) q.set('book', book)
   return `/books?${q.toString()}`
 }
-const editorHref = (owner: string, repo: string, path: string) =>
-  `/editor?${new URLSearchParams({ gh_owner: owner, gh_repo: repo, gh_path: path }).toString()}`
+const githubHref = (owner: string, repo: string, branch?: string) => {
+  const q = new URLSearchParams({ owner, repo })
+  if (branch) q.set('branch', branch)
+  return `/github?${q.toString()}`
+}
+const editorHref = (owner: string, repo: string, path: string, branch?: string) => {
+  const q = new URLSearchParams({ gh_owner: owner, gh_repo: repo, gh_path: path })
+  if (branch) q.set('gh_branch', branch)
+  return `/editor?${q.toString()}`
+}
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -84,21 +93,22 @@ export default function Books() {
   const owner = searchParams.get('owner') ?? ''
   const repo = searchParams.get('repo') ?? ''
   const book = searchParams.get('book') ?? ''
+  const branch = (searchParams.get('branch') || searchParams.get('gh_branch') || '').trim() || undefined
   const [mode, setMode] = useState<{ key: string; config?: EditorModeConfig; error?: string } | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const key = `${owner}/${repo}`
+  const key = `${owner}/${repo}@${branch ?? ''}`
 
   useEffect(() => {
     if (status !== 'authenticated' || !owner || !repo) return
     let cancelled = false
-    resolveEditorMode(owner, repo).then(
+    resolveEditorMode(owner, repo, undefined, branch).then(
       (config) => !cancelled && setMode({ key, config }),
       (e) => !cancelled && setMode({ key, error: errorText(e, te) }),
     )
     return () => {
       cancelled = true
     }
-  }, [status, owner, repo, key, attempt, te])
+  }, [status, owner, repo, branch, key, attempt, te])
 
   if (!owner || !repo) {
     return (
@@ -134,27 +144,43 @@ export default function Books() {
   if (mode.config?.mode !== 'genetic') {
     return (
       <Shell>
-        <p>{t('notBookRepository', { repo: key })}</p>
-        <Link href={`/github?${new URLSearchParams({ owner, repo }).toString()}`} className="text-[var(--ds-primary)] underline">
+        <p>{t('notBookRepository', { repo: `${owner}/${repo}${branch ? `@${branch}` : ''}` })}</p>
+        <Link href={githubHref(owner, repo, branch)} className="text-[var(--ds-primary)] underline">
           {t('backToGitHub')}
         </Link>
       </Shell>
     )
   }
-  return <Shell>{book ? <BookPage owner={owner} repo={repo} name={book} /> : <BookList owner={owner} repo={repo} />}</Shell>
+  return (
+    <Shell>
+      {book ? (
+        <BookPage owner={owner} repo={repo} branch={branch} name={book} />
+      ) : (
+        <BookList owner={owner} repo={repo} branch={branch} />
+      )}
+    </Shell>
+  )
 }
 
-function Breadcrumbs({ owner, repo, book }: { owner: string; repo: string; book?: string }) {
+function Breadcrumbs({ owner, repo, branch, book }: { owner: string; repo: string; branch?: string; book?: string }) {
   const t = useTranslations('Books')
   return (
     <nav aria-label="breadcrumb" className="text-xs text-[var(--ds-fg-muted)] flex flex-wrap items-center gap-1">
-      <Link href={`/github?${new URLSearchParams({ owner, repo }).toString()}`} className="hover:underline">
+      <Link href={githubHref(owner, repo, branch)} className="hover:underline">
         {owner}/{repo}
       </Link>
+      {branch && (
+        <span
+          className="inline-flex items-center px-1.5 py-0.5 text-[11px] font-mono rounded-full border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+          data-testid="books-branch-badge"
+        >
+          {branch}
+        </span>
+      )}
       <ChevronRight aria-hidden className="w-3 h-3" />
       {book ? (
         <>
-          <Link href={booksHref(owner, repo)} className="hover:underline">
+          <Link href={booksHref(owner, repo, undefined, branch)} className="hover:underline">
             {t('books')}
           </Link>
           <ChevronRight aria-hidden className="w-3 h-3" />
@@ -255,7 +281,7 @@ function ProgressBar({ progress, compact = false }: { progress: ProgressCounts; 
 // ------------------------------------------------------------------ book list
 
 /** The first page's image stands in for a cover. */
-function BookCover({ owner, repo, book, graphic }: { owner: string; repo: string; book: BookEntry; graphic?: string }) {
+function BookCover({ owner, repo, branch, book, graphic }: { owner: string; repo: string; branch?: string; book: BookEntry; graphic?: string }) {
   if (!book.meta.pages[0]) {
     return (
       <div className="w-full aspect-[3/4] flex items-center justify-center bg-[var(--ds-surface)] text-[var(--ds-fg-muted)]">
@@ -263,10 +289,10 @@ function BookCover({ owner, repo, book, graphic }: { owner: string; repo: string
       </div>
     )
   }
-  return <PageThumbnail owner={owner} repo={repo} book={book.name} graphic={graphic} alt="" className="w-full aspect-[3/4]" px={400} />
+  return <PageThumbnail owner={owner} repo={repo} branch={branch} book={book.name} graphic={graphic} alt="" className="w-full aspect-[3/4]" px={400} />
 }
 
-function BookList({ owner, repo }: { owner: string; repo: string }) {
+function BookList({ owner, repo, branch }: { owner: string; repo: string; branch?: string }) {
   const t = useTranslations('Books')
   const te = useTranslations('BookErrors')
   const [listing, setListing] = useState<BookListing | null>(null)
@@ -281,7 +307,7 @@ function BookList({ owner, repo }: { owner: string; repo: string }) {
     setListing(null)
     setSummaries({})
     setSummaryTotal(0)
-    listBooks(owner, repo).then(
+    listBooks(owner, repo, undefined, branch).then(
       async (l) => {
         if (cancelled) return
         setListing(l)
@@ -298,7 +324,7 @@ function BookList({ owner, repo }: { owner: string; repo: string }) {
         const paths = [...firstPaths, ...restPaths].slice(0, MAX_LIST_SUMMARY_PAGES)
         setSummaryTotal(paths.length)
         await mapLimit(paths, 6, async (path) => {
-          const s = await getPageSummary(owner, repo, path).catch(() => ({}))
+          const s = await getPageSummary(owner, repo, path, undefined, branch).catch(() => ({}))
           if (!cancelled) setSummaries((prev) => ({ ...prev, [path]: s }))
         })
       },
@@ -307,7 +333,7 @@ function BookList({ owner, repo }: { owner: string; repo: string }) {
     return () => {
       cancelled = true
     }
-  }, [owner, repo, te])
+  }, [owner, repo, branch, te])
   useEffect(load, [load])
 
   const repoProgress = useMemo(() => {
@@ -334,7 +360,7 @@ function BookList({ owner, repo }: { owner: string; repo: string }) {
 
   return (
     <>
-      <Breadcrumbs owner={owner} repo={repo} />
+      <Breadcrumbs owner={owner} repo={repo} branch={branch} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">{t('books')}</h1>
@@ -377,6 +403,7 @@ function BookList({ owner, repo }: { owner: string; repo: string }) {
         <AddBookForm
           owner={owner}
           repo={repo}
+          branch={branch}
           taken={new Set([...listing.books.map((b) => b.name), ...listing.broken.map((b) => b.name)])}
           onCancel={() => setShowForm(false)}
         />
@@ -400,8 +427,8 @@ function BookList({ owner, repo }: { owner: string; repo: string }) {
             const bookProgress = loadedPages.length > 0 ? countProgress(loadedPages.map((s) => summaryStatus(s))) : null
             return (
               <li key={b.name}>
-                <Link href={booksHref(owner, repo, b.name)} className={cardClass}>
-                  <BookCover owner={owner} repo={repo} book={b} graphic={firstPath ? summaries[firstPath]?.graphic : undefined} />
+                <Link href={booksHref(owner, repo, b.name, branch)} className={cardClass}>
+                  <BookCover owner={owner} repo={repo} branch={branch} book={b} graphic={firstPath ? summaries[firstPath]?.graphic : undefined} />
                   <div className="p-3 flex flex-col gap-1 border-t border-[var(--ds-border)]">
                     <span className="font-medium leading-snug line-clamp-2 group-hover:text-[var(--ds-primary)]">{b.meta.title}</span>
                     {(b.meta.holder || b.meta.shelfmark) && (
@@ -433,7 +460,7 @@ function BookList({ owner, repo }: { owner: string; repo: string }) {
   )
 }
 
-function AddBookForm({ owner, repo, taken, onCancel }: { owner: string; repo: string; taken: Set<string>; onCancel: () => void }) {
+function AddBookForm({ owner, repo, branch, taken, onCancel }: { owner: string; repo: string; branch?: string; taken: Set<string>; onCancel: () => void }) {
   const t = useTranslations('Books')
   const te = useTranslations('BookErrors')
   const router = useRouter()
@@ -476,8 +503,8 @@ function AddBookForm({ owner, repo, taken, onCancel }: { owner: string; repo: st
         holder: holder.trim() || undefined,
         shelfmark: shelfmark.trim() || undefined,
         manifest: manifest.trim() || undefined,
-      })
-      router.push(booksHref(owner, repo, folder))
+      }, undefined, branch)
+      router.push(booksHref(owner, repo, folder, branch))
     } catch (err) {
       setError(errorText(err, te))
       setBusy(false)
@@ -539,7 +566,7 @@ function AddBookForm({ owner, repo, taken, onCancel }: { owner: string; repo: st
 
 // ------------------------------------------------------------------ one book
 
-function BookPage({ owner, repo, name }: { owner: string; repo: string; name: string }) {
+function BookPage({ owner, repo, branch, name }: { owner: string; repo: string; branch?: string; name: string }) {
   const t = useTranslations('Books')
   const te = useTranslations('BookErrors')
   const [book, setBook] = useState<BookDetail | null>(null)
@@ -556,14 +583,14 @@ function BookPage({ owner, repo, name }: { owner: string; repo: string; name: st
     setError(null)
     setBook(null)
     setSummaries({})
-    getBook(owner, repo, name).then(
+    getBook(owner, repo, name, undefined, branch).then(
       async (b) => {
         if (cancelled) return
         setBook(b)
         // Each page's image and canvas live in its TEI; read them a few at a time.
         const paths = [...b.pages.filter((p) => !p.missing), ...b.unlisted].map((p) => p.path)
         await mapLimit(paths, 6, async (path) => {
-          const s = await getPageSummary(owner, repo, path).catch(() => ({}))
+          const s = await getPageSummary(owner, repo, path, undefined, branch).catch(() => ({}))
           if (!cancelled) setSummaries((prev) => ({ ...prev, [path]: s }))
         })
       },
@@ -572,7 +599,7 @@ function BookPage({ owner, repo, name }: { owner: string; repo: string; name: st
     return () => {
       cancelled = true
     }
-  }, [owner, repo, name, te])
+  }, [owner, repo, branch, name, te])
   useEffect(load, [load])
 
   const usedCanvases = useMemo(
@@ -580,7 +607,7 @@ function BookPage({ owner, repo, name }: { owner: string; repo: string; name: st
     [summaries],
   )
 
-  const crumbs = <Breadcrumbs owner={owner} repo={repo} book={book?.meta.title ?? name} />
+  const crumbs = <Breadcrumbs owner={owner} repo={repo} branch={branch} book={book?.meta.title ?? name} />
   if (error) {
     return (
       <>
@@ -618,7 +645,7 @@ function BookPage({ owner, repo, name }: { owner: string; repo: string; name: st
     const { label, side } = pageDisplay(s?.title, book.meta.title, p.name)
     const picture = (
       <div className="relative">
-        <PageThumbnail owner={owner} repo={repo} book={book.name} graphic={s?.graphic} alt="" className="w-full aspect-[3/4]" px={400} />
+        <PageThumbnail owner={owner} repo={repo} branch={branch} book={book.name} graphic={s?.graphic} alt="" className="w-full aspect-[3/4]" px={400} />
         {n !== undefined && (
           <span className="absolute top-2 left-2 min-w-6 h-6 px-1.5 rounded-full bg-black/60 text-white text-xs flex items-center justify-center">
             {n}
@@ -660,7 +687,7 @@ function BookPage({ owner, repo, name }: { owner: string; repo: string; name: st
             {caption}
           </div>
         ) : (
-          <Link href={editorHref(owner, repo, p.path)} className={cardClass} aria-label={`${n ?? ''} ${label}`.trim()}>
+          <Link href={editorHref(owner, repo, p.path, branch)} className={cardClass} aria-label={`${n ?? ''} ${label}`.trim()}>
             {picture}
             {caption}
           </Link>
@@ -788,6 +815,7 @@ function BookPage({ owner, repo, name }: { owner: string; repo: string; name: st
         <AddPagesDialog
           owner={owner}
           repo={repo}
+          branch={branch}
           book={book}
           usedCanvases={usedCanvases}
           open={adding}

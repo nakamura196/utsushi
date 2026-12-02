@@ -116,7 +116,9 @@
     "createNewFile": "Create New File",
     "repositories": "Repositories",
     "bookRepository": "This repository is organised by books.",
-    "openBookView": "Open the book view"
+    "openBookView": "Open the book view",
+    "branch": "Branch",
+    "defaultBranchLabel": "{branch} (default)"
   },
   "CreateFile": {
     "title": "Create New TEI/XML File",

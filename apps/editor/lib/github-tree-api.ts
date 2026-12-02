@@ -66,10 +66,11 @@ export class GitHubTreeAPI {
     owner: string,
     repo: string,
     path: string = '',
-    recursive: boolean = false
+    recursive: boolean = false,
+    ref?: string
   ): Promise<FileInfo[]> {
     try {
-      const rootTreeSha = await this.getRootTreeSha(owner, repo)
+      const rootTreeSha = await this.getRootTreeSha(owner, repo, ref)
       const dirPath = path.replace(/^\/+|\/+$/g, '')
 
       if (recursive) {
@@ -116,14 +117,14 @@ export class GitHubTreeAPI {
     }
   }
 
-  /** SHA of the tree at the tip of the repository's default branch. */
-  private async getRootTreeSha(owner: string, repo: string): Promise<string> {
-    const { data: repoData } = await this.octokit.repos.get({ owner, repo })
+  /** SHA of the tree at the tip of the given branch (or the repository's default branch). */
+  private async getRootTreeSha(owner: string, repo: string, ref?: string): Promise<string> {
+    const branch = ref || (await this.octokit.repos.get({ owner, repo })).data.default_branch
 
     const { data: refData } = await this.octokit.git.getRef({
       owner,
       repo,
-      ref: `heads/${repoData.default_branch}`
+      ref: `heads/${branch}`
     })
 
     const { data: commitData } = await this.octokit.git.getCommit({
@@ -231,14 +232,16 @@ export class GitHubTreeAPI {
   async getFilesWithFallback(
     owner: string,
     repo: string,
-    path: string = ''
+    path: string = '',
+    ref?: string
   ): Promise<{ files: FileInfo[], usedTreeApi: boolean }> {
     try {
       // Try contents API first (simpler and includes more metadata)
       const { data } = await this.octokit.repos.getContent({
         owner,
         repo,
-        path
+        path,
+        ...(ref ? { ref } : {})
       })
 
       if (Array.isArray(data)) {
@@ -259,7 +262,7 @@ export class GitHubTreeAPI {
       // If we get a 403 with "too many files" message, use tree API
       const err = error as Error & { status?: number; message?: string }
       if (err.status === 403 || err.message?.includes('too many files')) {
-        const files = await this.getFiles(owner, repo, path, false)
+        const files = await this.getFiles(owner, repo, path, false, ref)
         return { files, usedTreeApi: true }
       }
       
