@@ -170,6 +170,20 @@ export function TEITextSectionDnD({
     el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [expandedLineId])
 
+  // Bring the selected line into view, e.g. after a rectangle is clicked on the
+  // image. 'nearest' leaves the list still when the line is already visible
+  // (as it is when the click came from the list itself).
+  useEffect(() => {
+    if (!selectedLineId) return
+    // selectedLineId is the line's corresp ("#zone"); the DOM is keyed by line id.
+    const line = currentPage?.lines.find(l => l.corresp === selectedLineId)
+    if (!line) return
+    const el = textContainerRef.current?.querySelector(`[data-line-key="${CSS.escape(line.id)}"]`)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    // Only a new selection scrolls; editing the page must not move the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLineId])
+
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as string)
     setShowInsertButtons(false)

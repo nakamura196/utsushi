@@ -27,5 +27,5 @@ it('not offered elsewhere', () => {
   expect(bookStatusTarget(books, null)).toBeNull()
   expect(bookStatusTarget(undefined, file('docs/001-01.xml'))).toBeNull()
   expect(bookStatusTarget({ ...books, config: null }, file('docs/001-01.xml'))).toBeNull()
-  expect(bookStatusTarget({ ...books, config: { layout: 'folder-per-book' } }, file('docs/001-01.xml'))).toBeNull()
+  expect(bookStatusTarget({ ...books, config: { layout: 'folder-per-book', root: '' } }, file('docs/001-01.xml'))).toBeNull()
 })

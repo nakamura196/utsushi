@@ -9,6 +9,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { CSRF_HEADER } from '@/lib/github-routes'
+import { setGitHubAnonymous } from '@/lib/github-anonymous'
 
 export interface SessionUser {
   login: string
@@ -45,9 +46,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const update = useCallback(async () => {
     try {
       const session = await fetchSession()
+      // Before the status changes, so pages that start reading on it already use the right route.
+      setGitHubAnonymous(!session)
       setData(session)
       setStatus(session ? 'authenticated' : 'unauthenticated')
     } catch {
+      setGitHubAnonymous(true)
       setData(null)
       setStatus('unauthenticated')
     }
@@ -56,6 +60,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void update()
     const onSignOut = () => {
+      setGitHubAnonymous(true)
       setData(null)
       setStatus('unauthenticated')
     }

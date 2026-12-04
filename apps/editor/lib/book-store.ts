@@ -7,6 +7,7 @@
 import type { Octokit } from '@octokit/rest'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
 import { browserOctokit, CSRF_HEADER } from '@/lib/github-routes'
+import { isGitHubAnonymous, rawUrl } from '@/lib/github-anonymous'
 import { base64ToUtf8 } from '@/lib/base64'
 import { commitFiles, type CommitFile } from '@/lib/github-commit'
 import {
@@ -114,18 +115,28 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) =>
   return out
 }
 
-/** Every top-level folder that has a book.json. */
-export async function listBooks(owner: string, repo: string, fetcher: Fetcher = fetchGitHubAPI, branch?: string): Promise<BookListing> {
-  const root = (await listDir(fetcher, owner, repo, '', branch)) ?? []
-  const dirs = root.filter((e) => e.type === 'dir' && !e.name.startsWith('.'))
+/**
+ * Every folder directly under `root` ("" = the repository root) that has a book.json.
+ * A book's name is its folder's repository path: "bakin-letters" at the root, "genetic/bakin-letters" under genetic/.
+ */
+export async function listBooks(
+  owner: string,
+  repo: string,
+  fetcher: Fetcher = fetchGitHubAPI,
+  branch?: string,
+  root = '',
+): Promise<BookListing> {
+  const entries = (await listDir(fetcher, owner, repo, root, branch)) ?? []
+  const dirs = entries.filter((e) => e.type === 'dir' && !e.name.startsWith('.'))
   const results = await mapLimit(dirs, 6, async (dir) => {
+    const name = root ? `${root}/${dir.name}` : dir.name
     try {
-      const text = await readText(fetcher, owner, repo, `${dir.name}/${BOOK_FILE}`, branch)
+      const text = await readText(fetcher, owner, repo, `${name}/${BOOK_FILE}`, branch)
       if (text === null) return null
-      return { name: dir.name, meta: parseBook(text).meta }
+      return { name, meta: parseBook(text).meta }
     } catch (error) {
       if (error instanceof BookStoreError && error.code === 'unauthorized') throw error
-      return { name: dir.name, error: error instanceof Error ? error.message : String(error) }
+      return { name, error: error instanceof Error ? error.message : String(error) }
     }
   })
   const listing: BookListing = { books: [], broken: [] }
@@ -221,7 +232,8 @@ export async function createBook(
   octokit: Octokit = browserOctokit(),
   branch?: string,
 ): Promise<void> {
-  if (!isValidName(name)) throw new BookStoreError('invalid-name', `"${name}" cannot be used as a folder name`, { key: 'invalidFolder', values: { name } })
+  // `name` may sit in a folder ("genetic/new-book", docs/plans/editor-modes.md); the new folder itself is checked.
+  if (!isValidName(name.slice(name.lastIndexOf('/') + 1))) throw new BookStoreError('invalid-name', `"${name}" cannot be used as a folder name`, { key: 'invalidFolder', values: { name } })
   try {
     await commitFiles(octokit, {
       owner,
@@ -434,10 +446,13 @@ export async function setFileBookStatus(
 export async function repoImageObjectUrl(owner: string, repo: string, path: string, branch?: string): Promise<string> {
   const encoded = path.split('/').map(encodeURIComponent).join('/')
   const refQuery = branch ? `?ref=${encodeURIComponent(branch)}` : ''
-  const res = await fetch(`/api/gh/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encoded}${refQuery}`, {
-    headers: { accept: 'application/vnd.github.raw', [CSRF_HEADER]: '1' },
-    credentials: 'same-origin',
-  })
+  // Signed out: straight from raw.githubusercontent.com (public repositories only; no API limit).
+  const res = isGitHubAnonymous()
+    ? await fetch(rawUrl(owner, repo, path, branch), { credentials: 'omit' })
+    : await fetch(`/api/gh/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encoded}${refQuery}`, {
+        headers: { accept: 'application/vnd.github.raw', [CSRF_HEADER]: '1' },
+        credentials: 'same-origin',
+      })
   if (!res.ok) throw new BookStoreError(res.status === 404 ? 'not-found' : 'failed', `Could not read ${path} (HTTP ${res.status})`, {
       key: 'readFailed',
       values: { path, status: res.status, detail: '' },

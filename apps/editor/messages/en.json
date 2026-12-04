@@ -125,7 +125,15 @@
     "bookRepository": "This repository is organised by books.",
     "openBookView": "Open the book view",
     "branch": "Branch",
-    "defaultBranchLabel": "{branch} (default)"
+    "defaultBranchLabel": "{branch} (default)",
+    "publicTitle": "Open a public repository",
+    "publicIntro": "Without signing in, you can open any public GitHub repository and try it. Changes are not saved.",
+    "repoInputLabel": "Repository (owner/name, or a GitHub URL)",
+    "openRepo": "Open",
+    "invalidRepo": "Enter owner/name, or the URL of a repository on github.com.",
+    "samplesTitle": "Samples",
+    "signInForOwn": "Sign in to list your own repositories and to save.",
+    "signIn": "Sign in with GitHub"
   },
   "CreateFile": {
     "title": "Create New TEI/XML File",
@@ -147,6 +155,7 @@
     "creating": "Creating..."
   },
   "Editor": {
+    "backToBookList": "Book list",
     "loadXML": "Load XML",
     "openFromGitHub": "Open from GitHub",
     "closeGitHub": "Close GitHub",
@@ -882,5 +891,29 @@
     "indexInvalid": "The book index {path} could not be read: {detail}",
     "notBookFile": "{path} is not one of the books in the book list.",
     "statusNotSet": "The status of {path} could not be set: {detail}"
+  },
+  "Trial": {
+    "label": "Trial",
+    "signedOut": "Changes are not saved. Sign in to save.",
+    "readOnly": "You cannot write to this repository, so changes are not saved.",
+    "signIn": "Sign in",
+    "useTemplate": "Make your own repository from this template",
+    "saveDisabled": "Cannot save to this repository (trial)",
+    "notFound": "Repository {repo} was not found. Private repositories open after you sign in.",
+    "rateLimited": "GitHub's limit for reading without signing in (60 per hour) is used up until {time}. Signing in raises it.",
+    "rateLimitedNoTime": "GitHub's limit for reading without signing in (60 per hour) is used up. Wait a while, or sign in.",
+    "dialogSignInTitle": "Sign in to save",
+    "dialogSignInBody": "Saving commits your changes to {repo} on GitHub, which needs you to be signed in. Your changes are kept while you sign in; after you come back, press Save again.",
+    "signInAndSave": "Sign in and save",
+    "dialogNoAccessTitle": "You cannot save to this repository",
+    "dialogNoAccessBody": "You are signed in, but you cannot write to {repo}. You can download your changes as an XML file.",
+    "downloadXml": "Download XML",
+    "cancel": "Cancel",
+    "saveTitleSignedOut": "Sign in to save",
+    "saveTitleNoAccess": "You cannot write to this repository",
+    "draftRestored": "Your unsaved changes were restored. Press Save to commit them.",
+    "draftStale": "This file changed on GitHub after you made your earlier changes, so they were not restored.",
+    "downloadDraft": "Download your changes",
+    "dismiss": "Dismiss"
   }
 }

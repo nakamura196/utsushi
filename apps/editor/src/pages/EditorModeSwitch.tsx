@@ -1,4 +1,4 @@
-// The /editor route: picks the editor from the repository's `.tei-editor.json`
+// The /editor route: picks the editor from the nearest `.tei-editor.json` above the opened file
 // (lib/editor-mode.ts). Each mode is its own lazy chunk, so the OCR editor does
 // not load genetic-mode code and the reverse.
 //
@@ -15,10 +15,12 @@ import {
   DEFAULT_MODE_CONFIG,
   ModeConfigError,
   booksConfigOf,
+  folderOf,
   resolveEditorMode,
   type EditorModeConfig,
 } from '@/lib/editor-mode'
 import { repoKey } from '@/lib/book-status-target'
+import { useRepoAccess } from '@/lib/repo-access'
 
 const loadOcrEditor = () => import('./Editor')
 const OcrEditor = lazy(loadOcrEditor)
@@ -30,8 +32,8 @@ function Loading() {
 
 type State =
   | { status: 'pending' }
-  | { status: 'ready'; key: string; config: EditorModeConfig }
-  | { status: 'error'; key: string; error: ModeConfigError }
+  | { status: 'ready'; key: string; repoKey: string; config: EditorModeConfig }
+  | { status: 'error'; key: string; repoKey: string; error: ModeConfigError }
 
 export default function EditorModeSwitch() {
   const searchParams = useSearchParams()
@@ -40,8 +42,17 @@ export default function EditorModeSwitch() {
   const owner = searchParams.get('gh_owner')
   const repo = searchParams.get('gh_repo')
   const branch = (searchParams.get('gh_branch') || searchParams.get('branch') || '').trim() || undefined
-  const needsLookup = Boolean(owner && repo) && sessionStatus === 'authenticated'
+  // The config is looked up from the opened file's folder upward (docs/plans/editor-modes.md, "Per-folder configuration").
+  const folder = folderOf(searchParams.get('gh_path') ?? '')
+  // Signed out too: a public repository is read straight from GitHub (docs/plans/public-trial.md, B).
+  const needsLookup = Boolean(owner && repo) && sessionStatus !== 'loading'
   const key = repoKey(owner ?? '', repo ?? '', branch)
+  // The lookup's own key: a file in another folder may have another mode.
+  const lookupKey = `${key}:${folder}`
+
+  // Ask GitHub about the repository once, up front: signed out, a missing or private one is reported
+  // (lib/github-anonymous.ts), and the editors reuse the answer for trial mode.
+  useRepoAccess(owner ?? undefined, repo ?? undefined)
 
   const [state, setState] = useState<State>({ status: 'pending' })
   const [attempt, setAttempt] = useState(0)
@@ -51,21 +62,21 @@ export default function EditorModeSwitch() {
     // Fetch the OCR chunk alongside the lookup; most repositories use it.
     void loadOcrEditor()
     let cancelled = false
-    const lookup = branch ? resolveEditorMode(owner, repo, undefined, branch) : resolveEditorMode(owner, repo)
+    const lookup = branch || folder ? resolveEditorMode(owner, repo, undefined, branch, folder) : resolveEditorMode(owner, repo)
     lookup.then(
       (config) => {
-        if (!cancelled) setState({ status: 'ready', key, config })
+        if (!cancelled) setState({ status: 'ready', key: lookupKey, repoKey: key, config })
       },
       (error: unknown) => {
         if (cancelled) return
         const e = error instanceof ModeConfigError ? error : new ModeConfigError('fetch-failed', String(error))
-        setState({ status: 'error', key, error: e })
+        setState({ status: 'error', key: lookupKey, repoKey: key, error: e })
       },
     )
     return () => {
       cancelled = true
     }
-  }, [needsLookup, owner, repo, branch, key, attempt])
+  }, [needsLookup, owner, repo, branch, folder, key, lookupKey, attempt])
 
   const retry = useCallback(() => {
     setState({ status: 'pending' })
@@ -83,13 +94,13 @@ export default function EditorModeSwitch() {
     config = DEFAULT_MODE_CONFIG
   } else if (state.status === 'pending') {
     return <Loading />
-  } else if (state.status === 'ready' && state.key !== key) {
+  } else if (state.status === 'ready' && state.key !== lookupKey) {
     // The repository in the URL changed under an open editor. Inside the editor
     // that only happens after it saved its own document somewhere new, so keep
     // it mounted (and its undo history) until the new repository's mode is known.
     // Arriving from another page mounts this component afresh and waits above.
     config = state.config
-    configKey = state.key
+    configKey = state.repoKey
   } else if (state.status === 'error') {
     return (
       <div role="alert" className="min-h-screen flex flex-col items-center justify-center gap-4 p-4 text-center">

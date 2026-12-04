@@ -4,6 +4,9 @@
 //   node apps/editor/scripts/books-index.ts <checkout>            write <checkout>/<index>
 //   node apps/editor/scripts/books-index.ts <checkout> --check    only report whether the index is up to date
 // Options: --dir <folder> --index <file> override .tei-editor.json ("books": {"layout": "file-per-book", ...}).
+//          --folder <sub> reads <sub>/.tei-editor.json instead of the root one; "dir" and "index" (from the file or
+//          the options) are then relative to <sub>, as the editor reads them (docs/plans/editor-modes.md,
+//          "Per-folder configuration"). The index lists repository paths either way.
 //
 // Run it again whenever book files are changed outside the editor (bulk OCR pull requests etc.), and commit
 // the index. It reads `revisionDesc/@status` from each file and never writes into the book files.
@@ -15,6 +18,7 @@ import {
   BOOKS_INDEX_VERSION,
   BooksIndexError,
   bookFilePath,
+  bookIndexEntry,
   bookNameOf,
   countBookStatuses,
   serializeBooksIndex,
@@ -27,22 +31,24 @@ interface Options {
   checkout: string
   dir?: string
   index?: string
+  folder: string
   check: boolean
 }
 
 function usage(message?: string): never {
   if (message) console.error(message)
-  console.error('Usage: node apps/editor/scripts/books-index.ts <checkout> [--check] [--dir <folder>] [--index <file>]')
+  console.error('Usage: node apps/editor/scripts/books-index.ts <checkout> [--check] [--folder <sub>] [--dir <folder>] [--index <file>]')
   process.exit(2)
 }
 
 function parseArgs(argv: string[]): Options {
-  const opts: Partial<Options> = { check: false }
+  const opts: Partial<Options> = { check: false, folder: '' }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--check') opts.check = true
     else if (a === '--dir') opts.dir = argv[++i] ?? usage('--dir needs a value')
     else if (a === '--index') opts.index = argv[++i] ?? usage('--index needs a value')
+    else if (a === '--folder') opts.folder = (argv[++i] ?? usage('--folder needs a value')).replace(/^\/+|\/+$/g, '')
     else if (a.startsWith('--')) usage(`Unknown option ${a}`)
     else if (!opts.checkout) opts.checkout = a
     else usage(`Unexpected argument ${a}`)
@@ -53,7 +59,7 @@ function parseArgs(argv: string[]): Options {
 
 /** dir and index from .tei-editor.json, unless given on the command line. */
 function resolveLayout(opts: Options): { dir: string; index: string } {
-  const configPath = path.join(opts.checkout, '.tei-editor.json')
+  const configPath = path.join(opts.checkout, opts.folder, '.tei-editor.json')
   let books: Record<string, unknown> | undefined
   if (existsSync(configPath)) {
     const config = JSON.parse(readFileSync(configPath, 'utf8')) as Record<string, unknown>
@@ -65,7 +71,8 @@ function resolveLayout(opts: Options): { dir: string; index: string } {
   const dir = opts.dir ?? (typeof books?.dir === 'string' ? books.dir : undefined)
   const index = opts.index ?? (typeof books?.index === 'string' ? books.index : 'books-index.json')
   if (dir === undefined) usage('No book folder: add "books" to .tei-editor.json or pass --dir')
-  return { dir: dir.replace(/\/+$/, ''), index }
+  const join = (p: string) => [opts.folder, p].filter((x) => x !== '').join('/')
+  return { dir: join(dir.replace(/\/+$/, '')), index: join(index) }
 }
 
 /** Last commit time of each file under `dir`, from one `git log` pass. Empty when not a git checkout. */
@@ -115,10 +122,11 @@ async function main() {
   for (const name of files) {
     const file = bookFilePath(dir, name)
     try {
-      const summary = summarizeBookTei(readFileSync(path.join(folder, name), 'utf8'), parser)
-      const entry: BooksIndexEntry = { file, title: summary.title, pages: summary.pages }
-      if (summary.manifest) entry.manifest = summary.manifest
-      if (summary.status) entry.status = summary.status
+      const xml = readFileSync(path.join(folder, name), 'utf8')
+      // The same entry the editor writes on a status change, including statusBy / statusAt
+      // from `change[@type="status"]`, so a rebuilt index does not drop who changed it and when.
+      const entry: BooksIndexEntry = bookIndexEntry(file, xml, parser)
+      const summary = summarizeBookTei(xml, parser)
       if (summary.unknownStatus) problems.push(`${file}: unknown revisionDesc/@status ${JSON.stringify(summary.unknownStatus)} (listed as not set)`)
       const updated = times.get(file)
       if (updated) entry.updated = updated

@@ -3,8 +3,16 @@ import { useRouter, useSearchParams } from '@/src/navigation'
 import '@annotorious/openseadragon/annotorious-openseadragon.css'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
 import { TEIDocument, TEIZone, TEILine } from '@/types/tei'
-import { useSession } from '@/lib/session'
+import { signIn, useSession } from '@/lib/session'
+import { isReadOnly, useRepoAccess } from '@/lib/repo-access'
+import { TrialBanner } from '@/components/TrialBanner'
+import { TrialSaveDialog, trialSaveTitle } from '@/components/TrialSaveDialog'
+import { DraftNotice } from '@/components/DraftNotice'
+import { draftKey, removeDraft, storeDraft, takeDraft, type DraftLookup, type SaveDraft } from '@/lib/save-draft'
 import { Header } from '@/components/layout/Header'
+import { Link } from '@/src/i18n/navigation'
+import { ArrowLeft } from 'lucide-react'
+import { folderOf } from '@/lib/editor-mode'
 import { EditorIntro } from '@/components/EditorIntro'
 import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
 import { ImageViewer } from '@/components/viewer/ImageViewer'
@@ -51,12 +59,21 @@ const LAYOUT_CLASSES = {
 }
 const LAYOUT_KEY = 'tei-editor-layout'
 
+/** The book list (`/books`) of an OCR repository, looked up from `folder` (src/pages/Books.tsx, `booksHref`). */
+function booksListHref(owner: string, repo: string, branch: string | undefined, folder: string): string {
+  const q = new URLSearchParams({ owner, repo })
+  if (branch) q.set('branch', branch)
+  if (folder) q.set('folder', folder)
+  return `/books?${q.toString()}`
+}
+
 function HomeContent({ books }: { books?: EditorBooks }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { data: session } = useSession()
   const t = useTranslations('Editor')
   const tBookErrors = useTranslations('BookErrors')
+  const tTrial = useTranslations('Trial')
   const { showSnackbar } = useSnackbar()
   // Document state with undo/redo (#236). `setTeiDoc` records each edit;
   // `loadTeiDoc` replaces the document and clears history (a fresh load must
@@ -119,6 +136,12 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   }
   const isProcessingAnnotation = useRef(false)
   const [showSaveToGitHubDialog, setShowSaveToGitHubDialog] = useState(false)
+  // Trial mode: Save opens a dialog instead of committing (components/TrialSaveDialog.tsx).
+  const [showTrialSaveDialog, setShowTrialSaveDialog] = useState(false)
+  // The GitHub file as opened (text, blob sha), to match a draft kept across sign-in (lib/save-draft.ts).
+  const openedFileRef = useRef<{ text: string; sha?: string } | null>(null)
+  const draftLookupRef = useRef<{ key: string; taken: DraftLookup; announced?: boolean } | null>(null)
+  const [staleDraft, setStaleDraft] = useState<{ draft: SaveDraft; path: string; owner: string; repo: string; branch?: string } | null>(null)
   const [localFileName, setLocalFileName] = useState<string>('')
   const [showLoadXMLDialog, setShowLoadXMLDialog] = useState(false)
   const [showSaveOptionsDialog, setShowSaveOptionsDialog] = useState(false)
@@ -199,6 +222,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       ? { ...doc, originalHeader: withHeaderBookStatus(doc.originalHeader, activeStatus.status, activeStatus.change) }
       : doc
   const statusTarget = bookStatusTarget(books, currentGitHubFile)
+  // Trial mode (docs/plans/public-trial.md, C): GitHub says this user cannot push here.
+  const repoAccess = useRepoAccess(currentGitHubFile?.owner, currentGitHubFile?.repo)
+  // Signed out is always trial mode, without waiting for the access check.
+  const readOnly = !!currentGitHubFile && (!session || isReadOnly(repoAccess))
   const currentBranchTarget: BranchTarget | undefined = currentGitHubFile?.branch
     ? { owner: currentGitHubFile.owner, repo: currentGitHubFile.repo, branch: currentGitHubFile.branch }
     : undefined
@@ -338,7 +365,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         return
       }
 
-      if (ghOwner && ghRepo && ghPath && session) {
+      // Signed out too: EditorModeSwitch waited for the session, so the right route is set.
+      if (ghOwner && ghRepo && ghPath) {
         // Load GitHub file
         try {
           const q = new URLSearchParams({ owner: ghOwner, repo: ghRepo, path: ghPath })
@@ -348,12 +376,38 @@ function HomeContent({ books }: { books?: EditorBooks }) {
             const data = await response.json()
             if (data.type === 'file') {
               const content = base64ToUtf8(data.content.content)
-              const doc = await parseTEIXML(content)
+              let doc = await parseTEIXML(content)
+              const sha: string | undefined = data.content.sha
+              openedFileRef.current = { text: content, sha }
+              // Edits kept across sign-in: restore them only if the file is still the one they started from.
+              const target = { owner: ghOwner, repo: ghRepo, path: ghPath, branch: ghBranch }
+              // The URL effect can start twice for one file (the session settles); both must see the same answer,
+              // so the lookup is remembered for the file that is being opened (one entry).
+              const lookupKey = `${draftKey(target)}\n${sha ?? ''}`
+              if (draftLookupRef.current?.key !== lookupKey) {
+                draftLookupRef.current = { key: lookupKey, taken: takeDraft(target, { text: content, sha }) }
+              }
+              const taken = draftLookupRef.current.taken
+              let restored = false
+              if (taken.status === 'restore' && taken.draft.editor === 'ocr') {
+                try {
+                  doc = await parseTEIXML(taken.draft.xml)
+                  restored = true
+                } catch {
+                  // An unreadable draft is dropped; the file opens as it is.
+                }
+              } else if (taken.status === 'stale') {
+                setStaleDraft({ draft: taken.draft, ...target })
+              }
               setStore(new GitHubDocumentStore(
                 { owner: ghOwner, repo: ghRepo, path: ghPath, ...(ghBranch ? { branch: ghBranch } : {}) },
                 t('updateFileCommitMessage', { path: ghPath }),
               ))
               loadTeiDoc(materializeLinesForZones(doc))
+              if (restored && draftLookupRef.current && !draftLookupRef.current.announced) {
+                draftLookupRef.current.announced = true
+                showSnackbar(tTrial('draftRestored'), 'info', 10000)
+              }
 
               // Check for page parameter
               const pageParam = searchParams.get('page')
@@ -1204,6 +1258,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   // is overwritten in place, a zip / pasted document is downloaded.
   const handleSave = async () => {
     if (!teiDoc) return
+    if (readOnly) {
+      setShowTrialSaveDialog(true)
+      return
+    }
     setIsSaving(true)
     try {
       await store.save(generateTEIXML(docForSave(teiDoc)))
@@ -1237,6 +1295,18 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       currentGitHubFile?.path.split('/').pop() ||
       'document.xml'
     downloadXML(generateTEIXML(docForSave(teiDoc)), name)
+  }
+
+  // Trial mode, signed out: keep the edits across the sign-in round trip, then go to GitHub's sign-in.
+  const handleTrialSignIn = () => {
+    const opened = openedFileRef.current
+    if (teiDoc && currentGitHubFile && opened) {
+      storeDraft(
+        { owner: currentGitHubFile.owner, repo: currentGitHubFile.repo, branch: currentGitHubFile.branch, path: currentGitHubFile.path },
+        { xml: generateTEIXML(docForSave(teiDoc)), baseText: opened.text, baseSha: opened.sha, editor: 'ocr' },
+      )
+    }
+    signIn('github')
   }
 
   // Publish the current document to a GitHub repository (choose repo + path).
@@ -1291,7 +1361,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
   // Commit the book status at once (book file + index entry, docs/plans/ocr-books.md Stage 2).
   const handleBookStatus = async (status: OcrBookStatus | null) => {
-    if (!currentGitHubFile || !statusTarget || !session?.user.login) return
+    if (!currentGitHubFile || !statusTarget || !session?.user.login || readOnly) return
     const forStore = store
     try {
       const { owner, repo, path, branch } = currentGitHubFile
@@ -1319,6 +1389,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         onGitHubSave={handleGitHubSave}
         hasDocument={!!teiDoc}
         isSaving={isSaving}
+        saveTitle={readOnly ? trialSaveTitle(tTrial, !!session) : undefined}
         saveLabel={
           store.kind === 'github'
             ? t('commitToGitHub')
@@ -1335,16 +1406,54 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         layout={layout}
         onLayoutChange={changeLayout}
         extraActions={
-          statusTarget && teiDoc ? (
-            <BookStatusSelect
-              value={activeStatus ? activeStatus.status : headerBookStatus(teiDoc.originalHeader)}
-              changed={activeStatus?.change ?? headerBookStatusChange(teiDoc.originalHeader)}
-              onChange={handleBookStatus}
-            />
+          statusTarget && currentGitHubFile ? (
+            <div className="flex items-center gap-3">
+              {/* Back to the book list this file belongs to; /books finds the list's
+                  `.tei-editor.json` by looking up from the file's folder. */}
+              <Link
+                href={booksListHref(currentGitHubFile.owner, currentGitHubFile.repo, currentGitHubFile.branch, folderOf(currentGitHubFile.path))}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded text-sm text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] hover:bg-[var(--ds-surface)] whitespace-nowrap"
+              >
+                <ArrowLeft aria-hidden className="w-4 h-4" />
+                {t('backToBookList')}
+              </Link>
+              {teiDoc && (
+                <BookStatusSelect
+                  value={activeStatus ? activeStatus.status : headerBookStatus(teiDoc.originalHeader)}
+                  changed={activeStatus?.change ?? headerBookStatusChange(teiDoc.originalHeader)}
+                  onChange={handleBookStatus}
+                  disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
+                />
+              )}
+            </div>
           ) : undefined
         }
       />
 
+      {currentGitHubFile && (
+        <TrialBanner owner={currentGitHubFile.owner} repo={currentGitHubFile.repo} access={repoAccess} />
+      )}
+      {staleDraft && (
+        <DraftNotice
+          onDownload={() => downloadXML(staleDraft.draft.xml, staleDraft.path.split('/').pop() || 'document.xml')}
+          onDismiss={() => {
+            removeDraft(staleDraft)
+            setStaleDraft(null)
+          }}
+        />
+      )}
+      {currentGitHubFile && (
+        <TrialSaveDialog
+          open={showTrialSaveDialog}
+          onOpenChange={setShowTrialSaveDialog}
+          owner={currentGitHubFile.owner}
+          repo={currentGitHubFile.repo}
+          access={repoAccess}
+          signedIn={!!session}
+          onSignIn={handleTrialSignIn}
+          onDownload={handleDownloadXML}
+        />
+      )}
       <EditorIntro />
 
       {/* Main content */}

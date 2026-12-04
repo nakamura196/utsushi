@@ -125,7 +125,15 @@
     "bookRepository": "このリポジトリは本ごとに整理されています。",
     "openBookView": "本の一覧を開く",
     "branch": "ブランチ",
-    "defaultBranchLabel": "{branch}（既定）"
+    "defaultBranchLabel": "{branch}（既定）",
+    "publicTitle": "公開リポジトリを開く",
+    "publicIntro": "サインインしなくても、GitHub の公開リポジトリを開いて試せます。変更は保存されません。",
+    "repoInputLabel": "リポジトリ（owner/名前、または GitHub の URL）",
+    "openRepo": "開く",
+    "invalidRepo": "owner/名前 の形か、github.com のリポジトリの URL を入れてください。",
+    "samplesTitle": "サンプル",
+    "signInForOwn": "自分のリポジトリの一覧を出し、保存するには、サインインしてください。",
+    "signIn": "GitHub でサインイン"
   },
   "CreateFile": {
     "title": "新規TEI/XMLファイル作成",
@@ -147,6 +155,7 @@
     "creating": "作成中..."
   },
   "Editor": {
+    "backToBookList": "本の一覧",
     "loadXML": "XMLを読み込む",
     "openFromGitHub": "GitHubから開く",
     "closeGitHub": "GitHubを閉じる",
@@ -882,5 +891,29 @@
     "indexInvalid": "本の索引 {path} を読めませんでした: {detail}",
     "notBookFile": "{path} は本の一覧にある本ではありません。",
     "statusNotSet": "{path} の状態を書き込めませんでした: {detail}"
+  },
+  "Trial": {
+    "label": "試用中",
+    "signedOut": "変更は保存されません。保存するにはサインインしてください。",
+    "readOnly": "このリポジトリには書き込む権限がないため、変更は保存されません。",
+    "signIn": "サインイン",
+    "useTemplate": "このテンプレートから自分のリポジトリを作る",
+    "saveDisabled": "このリポジトリには保存できません（試用中）",
+    "notFound": "リポジトリ {repo} が見つかりません。非公開のリポジトリは、サインインすると開けます。",
+    "rateLimited": "GitHub の読み込みの上限（1 時間 60 回）に達しました。{time} に戻ります。サインインすると上限が上がります。",
+    "rateLimitedNoTime": "GitHub の読み込みの上限（1 時間 60 回）に達しました。しばらく待つか、サインインしてください。",
+    "dialogSignInTitle": "保存するにはサインインしてください",
+    "dialogSignInBody": "保存すると、変更が GitHub の {repo} に書き込まれます。そのためサインインが必要です。サインインの間も変更は残ります。戻ってから、もう一度「保存」を押してください。",
+    "signInAndSave": "サインインして保存",
+    "dialogNoAccessTitle": "このリポジトリには保存できません",
+    "dialogNoAccessBody": "サインインしていますが、{repo} への書き込み権限がありません。変更は XML ファイルとしてダウンロードできます。",
+    "downloadXml": "XML をダウンロード",
+    "cancel": "キャンセル",
+    "saveTitleSignedOut": "保存にはサインインが必要です",
+    "saveTitleNoAccess": "このリポジトリには書き込めません",
+    "draftRestored": "保存していなかった変更を元に戻しました。「保存」を押すと書き込まれます。",
+    "draftStale": "以前の変更のあとで、このファイルが GitHub 上で更新されていました。そのため変更は元に戻していません。",
+    "downloadDraft": "変更をダウンロード",
+    "dismiss": "閉じる"
   }
 }
