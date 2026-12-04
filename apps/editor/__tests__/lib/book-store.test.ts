@@ -221,6 +221,32 @@ describe('savePage', () => {
   const ORIGINAL = serializeGePage(PAGE)
   const edited: GePage = { ...PAGE, layers: [{ ...PAGE.layers[0], signs: [{ ...PAGE.layers[0].signs[0], text: 'y' }] }] }
 
+  it('records who changed the status and when, only when the status changes (docs/plans/status-by.md)', async () => {
+    const now = new Date('2026-12-03T05:12:34.567Z')
+    const repo = fakeRepo({ 'b/p.xml': ORIGINAL })
+    const changed = await savePage('o', 'r', 'b/p.xml', { expected: ORIGINAL, page: { ...PAGE, status: 'done' }, octokit: repo.asOctokit, now, login: 'aitani' })
+    expect(changed.page.statusChange).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'aitani' })
+    expect(contentOf(repo.trees[0], 'b/p.xml')!.content).toContain(
+      '<change type="status" status="done" when="2026-12-03T05:12:34Z" who="https://github.com/aitani"/>',
+    )
+
+    // Saved again by someone else with only a text edit: the record stays as it was.
+    const next = fakeRepo({ 'b/p.xml': changed.text })
+    const text = await savePage('o', 'r', 'b/p.xml', {
+      expected: changed.text,
+      page: { ...changed.page, layers: edited.layers },
+      octokit: next.asOctokit,
+      now: new Date('2026-12-04T00:00:00Z'),
+      login: 'nakamura196',
+    })
+    expect(text.page.statusChange).toEqual(changed.page.statusChange)
+
+    // No login (not signed in as far as the page knows): nothing is recorded.
+    const anon = fakeRepo({ 'b/p.xml': ORIGINAL })
+    const plain = await savePage('o', 'r', 'b/p.xml', { expected: ORIGINAL, page: { ...PAGE, status: 'done' }, octokit: anon.asOctokit, now })
+    expect(plain.page.statusChange).toBeUndefined()
+  })
+
   it('writes the page with the time of the change, in one commit', async () => {
     const { octokit, trees, asOctokit } = fakeRepo({ 'b/p.xml': ORIGINAL })
     const result = await savePage('o', 'r', 'b/p.xml', {
@@ -309,7 +335,7 @@ describe('setFileBookStatus (file-per-book, Stage 2)', () => {
       '001-02': { file: 'docs/001-02.xml', title: '別の本', pages: 5, status: 'done' },
     },
   }
-  const opts = (octokit: Octokit) => ({ dir: 'docs', index: 'books-index.json', octokit, branch: 'books-list', now: new Date('2026-12-03T01:02:03.456Z') })
+  const opts = (octokit: Octokit) => ({ dir: 'docs', index: 'books-index.json', octokit, branch: 'books-list', now: new Date('2026-12-03T01:02:03.456Z'), login: 'aitani' })
 
   it('writes the start tag and the one index entry in one commit on the branch', async () => {
     const { octokit, trees, asOctokit } = fakeRepo({ 'docs/001-01.xml': tei('<revisionDesc>'), 'books-index.json': serializeBooksIndex(index) })
@@ -317,9 +343,21 @@ describe('setFileBookStatus (file-per-book, Stage 2)', () => {
     expect(octokit.git.createCommit).toHaveBeenCalledTimes(1)
     expect(octokit.git.createCommit).toHaveBeenCalledWith(expect.objectContaining({ message: 'Set status of docs/001-01.xml to in-progress' }))
     expect(octokit.git.getRef).toHaveBeenCalledWith(expect.objectContaining({ ref: 'heads/books-list' }))
-    expect(contentOf(trees[0], 'docs/001-01.xml')?.content).toBe(tei('<revisionDesc status="in-progress">'))
+    // Only the start tag and the status record inside listChange change (docs/plans/status-by.md).
+    expect(contentOf(trees[0], 'docs/001-01.xml')?.content).toBe(
+      tei('<revisionDesc status="in-progress">').replace(
+        '<listChange>',
+        '<listChange><change type="status" status="in-progress" when="2026-12-03T01:02:03Z" who="https://github.com/aitani"/>',
+      ),
+    )
     const written = parseBooksIndex(contentOf(trees[0], 'books-index.json')!.content!)
-    expect(written.books['001-01']).toEqual({ ...index.books['001-01'], status: 'in-progress', updated: '2026-12-03T01:02:03Z' })
+    expect(written.books['001-01']).toEqual({
+      ...index.books['001-01'],
+      status: 'in-progress',
+      updated: '2026-12-03T01:02:03Z',
+      statusBy: 'aitani',
+      statusAt: '2026-12-03T01:02:03Z',
+    })
     expect(written.books['001-02']).toEqual(index.books['001-02'])
   })
 

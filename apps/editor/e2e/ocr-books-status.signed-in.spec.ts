@@ -6,8 +6,9 @@ import { SESSION_COOKIE } from '../worker/src/app'
 // It writes, so it works on a throwaway branch copied from OCR_BOOKS_BRANCH and deletes it at the end;
 // the branch people look at is never written. Not part of `pnpm e2e`. Run with `pnpm smoke:ocr-books-status`.
 //
-// Checks: choosing a status makes one commit that changes one line of the book file and one line of the
-// index; a later text save keeps the status; the book list shows it.
+// Checks: choosing a status makes one commit that changes the revisionDesc start tag and adds one status record
+// (who and when, docs/plans/status-by.md) in the book file, and one line of the index; a later text save keeps
+// both; the book list shows the status and who changed it.
 
 const [OWNER, REPO] = (process.env.OCR_BOOKS_REPO ?? 'toyo-bunko/toyo_urenja_tei').split('/')
 const SOURCE_BRANCH = process.env.OCR_BOOKS_BRANCH ?? 'books-list'
@@ -66,18 +67,30 @@ test('sets the book status in one small commit, keeps it through a text save, an
   expect(cmp.total_commits).toBe(1)
   expect(cmp.commits[0].commit.message).toBe(`Set status of ${FILE} to in-progress`)
   const changes = Object.fromEntries(cmp.files.map((f: { filename: string; additions: number; deletions: number }) => [f.filename, [f.additions, f.deletions]]))
-  expect(changes).toEqual({ [FILE]: [1, 1], 'books-index.json': [1, 1] })
+  expect(changes).toEqual({ [FILE]: [2, 1], 'books-index.json': [1, 1] })
+  const login = GH_LOGIN ?? 'smoke'
+  const record = new RegExp(`<change type="status" status="in-progress" when="[0-9T:-]+Z" who="https://github.com/${login}"/>`)
+  expect(await rawFile(FILE)).toMatch(record)
+  await expect(page.getByTestId('book-status').getByTestId('status-change')).toContainText(login)
 
   // A text save afterwards writes the whole file again; the status must survive it.
   await page.getByRole('button', { name: '上書き保存' }).first().click()
   await expect(page.getByText('GitHubに正常に保存されました！')).toBeVisible({ timeout: 30_000 })
-  expect(await rawFile(FILE)).toMatch(/<revisionDesc[^>]*status="in-progress"/)
+  const afterText = await rawFile(FILE)
+  expect(afterText).toMatch(/<revisionDesc[^>]*status="in-progress"/)
+  expect(afterText).toMatch(record)
+  expect(afterText.match(/type="status"/g)).toHaveLength(1)
 
   await page.goto(`/ja/books?${new URLSearchParams({ owner: OWNER, repo: REPO, branch: BRANCH })}`)
   await expect(page.getByTestId('file-books-table')).toBeVisible({ timeout: 60_000 })
   await page.locator('[data-filter="in-progress"]').click()
   const rows = page.getByTestId('file-books-table').locator('tbody tr')
   await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText(BOOK)
+  await expect(rows.first().getByTestId('status-change')).toContainText(login)
+  // Sorted by the latest status change, the book comes first even without the filter.
+  await page.locator('[data-filter="all"]').click()
+  await page.getByTestId('file-books-sort').selectOption('changed')
   await expect(rows.first()).toContainText(BOOK)
   await page.screenshot({ path: 'e2e/.report/ocr-books-status-list.png' })
 })

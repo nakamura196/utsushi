@@ -10,6 +10,7 @@
 
 import type { ErrorText } from '@/lib/error-text'
 import { effectivePageStatus, isGePageStatus, type GePageStatus } from '@/lib/ge-profile'
+import { readStatusChange, type StatusChange } from '@/lib/status-change'
 
 export const BOOK_FILE = 'book.json'
 export const IMAGES_DIR = 'images'
@@ -401,6 +402,8 @@ export interface PageSummary {
   title?: string
   /** Explicit status from `revisionDesc/@status`, when set. */
   status?: GePageStatus
+  /** Who last changed the status, and when (lib/status-change.ts). */
+  statusChange?: StatusChange
   /** Non-label sign zones (words) in listed layers. */
   wordCount?: number
   /** Total sign zones (including labels) in listed layers. */
@@ -452,6 +455,7 @@ export function summarizePageTei(xml: string, parser: DOMParser = new DOMParser(
   const revDesc = doc.getElementsByTagNameNS('*', 'revisionDesc')[0]
   const rawStatus = revDesc?.getAttribute('status')
   const status = isGePageStatus(rawStatus) ? rawStatus : undefined
+  const statusChange = readStatusChange(revDesc)
 
   let layerCount = 0
   let signCount = 0
@@ -482,6 +486,7 @@ export function summarizePageTei(xml: string, parser: DOMParser = new DOMParser(
     canvas,
     title,
     ...(status ? { status } : {}),
+    ...(statusChange ? { statusChange } : {}),
     wordCount,
     signCount,
     lineCount,

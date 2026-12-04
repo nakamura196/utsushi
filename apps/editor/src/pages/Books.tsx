@@ -41,6 +41,7 @@ import {
 import { fetchManifest } from '@/lib/page-image'
 import { PageThumbnail } from '@/components/books/PageThumbnail'
 import { AddPagesDialog } from '@/components/books/AddPagesDialog'
+import { latestStatusChange, StatusChangeLabel } from '@/components/books/StatusChangeLabel'
 
 const inputClass =
   'w-full px-2 py-1.5 text-sm border border-[var(--ds-border)] rounded bg-[var(--ds-bg)] text-[var(--ds-fg)] placeholder:text-[var(--ds-fg-muted)] placeholder:opacity-70'
@@ -443,6 +444,7 @@ function BookList({ owner, repo, branch }: { owner: string; repo: string; branch
             const firstPath = b.meta.pages[0] ? pagePath(b.name, b.meta.pages[0]) : undefined
             const loadedPages = b.meta.pages.map((p) => summaries[pagePath(b.name, p)]).filter((s): s is PageSummary => Boolean(s))
             const bookProgress = loadedPages.length > 0 ? countProgress(loadedPages.map((s) => summaryStatus(s))) : null
+            const lastChange = latestStatusChange(loadedPages.map((s) => (s.statusChange ? { by: s.statusChange.by ?? s.statusChange.who, at: s.statusChange.when } : null)))
             return (
               <li key={b.name}>
                 <Link href={booksHref(owner, repo, b.name, branch)} className={cardClass}>
@@ -461,6 +463,7 @@ function BookList({ owner, repo, branch }: { owner: string; repo: string; branch
                       )}
                     </div>
                     {bookProgress && <ProgressBar progress={{ ...bookProgress, total: b.meta.pages.length }} compact />}
+                    {lastChange && <StatusChangeLabel by={lastChange.by} at={lastChange.at} />}
                   </div>
                 </Link>
               </li>
@@ -501,6 +504,7 @@ function FileBookList({
   const [error, setError] = useState<unknown>(null)
   const [filter, setFilter] = useState<FileBookFilter>('all')
   const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<'shelf' | 'changed'>('shelf')
 
   const load = useCallback(() => {
     let cancelled = false
@@ -523,11 +527,17 @@ function FileBookList({
   const counts = useMemo(() => countBookStatuses(rows.map(([, e]) => e)), [rows])
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return rows.filter(([name, e]) => {
+    const matched = rows.filter(([name, e]) => {
       if (filter !== 'all' && (e.status ?? 'unset') !== filter) return false
       return !q || name.toLowerCase().includes(q) || e.title.toLowerCase().includes(q)
     })
-  }, [rows, filter, query])
+    if (sort === 'changed') {
+      // Most recent status change first; books never changed keep shelf order at the end.
+      const at = (e: (typeof rows)[number][1]) => (e.statusAt ? Date.parse(e.statusAt) || 0 : 0)
+      return [...matched].sort(([, a], [, b]) => at(b) - at(a))
+    }
+    return matched
+  }, [rows, filter, query, sort])
 
   const statusLabel = (s: OcrBookStatus | 'unset') =>
     s === 'unset' ? t('statusUnset') : s === 'done' ? t('statusDone') : s === 'in-progress' ? t('statusInProgress') : t('statusTodo')
@@ -594,17 +604,31 @@ function FileBookList({
               })}
             </div>
           </section>
-          <label className="relative block max-w-sm">
-            <span className="sr-only">{t('searchBooks')}</span>
-            <Search aria-hidden className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-[var(--ds-fg-muted)]" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('searchBooks')}
-              className={`${inputClass} pl-8`}
-            />
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="relative block w-full max-w-sm">
+              <span className="sr-only">{t('searchBooks')}</span>
+              <Search aria-hidden className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-[var(--ds-fg-muted)]" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t('searchBooks')}
+                className={`${inputClass} pl-8`}
+              />
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-[var(--ds-fg-muted)]">
+              {t('sortBy')}
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as 'shelf' | 'changed')}
+                className="rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 py-1 text-xs text-[var(--ds-fg)]"
+                data-testid="file-books-sort"
+              >
+                <option value="shelf">{t('sortShelf')}</option>
+                <option value="changed">{t('sortStatusChanged')}</option>
+              </select>
+            </label>
+          </div>
           {visible.length === 0 ? (
             <p className="text-sm text-[var(--ds-fg-muted)]">{t('noMatchingBooks')}</p>
           ) : (
@@ -616,6 +640,7 @@ function FileBookList({
                     <th className="px-3 py-2 font-medium">{t('bookTitle')}</th>
                     <th className="px-3 py-2 font-medium text-right whitespace-nowrap">{t('pages')}</th>
                     <th className="px-3 py-2 font-medium whitespace-nowrap">{t('status')}</th>
+                    <th className="px-3 py-2 font-medium whitespace-nowrap">{t('statusChanged')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -633,6 +658,13 @@ function FileBookList({
                       </td>
                       <td className="px-3 py-2">
                         <StatusBadge status={e.status ?? 'unset'} label={statusLabel(e.status ?? 'unset')} />
+                      </td>
+                      <td className="px-3 py-2 max-w-48">
+                        {e.statusAt ? (
+                          <StatusChangeLabel by={e.statusBy} at={e.statusAt} />
+                        ) : (
+                          <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -862,6 +894,9 @@ function BookPage({ owner, repo, branch, name }: { owner: string; repo: string; 
           <span className="text-[11px] text-[var(--ds-fg-muted)]">
             {lines > 0 ? t('pageCountsWithLines', { words, lines }) : t('pageCounts', { words })}
           </span>
+        )}
+        {s?.statusChange && !p.missing && (
+          <StatusChangeLabel by={s.statusChange.by ?? s.statusChange.who} at={s.statusChange.when} />
         )}
       </div>
     )

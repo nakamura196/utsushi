@@ -79,6 +79,9 @@ In `apps/editor`:
   `readBooksIndex`), read only. The index is built locally with `pnpm books-index <checkout>` (`apps/editor/scripts/books-index.ts`,
   `--check` to verify). The OCR editor's "Book status" selector commits `revisionDesc/@status` (a start-tag edit) and
   the index entry in one commit (`setFileBookStatus` in `lib/book-store.ts`). Plan: `docs/plans/ocr-books.md`.
+- Who last changed a status, and when (both layouts): one `change[@type="status"]` in `revisionDesc`, replaced on
+  each change (`lib/status-change.ts`), written by `setFileBookStatus` and `savePage`, shown by
+  `components/books/StatusChangeLabel.tsx`; the OCR index carries `statusBy` / `statusAt`. Plan: `docs/plans/status-by.md`.
 - Genetic editor (Stages 3a–3d: view; edit text, tags, notes, order; draw, reshape, delete; undo; save; layers): `src/pages/GeneticEditor.tsx`,
   `lib/ge-profile.ts` (GE Editor TEI profile v1: read, write, round-trip check; a page that does not round-trip must
   never be saved), `lib/ge-edit.ts`, `lib/ge-shape.ts` (drawing geometry), `lib/ge-view.ts`. `savePage` (`lib/book-store.ts`) writes only if the file on

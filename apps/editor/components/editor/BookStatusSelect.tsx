@@ -5,6 +5,8 @@
 import { useState } from 'react'
 import { useTranslations } from 'use-intl'
 import { OCR_BOOK_STATUSES, type OcrBookStatus } from '@/lib/ocr-books'
+import type { StatusChange } from '@/lib/status-change'
+import { StatusChangeLabel } from '@/components/books/StatusChangeLabel'
 
 const LABEL_KEYS: Record<OcrBookStatus | 'unset', string> = {
   unset: 'statusUnset',
@@ -15,9 +17,12 @@ const LABEL_KEYS: Record<OcrBookStatus | 'unset', string> = {
 
 export function BookStatusSelect({
   value,
+  changed,
   onChange,
 }: {
   value: OcrBookStatus | null
+  /** Who last changed the status, and when (docs/plans/status-by.md). */
+  changed?: StatusChange | null
   /** Commit the new status. Rejects when it was not saved; the selector then shows the old value. */
   onChange: (next: OcrBookStatus | null) => Promise<void>
 }) {
@@ -55,6 +60,7 @@ export function BookStatusSelect({
         ))}
       </select>
       {saving && <span className="whitespace-nowrap text-[var(--ds-fg-muted)]">{te('bookStatusSaving')}</span>}
+      {!saving && changed && <StatusChangeLabel by={changed.by ?? changed.who} at={changed.when} className="max-w-40" />}
     </label>
   )
 }

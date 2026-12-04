@@ -14,6 +14,8 @@
 // one line). Anything the model cannot hold — a comment, an extra element, an
 // unexpected attribute — makes the page read-only, so saving can never drop it silently.
 
+import { readStatusChange, STATUS_CHANGE_TYPE, statusChangeXml, type StatusChange } from '@/lib/status-change'
+
 export const PROFILE_IDENT = 'ge-editor-tei-profile'
 export const PROFILE_VERSION = '1'
 export const PROFILE_VERSION_V2 = '2'
@@ -117,6 +119,8 @@ export interface GePage {
   updated?: string
   /** Editorial workflow status from `revisionDesc/@status` (`todo` | `in-progress` | `done`). */
   status?: GePageStatus
+  /** Who last changed the status, and when (`revisionDesc/change[@type="status"]`, lib/status-change.ts). */
+  statusChange?: StatusChange
   /** facsimile/@sameAs: the book's IIIF manifest. */
   manifest?: string
   /** surface/@sameAs: the canvas. */
@@ -300,6 +304,7 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
   const rawStatus = revDesc?.getAttribute('status')
   const status: GePageStatus | undefined = isGePageStatus(rawStatus) ? rawStatus : undefined
   const revisions = teiChildren(revDesc ?? tei, 'change')
+  const statusChangeEl = revDesc ? revisions.find((c) => c.getAttribute('type') === STATUS_CHANGE_TYPE) : undefined
 
   const facsimile = first(tei, 'facsimile')
   const surface = first(facsimile, 'surface')
@@ -349,6 +354,7 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
     created: revisions.find((c) => c.getAttribute('type') === 'created')?.getAttribute('when') ?? undefined,
     updated: revisions.find((c) => c.getAttribute('type') === 'modified')?.getAttribute('when') ?? undefined,
     ...(status ? { status } : {}),
+    ...(statusChangeEl ? { statusChange: readStatusChange(revDesc) ?? undefined } : {}),
     manifest: facsimile?.getAttribute('sameAs') ?? undefined,
     canvas: surface.getAttribute('sameAs') ?? undefined,
     graphic: graphic?.getAttribute('url') ?? '',
@@ -436,6 +442,7 @@ export function serializeGePage(p: GePage): string {
     zones.push(`      <zone ${linesAttrs.join(' ')}>\n${p.lines.map((ln) => lineXml(ln, '        ')).join('\n')}\n      </zone>`)
   }
   const rev: string[] = []
+  if (p.statusChange) rev.push(`      ${statusChangeXml(p.statusChange)}`)
   if (p.created) rev.push(`      <change type="created" when="${esc(p.created)}"/>`)
   if (p.updated) rev.push(`      <change type="modified" when="${esc(p.updated)}"/>`)
   const revStatusAttr = p.status ? ` status="${esc(p.status)}"` : ''

@@ -14,6 +14,7 @@ import { useSearchParams } from '@/src/navigation'
 import { Link } from '@/src/i18n/navigation'
 import type { EditorModeConfig } from '@/lib/editor-mode'
 import { useSession, signIn } from '@/lib/session'
+import { StatusChangeLabel } from '@/components/books/StatusChangeLabel'
 import { BookStoreError, readPageText, repoImageObjectUrl, savePage } from '@/lib/book-store'
 import {
   effectivePageStatus,
@@ -159,7 +160,8 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const tm = useTranslations('EditorMode')
   const te = useTranslations('BookErrors')
   const searchParams = useSearchParams()
-  const { status } = useSession()
+  const { status, data: session } = useSession()
+  const login = session?.user.login
   const owner = searchParams.get('gh_owner') ?? ''
   const repo = searchParams.get('gh_repo') ?? ''
   const path = searchParams.get('gh_path') ?? ''
@@ -271,7 +273,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
     if (!current || !editable || !dirty || save.state === 'saving') return
     setSave({ state: 'saving' })
     try {
-      const result = await savePage(owner, repo, path, { expected: current.baseText, page: current.draft, branch })
+      const result = await savePage(owner, repo, path, { expected: current.baseText, page: current.draft, branch, login })
       // Keep edits made while the save was running: only the saved part becomes the base.
       setEdit((e) =>
         e && e.key === current.key
@@ -279,7 +281,10 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               ...e,
               baseText: result.text,
               saved: result.page,
-              draft: e.draft === current.draft ? result.page : { ...e.draft, updated: result.page.updated },
+              draft:
+                e.draft === current.draft
+                  ? result.page
+                  : { ...e.draft, updated: result.page.updated, statusChange: result.page.statusChange },
             }
           : e,
       )
@@ -291,7 +296,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
         message: errorText(error, te),
       })
     }
-  }, [current, editable, dirty, save.state, owner, repo, path, branch, te])
+  }, [current, editable, dirty, save.state, owner, repo, path, branch, login, te])
 
   // Unsaved edits: warn before the tab is closed or reloaded; Ctrl/Cmd+S saves.
   useEffect(() => {
@@ -617,6 +622,9 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               <span className={`w-2 h-2 rounded-full shrink-0 ${statusDotClass}`} aria-hidden />
               {statusLabel(pageStatus)}
             </span>
+          )}
+          {p.statusChange && (
+            <StatusChangeLabel by={p.statusChange.by ?? p.statusChange.who} at={p.statusChange.when} className="max-w-40" />
           )}
           <button
             type="button"

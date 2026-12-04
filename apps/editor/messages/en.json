@@ -613,6 +613,12 @@
     "shelfNumber": "Shelf number",
     "pages": "Pages",
     "status": "Status",
+    "statusChanged": "Status last changed",
+    "statusChangedByAt": "Status changed by {by} on {at}",
+    "statusChangedAt": "Status changed on {at}",
+    "sortBy": "Sort",
+    "sortShelf": "By shelf number",
+    "sortStatusChanged": "Recently changed status first",
     "noTextYet": "no text yet"
   },
   "Genetic": {

@@ -10,6 +10,7 @@ import { SESSION_COOKIE } from '../worker/src/app'
 // The second test draws, reshapes and deletes signs, undoes and redoes, and saves.
 // The third starts from a page without layers (as Stage 2 writes it), adds,
 // renames, recolours, reorders and deletes layers, moves a sign between layers, and saves.
+// The first test also sets the page status and checks the who-and-when record.
 // Run with `pnpm smoke:genetic`. Each run adds one `smoke-genetic-<time>` folder.
 
 const [OWNER, REPO] = (process.env.BOOKS_REPO ?? 'nakamura196/tei-iiif-editor-books-test').split('/')
@@ -206,6 +207,16 @@ test('open a page: layers, signs, picking, and a page that cannot be saved', asy
   await page.keyboard.press('ControlOrMeta+s')
   await expect(page.getByTestId('ge-save-status')).toHaveText('Saved', { timeout: 30_000 })
   expect((await get(`${folder}/p1.xml`)).text).toContain('<seg>Je suis né !</seg>')
+
+  // Changing the page status records who and when (docs/plans/status-by.md); a text-only save does not.
+  expect((await get(`${folder}/p1.xml`)).text).not.toContain('type="status"')
+  await page.getByTestId('ge-page-status').selectOption('done')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByTestId('ge-save-status')).toHaveText('Saved', { timeout: 30_000 })
+  const login = GH_LOGIN ?? 'smoke'
+  const record = new RegExp(`<change type="status" status="done" when="[0-9T:-]+Z" who="https://github.com/${login}"/>`)
+  expect((await get(`${folder}/p1.xml`)).text).toMatch(record)
+  await expect(page.getByTestId('status-change')).toContainText(login)
 
   // A page with a comment opens, but is marked as not saveable, and cannot be edited.
   await open('p2')
