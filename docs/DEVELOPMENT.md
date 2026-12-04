@@ -132,8 +132,9 @@ A mode is chosen by the data repository's `.tei-editor.json`, not by the user. T
 2. `src/pages/EditorModeSwitch.tsx`: lazy-load the new editor page and pick it for the new mode. Keep it a separate chunk so OCR users never load it.
 3. `src/routes.tsx`: only if the mode needs a page of its own besides `/editor` (as `/books` does).
 4. `lib/editor-modes-catalog.ts`: add an entry (id, icon, optional link, the `.tei-editor.json` snippet, number of help steps). The top page and the help page render from this list.
-5. `messages/ja.json` and `messages/en.json`: add `Modes.<id>` with `title`, `description`, `enable`, `howToOpen`, `open` (when the entry has a link) and `help.1` … `help.<n>`.
-6. Announce it in `content/news.ts` (お知らせ) when it is ready for users.
+5. `messages/ja.json` and `messages/en.json`: add `Modes.<id>` with `title`, `description`, `enable`, `howToOpen`, `open` (when the entry has a link), `imageAlt` (what the screenshot shows) and `help.1` … `help.<n>`.
+6. The card's screenshot: add a function for the mode to `SHOTS` in `scripts/mode-thumbnails.mjs`, set `image: '/modes/<id>.webp'` in the catalog entry, and run `node scripts/mode-thumbnails.mjs http://localhost:3000 <id>` against a running `pnpm dev` (the API Worker is not needed). It opens the screen at 1440×900 and writes `public/modes/<id>.webp`, 1200 px wide (keep it under 150 KB). **The top page is public, so only public data may appear.** The script never signs in: for screens that need a session it answers `/api/auth/session` and `/api/gh/*` itself from a made-up repository (`demo-user/…`, public-domain page images); add the files the new screen reads there. Unanswered GitHub calls are printed as `(not faked)`. Look at the image before committing it.
+7. Announce it in `content/news.ts` (お知らせ) when it is ready for users.
 
 ## Pull requests
 

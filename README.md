@@ -2,7 +2,7 @@
 
 *Utsushi* (写し) is the Japanese word for a copy made by hand, as in transcribing a text from the original. Formerly **TEI/OCR Editor** (repository `nakamura196/tei-iiif-editor`, now `nakamura196/utsushi`).
 
-A web-based editor for TEI (Text Encoding Initiative) documents with IIIF (International Image Interoperability Framework) image support. It is a Vite + React single-page app, plus one small Hono API Worker for GitHub sign-in. Both are served by a single Cloudflare Worker.
+A web-based editor for TEI (Text Encoding Initiative) documents, edited side by side with page images: IIIF (International Image Interoperability Framework) images, ordinary image files, or uploaded photos. It is a Vite + React single-page app, plus one small Hono API Worker for GitHub sign-in. Both are served by a single Cloudflare Worker.
 
 Live site: https://tei-editor.ldas.jp
 
@@ -19,7 +19,7 @@ The top page and the help page list the modes from `apps/editor/lib/editor-modes
 ## Features
 
 - **TEI document editing**: edit lines and zones of TEI XML documents
-- **IIIF image viewing**: view high-resolution images (OpenSeadragon) and annotate them (Annotorious)
+- **Page images**: IIIF images, ordinary image URLs or uploaded photos; view high-resolution images (OpenSeadragon) and annotate them (Annotorious)
 - **Visual annotation**: draw zones on the image and link them to text lines
 - **GitHub integration**: open and save TEI files in GitHub repositories after signing in with GitHub
 - **Local files**: open a local XML file and download the result, without signing in

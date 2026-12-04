@@ -31,7 +31,7 @@
   },
   "HomePage": {
     "title": "Utsushi",
-    "subtitle": "Transcribe and proofread TEI/XML against IIIF page images. Utsushi has several editing modes, such as OCR proofreading and genetic edition, and saves your work to GitHub.",
+    "subtitle": "Transcribe and proofread TEI/XML against page images: IIIF, ordinary image files, or uploaded photos. Utsushi has several editing modes, such as OCR proofreading and genetic edition, and saves your work to GitHub.",
     "browseGitHub": "Browse GitHub Files",
     "openEditor": "Open Editor",
     "modes": {
@@ -48,8 +48,8 @@
         "description": "Sign in with GitHub to open files in your repositories and save back to them. In OCR proofreading you can also load a TEI/XML file from your computer and download the result."
       },
       "iiif": {
-        "title": "IIIF images",
-        "description": "Zoom, pan and rotate IIIF page images while you match regions on the image with the transcribed lines."
+        "title": "Page images",
+        "description": "Zoom, pan and rotate page images (IIIF, ordinary images or uploaded photos) while you match regions on the image with the transcribed lines."
       },
       "languages": {
         "title": "Japanese and English",
@@ -244,7 +244,7 @@
   },
   "HelpPage": {
     "title": "How to use Utsushi",
-    "subtitle": "How to transcribe and proofread TEI/XML against IIIF page images",
+    "subtitle": "How to transcribe and proofread TEI/XML against page images",
     "sections": {
       "gettingStarted": {
         "title": "Getting Started",
@@ -290,7 +290,7 @@
         }
       },
       "imageViewer": {
-        "title": "IIIF Image Viewer",
+        "title": "Image viewer",
         "controls": {
           "zoom": "Zoom with the mouse wheel or a pinch",
           "pan": "Drag to move the image",
@@ -359,6 +359,7 @@
       "enable": "No setting needed. Repositories without the settings file, and local files, open here.",
       "howToOpen": "Open a TEI file from the GitHub file list, or load a local file from \"Open Editor\".",
       "open": "Open Editor",
+      "imageAlt": "The OCR proofreading screen: the transcription line by line on the left, the page image with line boxes on the right.",
       "help": {
         "1": "Open a TEI file from the GitHub file list. Load a local file with \"Load XML\" in the editor.",
         "2": "Compare the image on the left with the list of lines on the right. Double-click a line to correct its text (Enter to confirm, Esc to cancel).",
@@ -372,6 +373,7 @@
       "enable": "Repositories whose settings file says \"mode\": \"genetic\".",
       "howToOpen": "Pick the repository on the GitHub page, press \"Open the book view\", then choose a book and a page.",
       "open": "Go to GitHub files",
+      "imageAlt": "The genetic edition screen: boxes over a letter, coloured by stage of writing, with the list of layers and signs on the right.",
       "help": {
         "1": "Sign in with GitHub, pick the repository and press \"Open the book view\". Choose a book to see its pages, and a page to open the editor.",
         "2": "Use \"Add a layer\" to create one layer per writing stage (first draft, later additions, and so on).",
@@ -386,6 +388,7 @@
       "enable": "Always on in genetic-edition repositories. In OCR repositories where one TEI file is one book, turn it on with \"books\" in the settings file.",
       "howToOpen": "Pick the repository on the GitHub page. When it says \"This repository is organised by books.\", press \"Open the book view\".",
       "open": "Go to GitHub files",
+      "imageAlt": "The book list: seven books, each with its status (Done, In progress, Not started, Not set) and who changed it last, and when.",
       "help": {
         "1": "Sign in with GitHub, pick the repository and press \"Open the book view\".",
         "2": "In an OCR repository, the list shows how many books are done and each book's status (Not set, Not started, In progress, Done). Filter by status, search by shelf number or title, and sort by number or by most recent status change.",
@@ -436,7 +439,7 @@
         "title": "Page Break",
         "description": "Marks the beginning of a new page:",
         "number": "Page number",
-        "facs": "IIIF image URL for the page"
+        "facs": "Image URL for the page (IIIF or an ordinary image)"
       },
       "lb": {
         "title": "Line Break",
@@ -458,7 +461,7 @@
       "tip1": "Always include both facsimile and text sections for full functionality",
       "tip2": "Use the corresp attribute to link lines to zones for visual overlay",
       "tip3": "Zone coordinates should match the actual image dimensions",
-      "tip4": "IIIF image URLs in pb elements enable the image viewer"
+      "tip4": "An image URL (IIIF or an ordinary image) in a pb element enables the image viewer"
     }
   },
   "SaveToGitHub": {
@@ -571,7 +574,12 @@
   },
   "NewsPage": {
     "title": "News",
-    "subtitle": "New features and improvements in Utsushi"
+    "subtitle": "New features and improvements in Utsushi",
+    "notFoundTitle": "Announcement not found",
+    "notFoundBody": "We could not find this announcement. Please choose one from the list.",
+    "backToList": "Back to all news",
+    "older": "Older",
+    "newer": "Newer"
   },
   "EditorMode": {
     "errorTitle": "Could not tell which editor this repository uses",

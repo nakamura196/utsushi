@@ -21,15 +21,15 @@ export default function HomePage() {
       <div className="flex-1">
         {/* Hero Section */}
         <div className="relative overflow-hidden">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-32">
-            <div className="text-center">
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-[var(--ds-fg)] mb-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14 grid gap-10 lg:grid-cols-2 lg:items-center">
+            <div className="text-center lg:text-left">
+              <h1 className="text-4xl sm:text-5xl font-bold text-[var(--ds-fg)] mb-6">
                 {t('title') || 'Utsushi'}
               </h1>
-              <p className="text-xl text-[var(--ds-fg-muted)] mb-8 max-w-3xl mx-auto">
+              <p className="text-lg text-[var(--ds-fg-muted)] mb-8 max-w-3xl mx-auto lg:mx-0">
                 {t('subtitle')}
               </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8">
+              <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start mb-8">
                 <Link href="/github" className={buttonClass('primary', 'lg', 'gap-2')}>
                   <GitHubLogoIcon className="w-5 h-5" />
                   {t('browseGitHub') || 'Browse GitHub Files'}
@@ -40,9 +40,9 @@ export default function HomePage() {
               </div>
 
               {/* Sample Files Links */}
-              <div className="flex flex-col items-center">
+              <div className="flex flex-col items-center lg:items-start">
                 <p className="text-sm text-[var(--ds-fg-muted)] mb-3">{t('samples.tryFirst')}</p>
-                <div className="flex flex-wrap gap-3 justify-center">
+                <div className="flex flex-wrap gap-3 justify-center lg:justify-start">
                   <Link
                     href="/editor?sample=japanese"
                     className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md text-[var(--ds-primary)] border border-[var(--ds-border)] bg-[var(--ds-surface)] hover:bg-[var(--ds-surface-2)] transition-colors"
@@ -64,6 +64,17 @@ export default function HomePage() {
                 </div>
               </div>
             </div>
+            {/* Demo video next to the title, so it is seen without scrolling */}
+            <div>
+              <VideoEmbed
+                videoId={DEMO_VIDEO_ID}
+                title={t('demo.title')}
+                captions
+                ccLangPref={locale}
+                hl={locale}
+              />
+              <p className="mt-3 text-sm text-center text-[var(--ds-fg-muted)]">{t('demo.subtitle')}</p>
+            </div>
           </div>
         </div>
 
@@ -81,23 +92,6 @@ export default function HomePage() {
             ))}
           </div>
         </section>
-
-        {/* How-to (demo video) Section */}
-        <div className="bg-[var(--ds-surface)] border-y border-[var(--ds-border)]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-            <h2 className="text-3xl font-bold text-center text-[var(--ds-fg)] mb-2">
-              {t('demo.title')}
-            </h2>
-            <p className="text-center text-[var(--ds-fg-muted)] mb-10">{t('demo.subtitle')}</p>
-            <VideoEmbed
-              videoId={DEMO_VIDEO_ID}
-              title={t('demo.title')}
-              captions
-              ccLangPref={locale}
-              hl={locale}
-            />
-          </div>
-        </div>
 
         {/* Shared features */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
@@ -173,6 +167,21 @@ function ModeCard({ mode }: { mode: ModeCatalogEntry }) {
       data-mode={mode.id}
       className="flex flex-col bg-[var(--ds-bg)] rounded-lg border border-[var(--ds-border)] shadow-sm p-6"
     >
+      {mode.image && (
+        <img
+          src={mode.image}
+          alt={t(`${mode.id}.imageAlt`)}
+          width={1200}
+          height={750}
+          loading="lazy"
+          decoding="async"
+          // A file not there yet: show the card without a broken picture.
+          onError={(e) => {
+            e.currentTarget.hidden = true
+          }}
+          className="block w-full aspect-[16/10] object-cover object-top rounded-md border border-[var(--ds-border)] bg-[var(--ds-surface)] mb-4"
+        />
+      )}
       <div className="flex items-center gap-3 mb-3">
         <Icon className="w-7 h-7 shrink-0 text-[var(--ds-primary)]" aria-hidden />
         <h3 className="text-xl font-semibold text-[var(--ds-fg)]">{t(`${mode.id}.title`)}</h3>
