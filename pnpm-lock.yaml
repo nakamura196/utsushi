@@ -6,7 +6,7 @@ settings:
 
 overrides:
   ws@>=8.0.0 <8.23.0: 8.23.0
-  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
+  cross-spawn@>=7.0.0 <7.1.1: 7.1.1
   brace-expansion@<1.1.21: 1.1.21
   brace-expansion@>=2.0.0 <2.1.7: 2.1.7
   brace-expansion@>=4.0.0 <5.0.12: 5.0.12
@@ -60,7 +60,7 @@ importers:
         version: 1.0.7
       '@nakamura196/react-ui':
         specifier: github:nakamura196/react-ui#v0.3.0
-        version: https://codeload.github.com/nakamura196/react-ui/tar.gz/96a991a90d631597c04375c3c268fd35f54060ce(@types/react@19.3.0)(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: git+https://github.com/nakamura196/react-ui.git#96a991a90d631597c04375c3c268fd35f54060ce(@types/react@19.3.0)(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@octokit/rest':
         specifier: ^21.1.1
         version: 21.1.1
@@ -1001,8 +1001,8 @@ packages:
   '@nakamura196/ndl-koten-ocr-web@1.0.7':
     resolution: {integrity: sha512-4mbsPLxclYEZeHL0Kn7pBg1zcBUjderPrm1dCEMYOlCdbTmhrFnFcgpKdfYdsyee6KXsHdFRdKGM+C6P9/fyCA==}
 
-  '@nakamura196/react-ui@https://codeload.github.com/nakamura196/react-ui/tar.gz/96a991a90d631597c04375c3c268fd35f54060ce':
-    resolution: {tarball: https://codeload.github.com/nakamura196/react-ui/tar.gz/96a991a90d631597c04375c3c268fd35f54060ce}
+  '@nakamura196/react-ui@git+https://github.com/nakamura196/react-ui.git#96a991a90d631597c04375c3c268fd35f54060ce':
+    resolution: {commit: 96a991a90d631597c04375c3c268fd35f54060ce, repo: https://github.com/nakamura196/react-ui.git, type: git}
     version: 0.3.0
     peerDependencies:
       next-themes: '>=0.4'
@@ -2072,8 +2072,8 @@ packages:
   core-util-is@1.0.3:
     resolution: {integrity: sha512-ZQBvi1DcpJ4GDqanjucZ2Hj3wEO5pZDS89BWbkcrvdxksJorwUDDZamX9ldFkp9aw2lmBDLgkObEA4DWNJ9FYQ==}
 
-  cross-spawn@7.1.0:
-    resolution: {integrity: sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==}
+  cross-spawn@7.1.1:
+    resolution: {integrity: sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==}
     engines: {node: '>= 8'}
 
   css-tree@3.2.1:
@@ -4118,7 +4118,7 @@ snapshots:
       js-yaml: 4.3.2
       onnxruntime-web: 1.30.0
 
-  '@nakamura196/react-ui@https://codeload.github.com/nakamura196/react-ui/tar.gz/96a991a90d631597c04375c3c268fd35f54060ce(@types/react@19.3.0)(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@nakamura196/react-ui@git+https://github.com/nakamura196/react-ui.git#96a991a90d631597c04375c3c268fd35f54060ce(@types/react@19.3.0)(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       next-themes: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
@@ -5075,7 +5075,7 @@ snapshots:
 
   core-util-is@1.0.3: {}
 
-  cross-spawn@7.1.0:
+  cross-spawn@7.1.1:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -5243,7 +5243,7 @@ snapshots:
       '@types/json-schema': 7.0.15
       ajv: 6.15.0
       chalk: 4.1.2
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.1
       debug: 4.4.3
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
