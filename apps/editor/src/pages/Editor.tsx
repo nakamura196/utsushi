@@ -15,7 +15,8 @@ import { BookStatusSelect } from '@/components/editor/BookStatusSelect'
 import { bookStatusTarget, type EditorBooks } from '@/lib/book-status-target'
 import { setFileBookStatus } from '@/lib/book-store'
 import { errorText } from '@/lib/error-text'
-import { headerBookStatus, withHeaderBookStatus, type OcrBookStatus } from '@/lib/ocr-books'
+import { headerBookStatus, headerBookStatusChange, withHeaderBookStatus, type OcrBookStatus } from '@/lib/ocr-books'
+import type { StatusChange } from '@/lib/status-change'
 import { type BranchTarget, branchFor } from '@/lib/branch-target'
 import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
 import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
@@ -126,7 +127,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   // A book status committed from the status selector (file-per-book repositories). It is kept outside the
   // undo history, so undo never brings back the old status, and is written into the header on every save
   // of the same document (`docForSave`). Tied to the store: loading another document drops it.
-  const [statusOverride, setStatusOverride] = useState<{ store: DocumentStore; status: OcrBookStatus | null } | null>(null)
+  const [statusOverride, setStatusOverride] = useState<{ store: DocumentStore; status: OcrBookStatus | null; change?: StatusChange } | null>(null)
   // Zone currently hovered from a panel — used to highlight its rectangle.
   const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null)
   // Client-side OCR (engine selection + run state).
@@ -195,7 +196,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const activeStatus = statusOverride?.store === store ? statusOverride : null
   const docForSave = (doc: TEIDocument): TEIDocument =>
     activeStatus && doc.originalHeader
-      ? { ...doc, originalHeader: withHeaderBookStatus(doc.originalHeader, activeStatus.status) }
+      ? { ...doc, originalHeader: withHeaderBookStatus(doc.originalHeader, activeStatus.status, activeStatus.change) }
       : doc
   const statusTarget = bookStatusTarget(books, currentGitHubFile)
   const currentBranchTarget: BranchTarget | undefined = currentGitHubFile?.branch
@@ -1290,12 +1291,16 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
   // Commit the book status at once (book file + index entry, docs/plans/ocr-books.md Stage 2).
   const handleBookStatus = async (status: OcrBookStatus | null) => {
-    if (!currentGitHubFile || !statusTarget) return
+    if (!currentGitHubFile || !statusTarget || !session?.user.login) return
     const forStore = store
     try {
       const { owner, repo, path, branch } = currentGitHubFile
-      await setFileBookStatus(owner, repo, path, status, { ...statusTarget, branch })
-      setStatusOverride({ store: forStore, status })
+      const change = await setFileBookStatus(owner, repo, path, status, { ...statusTarget, branch, login: session.user.login })
+      setStatusOverride((prev) => ({
+        store: forStore,
+        status,
+        change: change ?? (prev?.store === forStore ? prev.change : undefined),
+      }))
       showSnackbar(t('bookStatusSaved'), 'success')
     } catch (error) {
       console.error('Error setting the book status:', error)
@@ -1333,6 +1338,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           statusTarget && teiDoc ? (
             <BookStatusSelect
               value={activeStatus ? activeStatus.status : headerBookStatus(teiDoc.originalHeader)}
+              changed={activeStatus?.change ?? headerBookStatusChange(teiDoc.originalHeader)}
               onChange={handleBookStatus}
             />
           ) : undefined

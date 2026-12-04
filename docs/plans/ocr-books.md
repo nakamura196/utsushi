@@ -135,3 +135,8 @@ The data repository gets `.tei-editor.json` and `books-index.json` on a branch f
 - Checked against real GitHub with `pnpm smoke:ocr-books-status`. It works on a throwaway branch copied from
   `books-list` and deletes it afterwards. The checks: the commit changes one line of `docs/001-01.xml` and one line
   of `books-index.json`, a later text save keeps the status, and the list shows the book as in progress.
+
+## Who and when (2026-12-04)
+
+A status change also writes who and when into the book file and the index (`statusBy`, `statusAt`).
+Shared with the genetic pages: `docs/plans/status-by.md`.

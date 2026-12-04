@@ -5,7 +5,9 @@
 // and the index is a cache built by scripts/books-index.ts.
 //
 // This module is pure and imports nothing at run time, so the Node script can load it directly
-// (`node scripts/books-index.ts`, type stripping) as well as the browser app.
+// (`node scripts/books-index.ts`, type stripping) as well as the browser app. Its one import is pure too.
+
+import { headerStatusChange, readStatusChange, withHeaderStatusChange, type StatusChange } from './status-change.ts'
 
 /** Book status values, the same as the genetic page status (`GE_PAGE_STATUSES` in lib/ge-profile.ts). */
 export const OCR_BOOK_STATUSES = ['todo', 'in-progress', 'done'] as const
@@ -25,6 +27,10 @@ export interface BooksIndexEntry {
   status?: OcrBookStatus
   /** When the book file last changed (last commit touching it, or the editor's save), ISO 8601. */
   updated?: string
+  /** GitHub login of who last changed the status (`change[@type="status"]/@who`, lib/status-change.ts). */
+  statusBy?: string
+  /** When the status was last changed (`change[@type="status"]/@when`), ISO 8601. */
+  statusAt?: string
 }
 
 export interface BooksIndex {
@@ -89,10 +95,14 @@ export function parseBooksIndex(text: string): BooksIndex {
     if (e.manifest !== undefined && typeof e.manifest !== 'string') throw bad('has a "manifest" that is not a string')
     if (e.status !== undefined && !isOcrBookStatus(e.status)) throw bad(`has an unknown status ${JSON.stringify(e.status)}`)
     if (e.updated !== undefined && typeof e.updated !== 'string') throw bad('has an "updated" that is not a string')
+    if (e.statusBy !== undefined && typeof e.statusBy !== 'string') throw bad('has a "statusBy" that is not a string')
+    if (e.statusAt !== undefined && typeof e.statusAt !== 'string') throw bad('has a "statusAt" that is not a string')
     const entry: BooksIndexEntry = { file: e.file, title: e.title, pages: e.pages }
     if (e.manifest) entry.manifest = e.manifest as string
     if (e.status) entry.status = e.status as OcrBookStatus
     if (e.updated) entry.updated = e.updated as string
+    if (e.statusBy) entry.statusBy = e.statusBy as string
+    if (e.statusAt) entry.statusAt = e.statusAt as string
     out[name] = entry
   }
   return { version: BOOKS_INDEX_VERSION, books: out }
@@ -111,6 +121,8 @@ export function serializeBooksIndex(index: BooksIndex): string {
     entry.pages = e.pages
     if (e.status) entry.status = e.status
     if (e.updated) entry.updated = e.updated
+    if (e.statusBy) entry.statusBy = e.statusBy
+    if (e.statusAt) entry.statusAt = e.statusAt
     return `    ${JSON.stringify(name)}: ${JSON.stringify(entry)}`
   })
   const books = lines.length ? `{\n${lines.join(',\n')}\n  }` : '{}'
@@ -125,6 +137,8 @@ export interface BookFileSummary {
   status?: OcrBookStatus
   /** `revisionDesc/@status` when present but not a known value (reported, not indexed). */
   unknownStatus?: string
+  /** The last status change recorded in the file, if any. */
+  statusChange?: StatusChange
 }
 
 const TEI_NS = 'http://www.tei-c.org/ns/1.0'
@@ -166,6 +180,8 @@ export function summarizeBookTei(xml: string, parser: DOMParser): BookFileSummar
     if (isOcrBookStatus(status)) summary.status = status
     else summary.unknownStatus = status
   }
+  const change = readStatusChange(revisionDesc)
+  if (change) summary.statusChange = change
   return summary
 }
 
@@ -253,6 +269,11 @@ export function bookIndexEntry(file: string, xml: string, parser: DOMParser): Bo
   const entry: BooksIndexEntry = { file, title: s.title, pages: s.pages }
   if (s.manifest) entry.manifest = s.manifest
   if (s.status) entry.status = s.status
+  if (s.statusChange) {
+    const by = s.statusChange.by ?? s.statusChange.who
+    if (by) entry.statusBy = by
+    entry.statusAt = s.statusChange.when
+  }
   return entry
 }
 
@@ -268,15 +289,23 @@ export function headerBookStatus(header: unknown): OcrBookStatus | null {
   return isOcrBookStatus(status) ? status : null
 }
 
-/** A copy of an xml2js teiHeader with `revisionDesc/@status` set (null removes it). Other parts are shared. */
-export function withHeaderBookStatus<T>(header: T, status: OcrBookStatus | null): T {
+/** The status record (`change[@type="status"]`) in an xml2js teiHeader, or null. */
+export function headerBookStatusChange(header: unknown): StatusChange | null {
+  return headerStatusChange((header as XmlNode | undefined)?.revisionDesc)
+}
+
+/**
+ * A copy of an xml2js teiHeader with `revisionDesc/@status` set (null removes it) and, when given, the status
+ * record put in. Other parts are shared.
+ */
+export function withHeaderBookStatus<T>(header: T, status: OcrBookStatus | null, change?: StatusChange): T {
   if (!header || typeof header !== 'object') return header
   const h = header as XmlNode
   const rev = h.revisionDesc
   if (Array.isArray(rev)) return header // several revisionDesc: not TEI; leave as read
   let node: XmlNode
   if (rev === undefined || rev === null) {
-    if (!status) return header
+    if (!status && !change) return header
     node = {}
   } else if (typeof rev === 'string') {
     node = rev.trim() ? { _: rev } : {}
@@ -288,5 +317,6 @@ export function withHeaderBookStatus<T>(header: T, status: OcrBookStatus | null)
   else delete attrs.status
   if (Object.keys(attrs).length) node.$ = attrs
   else delete node.$
+  if (change) node = withHeaderStatusChange(node, change)
   return { ...h, revisionDesc: Object.keys(node).length ? node : '' } as T
 }

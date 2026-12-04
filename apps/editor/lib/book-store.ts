@@ -23,7 +23,7 @@ import {
   type NewPage,
   type PageSummary,
 } from '@/lib/books'
-import { serializeGePage, type GePage } from '@/lib/ge-profile'
+import { parseGePage, serializeGePage, type GePage } from '@/lib/ge-profile'
 import { revisionTime } from '@/lib/ge-edit'
 import type { ErrorText } from '@/lib/error-text'
 import {
@@ -36,6 +36,7 @@ import {
   type BooksIndex,
   type OcrBookStatus,
 } from '@/lib/ocr-books'
+import { newStatusChange, setStatusChangeText, StatusChangeError, type StatusChange } from '@/lib/status-change'
 
 type Fetcher = (input: string) => Promise<Response>
 
@@ -307,9 +308,18 @@ export async function savePage(
   owner: string,
   repo: string,
   path: string,
-  { expected, page, now = new Date(), octokit = browserOctokit(), branch }: { expected: string; page: GePage; now?: Date; octokit?: Octokit; branch?: string },
+  {
+    expected,
+    page,
+    now = new Date(),
+    octokit = browserOctokit(),
+    branch,
+    login,
+  }: { expected: string; page: GePage; now?: Date; octokit?: Octokit; branch?: string; login?: string },
 ): Promise<{ text: string; page: GePage }> {
   const saved: GePage = { ...page, updated: revisionTime(now) }
+  // A status that differs from the opened file's is recorded with who and when (docs/plans/status-by.md).
+  if (login && page.status !== statusOfText(expected)) saved.statusChange = newStatusChange(page.status ?? null, login, now)
   const text = serializeGePage(saved)
   try {
     await commitFiles(octokit, {
@@ -335,6 +345,14 @@ export async function savePage(
   return { text, page: saved }
 }
 
+function statusOfText(xml: string): GePage['status'] {
+  try {
+    return parseGePage(xml).status
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Set a book's status in a file-per-book repository (docs/plans/ocr-books.md, Stage 2). One commit writes the
  * book file, changed only in its `<revisionDesc>` start tag, and that book's entry in the index. Both are read
@@ -354,10 +372,12 @@ export async function setFileBookStatus(
     octokit = browserOctokit(),
     branch,
     parser = new DOMParser(),
-  }: { dir: string; index: string; now?: Date; octokit?: Octokit; branch?: string; parser?: DOMParser },
-): Promise<void> {
+    login,
+  }: { dir: string; index: string; now?: Date; octokit?: Octokit; branch?: string; parser?: DOMParser; login: string },
+): Promise<StatusChange | null> {
   const name = bookOfPath(dir, path)
   if (!name) throw new BookStoreError('failed', `${path} is not a book file in ${dir || 'the repository root'}`, { key: 'notBookFile', values: { path } })
+  let recorded: StatusChange | null = null
   try {
     await commitFiles(octokit, {
       owner,
@@ -373,8 +393,14 @@ export async function setFileBookStatus(
         try {
           books = parseBooksIndex(indexText)
           edited = setRevisionDescStatus(xml, status, parser)
+          // Who and when, only when the status really changes (docs/plans/status-by.md).
+          recorded = null
+          if (edited !== xml) {
+            recorded = newStatusChange(status, login, now)
+            edited = setStatusChangeText(edited, recorded, parser)
+          }
         } catch (error) {
-          if (error instanceof BooksIndexError) {
+          if (error instanceof BooksIndexError || error instanceof StatusChangeError) {
             throw new BookStoreError('failed', `${path}: ${error.message}`, { key: 'statusNotSet', values: { path, detail: error.message } })
           }
           throw error
@@ -397,6 +423,7 @@ export async function setFileBookStatus(
   } catch (error) {
     throw asStoreError(error)
   }
+  return recorded
 }
 
 /**
