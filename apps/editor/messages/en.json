@@ -30,42 +30,49 @@
     }
   },
   "HomePage": {
-    "title": "TEI/OCR Editor",
-    "subtitle": "Edit and proofread OCR text in TEI/XML format with an integrated image viewer. Perfect for digital humanities projects and OCR text correction.",
+    "title": "Utsushi",
+    "subtitle": "Transcribe and proofread TEI/XML against page images: IIIF, ordinary image files, or uploaded photos. Utsushi has several editing modes, such as OCR proofreading and genetic edition, and saves your work to GitHub.",
     "browseGitHub": "Browse GitHub Files",
     "openEditor": "Open Editor",
+    "modes": {
+      "title": "Editing modes",
+      "intro": "The mode is set by a file at the root of the repository, {file}. Opening a file opens the matching editor. Current modes and features include the following; more may be added.",
+      "enable": "Used in",
+      "howToOpen": "How to open",
+      "moreHelp": "How to use"
+    },
     "features": {
-      "title": "Features",
-      "teiEditing": {
-        "title": "TEI/XML Editing",
-        "description": "Edit TEI/XML documents with syntax highlighting and real-time validation"
+      "title": "Shared features",
+      "files": {
+        "title": "GitHub and local files",
+        "description": "Sign in with GitHub to open files in your repositories and save back to them. In OCR proofreading you can also load a TEI/XML file from your computer and download the result."
       },
-      "iiifIntegration": {
-        "title": "IIIF Integration",
-        "description": "View and annotate high-resolution images with IIIF protocol support"
+      "iiif": {
+        "title": "Page images",
+        "description": "Zoom, pan and rotate page images (IIIF, ordinary images or uploaded photos) while you match regions on the image with the transcribed lines."
       },
-      "zoneMapping": {
-        "title": "Zone Mapping",
-        "description": "Create and manage text zones with precise image coordinates"
+      "languages": {
+        "title": "Japanese and English",
+        "description": "The interface can be switched between Japanese and English."
       }
     },
     "howItWorks": {
-      "title": "How It Works",
+      "title": "How it works",
       "step1": {
-        "title": "Upload or Connect",
-        "description": "Upload a TEI/XML file or connect to your GitHub repository"
+        "title": "Sign in or load",
+        "description": "Sign in with GitHub and pick a repository, or load a TEI/XML file from your computer"
       },
       "step2": {
-        "title": "View & Edit",
-        "description": "Edit text content and view associated IIIF images side by side"
+        "title": "Open a file",
+        "description": "The editor that matches the repository's settings opens by itself"
       },
       "step3": {
-        "title": "Create Zones",
-        "description": "Draw rectangles on images to create text zones and link them to text"
+        "title": "Edit against the image",
+        "description": "Compare regions on the page image with the transcribed lines and correct them"
       },
       "step4": {
-        "title": "Save & Export",
-        "description": "Save your work locally or push changes back to GitHub"
+        "title": "Save",
+        "description": "Save to GitHub, or download the XML"
       }
     },
     "cta": {
@@ -75,7 +82,7 @@
     },
     "demo": {
       "title": "How to use",
-      "subtitle": "A short walkthrough of the client-side OCR features"
+      "subtitle": "A short video of in-browser OCR in the OCR proofreading mode"
     },
     "samples": {
       "tryFirst": "Or try a sample file first:",
@@ -236,58 +243,67 @@
     "currentLanguage": "Current language: {language}"
   },
   "HelpPage": {
-    "title": "How to Use TEI/OCR Editor",
-    "subtitle": "Learn how to proofread and edit OCR text in TEI/XML documents with the integrated image viewer",
+    "title": "How to use Utsushi",
+    "subtitle": "How to transcribe and proofread TEI/XML against page images",
     "sections": {
       "gettingStarted": {
         "title": "Getting Started",
         "steps": {
           "1": {
-            "title": "Load a Document",
-            "description": "Click 'Load XML' to upload a local TEI/XML file, or sign in with GitHub to browse and open files from your repositories."
+            "title": "Sign in or load",
+            "description": "Sign in with GitHub to open and save files in your repositories. Without signing in, you can load a TEI/XML file from your computer with \"Load XML\"."
           },
           "2": {
-            "title": "Navigate Pages",
-            "description": "Use the page navigation controls to move between different pages of your document. The current page number is displayed in the header."
+            "title": "Open a file",
+            "description": "Choosing a file on the GitHub page opens the editor that matches the repository's settings file (.tei-editor.json). Without that file, it is the OCR proofreading editor."
           },
           "3": {
-            "title": "Edit Text",
-            "description": "Click on any text line to select it. Double-click to edit the text content directly."
+            "title": "Move between pages",
+            "description": "Use the page controls to move to another page. The current page number is shown in the header."
+          },
+          "4": {
+            "title": "Save",
+            "description": "Save to GitHub, or download the XML."
           }
         }
       },
+      "modes": {
+        "title": "Editing modes",
+        "intro": "The mode is set by a file at the root of the repository, {file}. Current modes and features include:",
+        "enable": "Used in"
+      },
       "editorFeatures": {
-        "title": "Editor Features",
+        "title": "OCR proofreading in detail",
         "features": {
           "lineManagement": {
-            "title": "Line Management",
-            "description": "Add new lines with the '+ Add Line' button. Drag and drop lines to reorder them. Click the expand icon to edit line metadata."
+            "title": "Lines",
+            "description": "Add lines with \"Insert line\" between lines or \"Add to End\". Drag to reorder. Press the expand icon to edit a line's attributes."
           },
           "zoneMapping": {
-            "title": "Zone Mapping",
-            "description": "Click 'Draw Rectangle' to create zones on the image. Click on a zone to select it, then link it to text lines using the zone selector."
+            "title": "Regions",
+            "description": "\"Add region\" draws a rectangle on the image and creates its line. Regions without a transcription are shown in red on the image."
           },
           "metadata": {
-            "title": "Metadata Editing",
-            "description": "Expand any line to edit its metadata including type, subtype, hand attribution, and custom attributes."
+            "title": "Line attributes",
+            "description": "Expand a line to edit its type, subtype, linked region and more."
           }
         }
       },
       "imageViewer": {
-        "title": "IIIF Image Viewer",
+        "title": "Image viewer",
         "controls": {
-          "zoom": "Use mouse wheel or pinch gestures to zoom in/out",
-          "pan": "Click and drag to pan around the image",
-          "rotate": "Use the rotation control to rotate the image",
-          "fullscreen": "Toggle fullscreen mode for better visibility"
+          "zoom": "Zoom with the mouse wheel or a pinch",
+          "pan": "Drag to move the image",
+          "rotate": "Rotate the image with the rotate buttons",
+          "fullscreen": "Show the image full screen with the full-page button"
         }
       },
       "github": {
         "title": "GitHub Integration",
         "steps": {
-          "signin": "Sign in with your GitHub account to access your repositories",
-          "browse": "Browse through your repositories and navigate to TEI/XML files",
-          "save": "Save changes back to GitHub with a commit message"
+          "signin": "Sign in with your GitHub account to read and write repositories",
+          "browse": "Pick a repository and open a TEI/XML file",
+          "save": "Save to GitHub with \"Save\" or \"Save As…\""
         },
         "repoList": {
           "search": "Search repositories...",
@@ -318,23 +334,69 @@
       "keyboard": {
         "title": "Keyboard Shortcuts",
         "shortcuts": {
-          "save": "Ctrl/Cmd + S: Save to GitHub (when available)",
-          "escape": "Esc: Cancel current operation",
-          "delete": "Delete: Remove selected line or zone"
+          "undo": "Ctrl/⌘ + Z: undo (Ctrl/⌘ + Shift + Z to redo)",
+          "escape": "Esc: cancel editing a line's text",
+          "delete": "Delete: delete the region selected on the image"
         }
       },
       "tips": {
-        "title": "Tips & Best Practices",
+        "title": "Tips",
         "items": {
-          "1": "Always create zones before linking them to text lines",
-          "2": "Use descriptive commit messages when saving to GitHub",
-          "3": "Regular saves prevent data loss",
-          "4": "Use the dark mode toggle for comfortable editing in low light"
+          "1": "Save often, at natural break points",
+          "2": "When saving to GitHub, write a message that says what you changed",
+          "3": "In repositories with a book list, set a book to \"In progress\" when you start, so others do not work on it at the same time",
+          "4": "Display preferences (layout, text size) are kept in your browser. In another browser or at another address, set them again"
         }
       }
     },
     "backToHome": "Back to Home",
     "openEditor": "Open Editor"
+  },
+  "Modes": {
+    "ocr": {
+      "title": "OCR proofreading",
+      "description": "Proofread OCR output line by line against the page image. Regions on the image correspond to transcribed lines, and you can re-run OCR in the browser.",
+      "enable": "No setting needed. Repositories without the settings file, and local files, open here.",
+      "howToOpen": "Open a TEI file from the GitHub file list, or load a local file from \"Open Editor\".",
+      "open": "Open Editor",
+      "imageAlt": "The OCR proofreading screen: the transcription line by line on the left, the page image with line boxes on the right.",
+      "help": {
+        "1": "Open a TEI file from the GitHub file list. Load a local file with \"Load XML\" in the editor.",
+        "2": "Compare the image on the left with the list of lines on the right. Double-click a line to correct its text (Enter to confirm, Esc to cancel).",
+        "3": "Press \"Add region\" and click two opposite corners on the image. A new region and an empty line are inserted right after the selected line.",
+        "4": "Run OCR on a single region or on the whole page. When done, save to GitHub or download the XML."
+      }
+    },
+    "genetic": {
+      "title": "Genetic edition",
+      "description": "Transcribe manuscript pages by writing stage (layer). Draw regions and lines on the image and add text, tags and notes. Each page is one file, grouped in a folder per book.",
+      "enable": "Repositories whose settings file says \"mode\": \"genetic\".",
+      "howToOpen": "Pick the repository on the GitHub page, press \"Open the book view\", then choose a book and a page.",
+      "open": "Go to GitHub files",
+      "imageAlt": "The genetic edition screen: boxes over a letter, coloured by stage of writing, with the list of layers and signs on the right.",
+      "help": {
+        "1": "Sign in with GitHub, pick the repository and press \"Open the book view\". Choose a book to see its pages, and a page to open the editor.",
+        "2": "Use \"Add a layer\" to create one layer per writing stage (first draft, later additions, and so on).",
+        "3": "With the drawing tools (Rectangle, Polygon, Line, Baseline), draw regions on the selected layer and enter text, tags and notes.",
+        "4": "\"Typeset\" (T key) shows the transcription as type. Ctrl+Z / ⌘Z undoes.",
+        "5": "Choose the \"Page status\" and press \"Save\" (Ctrl+S / ⌘S) to save to GitHub. If the page changed on GitHub after you opened it, nothing is overwritten and you are told."
+      }
+    },
+    "books": {
+      "title": "Book list and status",
+      "description": "See the progress of each book in one list. Mark books or pages Not started, In progress or Done, and see who changed the status and when.",
+      "enable": "Always on in genetic-edition repositories. In OCR repositories where one TEI file is one book, turn it on with \"books\" in the settings file.",
+      "howToOpen": "Pick the repository on the GitHub page. When it says \"This repository is organised by books.\", press \"Open the book view\".",
+      "open": "Go to GitHub files",
+      "imageAlt": "The book list: seven books, each with its status (Done, In progress, Not started, Not set) and who changed it last, and when.",
+      "help": {
+        "1": "Sign in with GitHub, pick the repository and press \"Open the book view\".",
+        "2": "In an OCR repository, the list shows how many books are done and each book's status (Not set, Not started, In progress, Done). Filter by status, search by shelf number or title, and sort by number or by most recent status change.",
+        "3": "Choose a book to open it in the OCR proofreading editor. Choosing a value in \"Book status\" at the top saves it to GitHub at once.",
+        "4": "In a genetic-edition repository, create books with \"Add book\" and add page images with \"Add pages\" (from a IIIF manifest, an image address, or an uploaded photo). Status is set per page.",
+        "5": "\"Status last changed\" shows who (GitHub account) last changed the status, and when. Changes are recorded from 4 December 2026; older ones show \"—\"."
+      }
+    }
   },
   "Documentation": {
     "title": "TEI/XML Structure Documentation",
@@ -377,7 +439,7 @@
         "title": "Page Break",
         "description": "Marks the beginning of a new page:",
         "number": "Page number",
-        "facs": "IIIF image URL for the page"
+        "facs": "Image URL for the page (IIIF or an ordinary image)"
       },
       "lb": {
         "title": "Line Break",
@@ -399,7 +461,7 @@
       "tip1": "Always include both facsimile and text sections for full functionality",
       "tip2": "Use the corresp attribute to link lines to zones for visual overlay",
       "tip3": "Zone coordinates should match the actual image dimensions",
-      "tip4": "IIIF image URLs in pb elements enable the image viewer"
+      "tip4": "An image URL (IIIF or an ordinary image) in a pb element enables the image viewer"
     }
   },
   "SaveToGitHub": {
@@ -512,7 +574,12 @@
   },
   "NewsPage": {
     "title": "News",
-    "subtitle": "What's new in the TEI/IIIF editor"
+    "subtitle": "New features and improvements in Utsushi",
+    "notFoundTitle": "Announcement not found",
+    "notFoundBody": "We could not find this announcement. Please choose one from the list.",
+    "backToList": "Back to all news",
+    "older": "Older",
+    "newer": "Newer"
   },
   "EditorMode": {
     "errorTitle": "Could not tell which editor this repository uses",

@@ -1,6 +1,6 @@
 {
-  "name": "TEI/OCR Editor",
-  "short_name": "TEI Editor",
+  "name": "Utsushi",
+  "short_name": "Utsushi",
   "description": "Edit TEI/XML documents with OCR text correction and image viewing capabilities",
   "start_url": "/",
   "display": "standalone",

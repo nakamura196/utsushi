@@ -14,8 +14,11 @@
 
 ## Project Information
 
-TEI/OCR editor for TEI/XML transcriptions over IIIF images, used daily by Toyo Bunko staff.
-Production: https://tei-editor.ldas.jp/ (one Cloudflare Worker, `tei-iiif-editor`).
+Utsushi (formerly TEI/OCR Editor), an editor for TEI/XML transcriptions over IIIF images, used daily by Toyo Bunko staff.
+Production: https://tei-editor.ldas.jp/ (one Cloudflare Worker, `tei-iiif-editor`; the internal name stays).
+Repository: `nakamura196/utsushi`
+(formerly `nakamura196/tei-iiif-editor`). Internal identifiers keep the old name on purpose: the package names
+`@tei-iiif-editor/*`, the Worker name, and the `.tei-editor.json` config file that data repositories depend on.
 Since 2026-11 it is a Vite + React single-page app plus a small Hono API Worker; it used to be Next.js
 (history and measurements: `docs/plans/vite-spa.md`, `docs/notes/vite-spa.md`).
 
@@ -72,6 +75,8 @@ In `apps/editor`:
   A new `SESSION_KEY` signs everyone out once.
 - Editor modes: `/editor` reads `.tei-editor.json` at the repository root (`lib/editor-mode.ts`,
   `src/pages/EditorModeSwitch.tsx`). No file = the OCR editor. Plan: `docs/plans/editor-modes.md`.
+  The top page and help list the modes from `lib/editor-modes-catalog.ts` (texts under `Modes.<id>` in the messages);
+  adding a mode: `docs/DEVELOPMENT.md`, "Adding a new editing mode".
 - Book view (genetic repositories only): `/books` (`src/pages/Books.tsx`, `lib/books.ts`, `lib/book-store.ts`).
   Adding pages writes the TEI, any uploaded image and `book.json` in one commit (`lib/github-commit.ts`).
 - Book list for OCR repositories (one TEI file = one book): `.tei-editor.json` `"books": {"layout": "file-per-book", "dir", "index"}`

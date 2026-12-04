@@ -12,6 +12,7 @@ import GitHub from './pages/GitHub'
 import Help from './pages/Help'
 import Documentation from './pages/Documentation'
 import News from './pages/News'
+import NewsDetail from './pages/NewsDetail'
 import Simple from './pages/Simple'
 // Small: picks OCR or genetic mode from the repository and lazy-loads that editor.
 import EditorModeSwitch from './pages/EditorModeSwitch'
@@ -71,6 +72,7 @@ export const router = createBrowserRouter([
       { path: 'help', element: <Help /> },
       { path: 'documentation', element: <Documentation /> },
       { path: 'news', element: <News /> },
+      { path: 'news/:id', element: <NewsDetail /> },
       { path: 'simple', element: <Simple /> },
       { path: '*', element: <NotFound /> },
     ],

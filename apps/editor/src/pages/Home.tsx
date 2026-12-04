@@ -4,6 +4,8 @@ import { useTranslations, useLocale } from 'use-intl'
 import { VideoEmbed, buttonClass } from '@nakamura196/react-ui'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
 import { Footer } from '@/components/layout/Footer'
+import { MODE_CATALOG, type ModeCatalogEntry } from '@/lib/editor-modes-catalog'
+import { MODE_CONFIG_PATH } from '@/lib/editor-mode'
 
 const DEMO_VIDEO_ID = 'd6r2OIClx5Q'
 
@@ -19,15 +21,15 @@ export default function HomePage() {
       <div className="flex-1">
         {/* Hero Section */}
         <div className="relative overflow-hidden">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-32">
-            <div className="text-center">
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-[var(--ds-fg)] mb-6">
-                {t('title') || 'TEI/OCR Editor'}
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14 grid gap-10 lg:grid-cols-2 lg:items-center">
+            <div className="text-center lg:text-left">
+              <h1 className="text-4xl sm:text-5xl font-bold text-[var(--ds-fg)] mb-6">
+                {t('title') || 'Utsushi'}
               </h1>
-              <p className="text-xl text-[var(--ds-fg-muted)] mb-8 max-w-3xl mx-auto">
-                {t('subtitle') || 'Edit TEI/XML documents with an integrated OCR image viewer.'}
+              <p className="text-lg text-[var(--ds-fg-muted)] mb-8 max-w-3xl mx-auto lg:mx-0">
+                {t('subtitle')}
               </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8">
+              <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start mb-8">
                 <Link href="/github" className={buttonClass('primary', 'lg', 'gap-2')}>
                   <GitHubLogoIcon className="w-5 h-5" />
                   {t('browseGitHub') || 'Browse GitHub Files'}
@@ -38,9 +40,9 @@ export default function HomePage() {
               </div>
 
               {/* Sample Files Links */}
-              <div className="flex flex-col items-center">
+              <div className="flex flex-col items-center lg:items-start">
                 <p className="text-sm text-[var(--ds-fg-muted)] mb-3">{t('samples.tryFirst')}</p>
-                <div className="flex flex-wrap gap-3 justify-center">
+                <div className="flex flex-wrap gap-3 justify-center lg:justify-start">
                   <Link
                     href="/editor?sample=japanese"
                     className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md text-[var(--ds-primary)] border border-[var(--ds-border)] bg-[var(--ds-surface)] hover:bg-[var(--ds-surface-2)] transition-colors"
@@ -62,40 +64,45 @@ export default function HomePage() {
                 </div>
               </div>
             </div>
+            {/* Demo video next to the title, so it is seen without scrolling */}
+            <div>
+              <VideoEmbed
+                videoId={DEMO_VIDEO_ID}
+                title={t('demo.title')}
+                captions
+                ccLangPref={locale}
+                hl={locale}
+              />
+              <p className="mt-3 text-sm text-center text-[var(--ds-fg-muted)]">{t('demo.subtitle')}</p>
+            </div>
           </div>
         </div>
 
-        {/* How-to (demo video) Section */}
-        <div className="bg-[var(--ds-surface)] border-y border-[var(--ds-border)]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-            <h2 className="text-3xl font-bold text-center text-[var(--ds-fg)] mb-2">
-              {t('demo.title')}
-            </h2>
-            <p className="text-center text-[var(--ds-fg-muted)] mb-10">{t('demo.subtitle')}</p>
-            <VideoEmbed
-              videoId={DEMO_VIDEO_ID}
-              title={t('demo.title')}
-              captions
-              ccLangPref={locale}
-              hl={locale}
-            />
+        {/* Modes Section: rendered from lib/editor-modes-catalog.ts */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16" aria-labelledby="modes-title">
+          <h2 id="modes-title" className="text-3xl font-bold text-center text-[var(--ds-fg)] mb-3">
+            {t('modes.title')}
+          </h2>
+          <p className="text-center text-[var(--ds-fg-muted)] max-w-3xl mx-auto mb-10">
+            {t('modes.intro', { file: MODE_CONFIG_PATH })}
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {MODE_CATALOG.map((mode) => (
+              <ModeCard key={mode.id} mode={mode} />
+            ))}
           </div>
-        </div>
+        </section>
 
-        {/* Features Section */}
+        {/* Shared features */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
           <h2 className="text-3xl font-bold text-center text-[var(--ds-fg)] mb-12">
             {t('features.title')}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <FeatureCard
-              icon={
-                <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              }
-              title={t('features.teiEditing.title')}
-              description={t('features.teiEditing.description')}
+              icon={<GitHubLogoIcon className="w-8 h-8" />}
+              title={t('features.files.title')}
+              description={t('features.files.description')}
             />
             <FeatureCard
               icon={
@@ -103,17 +110,17 @@ export default function HomePage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
               }
-              title={t('features.iiifIntegration.title')}
-              description={t('features.iiifIntegration.description')}
+              title={t('features.iiif.title')}
+              description={t('features.iiif.description')}
             />
             <FeatureCard
               icon={
                 <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
                 </svg>
               }
-              title={t('features.zoneMapping.title')}
-              description={t('features.zoneMapping.description')}
+              title={t('features.languages.title')}
+              description={t('features.languages.description')}
             />
           </div>
         </div>
@@ -148,6 +155,66 @@ export default function HomePage() {
 
       <Footer />
     </div>
+  )
+}
+
+function ModeCard({ mode }: { mode: ModeCatalogEntry }) {
+  const t = useTranslations('Modes')
+  const tHome = useTranslations('HomePage')
+  const Icon = mode.icon
+  return (
+    <article
+      data-mode={mode.id}
+      className="flex flex-col bg-[var(--ds-bg)] rounded-lg border border-[var(--ds-border)] shadow-sm p-6"
+    >
+      {mode.image && (
+        <img
+          src={mode.image}
+          alt={t(`${mode.id}.imageAlt`)}
+          width={1200}
+          height={750}
+          loading="lazy"
+          decoding="async"
+          // A file not there yet: show the card without a broken picture.
+          onError={(e) => {
+            e.currentTarget.hidden = true
+          }}
+          className="block w-full aspect-[16/10] object-cover object-top rounded-md border border-[var(--ds-border)] bg-[var(--ds-surface)] mb-4"
+        />
+      )}
+      <div className="flex items-center gap-3 mb-3">
+        <Icon className="w-7 h-7 shrink-0 text-[var(--ds-primary)]" aria-hidden />
+        <h3 className="text-xl font-semibold text-[var(--ds-fg)]">{t(`${mode.id}.title`)}</h3>
+      </div>
+      <p className="text-[var(--ds-fg)] mb-4">{t(`${mode.id}.description`)}</p>
+      <dl className="text-sm space-y-3 mb-5">
+        <div>
+          <dt className="font-medium text-[var(--ds-fg)]">{tHome('modes.enable')}</dt>
+          <dd className="text-[var(--ds-fg-muted)]">{t(`${mode.id}.enable`)}</dd>
+          {mode.config && (
+            <dd className="mt-1">
+              <code className="block whitespace-pre-wrap break-all rounded bg-[var(--ds-surface)] border border-[var(--ds-border)] px-2 py-1 text-xs text-[var(--ds-fg)]">
+                {mode.config}
+              </code>
+            </dd>
+          )}
+        </div>
+        <div>
+          <dt className="font-medium text-[var(--ds-fg)]">{tHome('modes.howToOpen')}</dt>
+          <dd className="text-[var(--ds-fg-muted)]">{t(`${mode.id}.howToOpen`)}</dd>
+        </div>
+      </dl>
+      <div className="mt-auto flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        {mode.href && (
+          <Link href={mode.href} className="font-medium text-[var(--ds-primary)] hover:underline">
+            {t(`${mode.id}.open`)} →
+          </Link>
+        )}
+        <Link href={`/help#mode-${mode.id}`} className="text-[var(--ds-fg-muted)] hover:underline">
+          {tHome('modes.moreHelp')}
+        </Link>
+      </div>
+    </article>
   )
 }
 

@@ -1,13 +1,25 @@
-# TEI-IIIF Editor
+# Utsushi
 
-A web-based editor for TEI (Text Encoding Initiative) documents with IIIF (International Image Interoperability Framework) image support. It is a Vite + React single-page app, plus one small Hono API Worker for GitHub sign-in. Both are served by a single Cloudflare Worker.
+*Utsushi* (写し) is the Japanese word for a copy made by hand, as in transcribing a text from the original. Formerly **TEI/OCR Editor** (repository `nakamura196/tei-iiif-editor`, now `nakamura196/utsushi`).
+
+A web-based editor for TEI (Text Encoding Initiative) documents, edited side by side with page images: IIIF (International Image Interoperability Framework) images, ordinary image files, or uploaded photos. It is a Vite + React single-page app, plus one small Hono API Worker for GitHub sign-in. Both are served by a single Cloudflare Worker.
 
 Live site: https://tei-editor.ldas.jp
+
+## Editing modes
+
+The mode is chosen per repository by a `.tei-editor.json` file at its root (`apps/editor/lib/editor-mode.ts`); more modes may be added. Current modes and mode-dependent features include:
+
+- **OCR proofreading** (default, no file needed): correct OCR output line by line over the page image, with regions on the image and browser-side OCR. Route `/editor`.
+- **Genetic edition** (`"mode": "genetic"`): transcribe manuscript pages by layer, drawing regions and baselines, one TEI file per page in a folder per book.
+- **Book list and status** (`/books`): progress per book, with a status (Not set / Not started / In progress / Done) and who changed it and when. Always on for genetic repositories; OCR repositories with one TEI file per book turn it on with `"books": {"layout": "file-per-book", ...}`.
+
+The top page and the help page list the modes from `apps/editor/lib/editor-modes-catalog.ts`. To add one, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#adding-a-new-editing-mode).
 
 ## Features
 
 - **TEI document editing**: edit lines and zones of TEI XML documents
-- **IIIF image viewing**: view high-resolution images (OpenSeadragon) and annotate them (Annotorious)
+- **Page images**: IIIF images, ordinary image URLs or uploaded photos; view high-resolution images (OpenSeadragon) and annotate them (Annotorious)
 - **Visual annotation**: draw zones on the image and link them to text lines
 - **GitHub integration**: open and save TEI files in GitHub repositories after signing in with GitHub
 - **Local files**: open a local XML file and download the result, without signing in

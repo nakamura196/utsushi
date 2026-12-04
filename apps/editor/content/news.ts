@@ -19,6 +19,48 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    id: 'renamed-utsushi',
+    date: '2026-12-05',
+    title: {
+      ja: '名前を「Utsushi（写し）」に改めました',
+      en: 'Renamed to Utsushi',
+    },
+    body: {
+      ja: [
+        'これまで「TEI/OCR Editor」と呼んでいたこのエディタの名前を、「Utsushi（写し）」に改めました。OCR の校正のほかに、生成論的編集や本の一覧など、いくつかの使い方ができるようになったためです。「写し」は、原本から文字を写し取ることを表しています。',
+        'アドレスは今までと同じです。使い方も変わりません。',
+        'トップページには、使える編集のモードの一覧が載るようになりました。',
+      ],
+      en: [
+        'This editor, formerly called "TEI/OCR Editor", is now named Utsushi (写し, "a copy made by hand"). Besides OCR proofreading it now has other modes, such as genetic edition and the book list.',
+        'The address is the same as before, and nothing changes in how you use it.',
+        'The top page now lists the editing modes you can use.',
+      ],
+    },
+  },
+  {
+    id: 'book-list-status',
+    date: '2026-12-04',
+    title: {
+      ja: '本ごとの一覧で、校正の進み具合と状態が見られるようになりました',
+      en: 'A book list with progress and status for each book',
+    },
+    body: {
+      ja: [
+        '1 冊を 1 つの TEI ファイルにしているリポジトリで、本の一覧が使えるようになりました。GitHub のファイル一覧でリポジトリを選び、「本の一覧を開く」を押すと開きます。',
+        '一覧には、何冊中何冊が校正済みかと、本ごとの状態（未設定・未着手・作業中・完了）が並びます。状態で絞り込んだり、番号や題名で探したりできます。',
+        '状態は、本を開いた画面の上にある「本の状態」で選びます。選ぶとその場で GitHub に保存されます。',
+        '最後に状態を変えた人と日時も表示します。「状態の変更が新しい順」に並べ替えると、最近動いた本から確かめられます。記録は今回からの変更が対象で、それより前の分は「—」と表示されます。',
+      ],
+      en: [
+        'Repositories that keep one book in one TEI file now have a book list. On the GitHub page, pick the repository and press "Open the book view".',
+        'The list shows how many books are done and each book\'s status (Not set, Not started, In progress, Done). You can filter by status and search by shelf number or title.',
+        'Set the status with "Book status" at the top of the editor when a book is open. It is saved to GitHub at once.',
+        'The list also shows who last changed the status, and when. Sort by "Recently changed status first" to see the latest activity. Only changes from now on are recorded; earlier ones show "—".',
+      ],
+    },
+  },
+  {
     id: 'paddle-local-ocr-app',
     date: '2026-09-25',
     title: {

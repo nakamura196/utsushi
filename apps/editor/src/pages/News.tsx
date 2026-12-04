@@ -1,10 +1,19 @@
 import { useLocale, useTranslations } from 'use-intl'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
 import { NEWS } from '@/content/news'
+import { Link } from '@/src/i18n/navigation'
+
+const EXCERPT_LENGTH = 90
+
+function excerpt(text: string): string {
+  return text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH)}…` : text
+}
 
 export default function NewsPage() {
   const t = useTranslations('NewsPage')
   const locale = useLocale() === 'ja' ? 'ja' : 'en'
+  // Newest first, whatever order the entries are written in.
+  const entries = [...NEWS].sort((a, b) => b.date.localeCompare(a.date))
 
   return (
     <div className="min-h-screen bg-[var(--ds-surface)]">
@@ -16,30 +25,25 @@ export default function NewsPage() {
           <p className="text-xl text-[var(--ds-fg-muted)]">{t('subtitle')}</p>
         </div>
 
-        <div className="space-y-10">
-          {NEWS.map((entry) => (
-            <article key={entry.id} className="bg-[var(--ds-bg)] p-6 rounded-lg shadow-sm">
+        <ul className="space-y-4 list-none p-0" data-testid="news-list">
+          {entries.map((entry) => (
+            <li key={entry.id} className="bg-[var(--ds-bg)] p-5 rounded-lg shadow-sm">
               <time dateTime={entry.date} className="text-sm text-[var(--ds-fg-muted)]">
                 {entry.date}
               </time>
-              <h2 className="mt-1 mb-3 text-xl font-semibold text-[var(--ds-fg)]">
-                {entry.title[locale]}
+              <h2 className="mt-1 text-lg font-semibold text-[var(--ds-fg)]">
+                <Link href={`/news/${entry.id}`} className="hover:underline">
+                  {entry.title[locale]}
+                </Link>
               </h2>
-              {entry.body[locale].map((paragraph, i) => (
-                <p key={i} className="my-2 leading-relaxed text-[var(--ds-fg-muted)]">
-                  {paragraph}
+              {entry.body[locale][0] && (
+                <p className="mt-2 leading-relaxed text-[var(--ds-fg-muted)]">
+                  {excerpt(entry.body[locale][0])}
                 </p>
-              ))}
-              {entry.image && (
-                <img
-                  src={entry.image.src}
-                  alt={entry.image.alt[locale]}
-                  className="mt-4 rounded-lg border border-[var(--ds-border)] shadow-sm w-full"
-                />
               )}
-            </article>
+            </li>
           ))}
-        </div>
+        </ul>
       </main>
     </div>
   )
