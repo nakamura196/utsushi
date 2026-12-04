@@ -272,7 +272,7 @@ function statusBadgeStyle(status: GePageStatus | 'unset'): { pill: string; dot: 
 function StatusBadge({ status, label }: { status: GePageStatus | 'unset'; label: string }) {
   const { pill, dot } = statusBadgeStyle(status)
   return (
-    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded-full border shrink-0 ${pill}`} data-page-status={status}>
+    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded-full border shrink-0 whitespace-nowrap ${pill}`} data-page-status={status}>
       <span className={`w-1.5 h-1.5 rounded-full ${dot}`} aria-hidden />
       {label}
     </span>
