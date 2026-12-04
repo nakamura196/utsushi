@@ -28,12 +28,18 @@ Once a branch is chosen, reads and saves both go to that branch. Without a choic
 ## Trying without signing in
 
 Without signing in, you can still open a public repository and try it.
-Nothing is saved. A notice at the top of the screen says that you are trying it.
+A notice at the top of the screen says that you are trying it.
 
-Sample repositories are prepared for trying (being published):
+- Pressing Save lets you choose "Sign in and save" or "Download XML". Your changes are kept while you sign in.
+- In a repository you cannot write to even when signed in, you can download the XML.
 
-- `nakamura196/utsushi-sample-ocr` — OCR proofreading
-- `nakamura196/utsushi-sample-books` — book list and status
-- `nakamura196/utsushi-sample-genetic` — genetic edition
+The sample repository `nakamura196/utsushi-samples` is public for trying. Each folder shows one screen:
+
+- `ocr/` — OCR proofreading
+- `books/` — book list and status
+- `genetic/` — genetic edition
+
+Open them with the sample buttons on the GitHub page.
+To start your own, use this repository as a template.
 
 A private repository cannot be opened without signing in.

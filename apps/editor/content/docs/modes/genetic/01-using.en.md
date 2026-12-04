@@ -3,7 +3,7 @@
 Transcribe manuscript pages by writing stage (layer).
 Draw regions and lines on the image and add text, tags and notes. Each page is one file, grouped in a folder per book.
 
-This screen opens for repositories whose settings file says `"mode": "genetic"`.
+This screen opens for a repository (or folder) whose settings file says `"mode": "genetic"`.
 How to write it is in [Repository settings](/docs/repository-config).
 
 ## How to edit

@@ -5,8 +5,8 @@ Mark books or pages Not started, In progress or Done, and see who changed the st
 
 ## Where it is available
 
-- It is always on in genetic-edition repositories.
-- In OCR repositories where one TEI file is one book, turn it on with `books` in the settings file. How to write it is in [Repository settings](/docs/repository-config).
+- It is always on in the genetic edition.
+- In OCR proofreading, for a folder where one TEI file is one book, turn it on with `books` in the settings file. How to write it is in [Repository settings](/docs/repository-config).
 
 ## How to open it
 

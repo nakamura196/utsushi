@@ -12,6 +12,7 @@ Write `books` in the settings file.
 ```
 
 - Each TEI file in `dir` is one book. Folders below it are not counted.
+- `dir` and `index` are relative to the folder that holds the settings file.
 - The name of a book is its file name without `.xml` (for `docs/001-01.xml`, `001-01`).
 - **The status is kept in the book file, in `revisionDesc/@status`.**
 
@@ -46,6 +47,7 @@ The index is a copy made from the book files.
 ```
 
 - Build the index locally with `pnpm books-index <checkout of the repository>`. With `--check`, it only reports whether the index is up to date.
+  When the settings file is in a folder, add `--folder <folder>` (for example `--folder books`).
 - When you change a status in Utsushi, the book file and its index entry are updated in one commit.
 - When files are changed outside Utsushi (bulk OCR and so on), build the index again and commit it.
 

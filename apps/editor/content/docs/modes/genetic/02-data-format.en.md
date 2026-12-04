@@ -17,6 +17,8 @@ Version 1 is the one in use. In the settings file, write `"profile": "ge-v1"`.
 - `<book>/<page>.xml` — a page: one TEI file per page.
 - `<book>/images/<page>.jpg` — only for uploaded images.
 
+When the settings file is in a folder, the same layout sits under that folder (for example `genetic/<book>/book.json`).
+
 Book and page names may use lower-case letters, digits, `.`, `_` and `-`. The first character is a letter or a digit.
 
 ### book.json
