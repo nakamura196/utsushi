@@ -73,7 +73,8 @@ In `apps/editor`:
   past GitHub's 1,000-entry cap.
 - Worker secrets (names only): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `SESSION_KEY`.
   A new `SESSION_KEY` signs everyone out once.
-- Editor modes: `/editor` reads `.tei-editor.json` at the repository root (`lib/editor-mode.ts`,
+- Editor modes: `/editor` reads the nearest `.tei-editor.json`, from the opened file's folder up to the repository root
+  (`lib/editor-mode.ts`; paths in it are relative to its folder; `/books?folder=` and `/github` look up the same way;
   `src/pages/EditorModeSwitch.tsx`). No file = the OCR editor. Plan: `docs/plans/editor-modes.md`.
   The top page and help list the modes from `lib/editor-modes-catalog.ts` (texts under `Modes.<id>` in the messages);
   adding a mode: `docs/DEVELOPMENT.md`, "Adding a new editing mode".

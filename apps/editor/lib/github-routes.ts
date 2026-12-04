@@ -12,12 +12,19 @@ import { Octokit } from '@octokit/rest'
 import { GitHubTreeAPI } from '@/lib/github-tree-api'
 import { utf8ToBase64 } from '@/lib/base64'
 import { commitReplacingPreviousSave } from '@/lib/github-squash-save'
+import { GITHUB_API, anonymousFetch, isGitHubAnonymous, looksLikeFile, readRawFile } from '@/lib/github-anonymous'
 
 /** Header the API Worker requires on writes (CSRF). */
 export const CSRF_HEADER = 'x-tei-editor'
 
-/** Octokit that talks to the API Worker instead of api.github.com. No token here. */
+/**
+ * Octokit that talks to the API Worker instead of api.github.com. No token here.
+ * Signed out, it talks to api.github.com directly, unauthenticated (lib/github-anonymous.ts).
+ */
 export function browserOctokit(origin: string = window.location.origin): Octokit {
+  if (isGitHubAnonymous()) {
+    return new Octokit({ baseUrl: GITHUB_API, request: { fetch: anonymousFetch } })
+  }
   return new Octokit({
     baseUrl: `${origin}/api/gh`,
     request: {
@@ -180,6 +187,15 @@ async function getFiles(octokit: Octokit, params: URLSearchParams): Promise<Resp
   const path = params.get('path') || ''
   const ref = params.get('ref') || undefined
   if (!owner || !repo) return json({ error: 'Owner and repo are required' }, 400)
+
+  // Signed out, a file's body comes from raw.githubusercontent.com (free of the hourly API limit).
+  if (isGitHubAnonymous() && path) {
+    const raw = await readRawFile(owner, repo, path, ref).catch(() => null)
+    if (raw) return json({ type: 'file', content: raw })
+    if (looksLikeFile(path)) {
+      return json({ error: 'Failed to fetch files', details: `Not found: ${path}`, status: 404 }, 404)
+    }
+  }
 
   try {
     try {

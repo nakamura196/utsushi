@@ -19,12 +19,15 @@ export function BookStatusSelect({
   value,
   changed,
   onChange,
+  disabledReason,
 }: {
   value: OcrBookStatus | null
   /** Who last changed the status, and when (docs/plans/status-by.md). */
   changed?: StatusChange | null
   /** Commit the new status. Rejects when it was not saved; the selector then shows the old value. */
   onChange: (next: OcrBookStatus | null) => Promise<void>
+  /** When set, the selector is disabled and this is its tooltip (trial mode: cannot write). */
+  disabledReason?: string
 }) {
   const t = useTranslations('Books')
   const te = useTranslations('Editor')
@@ -48,7 +51,8 @@ export function BookStatusSelect({
       <span className="whitespace-nowrap">{te('bookStatus')}</span>
       <select
         value={value ?? 'unset'}
-        disabled={saving}
+        disabled={saving || !!disabledReason}
+        title={disabledReason}
         onChange={(e) => void change(e.target.value)}
         className="border border-[var(--ds-border)] rounded px-1.5 py-0.5 bg-[var(--ds-surface)] text-[var(--ds-fg)] disabled:opacity-50"
       >

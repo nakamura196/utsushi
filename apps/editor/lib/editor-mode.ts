@@ -1,8 +1,10 @@
 // Which editor a repository uses (docs/plans/editor-modes.md, Stage 1).
 //
-// A repository declares its mode in `.tei-editor.json` at its root:
+// A repository, or a folder in it, declares its mode in `.tei-editor.json`:
 //   { "mode": "genetic", "profile": "ge-v1" }
-// No file means the OCR-correction mode, so existing repositories need no change.
+// The nearest file wins: from the opened file's folder up to the root (docs/plans/editor-modes.md,
+// "Per-folder configuration"). No file at all means the OCR-correction mode, so existing repositories
+// need no change.
 //
 // A file that is present but cannot be read or understood is an error, not a
 // fall back to OCR: opening genetic-edition TEI in the OCR editor and saving it
@@ -24,12 +26,16 @@ export type EditorMode = (typeof EDITOR_MODES)[number]
 export type BooksLayout = 'folder-per-book' | 'file-per-book'
 
 export type BooksConfig =
-  | { layout: 'folder-per-book' }
+  | {
+      layout: 'folder-per-book'
+      /** Folder whose subfolders are the books (the folder holding the config). "" = repository root. */
+      root: string
+    }
   | {
       layout: 'file-per-book'
-      /** Folder holding the book files, listed without recursion. "" = repository root. */
+      /** Folder holding the book files, listed without recursion. A repository path; "" = repository root. */
       dir: string
-      /** Index file at this path, built by scripts/books-index.ts. */
+      /** Index file at this repository path, built by scripts/books-index.ts. */
       index: string
     }
 
@@ -43,9 +49,35 @@ export interface EditorModeConfig {
   books?: BooksConfig
   /** Where the mode came from: the repository's file, or the default (no file). */
   source: 'file' | 'default'
+  /** Folder holding the file that decided the mode; "" = repository root (also for the default). */
+  base: string
 }
 
-export const DEFAULT_MODE_CONFIG: EditorModeConfig = { mode: 'ocr', source: 'default' }
+export const DEFAULT_MODE_CONFIG: EditorModeConfig = { mode: 'ocr', source: 'default', base: '' }
+
+/** "a/b" + "c" -> "a/b/c"; empty parts are dropped. */
+export function joinRepoPath(...parts: string[]): string {
+  return parts.filter((p) => p !== '').join('/')
+}
+
+/** The folder of a repository file path: "a/b/c.xml" -> "a/b", "c.xml" -> "". */
+export function folderOf(path: string): string {
+  const slash = path.lastIndexOf('/')
+  return slash < 0 ? '' : path.slice(0, slash)
+}
+
+/** The folders to look in, nearest first: "a/b" -> ["a/b", "a", ""]. */
+export function foldersUpFrom(folder: string): string[] {
+  const segs = folder.split('/').filter((x) => x !== '')
+  const out: string[] = []
+  for (let n = segs.length; n >= 0; n--) out.push(segs.slice(0, n).join('/'))
+  return out
+}
+
+/** Path of the config file in a folder. */
+export function configPathIn(folder: string): string {
+  return joinRepoPath(folder, MODE_CONFIG_PATH)
+}
 
 export type ModeConfigErrorCode = 'invalid-json' | 'invalid-config' | 'unknown-mode' | 'fetch-failed'
 
@@ -72,7 +104,7 @@ function isRepoPath(value: unknown, allowEmpty: boolean): value is string {
   return value.split('/').every((seg) => seg !== '' && seg !== '.' && seg !== '..')
 }
 
-function parseBooksConfig(value: unknown, mode: EditorMode): BooksConfig {
+function parseBooksConfig(value: unknown, mode: EditorMode, base: string): BooksConfig {
   const bad = (why: string) => new ModeConfigError('invalid-config', `"books" in ${MODE_CONFIG_PATH} ${why}`)
   let layout: unknown
   let obj: Record<string, unknown> = {}
@@ -87,7 +119,7 @@ function parseBooksConfig(value: unknown, mode: EditorMode): BooksConfig {
   if (layout === 'folder-per-book') {
     // The folder-per-book view writes book.json and page files; only the genetic editor reads that layout.
     if (mode !== 'genetic') throw bad('with layout "folder-per-book" needs "mode": "genetic"')
-    return { layout }
+    return { layout, root: base }
   }
   if (layout === 'file-per-book') {
     // The genetic editor works on one file per page, so it cannot open a whole book file.
@@ -96,7 +128,8 @@ function parseBooksConfig(value: unknown, mode: EditorMode): BooksConfig {
     const index = obj.index ?? DEFAULT_BOOKS_INDEX
     if (!isRepoPath(dir, true)) throw bad('has a "dir" that is not a relative folder path')
     if (!isRepoPath(index, false)) throw bad('has an "index" that is not a relative file path')
-    return { layout, dir, index }
+    // Relative to the folder holding the config; kept as repository paths.
+    return { layout, dir: joinRepoPath(base, dir), index: joinRepoPath(base, index) }
   }
   throw bad(`has an unknown layout: ${JSON.stringify(layout)}`)
 }
@@ -107,12 +140,15 @@ function parseBooksConfig(value: unknown, mode: EditorMode): BooksConfig {
  */
 export function booksConfigOf(config: EditorModeConfig): BooksConfig | null {
   if (config.books) return config.books
-  if (config.mode === 'genetic') return { layout: 'folder-per-book' }
+  if (config.mode === 'genetic') return { layout: 'folder-per-book', root: config.base }
   return null
 }
 
-/** Parse the text of `.tei-editor.json`. Throws ModeConfigError when it is not usable. */
-export function parseModeConfig(text: string): EditorModeConfig {
+/**
+ * Parse the text of `.tei-editor.json`. `base` is the folder holding it ("" = root); paths in the
+ * file are relative to it. Throws ModeConfigError when it is not usable.
+ */
+export function parseModeConfig(text: string, base = ''): EditorModeConfig {
   let data: unknown
   try {
     data = JSON.parse(text)
@@ -132,22 +168,24 @@ export function parseModeConfig(text: string): EditorModeConfig {
   if (profile !== undefined && typeof profile !== 'string') {
     throw new ModeConfigError('invalid-config', `"profile" in ${MODE_CONFIG_PATH} must be a string`)
   }
-  const config: EditorModeConfig = { mode, source: 'file' }
+  const config: EditorModeConfig = { mode, source: 'file', base }
   if (profile !== undefined) config.profile = profile
-  if (books !== undefined && books !== false) config.books = parseBooksConfig(books, mode)
+  if (books !== undefined && books !== false) config.books = parseBooksConfig(books, mode, base)
   return config
 }
 
 type Fetcher = (input: string) => Promise<Response>
 
-/** Read `.tei-editor.json` from the repository's given branch (or default branch when omitted). */
-export async function fetchModeConfig(
+/** The config file in one folder; null when that folder has none. */
+async function fetchConfigIn(
   owner: string,
   repo: string,
-  fetcher: Fetcher = fetchGitHubAPI,
+  folder: string,
+  fetcher: Fetcher,
   ref?: string,
-): Promise<EditorModeConfig> {
-  const q = new URLSearchParams({ owner, repo, path: MODE_CONFIG_PATH })
+): Promise<EditorModeConfig | null> {
+  const path = configPathIn(folder)
+  const q = new URLSearchParams({ owner, repo, path })
   if (ref) q.set('ref', ref)
   let response: Response
   try {
@@ -155,43 +193,68 @@ export async function fetchModeConfig(
   } catch (error) {
     throw new ModeConfigError(
       'fetch-failed',
-      `Could not read ${MODE_CONFIG_PATH}: ${error instanceof Error ? error.message : String(error)}`,
+      `Could not read ${path}: ${error instanceof Error ? error.message : String(error)}`,
     )
   }
-  if (response.status === 404) return DEFAULT_MODE_CONFIG
+  if (response.status === 404) return null
   if (!response.ok) {
-    throw new ModeConfigError('fetch-failed', `Could not read ${MODE_CONFIG_PATH} (HTTP ${response.status})`, response.status)
+    throw new ModeConfigError('fetch-failed', `Could not read ${path} (HTTP ${response.status})`, response.status)
   }
   const body = await response.json().catch(() => null)
   // A directory with this name is not a config file; treat it like no file.
-  if (body?.type !== 'file') return DEFAULT_MODE_CONFIG
+  if (body?.type !== 'file') return null
   const encoded = body.content?.content
   if (typeof encoded !== 'string') {
-    throw new ModeConfigError('fetch-failed', `${MODE_CONFIG_PATH} came back without content`)
+    throw new ModeConfigError('fetch-failed', `${path} came back without content`)
   }
-  return parseModeConfig(base64ToUtf8(encoded))
+  try {
+    return parseModeConfig(base64ToUtf8(encoded), folder)
+  } catch (error) {
+    // Say which file is broken when it is not the root one.
+    if (error instanceof ModeConfigError && folder !== '') {
+      throw new ModeConfigError(error.code, `${error.message} (${path})`, error.status)
+    }
+    throw error
+  }
 }
 
-// One lookup per repository + branch per page load. GitHub owner/repo names are
-// case-insensitive, while branch names are case-sensitive.
-const cache = new Map<string, Promise<EditorModeConfig>>()
+// One answer per repository + branch + folder per page load, shared by every lookup that passes
+// through that folder. GitHub owner/repo names are case-insensitive; branch names and paths are not.
+const folderCache = new Map<string, Promise<EditorModeConfig | null>>()
 
-export function resolveEditorMode(
+function configIn(owner: string, repo: string, folder: string, fetcher: Fetcher, ref?: string) {
+  const key = `${owner.toLowerCase()}/${repo.toLowerCase()}@${ref ?? ''}:${folder}`
+  const hit = folderCache.get(key)
+  if (hit) return hit
+  const pending = fetchConfigIn(owner, repo, folder, fetcher, ref)
+  folderCache.set(key, pending)
+  // Failures are not remembered, so "retry" asks GitHub again.
+  pending.catch(() => folderCache.delete(key))
+  return pending
+}
+
+/**
+ * The mode in effect for `folder` (default: the repository root) on the given branch (or the default
+ * branch): the nearest `.tei-editor.json` from `folder` up to the root, or the OCR default.
+ * Lookups are cached per folder for the page load.
+ */
+export async function fetchModeConfig(
   owner: string,
   repo: string,
   fetcher: Fetcher = fetchGitHubAPI,
   ref?: string,
+  folder = '',
 ): Promise<EditorModeConfig> {
-  const key = `${owner.toLowerCase()}/${repo.toLowerCase()}@${ref ?? ''}`
-  const hit = cache.get(key)
-  if (hit) return hit
-  const pending = fetchModeConfig(owner, repo, fetcher, ref)
-  cache.set(key, pending)
-  // Failures are not remembered, so "retry" asks GitHub again.
-  pending.catch(() => cache.delete(key))
-  return pending
+  for (const f of foldersUpFrom(folder)) {
+    const found = await configIn(owner, repo, f, fetcher, ref)
+    if (found) return found
+  }
+  return DEFAULT_MODE_CONFIG
 }
 
+/** The name the pages use for fetchModeConfig. */
+export const resolveEditorMode = fetchModeConfig
+
 export function clearEditorModeCache(): void {
-  cache.clear()
+  folderCache.clear()
 }

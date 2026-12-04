@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useTranslations } from 'use-intl'
 import { errorText } from '@/lib/error-text'
 import { BookOpen, ChevronRight, ExternalLink, FileText, ImagePlus, Library, Plus, Search } from 'lucide-react'
-import { useSession, signIn } from '@/lib/session'
+import { useSession } from '@/lib/session'
 import { useSearchParams } from '@/src/navigation'
 import { Link, useRouter } from '@/src/i18n/navigation'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
@@ -41,6 +41,8 @@ import {
 import { fetchManifest } from '@/lib/page-image'
 import { PageThumbnail } from '@/components/books/PageThumbnail'
 import { AddPagesDialog } from '@/components/books/AddPagesDialog'
+import { isReadOnly, useRepoAccess } from '@/lib/repo-access'
+import { TrialBanner } from '@/components/TrialBanner'
 import { latestStatusChange, StatusChangeLabel } from '@/components/books/StatusChangeLabel'
 
 const inputClass =
@@ -50,9 +52,11 @@ const buttonClass =
 const subtleButton =
   'px-3 py-1.5 text-sm rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-50'
 
-export const booksHref = (owner: string, repo: string, book?: string, branch?: string) => {
+/** `folder`: the folder holding the `.tei-editor.json` of the list (docs/plans/editor-modes.md, "Per-folder configuration"). */
+export const booksHref = (owner: string, repo: string, book?: string, branch?: string, folder?: string) => {
   const q = new URLSearchParams({ owner, repo })
   if (branch) q.set('branch', branch)
+  if (folder && !book) q.set('folder', folder)
   if (book) q.set('book', book)
   return `/books?${q.toString()}`
 }
@@ -99,21 +103,27 @@ export default function Books() {
   const repo = searchParams.get('repo') ?? ''
   const book = searchParams.get('book') ?? ''
   const branch = (searchParams.get('branch') || searchParams.get('gh_branch') || '').trim() || undefined
+  // Where to look for `.tei-editor.json`: a book's own folder (a book name is its folder's path), else `folder`.
+  const folder = book || (searchParams.get('folder') ?? '').replace(/^\/+|\/+$/g, '')
   const [mode, setMode] = useState<{ key: string; config?: EditorModeConfig; error?: string } | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const key = `${owner}/${repo}@${branch ?? ''}`
+  const key = `${owner}/${repo}@${branch ?? ''}:${folder}`
+  // Trial mode (docs/plans/public-trial.md, C).
+  const repoAccess = useRepoAccess(owner, repo)
+  const trialBanner = <TrialBanner owner={owner} repo={repo} access={repoAccess} className="rounded border" />
 
   useEffect(() => {
-    if (status !== 'authenticated' || !owner || !repo) return
+    // Signed out, public repositories are read straight from GitHub (docs/plans/public-trial.md, B).
+    if (status === 'loading' || !owner || !repo) return
     let cancelled = false
-    resolveEditorMode(owner, repo, undefined, branch).then(
+    resolveEditorMode(owner, repo, undefined, branch, folder).then(
       (config) => !cancelled && setMode({ key, config }),
       (e) => !cancelled && setMode({ key, error: errorText(e, te) }),
     )
     return () => {
       cancelled = true
     }
-  }, [status, owner, repo, branch, key, attempt, te])
+  }, [status, owner, repo, branch, folder, key, attempt, te])
 
   if (!owner || !repo) {
     return (
@@ -126,18 +136,6 @@ export default function Books() {
     )
   }
   if (status === 'loading') return <Shell>{t('loading')}</Shell>
-  if (status !== 'authenticated') {
-    return (
-      <Shell>
-        <p>{t('signInRequired')}</p>
-        <div>
-          <button type="button" className={buttonClass} onClick={() => signIn('github')}>
-            {t('signIn')}
-          </button>
-        </div>
-      </Shell>
-    )
-  }
   if (!mode || mode.key !== key) return <Shell>{t('loading')}</Shell>
   if (mode.error) {
     return (
@@ -160,22 +158,24 @@ export default function Books() {
   if (booksConfig.layout === 'file-per-book') {
     return (
       <Shell>
+        {trialBanner}
         <FileBookList owner={owner} repo={repo} branch={branch} config={booksConfig} />
       </Shell>
     )
   }
   return (
     <Shell>
+      {trialBanner}
       {book ? (
-        <BookPage owner={owner} repo={repo} branch={branch} name={book} />
+        <BookPage owner={owner} repo={repo} branch={branch} name={book} folder={booksConfig.root} />
       ) : (
-        <BookList owner={owner} repo={repo} branch={branch} />
+        <BookList owner={owner} repo={repo} branch={branch} root={booksConfig.root} />
       )}
     </Shell>
   )
 }
 
-function Breadcrumbs({ owner, repo, branch, book }: { owner: string; repo: string; branch?: string; book?: string }) {
+function Breadcrumbs({ owner, repo, branch, book, folder }: { owner: string; repo: string; branch?: string; book?: string; folder?: string }) {
   const t = useTranslations('Books')
   return (
     <nav aria-label="breadcrumb" className="text-xs text-[var(--ds-fg-muted)] flex flex-wrap items-center gap-1">
@@ -193,7 +193,7 @@ function Breadcrumbs({ owner, repo, branch, book }: { owner: string; repo: strin
       <ChevronRight aria-hidden className="w-3 h-3" />
       {book ? (
         <>
-          <Link href={booksHref(owner, repo, undefined, branch)} className="hover:underline">
+          <Link href={booksHref(owner, repo, undefined, branch, folder)} className="hover:underline">
             {t('books')}
           </Link>
           <ChevronRight aria-hidden className="w-3 h-3" />
@@ -311,8 +311,10 @@ function BookCover({ owner, repo, branch, book, graphic }: { owner: string; repo
   return <PageThumbnail owner={owner} repo={repo} branch={branch} book={book.name} graphic={graphic} alt="" className="w-full aspect-[3/4]" px={400} />
 }
 
-function BookList({ owner, repo, branch }: { owner: string; repo: string; branch?: string }) {
+function BookList({ owner, repo, branch, root }: { owner: string; repo: string; branch?: string; root: string }) {
   const t = useTranslations('Books')
+  const tTrial = useTranslations('Trial')
+  const readOnly = isReadOnly(useRepoAccess(owner, repo))
   const te = useTranslations('BookErrors')
   const [listing, setListing] = useState<BookListing | null>(null)
   const [summaries, setSummaries] = useState<Record<string, PageSummary>>({})
@@ -326,7 +328,7 @@ function BookList({ owner, repo, branch }: { owner: string; repo: string; branch
     setListing(null)
     setSummaries({})
     setSummaryTotal(0)
-    listBooks(owner, repo, undefined, branch).then(
+    listBooks(owner, repo, undefined, branch, root).then(
       async (l) => {
         if (cancelled) return
         setListing(l)
@@ -352,7 +354,7 @@ function BookList({ owner, repo, branch }: { owner: string; repo: string; branch
     return () => {
       cancelled = true
     }
-  }, [owner, repo, branch, te])
+  }, [owner, repo, branch, root, te])
   useEffect(load, [load])
 
   const repoProgress = useMemo(() => {
@@ -371,7 +373,13 @@ function BookList({ owner, repo, branch }: { owner: string; repo: string; branch
 
   const empty = listing !== null && listing.books.length === 0 && listing.broken.length === 0
   const addButton = (
-    <button type="button" className={`${buttonClass} inline-flex items-center gap-1.5`} onClick={() => setShowForm(true)}>
+    <button
+      type="button"
+      className={`${buttonClass} inline-flex items-center gap-1.5`}
+      disabled={readOnly}
+      title={readOnly ? tTrial('saveDisabled') : undefined}
+      onClick={() => setShowForm(true)}
+    >
       <Plus aria-hidden className="w-4 h-4" />
       {t('addBook')}
     </button>
@@ -423,7 +431,8 @@ function BookList({ owner, repo, branch }: { owner: string; repo: string; branch
           owner={owner}
           repo={repo}
           branch={branch}
-          taken={new Set([...listing.books.map((b) => b.name), ...listing.broken.map((b) => b.name)])}
+          root={root}
+          taken={new Set([...listing.books, ...listing.broken].map((b) => b.name.slice(b.name.lastIndexOf('/') + 1)))}
           onCancel={() => setShowForm(false)}
         />
       )}
@@ -678,7 +687,23 @@ function FileBookList({
   )
 }
 
-function AddBookForm({ owner, repo, branch, taken, onCancel }: { owner: string; repo: string; branch?: string; taken: Set<string>; onCancel: () => void }) {
+function AddBookForm({
+  owner,
+  repo,
+  branch,
+  root,
+  taken,
+  onCancel,
+}: {
+  owner: string
+  repo: string
+  branch?: string
+  /** Folder the new book goes in ("" = repository root). */
+  root: string
+  /** Folder names already used under `root`. */
+  taken: Set<string>
+  onCancel: () => void
+}) {
   const t = useTranslations('Books')
   const te = useTranslations('BookErrors')
   const router = useRouter()
@@ -716,13 +741,14 @@ function AddBookForm({ owner, repo, branch, taken, onCancel }: { owner: string; 
     setBusy(true)
     setError(null)
     try {
-      await createBook(owner, repo, folder, {
+      const path = root ? `${root}/${folder}` : folder
+      await createBook(owner, repo, path, {
         title: title.trim(),
         holder: holder.trim() || undefined,
         shelfmark: shelfmark.trim() || undefined,
         manifest: manifest.trim() || undefined,
       }, undefined, branch)
-      router.push(booksHref(owner, repo, folder, branch))
+      router.push(booksHref(owner, repo, path, branch))
     } catch (err) {
       setError(errorText(err, te))
       setBusy(false)
@@ -784,8 +810,10 @@ function AddBookForm({ owner, repo, branch, taken, onCancel }: { owner: string; 
 
 // ------------------------------------------------------------------ one book
 
-function BookPage({ owner, repo, branch, name }: { owner: string; repo: string; branch?: string; name: string }) {
+function BookPage({ owner, repo, branch, name, folder }: { owner: string; repo: string; branch?: string; name: string; folder: string }) {
   const t = useTranslations('Books')
+  const tTrial = useTranslations('Trial')
+  const readOnly = isReadOnly(useRepoAccess(owner, repo))
   const te = useTranslations('BookErrors')
   const [book, setBook] = useState<BookDetail | null>(null)
   const [summaries, setSummaries] = useState<Record<string, PageSummary>>({})
@@ -825,7 +853,7 @@ function BookPage({ owner, repo, branch, name }: { owner: string; repo: string; 
     [summaries],
   )
 
-  const crumbs = <Breadcrumbs owner={owner} repo={repo} branch={branch} book={book?.meta.title ?? name} />
+  const crumbs = <Breadcrumbs owner={owner} repo={repo} branch={branch} book={book?.meta.title ?? name} folder={folder} />
   if (error) {
     return (
       <>
@@ -919,7 +947,13 @@ function BookPage({ owner, repo, branch, name }: { owner: string; repo: string; 
   const grid = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
   const addPagesButton = (
     // Wait for the page summaries so already-added canvases are marked.
-    <button type="button" className={`${buttonClass} inline-flex items-center gap-1.5`} disabled={!allSummarized} onClick={() => setAdding(true)}>
+    <button
+      type="button"
+      className={`${buttonClass} inline-flex items-center gap-1.5`}
+      disabled={!allSummarized || readOnly}
+      title={readOnly ? tTrial('saveDisabled') : undefined}
+      onClick={() => setAdding(true)}
+    >
       <Plus aria-hidden className="w-4 h-4" />
       {t('addPagesButton')}
     </button>

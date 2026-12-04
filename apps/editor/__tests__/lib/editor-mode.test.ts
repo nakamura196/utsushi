@@ -30,11 +30,12 @@ describe('parseModeConfig', () => {
       mode: 'genetic',
       profile: 'ge-v1',
       source: 'file',
+      base: '',
     })
   })
 
   it('reads an explicit OCR mode', () => {
-    expect(parseModeConfig('{"mode":"ocr"}')).toEqual({ mode: 'ocr', source: 'file' })
+    expect(parseModeConfig('{"mode":"ocr"}')).toEqual({ mode: 'ocr', source: 'file', base: '' })
   })
 
   it.each([
@@ -59,6 +60,7 @@ describe('books in .tei-editor.json (docs/plans/ocr-books.md)', () => {
     expect(config).toEqual({
       mode: 'ocr',
       source: 'file',
+      base: '',
       books: { layout: 'file-per-book', dir: 'docs', index: 'books-index.json' },
     })
     expect(booksConfigOf(config)).toEqual({ layout: 'file-per-book', dir: 'docs', index: 'books-index.json' })
@@ -73,8 +75,8 @@ describe('books in .tei-editor.json (docs/plans/ocr-books.md)', () => {
   })
 
   it('genetic repositories have the folder-per-book list with or without "books"', () => {
-    expect(booksConfigOf(parseModeConfig('{"mode":"genetic"}'))).toEqual({ layout: 'folder-per-book' })
-    expect(booksConfigOf(parseModeConfig('{"mode":"genetic","books":true}'))).toEqual({ layout: 'folder-per-book' })
+    expect(booksConfigOf(parseModeConfig('{"mode":"genetic"}'))).toEqual({ layout: 'folder-per-book', root: '' })
+    expect(booksConfigOf(parseModeConfig('{"mode":"genetic","books":true}'))).toEqual({ layout: 'folder-per-book', root: '' })
   })
 
   it('OCR repositories without "books" (and the default, no file) have no book list', () => {
@@ -119,7 +121,7 @@ describe('fetchModeConfig', () => {
 
   it('no file → OCR mode (default)', async () => {
     const config = await fetchModeConfig('o', 'r', async () => respond(404))
-    expect(config).toEqual({ mode: 'ocr', source: 'default' })
+    expect(config).toEqual({ mode: 'ocr', source: 'default', base: '' })
   })
 
   it('a directory of that name → OCR mode (default)', async () => {
@@ -131,7 +133,7 @@ describe('fetchModeConfig', () => {
     const config = await fetchModeConfig('o', 'r', async () =>
       respond(200, fileBody('{ "mode": "genetic", "profile": "ge-v1" }\n')),
     )
-    expect(config).toEqual({ mode: 'genetic', profile: 'ge-v1', source: 'file' })
+    expect(config).toEqual({ mode: 'genetic', profile: 'ge-v1', source: 'file', base: '' })
   })
 
   it.each([403, 500, 502])('HTTP %i is an error, not OCR', async (status) => {
@@ -179,16 +181,72 @@ describe('resolveEditorMode', () => {
     await expect(resolveEditorMode('toyo-bunko', 'ocr-repo', fetcher)).resolves.toEqual({
       mode: 'ocr',
       source: 'default',
+      base: '',
     })
     await expect(resolveEditorMode('toyo-bunko', 'ocr-repo', fetcher, 'feat/trial')).resolves.toEqual({
       mode: 'genetic',
       profile: 'ge-v1',
       source: 'file',
+      base: '',
     })
     // Both branches are cached independently.
     await resolveEditorMode('toyo-bunko', 'ocr-repo', fetcher, 'feat/trial')
     expect(fetcher).toHaveBeenCalledTimes(2)
     const trialUrl = new URL(String(fetcher.mock.calls[1][0]), 'http://x')
     expect(trialUrl.searchParams.get('ref')).toBe('feat/trial')
+  })
+})
+
+describe('per-folder .tei-editor.json (docs/plans/editor-modes.md, "Per-folder configuration")', () => {
+  // A fake repository: path → file text.
+  function repoFetcher(files: Record<string, string>) {
+    return vi.fn(async (input: string) => {
+      const path = new URL(input, 'http://x').searchParams.get('path') ?? ''
+      return path in files ? respond(200, fileBody(files[path])) : respond(404)
+    })
+  }
+  const paths = (f: ReturnType<typeof repoFetcher>) =>
+    f.mock.calls.map((c) => new URL(String(c[0]), 'http://x').searchParams.get('path'))
+
+  it('the nearest file wins, walking up from the folder', async () => {
+    const fetcher = repoFetcher({
+      'genetic/.tei-editor.json': '{"mode":"genetic"}',
+      '.tei-editor.json': '{"mode":"ocr"}',
+    })
+    const config = await fetchModeConfig('o', 'r', fetcher, undefined, 'genetic/bakin-letters')
+    expect(config).toMatchObject({ mode: 'genetic', base: 'genetic' })
+    expect(booksConfigOf(config)).toEqual({ layout: 'folder-per-book', root: 'genetic' })
+    expect(paths(fetcher)).toEqual(['genetic/bakin-letters/.tei-editor.json', 'genetic/.tei-editor.json'])
+  })
+
+  it('a root file still applies to every folder (existing repositories)', async () => {
+    const fetcher = repoFetcher({ '.tei-editor.json': '{"mode":"genetic"}' })
+    await expect(fetchModeConfig('o', 'r', fetcher, undefined, 'a/b')).resolves.toMatchObject({ mode: 'genetic', base: '' })
+    expect(paths(fetcher)).toEqual(['a/b/.tei-editor.json', 'a/.tei-editor.json', '.tei-editor.json'])
+  })
+
+  it('no file anywhere → OCR default', async () => {
+    await expect(fetchModeConfig('o', 'r', repoFetcher({}), undefined, 'ocr')).resolves.toEqual(DEFAULT_MODE_CONFIG)
+  })
+
+  it('book paths are relative to the folder holding the file', async () => {
+    const fetcher = repoFetcher({
+      'books/.tei-editor.json': '{"mode":"ocr","books":{"layout":"file-per-book","dir":"tei","index":"books-index.json"}}',
+    })
+    const config = await fetchModeConfig('o', 'r', fetcher, undefined, 'books/tei')
+    expect(booksConfigOf(config)).toEqual({ layout: 'file-per-book', dir: 'books/tei', index: 'books/books-index.json' })
+  })
+
+  it('a broken nearer file is an error, not a reason to look further up', async () => {
+    const fetcher = repoFetcher({ 'genetic/.tei-editor.json': '{"mode":', '.tei-editor.json': '{"mode":"ocr"}' })
+    await expect(fetchModeConfig('o', 'r', fetcher, undefined, 'genetic')).rejects.toMatchObject({ code: 'invalid-json' })
+  })
+
+  it('each folder is read once per page load, shared by its subfolders', async () => {
+    const fetcher = repoFetcher({ 'genetic/.tei-editor.json': '{"mode":"genetic"}' })
+    await resolveEditorMode('o', 'r', fetcher, undefined, 'genetic/a')
+    await resolveEditorMode('o', 'r', fetcher, undefined, 'genetic/b')
+    await resolveEditorMode('o', 'r', fetcher, undefined, 'genetic')
+    expect(paths(fetcher)).toEqual(['genetic/a/.tei-editor.json', 'genetic/.tei-editor.json', 'genetic/b/.tei-editor.json'])
   })
 })

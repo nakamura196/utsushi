@@ -14,6 +14,12 @@ import { useSearchParams } from '@/src/navigation'
 import { Link } from '@/src/i18n/navigation'
 import type { EditorModeConfig } from '@/lib/editor-mode'
 import { useSession, signIn } from '@/lib/session'
+import { isReadOnly, useRepoAccess } from '@/lib/repo-access'
+import { TrialBanner } from '@/components/TrialBanner'
+import { TrialSaveDialog, trialSaveTitle } from '@/components/TrialSaveDialog'
+import { DraftNotice } from '@/components/DraftNotice'
+import { useSnackbar } from '@/contexts/SnackbarContext'
+import { removeDraft, storeDraft, takeDraft, type SaveDraft } from '@/lib/save-draft'
 import { StatusChangeLabel } from '@/components/books/StatusChangeLabel'
 import { BookStoreError, readPageText, repoImageObjectUrl, savePage } from '@/lib/book-store'
 import {
@@ -169,6 +175,15 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   // Page files are <book>/<page>.xml (docs/plans/editor-modes.md).
   const book = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
   const key = `${owner}/${repo}@${branch ?? ''}/${path}`
+  // Trial mode (docs/plans/public-trial.md, C): edit in the page, never commit.
+  const tTrial = useTranslations('Trial')
+  const repoAccess = useRepoAccess(owner, repo)
+  // Signed out is always trial mode, without waiting for the access check.
+  const readOnly = status === 'unauthenticated' || isReadOnly(repoAccess)
+  const { showSnackbar } = useSnackbar()
+  // Trial mode: Save opens a dialog instead of committing (components/TrialSaveDialog.tsx).
+  const [trialDialog, setTrialDialog] = useState(false)
+  const [staleDraft, setStaleDraft] = useState<SaveDraft | null>(null)
 
   const [load, setLoad] = useState<Load | null>(null)
   const [edit, setEdit] = useState<Edit | null>(null)
@@ -197,7 +212,8 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const listRef = useRef<HTMLOListElement>(null)
 
   useEffect(() => {
-    if (status !== 'authenticated' || !owner || !repo || !path) return
+    // Signed out, public repositories are read straight from GitHub (docs/plans/public-trial.md, B).
+    if (status === 'loading' || !owner || !repo || !path) return
     let cancelled = false
     setLoad({ key, state: 'loading' })
     readPageText(owner, repo, path, undefined, branch).then(
@@ -207,7 +223,18 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
         const opened = openGePage(xml)
         if (!opened.ok) return setLoad({ key, state: 'error', message: t('notProfile', { reason: opened.error }) })
         setLoad({ key, state: 'ready', opened })
-        setEdit({ key, baseText: xml, saved: opened.page, draft: opened.page, past: [], future: [], lastKind: null })
+        // Edits kept across sign-in (lib/save-draft.ts): restored only if the file is still the one they started from.
+        let draft = opened.page
+        const taken = takeDraft({ owner, repo, branch, path }, { text: xml })
+        setStaleDraft(taken.status === 'stale' ? taken.draft : null)
+        if (taken.status === 'restore' && taken.draft.editor === 'genetic') {
+          const restored = openGePage(taken.draft.xml)
+          if (restored.ok && opened.editable) {
+            draft = restored.page
+            showSnackbar(tTrial('draftRestored'), 'info', 10000)
+          }
+        }
+        setEdit({ key, baseText: xml, saved: opened.page, draft, past: [], future: [], lastKind: null })
         setSave({ state: 'idle' })
         const listed = opened.page.layers.filter((l) => !l.unlisted)
         setVisible(new Set(listed.map((l) => l.id)))
@@ -224,7 +251,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
     return () => {
       cancelled = true
     }
-  }, [status, owner, repo, path, branch, key, attempt, t, te])
+  }, [status, owner, repo, path, branch, key, attempt, t, te, tTrial, showSnackbar])
 
   const current = edit?.key === key ? edit : null
   const page = load?.key === key && load.state === 'ready' && current ? current.draft : null
@@ -271,6 +298,10 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
 
   const doSave = useCallback(async () => {
     if (!current || !editable || !dirty || save.state === 'saving') return
+    if (readOnly) {
+      setTrialDialog(true)
+      return
+    }
     setSave({ state: 'saving' })
     try {
       const result = await savePage(owner, repo, path, { expected: current.baseText, page: current.draft, branch, login })
@@ -296,7 +327,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
         message: errorText(error, te),
       })
     }
-  }, [current, editable, dirty, save.state, owner, repo, path, branch, login, te])
+  }, [current, editable, dirty, readOnly, save.state, owner, repo, path, branch, login, te])
 
   // Unsaved edits: warn before the tab is closed or reloaded; Ctrl/Cmd+S saves.
   useEffect(() => {
@@ -439,11 +470,13 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   }
   const downloadCurrentXml = () => {
     if (!page) return
-    const xml = serializeGePage(page)
+    downloadXmlText(serializeGePage(page))
+  }
+  const downloadXmlText = (xml: string) => {
     const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-    const baseName = (path.split('/').pop() || `${page.idno || 'page'}.xml`).replace(/[^\w.-]+/g, '_')
+    const baseName = (path.split('/').pop() || `${page?.idno || 'page'}.xml`).replace(/[^\w.-]+/g, '_')
     a.href = url
     a.download = baseName.endsWith('.xml') ? baseName : `${baseName}.xml`
     a.click()
@@ -527,18 +560,8 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
       </Centered>
     )
   }
-  if (status === 'loading' || (status === 'authenticated' && (!load || load.key !== key || load.state === 'loading'))) {
+  if (status === 'loading' || !load || load.key !== key || load.state === 'loading') {
     return <Centered>{t('loading')}</Centered>
-  }
-  if (status !== 'authenticated') {
-    return (
-      <Centered>
-        <p>{t('signInRequired')}</p>
-        <button type="button" className={buttonClass} onClick={() => signIn('github')}>
-          {t('signIn')}
-        </button>
-      </Centered>
-    )
   }
   if (load!.state === 'error') {
     return (
@@ -652,7 +675,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                 className={`${buttonClass} disabled:opacity-40 disabled:cursor-not-allowed`}
                 disabled={!dirty || save.state === 'saving'}
                 onClick={() => void doSave()}
-                title={t('saveShortcut')}
+                title={readOnly ? trialSaveTitle(tTrial, !!session) : t('saveShortcut')}
               >
                 {t('save')}
               </button>
@@ -674,6 +697,29 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
           )}
         </span>
       </header>
+      <TrialBanner owner={owner} repo={repo} access={repoAccess} />
+      {staleDraft && (
+        <DraftNotice
+          onDownload={() => downloadXmlText(staleDraft.xml)}
+          onDismiss={() => {
+            removeDraft({ owner, repo, branch, path })
+            setStaleDraft(null)
+          }}
+        />
+      )}
+      <TrialSaveDialog
+        open={trialDialog}
+        onOpenChange={setTrialDialog}
+        owner={owner}
+        repo={repo}
+        access={repoAccess}
+        signedIn={!!session}
+        onSignIn={() => {
+          if (current) storeDraft({ owner, repo, branch, path }, { xml: serializeGePage(current.draft), baseText: current.baseText, editor: 'genetic' })
+          signIn('github')
+        }}
+        onDownload={downloadCurrentXml}
+      />
 
       {save.state === 'error' && (
         <div

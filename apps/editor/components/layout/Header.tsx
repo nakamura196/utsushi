@@ -40,6 +40,8 @@ interface HeaderProps {
   isSaving?: boolean
   /** Label for the save button (e.g. "Commit to GitHub" / "Save to folder"). */
   saveLabel?: string
+  /** Tooltip of the save button (trial mode: says what pressing it will do). */
+  saveTitle?: string
   /** Label for the local download button. */
   downloadLabel?: string
   /** Current layout and how to change it; the toggle is hidden when omitted. */
@@ -58,6 +60,7 @@ export function Header({
   hasDocument,
   isSaving = false,
   saveLabel,
+  saveTitle,
   downloadLabel,
   layout,
   onLayoutChange,
@@ -158,6 +161,7 @@ export function Header({
                   <button
                     onClick={onSave}
                     disabled={isSaving}
+                    title={saveTitle}
                     className="px-3 py-1.5 text-sm bg-[var(--ds-primary)] text-white rounded hover:bg-[var(--ds-primary-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -276,6 +280,7 @@ export function Header({
                     <button
                       onClick={onSave}
                       disabled={isSaving}
+                      title={saveTitle}
                       className="w-full px-4 py-3 text-sm bg-[var(--ds-primary)] text-white rounded hover:bg-[var(--ds-primary-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                     >
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

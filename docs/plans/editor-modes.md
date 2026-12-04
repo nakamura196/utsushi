@@ -264,3 +264,56 @@ Split into four PRs, each usable on its own:
 - Build: genetic editor chunk 33 kB (was 28 kB).
 - Not done: dragging layers to reorder (buttons only), deleting a layer together with its signs, editing
   `@corresp` by hand, choosing where in the target layer a moved sign goes.
+
+## Per-folder configuration: design (2026-12-04)
+
+Until now the mode came only from `.tei-editor.json` at the repository root, so one repository had one
+mode. A sample repository that shows every mode (OCR correction, an OCR book list, a genetic edition)
+had to be three repositories, and "Use this template" copies a whole repository, so a newcomer had to
+copy three. The opening section already said "a repository (or a folder in it)"; this makes the folder
+part real.
+
+**Rule: the nearest `.tei-editor.json` wins.** For a file, start in the file's folder and walk up to the
+repository root; the first `.tei-editor.json` found decides the mode. None at all → OCR correction, as before.
+
+```
+utsushi-samples/
+  ocr/       (no file)        → OCR correction (nothing found, the default)
+  books/     .tei-editor.json → OCR with a book list ("books": {"layout": "file-per-book", ...})
+  genetic/   .tei-editor.json → genetic edition, books are the folders under genetic/
+```
+
+- Existing repositories do not change: a root file is still found from every folder.
+- A file that is present but broken is an error at that level; the walk does not skip it and look further up
+  (the same reason as before: a genetic file must never fall back to the OCR editor).
+- Paths inside a config are relative to the folder that holds it. `"dir"` and `"index"` of a file-per-book
+  list resolve against that folder; a folder-per-book (genetic) list lists the folders under it.
+  The resolved paths are repository paths, so the index's `file` entries, the editor's book-status
+  commit and `bookOfPath` keep working on full paths.
+- Where the walk starts:
+  - `/editor`: the folder of `gh_path`.
+  - `/books`: the `folder` parameter (new; empty = root). A book page (`book=genetic/bakin-letters`) starts
+    from the book's own folder, which finds `genetic/.tei-editor.json` on the way up.
+  - `/github`: the folder being browsed. The "open the book view" bar shows for the nearest config's
+    folder and links to `/books?…&folder=<that folder>`.
+- Book names of a folder-per-book list become repository paths when the list is in a subfolder
+  (`genetic/bakin-letters`); at the root they stay as before (`bakin-letters`). New-book names are still
+  checked as one folder name.
+- `scripts/books-index.ts` gets `--folder <sub>` to read `<sub>/.tei-editor.json`.
+
+**Cost.** One read per folder level until a file is found. Signed out, they come from
+raw.githubusercontent.com (not counted against the 60-per-hour API limit). Signed in, they are contents-API
+calls (5,000 per hour). Each folder's answer is cached per page load and shared by every file under it,
+so opening ten files in one folder reads the configs once.
+
+Rejected: one config at the root listing per-folder modes (`"folders": {"genetic/": …}`). Moving or copying
+a folder would then break its mode; with the file inside the folder, the folder carries its mode with it.
+
+**As built (2026-12-04, public-trial worktree, not committed).** `lib/editor-mode.ts`: `fetchModeConfig` /
+`resolveEditorMode` take a `folder` and walk up (`foldersUpFrom`), each folder's answer cached per page load;
+`EditorModeConfig.base`; `BooksConfig` folder-per-book has `root`, file-per-book `dir`/`index` are repository
+paths. `listBooks(…, root)` names books by their repository path. `EditorModeSwitch` starts from `gh_path`'s
+folder, `/books` from `book` or `folder`, `/github` from the folder being browsed (`GitHubFileList`
+`onPathChange`). `scripts/books-index.ts --folder`. Tests: unit 574 (6 new for the walk), e2e
+`public-read.spec.ts` "a file in a folder…" (reads `sub/.tei-editor.json`, then the root's).
+The sample is now one repository, `utsushi-samples` (built locally, not yet on GitHub).

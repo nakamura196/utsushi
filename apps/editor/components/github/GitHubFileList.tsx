@@ -25,6 +25,8 @@ interface GitHubFileListProps {
   className?: string
   /** Stretch the list to fill a height-bounded parent instead of capping it at max-h-96. */
   fill?: boolean
+  /** Called with the folder being shown ("" = repository root). */
+  onPathChange?: (path: string) => void
 }
 
 export function GitHubFileList({ 
@@ -34,7 +36,8 @@ export function GitHubFileList({
   onFileSelect, 
   fileFilter = (file) => file.type === 'dir' || file.name.toLowerCase().endsWith('.xml'),
   className,
-  fill = false
+  fill = false,
+  onPathChange,
 }: GitHubFileListProps) {
   const t = useTranslations('GitHubBrowser')
   const router = useRouter()
@@ -43,6 +46,9 @@ export function GitHubFileList({
   
   const [files, setFiles] = useState<GitHubFile[]>([])
   const [currentPath, setCurrentPath] = useState('')
+  useEffect(() => {
+    onPathChange?.(currentPath)
+  }, [currentPath, onPathChange])
   const [loading, setLoading] = useState(false)
   // Only the latest request may update the list; an older response (for
   // example from the branch the user just switched away from) is dropped.

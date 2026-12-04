@@ -11,6 +11,8 @@ import { useSession } from '@/lib/session'
 let params = new URLSearchParams()
 vi.mock('@/src/navigation', () => ({ useSearchParams: () => params }))
 vi.mock('@/lib/session', () => ({ useSession: vi.fn() }))
+// The up-front repository check (trial mode) talks to GitHub; not part of choosing the editor.
+vi.mock('@/lib/repo-access', () => ({ useRepoAccess: () => null }))
 vi.mock('@/lib/editor-mode', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/editor-mode')>()),
   resolveEditorMode: vi.fn(),
@@ -56,12 +58,15 @@ it('no GitHub file in the URL (sample, local file): the OCR editor, without any 
   expect(mockResolve).not.toHaveBeenCalled()
 })
 
-it('signed out: the OCR editor as before, without any lookup', async () => {
-  params = ghFile('toyo-bunko', 'kanseki-tei')
+it('signed out: a public repository is looked up too, and a genetic one opens the genetic editor', async () => {
+  // docs/plans/public-trial.md, B: signed out, the config is read straight from GitHub.
+  params = ghFile('iida', 'ge-work')
   signedIn('unauthenticated')
+  mockResolve.mockResolvedValue({ mode: 'genetic', profile: 'ge-v1', source: 'file', base: '' })
   render(<EditorModeSwitch />)
-  expect(await screen.findByTestId('ocr-editor')).toBeInTheDocument()
-  expect(mockResolve).not.toHaveBeenCalled()
+  expect(await screen.findByTestId('genetic-editor')).toBeInTheDocument()
+  expect(screen.queryByTestId('ocr-editor')).toBeNull()
+  expect(mockResolve).toHaveBeenCalledWith('iida', 'ge-work', undefined, undefined, 'a')
 })
 
 it('session still loading: waits, opens no editor yet', () => {
@@ -74,10 +79,10 @@ it('session still loading: waits, opens no editor yet', () => {
 
 it('repository without .tei-editor.json: the OCR editor', async () => {
   params = ghFile('toyo-bunko', 'kanseki-tei')
-  mockResolve.mockResolvedValue({ mode: 'ocr', source: 'default' })
+  mockResolve.mockResolvedValue({ mode: 'ocr', source: 'default', base: '' })
   render(<EditorModeSwitch />)
   expect(await screen.findByTestId('ocr-editor')).toBeInTheDocument()
-  expect(mockResolve).toHaveBeenCalledWith('toyo-bunko', 'kanseki-tei')
+  expect(mockResolve).toHaveBeenCalledWith('toyo-bunko', 'kanseki-tei', undefined, undefined, 'a')
 })
 
 it('genetic repository: the genetic editor; the OCR editor never mounts, even before the answer', async () => {
@@ -86,7 +91,7 @@ it('genetic repository: the genetic editor; the OCR editor never mounts, even be
   mockResolve.mockReturnValue(answer.promise)
   render(<EditorModeSwitch />)
   expect(screen.queryByTestId('ocr-editor')).toBeNull()
-  await act(async () => answer.resolve({ mode: 'genetic', profile: 'ge-v1', source: 'file' }))
+  await act(async () => answer.resolve({ mode: 'genetic', profile: 'ge-v1', source: 'file', base: '' }))
   expect(await screen.findByTestId('genetic-editor')).toHaveTextContent('ge-v1')
   expect(screen.queryByTestId('ocr-editor')).toBeNull()
 })
@@ -95,7 +100,7 @@ it('unreadable .tei-editor.json: an error with "try again", not the OCR editor',
   params = ghFile('o', 'r')
   mockResolve
     .mockRejectedValueOnce(new ModeConfigError('unknown-mode', 'Unknown mode'))
-    .mockResolvedValueOnce({ mode: 'ocr', source: 'default' })
+    .mockResolvedValueOnce({ mode: 'ocr', source: 'default', base: '' })
   render(<EditorModeSwitch />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Unknown mode')
   expect(screen.queryByTestId('ocr-editor')).toBeNull()
@@ -106,7 +111,7 @@ it('unreadable .tei-editor.json: an error with "try again", not the OCR editor',
 
 it('OCR editor saves to another repository: it stays mounted during the new lookup', async () => {
   params = ghFile('toyo-bunko', 'a')
-  mockResolve.mockResolvedValueOnce({ mode: 'ocr', source: 'default' })
+  mockResolve.mockResolvedValueOnce({ mode: 'ocr', source: 'default', base: '' })
   const { rerender } = render(<EditorModeSwitch />)
   const editor = await screen.findByTestId('ocr-editor')
 
@@ -116,7 +121,7 @@ it('OCR editor saves to another repository: it stays mounted during the new look
   rerender(<EditorModeSwitch />)
   // Same element: not unmounted while the lookup is pending (keeps its undo history).
   expect(screen.getByTestId('ocr-editor')).toBe(editor)
-  await act(async () => second.resolve({ mode: 'ocr', source: 'default' }))
+  await act(async () => second.resolve({ mode: 'ocr', source: 'default', base: '' }))
   expect(screen.getByTestId('ocr-editor')).toBe(editor)
 })
 
@@ -127,15 +132,15 @@ it('passes gh_branch to resolveEditorMode when present in the URL', async () => 
     gh_path: 'docs/001.xml',
     gh_branch: 'feat/trial',
   })
-  mockResolve.mockResolvedValue({ mode: 'genetic', profile: 'ge-v1', source: 'file' })
+  mockResolve.mockResolvedValue({ mode: 'genetic', profile: 'ge-v1', source: 'file', base: '' })
   render(<EditorModeSwitch />)
   expect(await screen.findByTestId('genetic-editor')).toHaveTextContent('ge-v1')
-  expect(mockResolve).toHaveBeenCalledWith('toyo-bunko', 'toyo_urenja_tei', undefined, 'feat/trial')
+  expect(mockResolve).toHaveBeenCalledWith('toyo-bunko', 'toyo_urenja_tei', undefined, 'feat/trial', 'docs')
 })
 
 it('file-per-book OCR repository: the OCR editor gets the book settings and the repository they came from', async () => {
   params = new URLSearchParams({ gh_owner: 'Toyo-Bunko', gh_repo: 'toyo_urenja_tei', gh_path: 'docs/001-01.xml', gh_branch: 'books-list' })
-  mockResolve.mockResolvedValue({ mode: 'ocr', source: 'file', books: { layout: 'file-per-book', dir: 'docs', index: 'books-index.json' } })
+  mockResolve.mockResolvedValue({ mode: 'ocr', source: 'file', base: '', books: { layout: 'file-per-book', dir: 'docs', index: 'books-index.json' } })
   render(<EditorModeSwitch />)
   const editor = await screen.findByTestId('ocr-editor')
   expect(JSON.parse(editor.dataset.books!)).toEqual({
@@ -144,9 +149,10 @@ it('file-per-book OCR repository: the OCR editor gets the book settings and the 
   })
 })
 
-it('signed out: no book settings reach the OCR editor', async () => {
+it('signed out: the book settings reach the OCR editor as when signed in', async () => {
   params = ghFile('o', 'r')
   signedIn('unauthenticated')
+  mockResolve.mockResolvedValue({ mode: 'ocr', source: 'default', base: '' })
   render(<EditorModeSwitch />)
-  expect((await screen.findByTestId('ocr-editor')).dataset.books).toBe('null')
+  expect((await screen.findByTestId('ocr-editor')).dataset.books).not.toBe('null')
 })
