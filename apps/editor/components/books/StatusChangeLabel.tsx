@@ -1,6 +1,6 @@
 'use client'
 
-// "aitani · 2026/12/03 14:12": who last changed a status, and when (docs/plans/status-by.md).
+// "editor1 · 2026/12/03 14:12": who last changed a status, and when (docs/plans/status-by.md).
 // Used by both book lists: OCR books (file-per-book, from the index) and genetic pages and books.
 // Plain text, no link: it is often shown inside a card that is itself a link.
 

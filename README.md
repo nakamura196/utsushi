@@ -118,3 +118,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). In short: create a feature branch, make 
 ## Tech
 
 Vite, React, TypeScript, Tailwind CSS, react-router, use-intl, Hono, Cloudflare Workers.
+
+## License
+
+[MIT](LICENSE)

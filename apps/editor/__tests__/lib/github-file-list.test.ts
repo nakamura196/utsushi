@@ -1,7 +1,7 @@
 // A directory holding more than 1,000 files used to lose everything past the
 // 1,000th entry: GitHub's contents API truncates there without saying so, and
 // the tree-API fallback both fired only on an error and re-imposed the same cap.
-// On toyo_urenja_tei that hid every 函冊 from 144-07 onwards.
+// On a 2,391-file data repository that hid every 函冊 from 144-07 onwards.
 
 const OVER_CAP = 2391
 const DOC_NAMES = Array.from(

@@ -3,7 +3,7 @@
 // Shared by both book layouts: the status of a book file (OCR, file-per-book) and of a page file (genetic,
 // folder-per-book). The record is one TEI element in the file's revisionDesc, replaced on every change:
 //
-//   <change type="status" status="done" when="2026-12-03T05:12:00Z" who="https://github.com/aitani"/>
+//   <change type="status" status="done" when="2026-12-03T05:12:00Z" who="https://github.com/editor1"/>
 //
 // A cleared status ("not set") is a change without @status. The history of earlier changes is in Git.
 // `revisionDesc` may hold `change` elements directly or a `listChange` (TEI allows one or the other), so the

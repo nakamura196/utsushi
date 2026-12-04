@@ -10,14 +10,14 @@ import { SESSION_COOKIE } from '../worker/src/app'
 // (who and when, docs/plans/status-by.md) in the book file, and one line of the index; a later text save keeps
 // both; the book list shows the status and who changed it.
 
-const [OWNER, REPO] = (process.env.OCR_BOOKS_REPO ?? 'toyo-bunko/toyo_urenja_tei').split('/')
+const [OWNER, REPO] = (process.env.OCR_BOOKS_REPO ?? '').split('/')
 const SOURCE_BRANCH = process.env.OCR_BOOKS_BRANCH ?? 'books-list'
 const BOOK = process.env.OCR_BOOKS_BOOK ?? '001-01'
 const FILE = `docs/${BOOK}.xml`
 const BRANCH = `books-status-smoke-${Date.now()}`
 const { SESSION_KEY, GH_TOKEN, GH_LOGIN } = process.env
 
-test.skip(!SESSION_KEY || !GH_TOKEN, 'needs SESSION_KEY and GH_TOKEN (pnpm smoke:ocr-books-status)')
+test.skip(!SESSION_KEY || !GH_TOKEN || !OWNER || !REPO, 'needs SESSION_KEY, GH_TOKEN and OCR_BOOKS_REPO=<owner>/<repo> (pnpm smoke:ocr-books-status)')
 test.setTimeout(180_000)
 
 async function gh(path: string, init: RequestInit = {}) {

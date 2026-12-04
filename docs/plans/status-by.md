@@ -14,7 +14,7 @@ genetic edition (one TEI file per page, status per page).
 Every status change writes one element into the file's `revisionDesc`, replacing the earlier one:
 
 ```xml
-<change type="status" status="done" when="2026-12-03T05:12:34Z" who="https://github.com/aitani"/>
+<change type="status" status="done" when="2026-12-03T05:12:34Z" who="https://github.com/editor1"/>
 ```
 
 - `@who` is the GitHub account of the signed-in person (the same person who authors the commit).
@@ -64,5 +64,5 @@ file also survives without the editor and without the Git history.
 
 - The genetic book list has no index; it reads every page. If a repository grows to hundreds of pages, add an index
   like the OCR one and copy `statusBy` / `statusAt` into it.
-- `toyo_urenja_tei` `scripts/header/add_header.py` rebuilds `revisionDesc` from `history.tsv`. Run on a book with a
+- The data repository's `scripts/header/add_header.py` rebuilds `revisionDesc` from `history.tsv`. Run on a book with a
   status, it would drop both `@status` and the record. Check before running it again on corrected books.
