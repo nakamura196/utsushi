@@ -76,7 +76,9 @@ In `apps/editor`:
 - Editor modes: `/editor` reads the nearest `.tei-editor.json`, from the opened file's folder up to the repository root
   (`lib/editor-mode.ts`; paths in it are relative to its folder; `/books?folder=` and `/github` look up the same way;
   `src/pages/EditorModeSwitch.tsx`). No file = the OCR editor. Plan: `docs/plans/editor-modes.md`.
-  The top page and help list the modes from `lib/editor-modes-catalog.ts` (texts under `Modes.<id>` in the messages);
+  The top page and `/docs` list the modes from `lib/editor-modes-catalog.ts` (texts under `Modes.<id>` in the messages;
+  the documentation itself is Markdown, one file per topic and language, under `apps/editor/content/docs/`, read by `lib/docs.ts`;
+  `/help` and `/documentation` redirect to `/docs`);
   adding a mode: `docs/DEVELOPMENT.md`, "Adding a new editing mode".
 - Book view (genetic repositories only): `/books` (`src/pages/Books.tsx`, `lib/books.ts`, `lib/book-store.ts`).
   Adding pages writes the TEI, any uploaded image and `book.json` in one commit (`lib/github-commit.ts`).

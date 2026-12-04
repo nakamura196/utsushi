@@ -59,8 +59,8 @@ importers:
         specifier: ^1.0.7
         version: 1.0.7
       '@nakamura196/react-ui':
-        specifier: github:nakamura196/react-ui#v0.3.0
-        version: https://codeload.github.com/nakamura196/react-ui/tar.gz/96a991a90d631597c04375c3c268fd35f54060ce(@types/react@19.3.0)(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: github:nakamura196/react-ui#v0.5.0
+        version: git+https://github.com/nakamura196/react-ui.git#78a7216e08453a40af6c457d0ef21c12f7786f20(@types/react@19.3.0)(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@octokit/rest':
         specifier: ^21.1.1
         version: 21.1.1
@@ -170,6 +170,9 @@ importers:
       '@radix-ui/react-icons':
         specifier: ^1.3.2
         version: 1.3.2(react@19.3.1)
+      '@tailwindcss/typography':
+        specifier: 0.5.19
+        version: 0.5.19(tailwindcss@4.3.3)
       '@testing-library/jest-dom':
         specifier: ^7.0.1
         version: 7.0.1(@testing-library/dom@10.4.0)(vitest@5.1.0)
@@ -1001,9 +1004,9 @@ packages:
   '@nakamura196/ndl-koten-ocr-web@1.0.7':
     resolution: {integrity: sha512-4mbsPLxclYEZeHL0Kn7pBg1zcBUjderPrm1dCEMYOlCdbTmhrFnFcgpKdfYdsyee6KXsHdFRdKGM+C6P9/fyCA==}
 
-  '@nakamura196/react-ui@https://codeload.github.com/nakamura196/react-ui/tar.gz/96a991a90d631597c04375c3c268fd35f54060ce':
-    resolution: {tarball: https://codeload.github.com/nakamura196/react-ui/tar.gz/96a991a90d631597c04375c3c268fd35f54060ce}
-    version: 0.3.0
+  '@nakamura196/react-ui@git+https://github.com/nakamura196/react-ui.git#78a7216e08453a40af6c457d0ef21c12f7786f20':
+    resolution: {commit: 78a7216e08453a40af6c457d0ef21c12f7786f20, repo: https://github.com/nakamura196/react-ui.git, type: git}
+    version: 0.5.0
     peerDependencies:
       next-themes: '>=0.4'
       react: '>=19'
@@ -1687,6 +1690,11 @@ packages:
   '@tailwindcss/postcss@4.3.3':
     resolution: {integrity: sha512-JTSZZGQi1AyKirbLN3azmjVzef92tcX7h+iSqPdaeStyFpGpDlKvvpxeOE8njhbUanbRwr3z8DyzhICWnMtQeg==}
 
+  '@tailwindcss/typography@0.5.19':
+    resolution: {integrity: sha512-w31dd8HOx3k9vPtcQh5QHP9GwKcgbMp87j58qi6xgiBnFFtKEAgCWnDw4qUT8aHwkCp8bKvb/KGKWWHedP0AAg==}
+    peerDependencies:
+      tailwindcss: '>=3.0.0 || insiders || >=4.0.0-alpha.20 || >=4.0.0-beta.1'
+
   '@testing-library/dom@10.4.0':
     resolution: {integrity: sha512-pemlzrSESWbdAloYml3bAJMEfNh1Z7EduzqPKprCH5S341frlpYnUEW0H72dLxa6IsYr+mPno20GiSm+h9dEdQ==}
     engines: {node: '>=18'}
@@ -2082,6 +2090,11 @@ packages:
 
   css.escape@1.5.1:
     resolution: {integrity: sha512-YUifsXXuknHlUsmlgyY0PKzgPOr7/FjCePfHNt0jxm83wHZi44VDMQ7/fGNkjY3/jV1MC+1CmZbaHzugyeRtpg==}
+
+  cssesc@3.0.0:
+    resolution: {integrity: sha512-/Tb/JcjK111nNScGob5MNtsntNM1aCNUDipB/TkwZFhyDrrE47SOx/18wF2bbjgc3ZzCSKW1T5nt5EbFoAz/Vg==}
+    engines: {node: '>=4'}
+    hasBin: true
 
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
@@ -2910,6 +2923,10 @@ packages:
     resolution: {integrity: sha512-HCrVhHr5QQuwYoswEUGTb7gGp522yflbv/ST8nF4sFWGuLjQCt17Q/EubpGGSNKYn1tsTCPZxqHhHCfVURu7UA==}
     engines: {node: '>=20'}
     hasBin: true
+
+  postcss-selector-parser@6.0.10:
+    resolution: {integrity: sha512-IQ7TZdoaqbT+LCpShg46jnZVlhWD2w6iQYAcYXfHARZ7X1t/UGhhceQDs5X0cGqKvYlHNOuv7Oa1xmb0oQuA3w==}
+    engines: {node: '>=4'}
 
   postcss@8.5.31:
     resolution: {integrity: sha512-YUbWYCgErwnMAVkjUnYa+KlMBzGpHwiIt/DE7f0G33AuX2LH9UcTk6KgWxd3zRU+pN3u/C+Xl3EnMLM4Hea7Sg==}
@@ -4118,7 +4135,7 @@ snapshots:
       js-yaml: 4.3.2
       onnxruntime-web: 1.30.0
 
-  '@nakamura196/react-ui@https://codeload.github.com/nakamura196/react-ui/tar.gz/96a991a90d631597c04375c3c268fd35f54060ce(@types/react@19.3.0)(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@nakamura196/react-ui@git+https://github.com/nakamura196/react-ui.git#78a7216e08453a40af6c457d0ef21c12f7786f20(@types/react@19.3.0)(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       next-themes: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
@@ -4706,6 +4723,11 @@ snapshots:
       postcss: 8.5.31
       tailwindcss: 4.3.3
 
+  '@tailwindcss/typography@0.5.19(tailwindcss@4.3.3)':
+    dependencies:
+      postcss-selector-parser: 6.0.10
+      tailwindcss: 4.3.3
+
   '@testing-library/dom@10.4.0':
     dependencies:
       '@babel/code-frame': 7.29.0
@@ -5087,6 +5109,8 @@ snapshots:
       source-map-js: 1.2.2
 
   css.escape@1.5.1: {}
+
+  cssesc@3.0.0: {}
 
   csstype@3.2.3: {}
 
@@ -6059,6 +6083,11 @@ snapshots:
   playwright@1.64.1:
     dependencies:
       playwright-core: 1.64.1
+
+  postcss-selector-parser@6.0.10:
+    dependencies:
+      cssesc: 3.0.0
+      util-deprecate: 1.0.2
 
   postcss@8.5.31:
     dependencies:

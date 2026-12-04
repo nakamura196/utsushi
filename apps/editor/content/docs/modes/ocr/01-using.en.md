@@ -1,0 +1,33 @@
+# Using OCR proofreading
+
+Proofread OCR output line by line against the page image.
+Regions on the image correspond to transcribed lines, and you can re-run OCR in the browser.
+
+No setting is needed. Repositories without the settings file, and local files, open in this screen.
+
+## How to proofread
+
+1. Open a TEI file from the GitHub file list. Load a local file with "Load XML" in the editor.
+2. Compare the image on the left with the list of lines on the right. Double-click a line to correct its text (Enter to confirm, Esc to cancel).
+3. Press "Add region" and click two opposite corners on the image. A new region and an empty line are inserted right after the selected line.
+4. Run OCR on a single region or on the whole page. When done, save to GitHub or download the XML.
+
+## Lines
+
+Add lines with "Insert line" between lines or "Add to End". Drag to reorder. Press the expand icon to edit a line's attributes.
+
+## Regions
+
+"Add region" draws a rectangle on the image and creates its line. Regions without a transcription are shown in red on the image.
+
+## Line attributes
+
+Expand a line to edit its type, subtype, linked region and more.
+
+## Keyboard shortcuts
+
+- Ctrl/⌘ + Z: undo (Ctrl/⌘ + Shift + Z to redo)
+- Esc: cancel editing a line's text
+- Delete: delete the region selected on the image
+
+Next: [the TEI this mode reads and writes](/docs/modes/ocr/data-format).

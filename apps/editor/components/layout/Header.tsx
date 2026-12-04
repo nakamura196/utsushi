@@ -217,7 +217,7 @@ export function Header({
             {/* User section */}
             <div className="flex items-center gap-2">
               <Link
-                href="/help"
+                href="/docs"
                 title={tc('help')}
                 className="p-1.5 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] rounded transition-colors"
               >
@@ -311,7 +311,7 @@ export function Header({
                 )}
 
                 <Link
-                  href="/help"
+                  href="/docs"
                   className="w-full px-4 py-3 text-sm bg-[var(--ds-surface-2)] text-[var(--ds-fg)] rounded hover:bg-[var(--ds-surface-2)] cursor-pointer transition-colors flex items-center gap-2 touch-manipulation"
                 >
                   <HelpCircle className="w-5 h-5" />

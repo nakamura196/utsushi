@@ -1,5 +1,6 @@
 // The editing modes and mode-dependent features, as presented to people on the
-// top page (src/pages/Home.tsx) and the help page (src/pages/Help.tsx).
+// top page (src/pages/Home.tsx) and the documentation overview (src/pages/Docs.tsx).
+// The documentation text itself is Markdown under content/docs/modes/<id>/ (lib/docs.ts).
 //
 // Which editor actually opens is decided by the repository's `.tei-editor.json`
 // (lib/editor-mode.ts, src/pages/EditorModeSwitch.tsx); this list only describes
@@ -11,7 +12,7 @@ import type { ComponentType } from 'react'
 import { Library, PenTool, ScanText } from 'lucide-react'
 
 export interface ModeCatalogEntry {
-  /** Message namespace: `Modes.<id>.title`, `.description`, `.enable`, `.howToOpen`, `.help.1` … `.help.<helpSteps>`. */
+  /** Message namespace: `Modes.<id>.title`, `.description`, `.enable`, `.howToOpen`. */
   id: string
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   /** Page the top page links to (without locale). Omit when there is nothing useful to open directly. */
@@ -24,8 +25,6 @@ export interface ModeCatalogEntry {
    * The top page is public: only public data may appear in it.
    */
   image?: string
-  /** Number of numbered steps under `Modes.<id>.help` on the help page. */
-  helpSteps: number
 }
 
 export const MODE_CATALOG: readonly ModeCatalogEntry[] = [
@@ -34,7 +33,6 @@ export const MODE_CATALOG: readonly ModeCatalogEntry[] = [
     image: '/modes/ocr.webp',
     icon: ScanText,
     href: '/editor',
-    helpSteps: 4,
   },
   {
     id: 'genetic',
@@ -42,7 +40,6 @@ export const MODE_CATALOG: readonly ModeCatalogEntry[] = [
     icon: PenTool,
     href: '/github',
     config: '{ "mode": "genetic", "profile": "ge-v1" }',
-    helpSteps: 5,
   },
   {
     id: 'books',
@@ -50,6 +47,5 @@ export const MODE_CATALOG: readonly ModeCatalogEntry[] = [
     icon: Library,
     href: '/github',
     config: '{ "mode": "ocr", "books": { "layout": "file-per-book", "dir": "docs" } }',
-    helpSteps: 5,
   },
 ]

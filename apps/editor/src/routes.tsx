@@ -9,8 +9,6 @@ import { detectLocale } from './i18n/routing'
 import { Link } from './i18n/navigation'
 import Home from './pages/Home'
 import GitHub from './pages/GitHub'
-import Help from './pages/Help'
-import Documentation from './pages/Documentation'
 import News from './pages/News'
 import NewsDetail from './pages/NewsDetail'
 import Simple from './pages/Simple'
@@ -18,7 +16,22 @@ import Simple from './pages/Simple'
 import EditorModeSwitch from './pages/EditorModeSwitch'
 // Book view of book-based modes (genetic); its own chunk, never loaded by OCR users.
 const Books = lazy(() => import('./pages/Books'))
+// The documentation holds all the Markdown text, so it is its own chunk too.
+const Docs = lazy(() => import('./pages/Docs'))
 
+
+/**
+ * `/help` and `/documentation` (old links) → the matching documentation page.
+ * `/help#mode-<id>` (used by the top page before) → `/docs/modes/<id>`; the OCR TEI format that
+ * `/documentation` described is now `/docs/modes/ocr/data-format`.
+ */
+function DocsRedirect({ from }: { from: 'help' | 'documentation' }) {
+  const { locale } = useParams()
+  const { hash } = useLocation()
+  const mode = /^#mode-([a-z0-9-]+)$/.exec(hash)?.[1]
+  const to = mode ? `/docs/modes/${mode}` : from === 'documentation' ? '/docs/modes/ocr/data-format' : '/docs'
+  return <Navigate to={`/${locale}${to}`} replace />
+}
 
 /** `/` → `/en` or `/ja` from the browser's languages. */
 function RootRedirect() {
@@ -69,8 +82,16 @@ export const router = createBrowserRouter([
           </Suspense>
         ),
       },
-      { path: 'help', element: <Help /> },
-      { path: 'documentation', element: <Documentation /> },
+      {
+        path: 'docs/*',
+        element: (
+          <Suspense fallback={<div className="flex items-center justify-center h-screen">Loading...</div>}>
+            <Docs />
+          </Suspense>
+        ),
+      },
+      { path: 'help', element: <DocsRedirect from="help" /> },
+      { path: 'documentation', element: <DocsRedirect from="documentation" /> },
       { path: 'news', element: <News /> },
       { path: 'news/:id', element: <NewsDetail /> },
       { path: 'simple', element: <Simple /> },

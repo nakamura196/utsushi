@@ -3,6 +3,7 @@
    properties used by the OCR UI and, progressively, the rest of the editor. */
 @import "@nakamura196/react-ui/styles.css";
 @source "../node_modules/@nakamura196/react-ui/src";
+@plugin "@tailwindcss/typography";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Map the design-system fonts to the Noto fonts loaded in index.html. */

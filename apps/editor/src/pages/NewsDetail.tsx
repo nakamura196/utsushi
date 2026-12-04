@@ -2,6 +2,8 @@ import { Fragment, useEffect } from 'react'
 import { useParams } from 'react-router'
 import { useLocale, useTranslations } from 'use-intl'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
+import { Footer } from '@/components/layout/Footer'
+import PageContainer from '@/components/layout/PageContainer'
 import { NEWS } from '@/content/news'
 import { Link } from '@/src/i18n/navigation'
 
@@ -34,54 +36,57 @@ export default function NewsDetailPage() {
   }, [entry, locale])
 
   return (
-    <div className="min-h-screen bg-[var(--ds-surface)]">
+    <div className="flex min-h-screen flex-col bg-[var(--ds-bg)]">
       <SimpleHeader />
 
-      <main className="container mx-auto px-4 py-8 max-w-3xl">
-        {entry ? (
-          <article className="bg-[var(--ds-bg)] p-6 rounded-lg shadow-sm">
-            <time dateTime={entry.date} className="text-sm text-[var(--ds-fg-muted)]">
-              {entry.date}
-            </time>
-            <h1 className="mt-1 mb-3 text-2xl font-bold text-[var(--ds-fg)]">{entry.title[locale]}</h1>
-            {entry.body[locale].map((paragraph, i) => (
-              <p key={i} className="my-2 leading-relaxed text-[var(--ds-fg-muted)] break-words">
-                {linkify(paragraph)}
-              </p>
-            ))}
-            {entry.image && (
-              <img
-                src={entry.image.src}
-                alt={entry.image.alt[locale]}
-                className="mt-4 rounded-lg border border-[var(--ds-border)] shadow-sm w-full"
-              />
-            )}
-          </article>
-        ) : (
-          <div className="bg-[var(--ds-bg)] p-6 rounded-lg shadow-sm text-center" data-testid="news-not-found">
-            <h1 className="text-2xl font-bold text-[var(--ds-fg)] mb-2">{t('notFoundTitle')}</h1>
-            <p className="text-[var(--ds-fg-muted)]">{t('notFoundBody')}</p>
-          </div>
-        )}
+      <main className="flex-1">
+        <PageContainer width="text">
+          {entry ? (
+            <article>
+              <time dateTime={entry.date} className="text-sm text-[var(--ds-fg-muted)]">
+                {entry.date}
+              </time>
+              <h1 className="mt-1 mb-3 text-2xl font-bold text-[var(--ds-fg)]">{entry.title[locale]}</h1>
+              {entry.body[locale].map((paragraph, i) => (
+                <p key={i} className="my-2 leading-relaxed text-[var(--ds-fg-muted)] break-words">
+                  {linkify(paragraph)}
+                </p>
+              ))}
+              {entry.image && (
+                <img
+                  src={entry.image.src}
+                  alt={entry.image.alt[locale]}
+                  className="mt-4 rounded-lg border border-[var(--ds-border)] shadow-sm w-full"
+                />
+              )}
+            </article>
+          ) : (
+            <div data-testid="news-not-found">
+              <h1 className="text-2xl font-bold text-[var(--ds-fg)] mb-2">{t('notFoundTitle')}</h1>
+              <p className="text-[var(--ds-fg-muted)]">{t('notFoundBody')}</p>
+            </div>
+          )}
 
-        <nav className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm" aria-label={t('title')}>
-          <Link href="/news" className="underline text-[var(--ds-fg)]">
-            {t('backToList')}
-          </Link>
-          <div className="flex gap-4">
-            {older && (
-              <Link href={`/news/${older.id}`} rel="prev" className="underline text-[var(--ds-fg)]">
-                {t('older')}
-              </Link>
-            )}
-            {newer && (
-              <Link href={`/news/${newer.id}`} rel="next" className="underline text-[var(--ds-fg)]">
-                {t('newer')}
-              </Link>
-            )}
-          </div>
-        </nav>
+          <nav className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm" aria-label={t('title')}>
+            <Link href="/news" className="underline text-[var(--ds-fg)]">
+              {t('backToList')}
+            </Link>
+            <div className="flex gap-4">
+              {older && (
+                <Link href={`/news/${older.id}`} rel="prev" className="underline text-[var(--ds-fg)]">
+                  {t('older')}
+                </Link>
+              )}
+              {newer && (
+                <Link href={`/news/${newer.id}`} rel="next" className="underline text-[var(--ds-fg)]">
+                  {t('newer')}
+                </Link>
+              )}
+            </div>
+          </nav>
+        </PageContainer>
       </main>
+      <Footer />
     </div>
   )
 }
