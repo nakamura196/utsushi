@@ -2,7 +2,12 @@
 // and what the index script takes from each book file.
 
 import {
+  bookIndexEntry,
   bookNameOf,
+  bookOfPath,
+  headerBookStatus,
+  setRevisionDescStatus,
+  withHeaderBookStatus,
   BooksIndexError,
   compareBookNames,
   countBookStatuses,
@@ -13,6 +18,7 @@ import {
   type BooksIndex,
 } from '@/lib/ocr-books'
 import { GE_PAGE_STATUSES } from '@/lib/ge-profile'
+import { generateTEIXML, parseTEIXML } from '@/lib/tei-parser'
 
 // Shaped like toyo-bunko/toyo_urenja_tei docs/001-01.xml, cut down to two pages.
 const bookTei = (revisionDesc = '<revisionDesc>', body = '<pb n="1"/>壹函之一<pb n="2"/>大般若') => `<?xml version="1.0" encoding="UTF-8"?>
@@ -151,4 +157,94 @@ it('counts books per status, with "not set" separate from "not started"', () => 
 
 it('uses the same status values as the genetic pages', () => {
   expect([...OCR_BOOK_STATUSES]).toEqual([...GE_PAGE_STATUSES])
+})
+
+// ---- Stage 2: setting the book status ----
+
+describe('setRevisionDescStatus', () => {
+  /** Lines that differ between two texts of the same line count. */
+  const changedLines = (a: string, b: string) => {
+    const x = a.split('\n')
+    const y = b.split('\n')
+    expect(y.length).toBe(x.length)
+    return x.flatMap((line, i) => (line === y[i] ? [] : [[line, y[i]]]))
+  }
+
+  it('adds the attribute to the start tag and changes nothing else', () => {
+    const xml = bookTei()
+    const out = setRevisionDescStatus(xml, 'done', parser)
+    expect(changedLines(xml, out)).toEqual([['    <revisionDesc>', '    <revisionDesc status="done">']])
+    expect(summarizeBookTei(out, parser).status).toBe('done')
+  })
+
+  it('replaces an existing status in place and keeps other attributes', () => {
+    const xml = bookTei(`<revisionDesc xml:lang="ja" status='todo' n="1">`)
+    const out = setRevisionDescStatus(xml, 'in-progress', parser)
+    expect(changedLines(xml, out)).toEqual([[`    <revisionDesc xml:lang="ja" status='todo' n="1">`, `    <revisionDesc xml:lang="ja" status="in-progress" n="1">`]])
+  })
+
+  it('null removes the status; setting the same value is no change', () => {
+    const xml = bookTei('<revisionDesc status="done">')
+    expect(setRevisionDescStatus(xml, null, parser)).toBe(bookTei())
+    expect(setRevisionDescStatus(xml, 'done', parser)).toBe(xml)
+    expect(setRevisionDescStatus(bookTei(), null, parser)).toBe(bookTei())
+  })
+
+  it('works on an empty revisionDesc', () => {
+    const xml = bookTei().replace(/<revisionDesc>[\s\S]*<\/revisionDesc>/, '<revisionDesc/>')
+    expect(setRevisionDescStatus(xml, 'todo', parser)).toContain('<revisionDesc status="todo"/>')
+  })
+
+  it('refuses rather than guess', () => {
+    const noRev = bookTei().replace(/<revisionDesc>[\s\S]*<\/revisionDesc>/, '')
+    expect(() => setRevisionDescStatus(noRev, 'done', parser)).toThrow(/no <revisionDesc>/)
+    // A second start tag, even one inside a comment, makes the target unclear.
+    const commented = bookTei().replace('<teiHeader>', '<teiHeader><!-- <revisionDesc status="x"> -->')
+    expect(() => setRevisionDescStatus(commented, 'done', parser)).toThrow(/more than one/)
+    expect(() => setRevisionDescStatus('', 'done', parser)).toThrow(BooksIndexError)
+    expect(() => setRevisionDescStatus(bookTei().replace('</TEI>', ''), 'done', parser)).toThrow(/not well-formed/)
+  })
+})
+
+it('bookOfPath: only files directly in the book folder are books', () => {
+  expect(bookOfPath('docs', 'docs/001-01.xml')).toBe('001-01')
+  expect(bookOfPath('docs', 'docs/proofread/020-01.xml')).toBeNull()
+  expect(bookOfPath('docs', 'other/001-01.xml')).toBeNull()
+  expect(bookOfPath('', '332.xml')).toBe('332')
+  expect(bookOfPath('', 'docs/332.xml')).toBeNull()
+})
+
+it('bookIndexEntry: the entry the index script would write, from the edited file', () => {
+  expect(bookIndexEntry('docs/001-01.xml', setRevisionDescStatus(bookTei(), 'done', parser), parser)).toEqual({
+    file: 'docs/001-01.xml',
+    title: '大般若波羅蜜多經 1, 2',
+    manifest: 'https://u-renja.toyobunko-lab.jp/api/iiif/2/001-01/manifest',
+    pages: 2,
+    status: 'done',
+  })
+})
+
+describe('the status in the OCR editor header (xml2js)', () => {
+  it('reads it, and a text save writes the committed status back', async () => {
+    const doc = await parseTEIXML(bookTei('<revisionDesc status="todo">'))
+    expect(headerBookStatus(doc.originalHeader)).toBe('todo')
+    const saved = generateTEIXML({ ...doc, originalHeader: withHeaderBookStatus(doc.originalHeader, 'done') })
+    expect(summarizeBookTei(saved, parser).status).toBe('done')
+    // The change is still there, and the header object of the open document is not modified.
+    expect(saved).toContain('画像と照らして校正した。')
+    expect(headerBookStatus(doc.originalHeader)).toBe('todo')
+    const cleared = generateTEIXML({ ...doc, originalHeader: withHeaderBookStatus(doc.originalHeader, null) })
+    expect(summarizeBookTei(cleared, parser).status).toBeUndefined()
+  })
+
+  it('handles an empty revisionDesc and a header without one', async () => {
+    const empty = await parseTEIXML(bookTei().replace(/<revisionDesc>[\s\S]*<\/revisionDesc>/, '<revisionDesc/>'))
+    expect(headerBookStatus(empty.originalHeader)).toBeNull()
+    const saved = generateTEIXML({ ...empty, originalHeader: withHeaderBookStatus(empty.originalHeader, 'in-progress') })
+    expect(summarizeBookTei(saved, parser).status).toBe('in-progress')
+    const none = await parseTEIXML(bookTei().replace(/<revisionDesc>[\s\S]*<\/revisionDesc>/, ''))
+    expect(withHeaderBookStatus(none.originalHeader, null)).toBe(none.originalHeader)
+    const added = generateTEIXML({ ...none, originalHeader: withHeaderBookStatus(none.originalHeader, 'done') })
+    expect(summarizeBookTei(added, parser).status).toBe('done')
+  })
 })

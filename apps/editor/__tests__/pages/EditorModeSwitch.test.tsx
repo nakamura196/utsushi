@@ -16,7 +16,9 @@ vi.mock('@/lib/editor-mode', async (importOriginal) => ({
   resolveEditorMode: vi.fn(),
 }))
 // Stand-ins for the two editors: only which one mounts matters here.
-vi.mock('@/src/pages/Editor', () => ({ default: () => <div data-testid="ocr-editor" /> }))
+vi.mock('@/src/pages/Editor', () => ({
+  default: ({ books }: { books?: unknown }) => <div data-testid="ocr-editor" data-books={JSON.stringify(books ?? null)} />,
+}))
 vi.mock('@/src/pages/GeneticEditor', () => ({
   default: ({ config }: { config: EditorModeConfig }) => <div data-testid="genetic-editor">{config.profile}</div>,
 }))
@@ -129,4 +131,22 @@ it('passes gh_branch to resolveEditorMode when present in the URL', async () => 
   render(<EditorModeSwitch />)
   expect(await screen.findByTestId('genetic-editor')).toHaveTextContent('ge-v1')
   expect(mockResolve).toHaveBeenCalledWith('toyo-bunko', 'toyo_urenja_tei', undefined, 'feat/trial')
+})
+
+it('file-per-book OCR repository: the OCR editor gets the book settings and the repository they came from', async () => {
+  params = new URLSearchParams({ gh_owner: 'Toyo-Bunko', gh_repo: 'toyo_urenja_tei', gh_path: 'docs/001-01.xml', gh_branch: 'books-list' })
+  mockResolve.mockResolvedValue({ mode: 'ocr', source: 'file', books: { layout: 'file-per-book', dir: 'docs', index: 'books-index.json' } })
+  render(<EditorModeSwitch />)
+  const editor = await screen.findByTestId('ocr-editor')
+  expect(JSON.parse(editor.dataset.books!)).toEqual({
+    repoKey: 'toyo-bunko/toyo_urenja_tei@books-list',
+    config: { layout: 'file-per-book', dir: 'docs', index: 'books-index.json' },
+  })
+})
+
+it('signed out: no book settings reach the OCR editor', async () => {
+  params = ghFile('o', 'r')
+  signedIn('unauthenticated')
+  render(<EditorModeSwitch />)
+  expect((await screen.findByTestId('ocr-editor')).dataset.books).toBe('null')
 })

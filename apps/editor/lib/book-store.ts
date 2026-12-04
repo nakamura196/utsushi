@@ -26,7 +26,16 @@ import {
 import { serializeGePage, type GePage } from '@/lib/ge-profile'
 import { revisionTime } from '@/lib/ge-edit'
 import type { ErrorText } from '@/lib/error-text'
-import { BooksIndexError, parseBooksIndex, type BooksIndex } from '@/lib/ocr-books'
+import {
+  BooksIndexError,
+  bookIndexEntry,
+  bookOfPath,
+  parseBooksIndex,
+  serializeBooksIndex,
+  setRevisionDescStatus,
+  type BooksIndex,
+  type OcrBookStatus,
+} from '@/lib/ocr-books'
 
 type Fetcher = (input: string) => Promise<Response>
 
@@ -324,6 +333,70 @@ export async function savePage(
     throw asStoreError(error)
   }
   return { text, page: saved }
+}
+
+/**
+ * Set a book's status in a file-per-book repository (docs/plans/ocr-books.md, Stage 2). One commit writes the
+ * book file, changed only in its `<revisionDesc>` start tag, and that book's entry in the index. Both are read
+ * at the branch head just before the commit, so other books' entries and other people's saves are kept.
+ * The text being edited in the OCR editor is not part of this commit; it keeps the new status in memory and
+ * writes it with the next text save.
+ */
+export async function setFileBookStatus(
+  owner: string,
+  repo: string,
+  path: string,
+  status: OcrBookStatus | null,
+  {
+    dir,
+    index,
+    now = new Date(),
+    octokit = browserOctokit(),
+    branch,
+    parser = new DOMParser(),
+  }: { dir: string; index: string; now?: Date; octokit?: Octokit; branch?: string; parser?: DOMParser },
+): Promise<void> {
+  const name = bookOfPath(dir, path)
+  if (!name) throw new BookStoreError('failed', `${path} is not a book file in ${dir || 'the repository root'}`, { key: 'notBookFile', values: { path } })
+  try {
+    await commitFiles(octokit, {
+      owner,
+      repo,
+      branch,
+      message: `Set status of ${path} to ${status ?? 'not set'}`,
+      prepare: async (head) => {
+        const [xml, indexText] = await Promise.all([head.readText(path), head.readText(index)])
+        if (xml === null) throw new BookStoreError('not-found', `${path} was not found`, { key: 'notFound', values: { path } })
+        if (indexText === null) throw new BookStoreError('not-found', `${index} was not found`, { key: 'notFound', values: { path: index } })
+        let books: BooksIndex
+        let edited: string
+        try {
+          books = parseBooksIndex(indexText)
+          edited = setRevisionDescStatus(xml, status, parser)
+        } catch (error) {
+          if (error instanceof BooksIndexError) {
+            throw new BookStoreError('failed', `${path}: ${error.message}`, { key: 'statusNotSet', values: { path, detail: error.message } })
+          }
+          throw error
+        }
+        const files: CommitFile[] = []
+        const old = books.books[name]
+        const entry = bookIndexEntry(path, edited, parser)
+        if (edited !== xml) {
+          files.push({ path, content: edited })
+          entry.updated = revisionTime(now)
+        } else if (old?.updated) {
+          entry.updated = old.updated
+        }
+        books.books[name] = entry
+        const nextIndex = serializeBooksIndex(books)
+        if (nextIndex !== indexText) files.push({ path: index, content: nextIndex })
+        return files
+      },
+    })
+  } catch (error) {
+    throw asStoreError(error)
+  }
 }
 
 /**

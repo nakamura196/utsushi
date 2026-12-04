@@ -185,3 +185,108 @@ export function countBookStatuses(entries: Iterable<BooksIndexEntry>): StatusCou
   }
   return counts
 }
+
+// ---- Setting a book's status (Stage 2) ----
+
+/** The book a repository file is, under a file-per-book layout; null when the file is not a book. */
+export function bookOfPath(dir: string, path: string): string | null {
+  const slash = path.lastIndexOf('/')
+  const parent = slash < 0 ? '' : path.slice(0, slash)
+  if (parent !== dir.replace(/\/+$/, '')) return null
+  return bookNameOf(path.slice(slash + 1))
+}
+
+const REVISION_DESC_START = /<revisionDesc(?=[\s/>])[^>]*>/g
+const STATUS_ATTR = /\sstatus\s*=\s*("[^"]*"|'[^']*')/g
+
+/**
+ * Set (or, with null, remove) `@status` on the book's `revisionDesc`, as a text edit of its start tag:
+ * nothing else in the file changes, not even whitespace. Throws BooksIndexError when that cannot be done
+ * safely (no revisionDesc, more than one, or a result that does not read back as intended).
+ */
+export function setRevisionDescStatus(xml: string, status: OcrBookStatus | null, parser: DOMParser): string {
+  const before = parser.parseFromString(xml, 'application/xml')
+  if (before.getElementsByTagName('parsererror').length > 0) throw new BooksIndexError('the file is not well-formed XML')
+
+  const tags = [...xml.matchAll(REVISION_DESC_START)]
+  if (tags.length === 0) throw new BooksIndexError('the file has no <revisionDesc>')
+  if (tags.length > 1) throw new BooksIndexError('the file has more than one <revisionDesc>')
+  const tag = tags[0][0]
+  const start = tags[0].index!
+  const end = start + tag.length
+  const headerStart = xml.indexOf('<teiHeader')
+  const headerEnd = xml.indexOf('</teiHeader>')
+  if (headerStart < 0 || headerEnd < 0 || start < headerStart || end > headerEnd) {
+    throw new BooksIndexError('<revisionDesc> is not inside <teiHeader>')
+  }
+
+  const attrs = [...tag.matchAll(STATUS_ATTR)]
+  if (attrs.length > 1) throw new BooksIndexError('<revisionDesc> has more than one status')
+  let next: string
+  if (attrs.length === 1) {
+    const a = attrs[0]
+    const replacement = status ? ` status="${status}"` : ''
+    next = tag.slice(0, a.index!) + replacement + tag.slice(a.index! + a[0].length)
+  } else if (status) {
+    next = `<revisionDesc status="${status}"` + tag.slice('<revisionDesc'.length)
+  } else {
+    next = tag
+  }
+  if (next === tag) return xml
+  const out = xml.slice(0, start) + next + xml.slice(end)
+
+  // The check: same text outside the tag, well-formed, one revisionDesc, and it reads back as the new status.
+  if (!out.startsWith(xml.slice(0, start)) || !out.endsWith(xml.slice(end))) throw new BooksIndexError('the edit changed more than the start tag')
+  const after = parser.parseFromString(out, 'application/xml')
+  if (after.getElementsByTagName('parsererror').length > 0) throw new BooksIndexError('the edited file is not well-formed XML')
+  const revs = after.getElementsByTagNameNS(TEI_NS, 'revisionDesc')
+  if (revs.length !== 1 || revs[0].parentElement?.localName !== 'teiHeader') {
+    throw new BooksIndexError('the edited file does not have exactly one revisionDesc in teiHeader')
+  }
+  if (revs[0].getAttribute('status') !== status) throw new BooksIndexError('the edited file does not read back with the new status')
+  return out
+}
+
+/** The index entry for a book file, as the index script would write it (without "updated"). */
+export function bookIndexEntry(file: string, xml: string, parser: DOMParser): BooksIndexEntry {
+  const s = summarizeBookTei(xml, parser)
+  const entry: BooksIndexEntry = { file, title: s.title, pages: s.pages }
+  if (s.manifest) entry.manifest = s.manifest
+  if (s.status) entry.status = s.status
+  return entry
+}
+
+// The OCR editor keeps the teiHeader as parsed by xml2js (`explicitArray: false`) and writes it back on save.
+// These two read and set the status there, so a later text save keeps the status that was committed.
+type XmlNode = Record<string, unknown>
+
+/** `revisionDesc/@status` from an xml2js teiHeader; null when not set or not a known value. */
+export function headerBookStatus(header: unknown): OcrBookStatus | null {
+  const rev = (header as XmlNode | undefined)?.revisionDesc
+  if (!rev || typeof rev !== 'object' || Array.isArray(rev)) return null
+  const status = ((rev as XmlNode).$ as XmlNode | undefined)?.status
+  return isOcrBookStatus(status) ? status : null
+}
+
+/** A copy of an xml2js teiHeader with `revisionDesc/@status` set (null removes it). Other parts are shared. */
+export function withHeaderBookStatus<T>(header: T, status: OcrBookStatus | null): T {
+  if (!header || typeof header !== 'object') return header
+  const h = header as XmlNode
+  const rev = h.revisionDesc
+  if (Array.isArray(rev)) return header // several revisionDesc: not TEI; leave as read
+  let node: XmlNode
+  if (rev === undefined || rev === null) {
+    if (!status) return header
+    node = {}
+  } else if (typeof rev === 'string') {
+    node = rev.trim() ? { _: rev } : {}
+  } else {
+    node = { ...(rev as XmlNode) }
+  }
+  const attrs = { ...((node.$ as XmlNode | undefined) ?? {}) }
+  if (status) attrs.status = status
+  else delete attrs.status
+  if (Object.keys(attrs).length) node.$ = attrs
+  else delete node.$
+  return { ...h, revisionDesc: Object.keys(node).length ? node : '' } as T
+}

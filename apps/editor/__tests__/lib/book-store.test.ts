@@ -1,7 +1,8 @@
 import type { Octokit } from '@octokit/rest'
 import { utf8ToBase64 } from '@/lib/base64'
 import { commitFiles, CommitConflictError } from '@/lib/github-commit'
-import { addPages, BookStoreError, createBook, getBook, listBooks, savePage } from '@/lib/book-store'
+import { addPages, BookStoreError, createBook, getBook, listBooks, savePage, setFileBookStatus } from '@/lib/book-store'
+import { parseBooksIndex, serializeBooksIndex, type BooksIndex } from '@/lib/ocr-books'
 import { openGePage, serializeGePage, type GePage } from '@/lib/ge-profile'
 import { parseBook } from '@/lib/books'
 
@@ -289,4 +290,83 @@ describe('reading books', () => {
   it('says when the book does not exist', async () => {
     await expect(getBook('o', 'r', 'nope', fakeFetcher(files))).rejects.toMatchObject({ code: 'not-found' })
   })
+})
+
+describe('setFileBookStatus (file-per-book, Stage 2)', () => {
+  const tei = (rev: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc><titleStmt><title>大般若</title></titleStmt>
+      <publicationStmt><idno type="URI">https://example.org/001-01/manifest</idno></publicationStmt></fileDesc>
+    ${rev}<listChange><change>x</change></listChange></revisionDesc>
+  </teiHeader>
+  <text><body><p><pb n="1"/>a<pb n="2"/>b</p></body></text>
+</TEI>`
+  const index: BooksIndex = {
+    version: 1,
+    books: {
+      '001-01': { file: 'docs/001-01.xml', title: '大般若', manifest: 'https://example.org/001-01/manifest', pages: 2, updated: '2026-01-01T00:00:00Z' },
+      '001-02': { file: 'docs/001-02.xml', title: '別の本', pages: 5, status: 'done' },
+    },
+  }
+  const opts = (octokit: Octokit) => ({ dir: 'docs', index: 'books-index.json', octokit, branch: 'books-list', now: new Date('2026-12-03T01:02:03.456Z') })
+
+  it('writes the start tag and the one index entry in one commit on the branch', async () => {
+    const { octokit, trees, asOctokit } = fakeRepo({ 'docs/001-01.xml': tei('<revisionDesc>'), 'books-index.json': serializeBooksIndex(index) })
+    await setFileBookStatus('o', 'r', 'docs/001-01.xml', 'in-progress', opts(asOctokit))
+    expect(octokit.git.createCommit).toHaveBeenCalledTimes(1)
+    expect(octokit.git.createCommit).toHaveBeenCalledWith(expect.objectContaining({ message: 'Set status of docs/001-01.xml to in-progress' }))
+    expect(octokit.git.getRef).toHaveBeenCalledWith(expect.objectContaining({ ref: 'heads/books-list' }))
+    expect(contentOf(trees[0], 'docs/001-01.xml')?.content).toBe(tei('<revisionDesc status="in-progress">'))
+    const written = parseBooksIndex(contentOf(trees[0], 'books-index.json')!.content!)
+    expect(written.books['001-01']).toEqual({ ...index.books['001-01'], status: 'in-progress', updated: '2026-12-03T01:02:03Z' })
+    expect(written.books['001-02']).toEqual(index.books['001-02'])
+  })
+
+  it('a file already at that status only corrects a stale index entry', async () => {
+    const { octokit, trees, asOctokit } = fakeRepo({ 'docs/001-01.xml': tei('<revisionDesc status="done">'), 'books-index.json': serializeBooksIndex(index) })
+    await setFileBookStatus('o', 'r', 'docs/001-01.xml', 'done', opts(asOctokit))
+    expect(trees[0].map((e) => (e as TreeEntry).path)).toEqual(['books-index.json'])
+    expect(parseBooksIndex(contentOf(trees[0], 'books-index.json')!.content!).books['001-01'].updated).toBe('2026-01-01T00:00:00Z')
+
+    const synced = { ...index, books: { ...index.books, '001-01': { ...index.books['001-01'], status: 'done' as const } } }
+    const again = fakeRepo({ 'docs/001-01.xml': tei('<revisionDesc status="done">'), 'books-index.json': serializeBooksIndex(synced) })
+    await setFileBookStatus('o', 'r', 'docs/001-01.xml', 'done', opts(again.asOctokit))
+    expect(again.octokit.git.createCommit).not.toHaveBeenCalled()
+    expect(octokit.git.createCommit).toHaveBeenCalledTimes(1)
+  })
+
+  it('writes nothing when the file, the index or the folder is not right', async () => {
+    const cases: [Record<string, string>, string, object][] = [
+      [{ 'books-index.json': serializeBooksIndex(index) }, 'docs/001-01.xml', { code: 'not-found' }],
+      [{ 'docs/001-01.xml': tei('<revisionDesc>') }, 'docs/001-01.xml', { code: 'not-found', text: { key: 'notFound', values: { path: 'books-index.json' } } }],
+      [{ 'docs/001-01.xml': '<TEI/>', 'books-index.json': serializeBooksIndex(index) }, 'docs/001-01.xml', { code: 'failed', text: expect.objectContaining({ key: 'statusNotSet' }) }],
+      [{ 'docs/001-01.xml': tei('<revisionDesc>'), 'books-index.json': '{"version":2}' }, 'docs/001-01.xml', { code: 'failed' }],
+      [{ 'docs/proofread/x.xml': tei('<revisionDesc>') }, 'docs/proofread/x.xml', { text: expect.objectContaining({ key: 'notBookFile' }) }],
+    ]
+    for (const [files, path, error] of cases) {
+      const { octokit, asOctokit } = fakeRepo(files)
+      await expect(setFileBookStatus('o', 'r', path, 'done', opts(asOctokit))).rejects.toMatchObject(error)
+      expect(octokit.git.createCommit).not.toHaveBeenCalled()
+    }
+  })
+})
+
+it('commitFiles reads a file over 1 MB from its blob instead of taking it as empty', async () => {
+  const { octokit, asOctokit } = fakeRepo({})
+  octokit.repos.getContent.mockResolvedValue({ data: { type: 'file', content: '', encoding: 'none', sha: 'BIG' } })
+  const getBlob = vi.fn().mockResolvedValue({ data: { content: utf8ToBase64('large text') } })
+  Object.assign(octokit.git, { getBlob })
+  let read: string | null = null
+  await commitFiles(asOctokit, {
+    owner: 'o',
+    repo: 'r',
+    message: 'm',
+    prepare: async (head) => {
+      read = await head.readText('big.xml')
+      return []
+    },
+  })
+  expect(read).toBe('large text')
+  expect(getBlob).toHaveBeenCalledWith(expect.objectContaining({ file_sha: 'BIG' }))
 })
