@@ -213,7 +213,11 @@
     "lineCount": "{count} lines",
     "updateFileCommitMessage": "Update {path}",
     "loadXMLFile": "Load XML File",
-    "savingToGitHub": "Saving to GitHub..."
+    "savingToGitHub": "Saving to GitHub...",
+    "bookStatus": "Book status",
+    "bookStatusSaving": "Saving…",
+    "bookStatusSaved": "Book status committed to GitHub",
+    "bookStatusFailed": "The book status was not saved: {detail}"
   },
   "Common": {
     "loading": "Loading...",
@@ -802,6 +806,8 @@
     "pagesExist": "These pages already exist: {names}",
     "pageGone": "{path} is no longer in the repository.",
     "pageChanged": "{path} was changed on GitHub after it was opened.",
-    "indexInvalid": "The book index {path} could not be read: {detail}"
+    "indexInvalid": "The book index {path} could not be read: {detail}",
+    "notBookFile": "{path} is not one of the books in the book list.",
+    "statusNotSet": "The status of {path} could not be set: {detail}"
   }
 }

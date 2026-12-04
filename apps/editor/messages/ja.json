@@ -213,7 +213,11 @@
     "lineCount": "{count} 行",
     "updateFileCommitMessage": "{path} を更新",
     "loadXMLFile": "XMLファイルを読み込む",
-    "savingToGitHub": "GitHubに保存中..."
+    "savingToGitHub": "GitHubに保存中...",
+    "bookStatus": "本の状態",
+    "bookStatusSaving": "保存中…",
+    "bookStatusSaved": "本の状態を GitHub に保存しました",
+    "bookStatusFailed": "本の状態を保存できませんでした: {detail}"
   },
   "Common": {
     "loading": "読み込み中...",
@@ -802,6 +806,8 @@
     "pagesExist": "次のページは既にあります: {names}",
     "pageGone": "{path} はもうリポジトリにありません。",
     "pageChanged": "{path} は、開いたあとに GitHub で変更されました。",
-    "indexInvalid": "本の索引 {path} を読めませんでした: {detail}"
+    "indexInvalid": "本の索引 {path} を読めませんでした: {detail}",
+    "notBookFile": "{path} は本の一覧にある本ではありません。",
+    "statusNotSet": "{path} の状態を書き込めませんでした: {detail}"
   }
 }

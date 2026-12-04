@@ -14,9 +14,11 @@ import { useSession } from '@/lib/session'
 import {
   DEFAULT_MODE_CONFIG,
   ModeConfigError,
+  booksConfigOf,
   resolveEditorMode,
   type EditorModeConfig,
 } from '@/lib/editor-mode'
+import { repoKey } from '@/lib/book-status-target'
 
 const loadOcrEditor = () => import('./Editor')
 const OcrEditor = lazy(loadOcrEditor)
@@ -39,7 +41,7 @@ export default function EditorModeSwitch() {
   const repo = searchParams.get('gh_repo')
   const branch = (searchParams.get('gh_branch') || searchParams.get('branch') || '').trim() || undefined
   const needsLookup = Boolean(owner && repo) && sessionStatus === 'authenticated'
-  const key = `${owner?.toLowerCase() ?? ''}/${repo?.toLowerCase() ?? ''}@${branch ?? ''}`
+  const key = repoKey(owner ?? '', repo ?? '', branch)
 
   const [state, setState] = useState<State>({ status: 'pending' })
   const [attempt, setAttempt] = useState(0)
@@ -75,6 +77,8 @@ export default function EditorModeSwitch() {
   if (owner && repo && sessionStatus === 'loading') return <Loading />
 
   let config: EditorModeConfig
+  // The repository the config was read from (it can differ from the URL for a moment after "save as").
+  let configKey = key
   if (!needsLookup) {
     config = DEFAULT_MODE_CONFIG
   } else if (state.status === 'pending') {
@@ -85,6 +89,7 @@ export default function EditorModeSwitch() {
     // it mounted (and its undo history) until the new repository's mode is known.
     // Arriving from another page mounts this component afresh and waits above.
     config = state.config
+    configKey = state.key
   } else if (state.status === 'error') {
     return (
       <div role="alert" className="min-h-screen flex flex-col items-center justify-center gap-4 p-4 text-center">
@@ -106,7 +111,11 @@ export default function EditorModeSwitch() {
 
   return (
     <Suspense fallback={<Loading />}>
-      {config.mode === 'genetic' ? <GeneticEditor config={config} /> : <OcrEditor />}
+      {config.mode === 'genetic' ? (
+        <GeneticEditor config={config} />
+      ) : (
+        <OcrEditor books={needsLookup ? { repoKey: configKey, config: booksConfigOf(config) } : undefined} />
+      )}
     </Suspense>
   )
 }

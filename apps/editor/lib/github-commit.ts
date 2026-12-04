@@ -79,6 +79,12 @@ export async function commitFiles(
         const data = await getAtHead(path)
         if (!data || Array.isArray(data) || data.type !== 'file') return null
         if (!('content' in data) || typeof data.content !== 'string') return null
+        // Past 1 MB the contents API sends no content (encoding "none"): read the blob instead,
+        // never treat a large file as empty.
+        if (data.content === '' && 'encoding' in data && data.encoding === 'none') {
+          const { data: blob } = await octokit.git.getBlob({ owner, repo, file_sha: data.sha })
+          return base64ToUtf8(blob.content)
+        }
         return base64ToUtf8(data.content)
       },
       async exists(path) {

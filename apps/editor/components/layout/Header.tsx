@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { useSession } from '@/lib/session'
 import { LoginButton } from '@/components/auth/LoginButton'
 import { UserDropdown } from '@/components/auth/UserDropdown'
@@ -45,6 +45,8 @@ interface HeaderProps {
   /** Current layout and how to change it; the toggle is hidden when omitted. */
   layout?: Layout
   onLayoutChange?: (next: Layout) => void
+  /** Shown first among the desktop actions, e.g. the book status selector. */
+  extraActions?: ReactNode
 }
 
 export function Header({
@@ -59,6 +61,7 @@ export function Header({
   downloadLabel,
   layout,
   onLayoutChange,
+  extraActions,
 }: HeaderProps) {
   const { data: session } = useSession()
   const [showMobileMenu, setShowMobileMenu] = useState(false)
@@ -136,7 +139,8 @@ export function Header({
           </button>
 
           {/* Desktop Actions */}
-          <div className="hidden lg:flex items-center space-x-3">
+          <div className="hidden lg:flex items-center space-x-3 ml-3">
+            {extraActions && <div className="flex items-center border-r pr-3">{extraActions}</div>}
             {/* File operations */}
             <div className="flex items-center space-x-2 border-r pr-3">
               <button

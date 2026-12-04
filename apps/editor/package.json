@@ -21,6 +21,7 @@
     "smoke:browser": "zsh worker/scripts/browser-smoke.zsh",
     "smoke:books": "SMOKE_SPEC=e2e/books.signed-in.spec.ts zsh worker/scripts/browser-smoke.zsh",
     "smoke:ocr-books": "SMOKE_SPEC=e2e/ocr-books.signed-in.spec.ts zsh worker/scripts/browser-smoke.zsh",
+    "smoke:ocr-books-status": "SMOKE_SPEC=e2e/ocr-books-status.signed-in.spec.ts zsh worker/scripts/browser-smoke.zsh",
     "smoke:genetic": "SMOKE_SPEC=e2e/genetic.signed-in.spec.ts zsh worker/scripts/browser-smoke.zsh",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

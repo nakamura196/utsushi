@@ -110,3 +110,28 @@ The data repository gets `.tei-editor.json` and `books-index.json` on a branch f
 - The list reads an index over 1 MB through the blob API (the contents API returns no content past 1 MB).
 - `/books` for file-per-book: counts and a progress bar by status, filter by status (including "not set"), search
   by shelf number or title, a table linking each book to the OCR editor on the same branch. Nothing is written.
+
+## Stage 2 as built (2026-12-03)
+
+- OCR screen: a "Book status" selector (not set / not started / in progress / done) among the header actions, shown
+  only for a file directly in `dir` of a `file-per-book` repository, opened on the repository and branch whose
+  `.tei-editor.json` was read (`lib/book-status-target.ts`). Desktop width only, like the other header actions.
+- Choosing a value commits at once, separately from the text: one commit (`Set status of docs/001-01.xml to done`)
+  with the book file and the index (`setFileBookStatus` in `lib/book-store.ts`). Both are read at the branch head
+  just before the commit. The book file changes only in the `<revisionDesc` start tag (`setRevisionDescStatus` in
+  `lib/ocr-books.ts`): exactly one start tag inside `teiHeader`, text outside it unchanged, well-formed after the
+  edit, and it reads back with the new status; anything else is refused and nothing is written. The book's index
+  entry is rebuilt from the edited file (title, manifest, pages, status), `updated` = now; other entries are kept.
+  A file already at that status only corrects a stale index entry; nothing at all is committed when both agree.
+- Why not one commit with the text, as first planned: the text save is the daily production path (contents API with
+  squash of consecutive saves), and folding the status into it would have changed that path. The status commit has
+  two files, so the squash save never folds it away.
+- The OCR editor writes the whole file on every text save from the header it read at open. The committed status is
+  therefore kept beside the document (outside the undo history, so undo never restores the old status) and written
+  into the header on every later save, download or "save as" of the same document.
+- `commitFiles` now reads files over 1 MB through the blob API (the contents API returns them empty), so a large book
+  file is never taken as empty.
+- Not done: the list does not mark drift between a file and its index entry; setting the status corrects the entry.
+- Checked against real GitHub with `pnpm smoke:ocr-books-status`. It works on a throwaway branch copied from
+  `books-list` and deletes it afterwards. The checks: the commit changes one line of `docs/001-01.xml` and one line
+  of `books-index.json`, a later text save keeps the status, and the list shows the book as in progress.

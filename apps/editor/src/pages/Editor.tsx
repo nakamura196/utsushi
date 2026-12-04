@@ -11,6 +11,11 @@ import { ImageViewer } from '@/components/viewer/ImageViewer'
 import { useTranslations } from 'use-intl'
 import { useSnackbar } from '@/contexts/SnackbarContext'
 import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
+import { BookStatusSelect } from '@/components/editor/BookStatusSelect'
+import { bookStatusTarget, type EditorBooks } from '@/lib/book-status-target'
+import { setFileBookStatus } from '@/lib/book-store'
+import { errorText } from '@/lib/error-text'
+import { headerBookStatus, withHeaderBookStatus, type OcrBookStatus } from '@/lib/ocr-books'
 import { type BranchTarget, branchFor } from '@/lib/branch-target'
 import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
 import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
@@ -45,11 +50,12 @@ const LAYOUT_CLASSES = {
 }
 const LAYOUT_KEY = 'tei-editor-layout'
 
-function HomeContent() {
+function HomeContent({ books }: { books?: EditorBooks }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { data: session } = useSession()
   const t = useTranslations('Editor')
+  const tBookErrors = useTranslations('BookErrors')
   const { showSnackbar } = useSnackbar()
   // Document state with undo/redo (#236). `setTeiDoc` records each edit;
   // `loadTeiDoc` replaces the document and clears history (a fresh load must
@@ -117,6 +123,10 @@ function HomeContent() {
   const [showSaveOptionsDialog, setShowSaveOptionsDialog] = useState(false)
   // Storage backend of the current document (local folder / zip / memory / github).
   const [store, setStore] = useState<DocumentStore>(() => new MemoryStore())
+  // A book status committed from the status selector (file-per-book repositories). It is kept outside the
+  // undo history, so undo never brings back the old status, and is written into the header on every save
+  // of the same document (`docForSave`). Tied to the store: loading another document drops it.
+  const [statusOverride, setStatusOverride] = useState<{ store: DocumentStore; status: OcrBookStatus | null } | null>(null)
   // Zone currently hovered from a panel — used to highlight its rectangle.
   const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null)
   // Client-side OCR (engine selection + run state).
@@ -182,6 +192,12 @@ function HomeContent() {
   // source of truth for where the document came from and where it saves.
   const currentGitHubFile =
     store.kind === 'github' ? (store as GitHubDocumentStore).ref : null
+  const activeStatus = statusOverride?.store === store ? statusOverride : null
+  const docForSave = (doc: TEIDocument): TEIDocument =>
+    activeStatus && doc.originalHeader
+      ? { ...doc, originalHeader: withHeaderBookStatus(doc.originalHeader, activeStatus.status) }
+      : doc
+  const statusTarget = bookStatusTarget(books, currentGitHubFile)
   const currentBranchTarget: BranchTarget | undefined = currentGitHubFile?.branch
     ? { owner: currentGitHubFile.owner, repo: currentGitHubFile.repo, branch: currentGitHubFile.branch }
     : undefined
@@ -1189,7 +1205,7 @@ function HomeContent() {
     if (!teiDoc) return
     setIsSaving(true)
     try {
-      await store.save(generateTEIXML(teiDoc))
+      await store.save(generateTEIXML(docForSave(teiDoc)))
       if (store.savesInPlace) {
         showSnackbar(
           store.kind === 'github' ? t('successfullySavedToGitHub') : t('savedToFolder'),
@@ -1219,7 +1235,7 @@ function HomeContent() {
       localFileName ||
       currentGitHubFile?.path.split('/').pop() ||
       'document.xml'
-    downloadXML(generateTEIXML(teiDoc), name)
+    downloadXML(generateTEIXML(docForSave(teiDoc)), name)
   }
 
   // Publish the current document to a GitHub repository (choose repo + path).
@@ -1244,7 +1260,7 @@ function HomeContent() {
           owner,
           repo,
           path,
-          content: generateTEIXML(teiDoc),
+          content: generateTEIXML(docForSave(teiDoc)),
           message,
           ...(branch ? { branch } : {}),
         }),
@@ -1258,13 +1274,32 @@ function HomeContent() {
       }
 
       // The document is now backed by this GitHub file.
-      setStore(new GitHubDocumentStore(
+      const next = new GitHubDocumentStore(
         { owner, repo, path, ...(branch ? { branch } : {}) },
         t('updateFileCommitMessage', { path }),
-      ))
+      )
+      setStore(next)
+      // The file just written carries the committed status; keep writing it.
+      if (activeStatus) setStatusOverride({ store: next, status: activeStatus.status })
       showSnackbar(t('successfullySavedToGitHub'), 'success')
     } catch (error) {
       console.error('Error saving to GitHub:', error)
+      throw error
+    }
+  }
+
+  // Commit the book status at once (book file + index entry, docs/plans/ocr-books.md Stage 2).
+  const handleBookStatus = async (status: OcrBookStatus | null) => {
+    if (!currentGitHubFile || !statusTarget) return
+    const forStore = store
+    try {
+      const { owner, repo, path, branch } = currentGitHubFile
+      await setFileBookStatus(owner, repo, path, status, { ...statusTarget, branch })
+      setStatusOverride({ store: forStore, status })
+      showSnackbar(t('bookStatusSaved'), 'success')
+    } catch (error) {
+      console.error('Error setting the book status:', error)
+      showSnackbar(t('bookStatusFailed', { detail: errorText(error, tBookErrors) }), 'error')
       throw error
     }
   }
@@ -1294,6 +1329,14 @@ function HomeContent() {
         downloadLabel={t('downloadXML')}
         layout={layout}
         onLayoutChange={changeLayout}
+        extraActions={
+          statusTarget && teiDoc ? (
+            <BookStatusSelect
+              value={activeStatus ? activeStatus.status : headerBookStatus(teiDoc.originalHeader)}
+              onChange={handleBookStatus}
+            />
+          ) : undefined
+        }
       />
 
       <EditorIntro />
@@ -1388,10 +1431,10 @@ function HomeContent() {
   )
 }
 
-export default function Home() {
+export default function Home({ books }: { books?: EditorBooks }) {
   return (
     <Suspense fallback={<div className="flex items-center justify-center h-screen">Loading...</div>}>
-      <HomeContent />
+      <HomeContent books={books} />
     </Suspense>
   )
 }
