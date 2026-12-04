@@ -74,6 +74,10 @@ In `apps/editor`:
   `src/pages/EditorModeSwitch.tsx`). No file = the OCR editor. Plan: `docs/plans/editor-modes.md`.
 - Book view (genetic repositories only): `/books` (`src/pages/Books.tsx`, `lib/books.ts`, `lib/book-store.ts`).
   Adding pages writes the TEI, any uploaded image and `book.json` in one commit (`lib/github-commit.ts`).
+- Book list for OCR repositories (one TEI file = one book): `.tei-editor.json` `"books": {"layout": "file-per-book", "dir", "index"}`
+  (`booksConfigOf` in `lib/editor-mode.ts`). `/books` then reads only the index file (`lib/ocr-books.ts`,
+  `readBooksIndex`), read only. The index is built locally with `pnpm books-index <checkout>` (`apps/editor/scripts/books-index.ts`,
+  `--check` to verify). Plan: `docs/plans/ocr-books.md`.
 - Genetic editor (Stages 3a–3d: view; edit text, tags, notes, order; draw, reshape, delete; undo; save; layers): `src/pages/GeneticEditor.tsx`,
   `lib/ge-profile.ts` (GE Editor TEI profile v1: read, write, round-trip check; a page that does not round-trip must
   never be saved), `lib/ge-edit.ts`, `lib/ge-shape.ts` (drawing geometry), `lib/ge-view.ts`. `savePage` (`lib/book-store.ts`) writes only if the file on

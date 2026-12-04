@@ -26,6 +26,7 @@ import {
 import { serializeGePage, type GePage } from '@/lib/ge-profile'
 import { revisionTime } from '@/lib/ge-edit'
 import type { ErrorText } from '@/lib/error-text'
+import { BooksIndexError, parseBooksIndex, type BooksIndex } from '@/lib/ocr-books'
 
 type Fetcher = (input: string) => Promise<Response>
 
@@ -125,6 +126,40 @@ export async function listBooks(owner: string, repo: string, fetcher: Fetcher = 
   }
   listing.books.sort((a, b) => a.meta.title.localeCompare(b.meta.title))
   return listing
+}
+
+/**
+ * The books index of a file-per-book repository (lib/ocr-books.ts); null when the file does not exist yet.
+ * Files over 1 MB come back from the contents API without content, so those are read as a blob.
+ */
+export async function readBooksIndex(
+  owner: string,
+  repo: string,
+  indexPath: string,
+  fetcher: Fetcher = fetchGitHubAPI,
+  branch?: string,
+  octokit?: Octokit,
+): Promise<BooksIndex | null> {
+  const body = await getJson(fetcher, owner, repo, indexPath, branch)
+  if (!body || body.type !== 'file') return null
+  let encoded: unknown = body.content?.content
+  if ((typeof encoded !== 'string' || encoded === '') && body.content?.encoding === 'none' && body.content?.sha) {
+    try {
+      const { data } = await (octokit ?? browserOctokit()).git.getBlob({ owner, repo, file_sha: body.content.sha })
+      encoded = data.content
+    } catch (error) {
+      throw asStoreError(error)
+    }
+  }
+  if (typeof encoded !== 'string') throw new BookStoreError('failed', `${indexPath} came back without content`, { key: 'noContent', values: { path: indexPath } })
+  try {
+    return parseBooksIndex(base64ToUtf8(encoded))
+  } catch (error) {
+    if (error instanceof BooksIndexError) {
+      throw new BookStoreError('failed', `${indexPath}: ${error.message}`, { key: 'indexInvalid', values: { path: indexPath, detail: error.message } })
+    }
+    throw error
+  }
 }
 
 export interface BookDetail extends BookEntry {

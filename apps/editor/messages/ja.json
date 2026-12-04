@@ -598,7 +598,18 @@
     "progressLoading": "進捗を集計中…",
     "pageCounts": "{words} 語",
     "pageCountsWithLines": "{words} 語 · {lines} 行",
-    "noMatchingPages": "この状態のページはありません。"
+    "noMatchingPages": "この状態のページはありません。",
+    "fileBooksIntro": "1 つの TEI ファイルが 1 冊の本です。函冊の番号を選ぶと、その本を校正の画面で開きます。",
+    "noIndexTitle": "本の索引がまだありません",
+    "noIndex": "一覧は {index} から読みますが、このリポジトリ（ブランチ）にはまだありません。手元のチェックアウトで「pnpm books-index <チェックアウト>」を実行して作り（対象は {dir} の本）、コミットしてください。",
+    "bookProgressSummary": "{total} 冊中 {done} 冊が校正済み（{percent}%）",
+    "statusUnset": "未設定",
+    "searchBooks": "函冊の番号・題名",
+    "noMatchingBooks": "当てはまる本はありません。",
+    "shelfNumber": "函冊",
+    "pages": "頁数",
+    "status": "状態",
+    "noTextYet": "本文なし"
   },
   "Genetic": {
     "loading": "読み込み中…",
@@ -790,6 +801,7 @@
     "duplicateNewPages": "追加するページの中に、同じ名前が 2 つあります。",
     "pagesExist": "次のページは既にあります: {names}",
     "pageGone": "{path} はもうリポジトリにありません。",
-    "pageChanged": "{path} は、開いたあとに GitHub で変更されました。"
+    "pageChanged": "{path} は、開いたあとに GitHub で変更されました。",
+    "indexInvalid": "本の索引 {path} を読めませんでした: {detail}"
   }
 }

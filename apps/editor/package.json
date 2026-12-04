@@ -14,6 +14,7 @@
     "deploy:cf": "pnpm run build:cf && wrangler deploy",
     "lint": "ESLINT_USE_FLAT_CONFIG=false eslint components contexts lib src worker/src --ext .js,.jsx,.ts,.tsx",
     "type-check": "tsc --noEmit",
+    "books-index": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/books-index.ts",
     "test": "vitest run",
     "test:api": "vitest run --project worker",
     "smoke:api": "zsh worker/scripts/smoke.zsh",
