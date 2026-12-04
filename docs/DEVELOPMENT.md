@@ -131,10 +131,11 @@ A mode is chosen by the data repository's `.tei-editor.json`, not by the user. T
 1. `lib/editor-mode.ts`: add the id to `EDITOR_MODES`, and parse any new settings in `parseModeConfig` (with tests in `__tests__/lib/editor-mode.test.ts`).
 2. `src/pages/EditorModeSwitch.tsx`: lazy-load the new editor page and pick it for the new mode. Keep it a separate chunk so OCR users never load it.
 3. `src/routes.tsx`: only if the mode needs a page of its own besides `/editor` (as `/books` does).
-4. `lib/editor-modes-catalog.ts`: add an entry (id, icon, optional link, the `.tei-editor.json` snippet, number of help steps). The top page and the help page render from this list.
-5. `messages/ja.json` and `messages/en.json`: add `Modes.<id>` with `title`, `description`, `enable`, `howToOpen`, `open` (when the entry has a link), `imageAlt` (what the screenshot shows) and `help.1` … `help.<n>`.
+4. `lib/editor-modes-catalog.ts`: add an entry (id, icon, optional link, the `.tei-editor.json` snippet). The top page and the documentation overview render from this list.
+5. `messages/ja.json` and `messages/en.json`: add `Modes.<id>` with `title`, `description`, `enable`, `howToOpen`, `open` (when the entry has a link), and `imageAlt` (what the screenshot shows).
 6. The card's screenshot: add a function for the mode to `SHOTS` in `scripts/mode-thumbnails.mjs`, set `image: '/modes/<id>.webp'` in the catalog entry, and run `node scripts/mode-thumbnails.mjs http://localhost:3000 <id>` against a running `pnpm dev` (the API Worker is not needed). It opens the screen at 1440×900 and writes `public/modes/<id>.webp`, 1200 px wide (keep it under 150 KB). **The top page is public, so only public data may appear.** The script never signs in: for screens that need a session it answers `/api/auth/session` and `/api/gh/*` itself from a made-up repository (`demo-user/…`, public-domain page images); add the files the new screen reads there. Unanswered GitHub calls are printed as `(not faked)`. Look at the image before committing it.
-7. Announce it in `content/news.ts` (お知らせ) when it is ready for users.
+7. `content/docs/modes/<id>/`: add `01-using.ja.md`, `01-using.en.md`, `02-data-format.ja.md` and `02-data-format.en.md` (the first `# ` heading is the page title; the number in the file name is the order). `/docs` finds them by itself; `__tests__/lib/docs.test.ts` fails when a mode in the catalog has no `01-using` in both languages, or a file has no counterpart in the other language.
+8. Announce it in `content/news.ts` (お知らせ) when it is ready for users.
 
 ## Pull requests
 

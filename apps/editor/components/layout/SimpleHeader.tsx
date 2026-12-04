@@ -24,10 +24,7 @@ export function SimpleHeader() {
               Utsushi
             </Link>
             <nav className="hidden sm:flex items-center space-x-4">
-              <Link href="/documentation" className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors">
-                {t('documentation') || 'Documentation'}
-              </Link>
-              <Link href="/help" className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors">
+              <Link href="/docs" className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors">
                 {t('help') || 'Help'}
               </Link>
               <Link href="/news" className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors">
@@ -58,15 +55,8 @@ export function SimpleHeader() {
         {showMobileMenu && (
           <div className="lg:hidden mt-3 pb-2 border-t border-[var(--ds-border)] pt-3">
             <nav className="mb-4">
-              <Link 
-                href="/documentation" 
-                className="block px-2 py-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors"
-                onClick={() => setShowMobileMenu(false)}
-              >
-                {t('documentation') || 'Documentation'}
-              </Link>
               <Link
-                href="/help"
+                href="/docs"
                 className="block px-2 py-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors"
                 onClick={() => setShowMobileMenu(false)}
               >

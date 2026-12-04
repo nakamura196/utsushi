@@ -210,7 +210,7 @@ function ModeCard({ mode }: { mode: ModeCatalogEntry }) {
             {t(`${mode.id}.open`)} →
           </Link>
         )}
-        <Link href={`/help#mode-${mode.id}`} className="text-[var(--ds-fg-muted)] hover:underline">
+        <Link href={`/docs/modes/${mode.id}`} className="text-[var(--ds-fg-muted)] hover:underline">
           {tHome('modes.moreHelp')}
         </Link>
       </div>
