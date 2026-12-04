@@ -32,8 +32,8 @@ main は次に本番へ出る中身なので、main への直接の push とプ�
     コミット時の点検も pnpm を使うので、毎回 PATH を足すより環境変数に入れておくほうが確実です
 
 ```
-git clone https://github.com/nakamura196/tei-iiif-editor.git
-cd tei-iiif-editor
+git clone https://github.com/nakamura196/utsushi.git
+cd utsushi
 pnpm install --frozen-lockfile
 ```
 

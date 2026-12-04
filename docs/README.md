@@ -1,12 +1,12 @@
-# TEI-IIIF Editor Documentation
+# Utsushi Documentation
 
-Welcome to the comprehensive documentation for the TEI-IIIF Editor project. This documentation covers everything from getting started as a user to contributing as a developer.
+Welcome to the comprehensive documentation for Utsushi project. This documentation covers everything from getting started as a user to contributing as a developer.
 
 ## 📚 Documentation Overview
 
 ### For Users
 
-- **[User Guide](USER_GUIDE.md)** - Complete guide to using the TEI-IIIF Editor
+- **[User Guide](USER_GUIDE.md)** - Complete guide to using Utsushi
   - Getting started with TEI and IIIF
   - Interface overview and navigation
   - Working with documents and annotations
@@ -42,7 +42,7 @@ Each package in the monorepo has its own detailed documentation:
 
 ### For Users
 
-1. **Access the Editor**: Navigate to the TEI-IIIF Editor in your browser
+1. **Access the Editor**: Navigate to Utsushi in your browser
 2. **Load a Document**: Upload a TEI file or connect to GitHub
 3. **Start Editing**: Create annotations and edit text
 4. **Save Your Work**: Export or save back to GitHub
@@ -60,7 +60,7 @@ Each package in the monorepo has its own detailed documentation:
 
 ## 🏗 Architecture Overview
 
-The TEI-IIIF Editor is built as a modern monorepo with the following architecture:
+Utsushi is built as a modern monorepo with the following architecture:
 
 ```
 ┌─────────────────────────────────────────────────────┐

@@ -1,7 +1,7 @@
-# TEI Editor Responsive Design Updates
+# Utsushi Responsive Design Updates
 
 ## Overview
-The TEI/OCR Editor has been updated with comprehensive responsive design improvements to ensure optimal usability across all device sizes, from mobile phones to desktop computers.
+Utsushi (formerly TEI/OCR Editor) has been updated with comprehensive responsive design improvements to ensure optimal usability across all device sizes, from mobile phones to desktop computers.
 
 ## Key Responsive Design Changes
 

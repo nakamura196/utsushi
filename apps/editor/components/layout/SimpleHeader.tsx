@@ -21,7 +21,7 @@ export function SimpleHeader() {
           {/* Logo and Title */}
           <div className="flex items-center space-x-6">
             <Link href="/" className="text-xl font-bold text-[var(--ds-fg)] hover:text-[var(--ds-primary)] transition-colors">
-              TEI/OCR Editor
+              Utsushi
             </Link>
             <nav className="hidden sm:flex items-center space-x-4">
               <Link href="/documentation" className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors">

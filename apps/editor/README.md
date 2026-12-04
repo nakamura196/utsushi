@@ -1,6 +1,6 @@
 # @tei-iiif-editor/editor
 
-The TEI-IIIF editor: a Vite + React single-page app and one Hono API Worker, served together by a Cloudflare Worker named `tei-iiif-editor`.
+Utsushi (formerly TEI/OCR Editor): a Vite + React single-page app and one Hono API Worker, served together by a Cloudflare Worker named `tei-iiif-editor`.
 
 ## Features
 

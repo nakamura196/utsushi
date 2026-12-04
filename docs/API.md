@@ -1,6 +1,6 @@
 # API Documentation
 
-This document provides comprehensive API documentation for the TEI-IIIF Editor, including REST endpoints, data schemas, and integration patterns.
+This document provides comprehensive API documentation for Utsushi, including REST endpoints, data schemas, and integration patterns.
 
 ## Table of Contents
 

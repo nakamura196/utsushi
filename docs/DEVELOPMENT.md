@@ -1,6 +1,6 @@
 # Development Guide
 
-How to work on the TEI-IIIF Editor. Background on the Vite migration: [plans/vite-spa.md](plans/vite-spa.md) and [notes/vite-spa.md](notes/vite-spa.md).
+How to work on Utsushi (formerly TEI/OCR Editor; repository `nakamura196/utsushi`). Background on the Vite migration: [plans/vite-spa.md](plans/vite-spa.md) and [notes/vite-spa.md](notes/vite-spa.md).
 
 ## Architecture
 
@@ -123,6 +123,17 @@ pnpm deploy:cf
 ```
 
 Merging to `main` does not deploy. The Worker needs three secrets, set once with `wrangler secret put`: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `SESSION_KEY` (32 random bytes, base64). `APP_ORIGIN` is a plain variable in `wrangler.jsonc`. The GitHub OAuth App callback URL for production is `https://tei-editor.ldas.jp/api/auth/callback/github`.
+
+## Adding a new editing mode
+
+A mode is chosen by the data repository's `.tei-editor.json`, not by the user. To add one:
+
+1. `lib/editor-mode.ts`: add the id to `EDITOR_MODES`, and parse any new settings in `parseModeConfig` (with tests in `__tests__/lib/editor-mode.test.ts`).
+2. `src/pages/EditorModeSwitch.tsx`: lazy-load the new editor page and pick it for the new mode. Keep it a separate chunk so OCR users never load it.
+3. `src/routes.tsx`: only if the mode needs a page of its own besides `/editor` (as `/books` does).
+4. `lib/editor-modes-catalog.ts`: add an entry (id, icon, optional link, the `.tei-editor.json` snippet, number of help steps). The top page and the help page render from this list.
+5. `messages/ja.json` and `messages/en.json`: add `Modes.<id>` with `title`, `description`, `enable`, `howToOpen`, `open` (when the entry has a link) and `help.1` … `help.<n>`.
+6. Announce it in `content/news.ts` (お知らせ) when it is ready for users.
 
 ## Pull requests
 

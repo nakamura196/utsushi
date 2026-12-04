@@ -1,6 +1,6 @@
-# TEI-IIIF Editor User Guide
+# Utsushi User Guide
 
-Welcome to the TEI-IIIF Editor! This comprehensive guide will help you get started with editing TEI (Text Encoding Initiative) documents with IIIF (International Image Interoperability Framework) image support.
+Welcome to Utsushi! This comprehensive guide will help you get started with editing TEI (Text Encoding Initiative) documents with IIIF (International Image Interoperability Framework) image support.
 
 ## Table of Contents
 
@@ -26,7 +26,7 @@ IIIF (International Image Interoperability Framework) is a set of standards for 
 
 ### Accessing the Editor
 
-1. Navigate to the TEI-IIIF Editor in your web browser
+1. Navigate to Utsushi in your web browser
 2. You'll see the main interface with options to load documents
 3. For GitHub integration, sign in with your GitHub account
 

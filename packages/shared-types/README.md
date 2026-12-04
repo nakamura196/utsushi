@@ -1,6 +1,6 @@
 # @tei-iiif-editor/shared-types
 
-Common TypeScript type definitions shared across all packages in the TEI-IIIF Editor monorepo. This package provides a centralized type system ensuring consistency and type safety throughout the application.
+Common TypeScript type definitions shared across all packages in Utsushi monorepo. This package provides a centralized type system ensuring consistency and type safety throughout the application.
 
 ## 📦 Installation
 
