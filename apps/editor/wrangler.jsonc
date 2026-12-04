@@ -19,9 +19,9 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    "APP_ORIGIN": "https://tei-editor.ldas.jp"
+    "APP_ORIGIN": "https://utsushi.ldas.jp"
   },
   "routes": [
-    { "pattern": "tei-editor.ldas.jp", "custom_domain": true }
+    { "pattern": "utsushi.ldas.jp", "custom_domain": true }
   ]
 }

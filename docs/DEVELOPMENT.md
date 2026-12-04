@@ -6,7 +6,7 @@ How to work on Utsushi (formerly TEI/OCR Editor; repository `nakamura196/utsushi
 
 - **Browser app**: Vite + React single-page app in `apps/editor` (`src/`, `components/`, `lib/`).
 - **API Worker**: one Hono Worker in `apps/editor/worker/src`, only for `/api/*`: GitHub OAuth sign-in (`/api/auth/*`), a pass-through to `api.github.com` (`/api/gh/*`), and an image proxy (`/api/iiif-proxy`).
-- **One Cloudflare Worker, `tei-iiif-editor`**, serves both (`apps/editor/wrangler.jsonc`): `dist/` as static assets with single-page-app fallback, and the Worker only for `/api/*`. Custom domain: `tei-editor.ldas.jp`.
+- **One Cloudflare Worker, `tei-iiif-editor`**, serves both (`apps/editor/wrangler.jsonc`): `dist/` as static assets with single-page-app fallback, and the Worker only for `/api/*`. Custom domain: `utsushi.ldas.jp` (the former `tei-editor.ldas.jp` redirects to it).
 - **Packages**: `packages/shared-types` (types) and `packages/storage-core` (storage abstraction).
 
 ## Prerequisites
@@ -122,7 +122,7 @@ cd apps/editor
 pnpm deploy:cf
 ```
 
-Merging to `main` does not deploy. The Worker needs three secrets, set once with `wrangler secret put`: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `SESSION_KEY` (32 random bytes, base64). `APP_ORIGIN` is a plain variable in `wrangler.jsonc`. The GitHub OAuth App callback URL for production is `https://tei-editor.ldas.jp/api/auth/callback/github`.
+Merging to `main` does not deploy. The Worker needs three secrets, set once with `wrangler secret put`: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `SESSION_KEY` (32 random bytes, base64). `APP_ORIGIN` is a plain variable in `wrangler.jsonc`. The GitHub OAuth App callback URL for production is `https://utsushi.ldas.jp/api/auth/callback/github`. The former address `tei-editor.ldas.jp` only redirects to `utsushi.ldas.jp` (same path and query).
 
 ## Adding a new editing mode
 

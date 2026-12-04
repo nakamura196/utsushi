@@ -12,7 +12,7 @@
 import { capStream, isBlockedHost } from './iiif-proxy'
 
 export const MAX_MANIFEST_BYTES = 10 * 1024 * 1024
-export const USER_AGENT = 'utsushi (+https://tei-editor.ldas.jp)'
+export const USER_AGENT = 'utsushi (+https://utsushi.ldas.jp)'
 
 function jsonError(error: string, status: number): Response {
   return new Response(JSON.stringify({ error }), {

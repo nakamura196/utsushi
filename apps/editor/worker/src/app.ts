@@ -20,7 +20,7 @@ export interface Env {
   GITHUB_CLIENT_SECRET: string
   /** 32 random bytes, base64. Rotating it logs everyone out. */
   SESSION_KEY: string
-  /** e.g. https://tei-editor.ldas.jp (no trailing slash). */
+  /** e.g. https://utsushi.ldas.jp (no trailing slash). */
   APP_ORIGIN: string
 }
 
