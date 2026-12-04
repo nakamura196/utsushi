@@ -9,7 +9,7 @@ import { GitHubRepoList, GitHubRepo } from '@/components/github/GitHubRepoList'
 import { GitHubFileList, GitHubFile } from '@/components/github/GitHubFileList'
 import { CreateFileDialog } from '@/components/dialogs/CreateFileDialog'
 import { Link } from '@/src/i18n/navigation'
-import { resolveEditorMode } from '@/lib/editor-mode'
+import { booksConfigOf, resolveEditorMode } from '@/lib/editor-mode'
 
 function GitHubBrowserContent() {
   const { data: session } = useSession()
@@ -19,7 +19,7 @@ function GitHubBrowserContent() {
   const [selectedRepo, setSelectedRepo] = useState<GitHubRepo | null>(null)
   const [showCreateDialog, setShowCreateDialog] = useState(false)
   const selectedBranch = (searchParams.get('branch') || searchParams.get('gh_branch') || '').trim() || undefined
-  // Repositories organised by books (.tei-editor.json "genetic") get a link to the book view.
+  // Repositories organised by books (.tei-editor.json "genetic", or "books" set) get a link to the book view.
   const [bookRepo, setBookRepo] = useState<string | null>(null)
   const selectedKey = selectedRepo ? `${selectedRepo.owner}/${selectedRepo.name}@${selectedBranch ?? ''}` : null
 
@@ -30,7 +30,7 @@ function GitHubBrowserContent() {
     const key = `${selectedRepo.owner}/${selectedRepo.name}@${selectedBranch ?? ''}`
     resolveEditorMode(selectedRepo.owner, selectedRepo.name, undefined, selectedBranch).then(
       (config) => {
-        if (!cancelled && config.mode === 'genetic') setBookRepo(key)
+        if (!cancelled && booksConfigOf(config)) setBookRepo(key)
       },
       () => {},
     )

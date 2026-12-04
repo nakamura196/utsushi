@@ -1,18 +1,21 @@
 // Book view for book-based modes (docs/plans/editor-modes.md, Stage 2).
 //   /books?owner=&repo=          books in the repository, "add book"
 //   /books?owner=&repo=&book=    pages of one book, "add pages"
-// Only repositories whose .tei-editor.json says "genetic" are shown here, so
+// Only repositories whose .tei-editor.json says "genetic" are shown here with
+// those write actions. An OCR repository with "books": {"layout": "file-per-book"}
+// gets a read-only list from its index file instead (docs/plans/ocr-books.md), so
 // nothing is ever written into an OCR (Toyo Bunko) repository from this page.
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useTranslations } from 'use-intl'
 import { errorText } from '@/lib/error-text'
-import { BookOpen, ChevronRight, ExternalLink, ImagePlus, Library, Plus } from 'lucide-react'
+import { BookOpen, ChevronRight, ExternalLink, FileText, ImagePlus, Library, Plus, Search } from 'lucide-react'
 import { useSession, signIn } from '@/lib/session'
 import { useSearchParams } from '@/src/navigation'
 import { Link, useRouter } from '@/src/i18n/navigation'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
-import { resolveEditorMode, type EditorModeConfig } from '@/lib/editor-mode'
+import { booksConfigOf, resolveEditorMode, type BooksConfig, type EditorModeConfig } from '@/lib/editor-mode'
+import { compareBookNames, countBookStatuses, OCR_BOOK_STATUSES, type BooksIndex, type OcrBookStatus } from '@/lib/ocr-books'
 import {
   countProgress,
   isValidName,
@@ -30,6 +33,7 @@ import {
   getPageSummary,
   listBooks,
   mapLimit,
+  readBooksIndex,
   type BookDetail,
   type BookEntry,
   type BookListing,
@@ -141,13 +145,21 @@ export default function Books() {
       </Shell>
     )
   }
-  if (mode.config?.mode !== 'genetic') {
+  const booksConfig = mode.config ? booksConfigOf(mode.config) : null
+  if (!booksConfig) {
     return (
       <Shell>
         <p>{t('notBookRepository', { repo: `${owner}/${repo}${branch ? `@${branch}` : ''}` })}</p>
         <Link href={githubHref(owner, repo, branch)} className="text-[var(--ds-primary)] underline">
           {t('backToGitHub')}
         </Link>
+      </Shell>
+    )
+  }
+  if (booksConfig.layout === 'file-per-book') {
+    return (
+      <Shell>
+        <FileBookList owner={owner} repo={repo} branch={branch} config={booksConfig} />
       </Shell>
     )
   }
@@ -232,7 +244,7 @@ const cardClass =
 
 const MAX_LIST_SUMMARY_PAGES = 200
 
-function statusBadgeStyle(status: GePageStatus): { pill: string; dot: string } {
+function statusBadgeStyle(status: GePageStatus | 'unset'): { pill: string; dot: string } {
   if (status === 'done') {
     return {
       pill: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
@@ -245,16 +257,22 @@ function statusBadgeStyle(status: GePageStatus): { pill: string; dot: string } {
       dot: 'bg-amber-500',
     }
   }
+  if (status === 'unset') {
+    return {
+      pill: 'bg-transparent text-[var(--ds-fg-muted)] border-dashed border-[var(--ds-border)]',
+      dot: 'border border-neutral-400',
+    }
+  }
   return {
     pill: 'bg-[var(--ds-surface)] text-[var(--ds-fg-muted)] border-[var(--ds-border)]',
     dot: 'bg-neutral-400',
   }
 }
 
-function StatusBadge({ status, label }: { status: GePageStatus; label: string }) {
+function StatusBadge({ status, label }: { status: GePageStatus | 'unset'; label: string }) {
   const { pill, dot } = statusBadgeStyle(status)
   return (
-    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded-full border shrink-0 ${pill}`} data-page-status={status}>
+    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded-full border shrink-0 whitespace-nowrap ${pill}`} data-page-status={status}>
       <span className={`w-1.5 h-1.5 rounded-full ${dot}`} aria-hidden />
       {label}
     </span>
@@ -455,6 +473,174 @@ function BookList({ owner, repo, branch }: { owner: string; repo: string; branch
             </li>
           ))}
         </ul>
+      )}
+    </>
+  )
+}
+
+// ------------------------------------------------- book list, one file per book
+
+type FileBookFilter = 'all' | 'unset' | OcrBookStatus
+
+/** Books of an OCR repository where one TEI file is one book, read from the index (read only). */
+function FileBookList({
+  owner,
+  repo,
+  branch,
+  config,
+}: {
+  owner: string
+  repo: string
+  branch?: string
+  config: Extract<BooksConfig, { layout: 'file-per-book' }>
+}) {
+  const t = useTranslations('Books')
+  const te = useTranslations('BookErrors')
+  const [index, setIndex] = useState<BooksIndex | null | undefined>(undefined)
+  // The error itself, translated when shown, so loading does not depend on the translator.
+  const [error, setError] = useState<unknown>(null)
+  const [filter, setFilter] = useState<FileBookFilter>('all')
+  const [query, setQuery] = useState('')
+
+  const load = useCallback(() => {
+    let cancelled = false
+    setError(null)
+    setIndex(undefined)
+    readBooksIndex(owner, repo, config.index, undefined, branch).then(
+      (i) => !cancelled && setIndex(i),
+      (e) => !cancelled && setError(e ?? new Error('Unknown error')),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [owner, repo, branch, config.index])
+  useEffect(load, [load])
+
+  const rows = useMemo(
+    () => (index ? Object.entries(index.books).sort(([a], [b]) => compareBookNames(a, b)) : []),
+    [index],
+  )
+  const counts = useMemo(() => countBookStatuses(rows.map(([, e]) => e)), [rows])
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return rows.filter(([name, e]) => {
+      if (filter !== 'all' && (e.status ?? 'unset') !== filter) return false
+      return !q || name.toLowerCase().includes(q) || e.title.toLowerCase().includes(q)
+    })
+  }, [rows, filter, query])
+
+  const statusLabel = (s: OcrBookStatus | 'unset') =>
+    s === 'unset' ? t('statusUnset') : s === 'done' ? t('statusDone') : s === 'in-progress' ? t('statusInProgress') : t('statusTodo')
+
+  return (
+    <>
+      <Breadcrumbs owner={owner} repo={repo} branch={branch} />
+      <div>
+        <h1 className="text-2xl font-semibold">{t('books')}</h1>
+        <p className="text-sm text-[var(--ds-fg-muted)]">{t('fileBooksIntro')}</p>
+      </div>
+      {error !== null && <ErrorBox message={errorText(error, te)} onRetry={load} />}
+      {index === undefined && error === null && <p className="text-sm text-[var(--ds-fg-muted)]">{t('loading')}</p>}
+      {index === null && (
+        <EmptyState
+          icon={<Library aria-hidden className="w-7 h-7" />}
+          title={t('noIndexTitle')}
+          body={t('noIndex', { index: config.index, dir: config.dir || '/' })}
+        />
+      )}
+      {index && (
+        <>
+          <section
+            className="rounded-lg border border-[var(--ds-border)] bg-[var(--ds-bg)] px-4 py-3 flex flex-col gap-2.5"
+            data-testid="file-books-progress"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+              <span className="font-medium">
+                {t('bookProgressSummary', {
+                  done: counts.done,
+                  total: counts.total,
+                  percent: counts.total > 0 ? Math.round((counts.done / counts.total) * 100) : 0,
+                })}
+              </span>
+            </div>
+            <ProgressBar
+              progress={{
+                total: counts.total,
+                done: counts.done,
+                inProgress: counts['in-progress'],
+                todo: counts.todo + counts.unset,
+                percent: counts.total > 0 ? Math.round((counts.done / counts.total) * 100) : 0,
+              }}
+            />
+            <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label={t('filterAll')}>
+              {(['all', 'unset', ...OCR_BOOK_STATUSES] as const).map((f) => {
+                const active = filter === f
+                return (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setFilter(f)}
+                    aria-pressed={active}
+                    data-filter={f}
+                    className={`px-2.5 py-1 rounded-full border cursor-pointer transition ${
+                      active
+                        ? 'bg-[var(--ds-primary)] text-white border-[var(--ds-primary)]'
+                        : 'border-[var(--ds-border)] text-[var(--ds-fg-muted)] hover:bg-[var(--ds-surface)]'
+                    }`}
+                  >
+                    {f === 'all' ? t('filterAll') : statusLabel(f)} ({f === 'all' ? counts.total : counts[f]})
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+          <label className="relative block max-w-sm">
+            <span className="sr-only">{t('searchBooks')}</span>
+            <Search aria-hidden className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-[var(--ds-fg-muted)]" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('searchBooks')}
+              className={`${inputClass} pl-8`}
+            />
+          </label>
+          {visible.length === 0 ? (
+            <p className="text-sm text-[var(--ds-fg-muted)]">{t('noMatchingBooks')}</p>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-[var(--ds-border)]">
+              <table className="w-full text-sm" data-testid="file-books-table">
+                <thead className="bg-[var(--ds-surface)] text-xs text-[var(--ds-fg-muted)] text-left">
+                  <tr>
+                    <th className="px-3 py-2 font-medium whitespace-nowrap">{t('shelfNumber')}</th>
+                    <th className="px-3 py-2 font-medium">{t('bookTitle')}</th>
+                    <th className="px-3 py-2 font-medium text-right whitespace-nowrap">{t('pages')}</th>
+                    <th className="px-3 py-2 font-medium whitespace-nowrap">{t('status')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map(([name, e]) => (
+                    <tr key={name} className="border-t border-[var(--ds-border)] hover:bg-[var(--ds-surface)]">
+                      <td className="px-3 py-2 font-mono whitespace-nowrap">
+                        <Link href={editorHref(owner, repo, e.file, branch)} className="inline-flex items-center gap-1.5 text-[var(--ds-primary)] hover:underline">
+                          <FileText aria-hidden className="w-3.5 h-3.5" />
+                          {name}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2">{e.title}</td>
+                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
+                        {e.pages > 0 ? e.pages : <span className="text-xs text-[var(--ds-fg-muted)]">{t('noTextYet')}</span>}
+                      </td>
+                      <td className="px-3 py-2">
+                        <StatusBadge status={e.status ?? 'unset'} label={statusLabel(e.status ?? 'unset')} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
     </>
   )

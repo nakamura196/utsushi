@@ -2,7 +2,9 @@
 // No file must mean the OCR mode, so Toyo Bunko repositories keep working unchanged.
 
 import {
+  booksConfigOf,
   clearEditorModeCache,
+  DEFAULT_MODE_CONFIG,
   fetchModeConfig,
   MODE_CONFIG_PATH,
   ModeConfigError,
@@ -47,6 +49,57 @@ describe('parseModeConfig', () => {
       parseModeConfig(text)
     } catch (e) {
       expect((e as ModeConfigError).code).toBe(code)
+    }
+  })
+})
+
+describe('books in .tei-editor.json (docs/plans/ocr-books.md)', () => {
+  it('an OCR repository with one file per book keeps the OCR mode and gets a book list', () => {
+    const config = parseModeConfig('{"mode":"ocr","books":{"layout":"file-per-book","dir":"docs","index":"books-index.json"}}')
+    expect(config).toEqual({
+      mode: 'ocr',
+      source: 'file',
+      books: { layout: 'file-per-book', dir: 'docs', index: 'books-index.json' },
+    })
+    expect(booksConfigOf(config)).toEqual({ layout: 'file-per-book', dir: 'docs', index: 'books-index.json' })
+  })
+
+  it('file-per-book defaults: books at the root, index books-index.json', () => {
+    expect(parseModeConfig('{"mode":"ocr","books":{"layout":"file-per-book"}}').books).toEqual({
+      layout: 'file-per-book',
+      dir: '',
+      index: 'books-index.json',
+    })
+  })
+
+  it('genetic repositories have the folder-per-book list with or without "books"', () => {
+    expect(booksConfigOf(parseModeConfig('{"mode":"genetic"}'))).toEqual({ layout: 'folder-per-book' })
+    expect(booksConfigOf(parseModeConfig('{"mode":"genetic","books":true}'))).toEqual({ layout: 'folder-per-book' })
+  })
+
+  it('OCR repositories without "books" (and the default, no file) have no book list', () => {
+    expect(booksConfigOf(parseModeConfig('{"mode":"ocr"}'))).toBeNull()
+    expect(booksConfigOf(parseModeConfig('{"mode":"ocr","books":false}'))).toBeNull()
+    expect(booksConfigOf(DEFAULT_MODE_CONFIG)).toBeNull()
+  })
+
+  it.each([
+    ['folder-per-book in an OCR repository (it would write book.json there)', '{"mode":"ocr","books":true}'],
+    ['folder-per-book in an OCR repository, spelled out', '{"mode":"ocr","books":{"layout":"folder-per-book"}}'],
+    ['file-per-book in a genetic repository', '{"mode":"genetic","books":{"layout":"file-per-book"}}'],
+    ['an unknown layout', '{"mode":"ocr","books":{"layout":"shelf"}}'],
+    ['a string', '{"mode":"ocr","books":"docs"}'],
+    ['a dir going up', '{"mode":"ocr","books":{"layout":"file-per-book","dir":"../x"}}'],
+    ['an absolute dir', '{"mode":"ocr","books":{"layout":"file-per-book","dir":"/docs"}}'],
+    ['an empty index', '{"mode":"ocr","books":{"layout":"file-per-book","index":""}}'],
+    ['a non-string index', '{"mode":"ocr","books":{"layout":"file-per-book","index":1}}'],
+  ])('rejects %s', (_label, text) => {
+    try {
+      parseModeConfig(text)
+      expect.unreachable()
+    } catch (e) {
+      expect(e).toBeInstanceOf(ModeConfigError)
+      expect((e as ModeConfigError).code).toBe('invalid-config')
     }
   })
 })
