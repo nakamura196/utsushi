@@ -5,7 +5,7 @@
 import { useEffect, type MouseEvent } from 'react'
 import { useLocation, useParams } from 'react-router'
 import { useLocale, useTranslations } from 'use-intl'
-import { MarkdownContent, Prose } from '@nakamura196/react-ui'
+import { MarkdownContent, PageTitle, Prose } from '@nakamura196/react-ui'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
 import { Footer } from '@/components/layout/Footer'
 import PageContainer from '@/components/layout/PageContainer'
@@ -62,9 +62,9 @@ function Overview({ locale }: { locale: DocLocale }) {
   const t = useTranslations('Docs')
   const tModes = useTranslations('Modes')
   return (
+    <>
+    <PageTitle title={t('title')} lead={t('subtitle')} />
     <Prose className="max-sm:prose-base">
-      <h1 className="text-3xl [font-family:var(--ds-font-serif)] text-[var(--ds-fg)]">{t('title')}</h1>
-      <p className="text-[var(--ds-fg-muted)]">{t('subtitle')}</p>
 
       <h2 className="mt-12 border-b border-[var(--ds-border)] pb-2 text-xl text-[var(--ds-fg)] sm:text-[1.375rem]">{t('common')}</h2>
       <p className="text-[var(--ds-fg-muted)]">{t('commonIntro')}</p>
@@ -107,6 +107,7 @@ function Overview({ locale }: { locale: DocLocale }) {
         })}
       </div>
     </Prose>
+    </>
   )
 }
 
