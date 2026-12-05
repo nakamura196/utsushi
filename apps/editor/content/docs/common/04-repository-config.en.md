@@ -75,6 +75,18 @@ Here is an example with four stages: the XML is prepared, a corrector works on i
 - A status written in a file that is not in the list (a renamed id, a typo) is shown as it is with "unknown status", counted apart, and left untouched unless someone chooses another status.
 - Like the screen mode, the list comes from the nearest settings file. A settings file in a folder without `statuses` uses the default three; it does not borrow the list from a folder above.
 
+## Assigning books (optional)
+
+Add `"assignment": true` to the settings file to let a project hand out books.
+It is off by default: without it, nothing about assignees appears on any screen.
+
+```json
+{ "mode": "ocr", "books": { "layout": "file-per-book", "dir": "docs" }, "assignment": true }
+```
+
+With it on, the book list gets an "Assignee" column, a filter, and tick boxes to assign several books at once; the book screen gets an "Assignee" control next to the status; and the CSV gets an `assignee` column.
+The assignee is kept in the TEI as a history, like the status. See [Using the book list](/docs/modes/books/using).
+
 ## Mistakes in the settings
 
 If the settings file cannot be read as JSON, names an unknown `mode`, or has a `statuses` list that breaks the rules above (an id used twice, no label, more than one `credit`), an error screen is shown and no editor opens.

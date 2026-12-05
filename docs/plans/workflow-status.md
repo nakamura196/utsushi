@@ -1,6 +1,6 @@
 # Plan: a workflow each project defines, kept in the TEI
 
-Status: design, 2026-12-05 (Stages 1–3 built). Extends `status-by.md` (who last changed a status) and `ocr-books.md` (book list for
+Status: design, 2026-12-05 (Stages 1–4 built). Extends `status-by.md` (who last changed a status) and `ocr-books.md` (book list for
 OCR repositories). Applies to both book layouts (file-per-book and folder-per-book).
 
 ## Why
@@ -278,3 +278,35 @@ be written to `revisionDesc/@status`.
   the editor with `page=N`. Not done: the genetic book list and genetic editor (the pages are separate files there; a bookmark per
   page file would need its own design).
 - Docs: `content/docs/modes/ocr/01-using.{ja,en}.md` say it lives in this browser only; news item `bookmark`.
+
+## Stage 4 as built (2026-12-06)
+
+(c) the assignee. Off unless `"assignment": true` in `.tei-editor.json` (`parseModeConfig`; a non-boolean is a config error; `false` = absent).
+With it off no screen shows anything of it. It reaches the screens from the same nearest-config lookup as the statuses
+(`EditorBooks.assignment`, `FileBookList`'s `assignment`).
+
+- TEI: `lib/assignment-change.ts` writes and reads `change[@type="assignment"]` exactly as in (c) above (`<name ref="https://github.com/x"/>`
+  for an account, `<name>text</name>` for free text, no `name` = cleared). A `name/@ref` that is not a GitHub account is read as text.
+  The index (`BooksIndexEntry.assignee`, a string: the login or the free text) is the latest change; the version stays 2 (additive), and
+  `scripts/books-index.ts` fills it through `bookIndexEntry`, so a rebuild needs no change to the script.
+- Not disturbing status changes: the insert and check logic of Stage 2 was made generic (`insertChangeText`, `assertOnlyInsertedChange`,
+  `insertHeaderChange` in `lib/status-change.ts`); the status path behaves as before. Each reader looks only at its own `@type`, so
+  "the latest status change" and "the current assignee" are independent. The assignment check is stricter than the status one: the
+  `<revisionDesc` start tag must not change at all (`assertOnlyAssignmentEdit`).
+- Writing: `setFileBookAssignments` (`lib/book-store.ts`) takes any number of book paths and writes all changed book files and the index in
+  ONE commit through `commitFiles` (the Git data API path the status change already uses; it reads at the branch head and retries on a
+  conflict). One book = the same function with one path. A book that already has that assignee is left out (no empty history line); if none
+  changes, nothing is committed. If one book cannot be edited safely, nothing is committed. The index entry of a changed book is rebuilt
+  from its file, as for status changes.
+- OCR editor: `components/editor/BookAssigneeSelect.tsx` next to the status selector; applying commits at once and the editor keeps the
+  change in memory for the next text save (`assignOverride`, `withBookAssignmentChanges`), like the status, so a text save does not lose it.
+- List: `FileBookList` gets an Assignee column, a filter (all / unassigned / each person found in the index), tick boxes (shown to signed-in
+  users with write access) and one "Assign N selected" bar. The CSV has `assignee` after the other columns when on.
+- Choices (`lib/collaborators.ts`, `components/books/AssigneeChooser.tsx`): the repository's collaborators (`repos.listCollaborators`,
+  paginated, cached per page load; any failure gives an empty list) plus "Other name…" free text; "Nobody" clears. Nothing is written until
+  "Assign" is pressed (a select that commits on change would be dangerous for a bulk action). Free text is trimmed and its runs of
+  whitespace collapsed. Choice where the plan was silent: the picker is not preselected to the current assignee when it is not a collaborator
+  and not free text; it then shows the text field.
+- Not done: the genetic layout has no assignee (the plan's (c) covers books with a book list; genetic status is per page). A "history" pop-up
+  for assignments (status has one; not asked for). The collaborators call needs the token's `repo` scope, which sign-in already has.
+- Docs: `content/docs/common/04-repository-config.{ja,en}.md`, `content/docs/modes/books/01-using.{ja,en}.md`; news item `assignee`.

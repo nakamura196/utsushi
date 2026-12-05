@@ -50,6 +50,8 @@ export interface EditorModeConfig {
   books?: BooksConfig
   /** Status list, as written in the file. Use `workflowStatusesOf` for the effective value. */
   statuses?: WorkflowStatus[]
+  /** `"assignment": true`: books can be assigned to someone (docs/plans/workflow-status.md (c)). Absent = off. */
+  assignment?: boolean
   /** Where the mode came from: the repository's file, or the default (no file). */
   source: 'file' | 'default'
   /** Folder holding the file that decided the mode; "" = repository root (also for the default). */
@@ -202,7 +204,7 @@ export function parseModeConfig(text: string, base = ''): EditorModeConfig {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     throw new ModeConfigError('invalid-config', `${MODE_CONFIG_PATH} must be a JSON object`)
   }
-  const { mode, profile, books, statuses } = data as Record<string, unknown>
+  const { mode, profile, books, statuses, assignment } = data as Record<string, unknown>
   if (mode === undefined) {
     throw new ModeConfigError('invalid-config', `${MODE_CONFIG_PATH} has no "mode"`)
   }
@@ -216,6 +218,10 @@ export function parseModeConfig(text: string, base = ''): EditorModeConfig {
   if (profile !== undefined) config.profile = profile
   if (books !== undefined && books !== false) config.books = parseBooksConfig(books, mode, base)
   if (statuses !== undefined) config.statuses = parseStatuses(statuses)
+  if (assignment !== undefined) {
+    if (typeof assignment !== 'boolean') throw new ModeConfigError('invalid-config', `"assignment" in ${MODE_CONFIG_PATH} must be true or false`)
+    if (assignment) config.assignment = true
+  }
   return config
 }
 
