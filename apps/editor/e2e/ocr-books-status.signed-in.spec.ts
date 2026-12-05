@@ -94,3 +94,62 @@ test('sets the book status in one small commit, keeps it through a text save, an
   await expect(rows.first()).toContainText(BOOK)
   await page.screenshot({ path: 'e2e/.report/ocr-books-status-list.png' })
 })
+
+// A status list of the repository's own (docs/plans/workflow-status.md, Stage 1), on a second throwaway branch whose
+// root `.tei-editor.json` gets four statuses: the editor offers their labels, writes the id, and the list filters by it.
+test('uses the status list of .tei-editor.json', async ({ page }) => {
+  const branch = `${BRANCH}-statuses`
+  const ref = await gh(`/git/ref/heads/${SOURCE_BRANCH}`)
+  await gh('/git/refs', { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: ref.object.sha }) })
+  try {
+    const current = await gh(`/contents/.tei-editor.json?ref=${branch}`)
+    const config = JSON.parse(Buffer.from(current.content, 'base64').toString('utf8'))
+    config.statuses = [
+      { id: 'todo', label: { ja: '準備済', en: 'Prepared' } },
+      { id: 'in-progress', label: { ja: '作業中', en: 'In progress' } },
+      { id: 'done', label: { ja: '作業完了', en: 'Work done' }, credit: true },
+      { id: 'checked', label: { ja: '確認済', en: 'Checked' } },
+    ]
+    await gh('/contents/.tei-editor.json', {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: 'smoke: four statuses',
+        content: Buffer.from(JSON.stringify(config, null, 2) + '\n').toString('base64'),
+        sha: current.sha,
+        branch,
+      }),
+    })
+
+    await page.goto(`/ja/editor?${new URLSearchParams({ gh_owner: OWNER, gh_repo: REPO, gh_path: FILE, gh_branch: branch })}`)
+    const select = page.getByTestId('book-status').locator('select')
+    await expect(select).toBeVisible({ timeout: 60_000 })
+    await expect(select.locator('option[value="checked"]')).toHaveText('確認済')
+    await expect(select.locator('option[value="todo"]')).toHaveText('準備済')
+
+    const base = (await gh(`/git/ref/heads/${branch}`)).object.sha
+    await select.selectOption('checked')
+    await expect(page.getByText('本の状態を GitHub に保存しました')).toBeVisible({ timeout: 30_000 })
+    const cmp = await gh(`/compare/${base}...${branch}`)
+    expect(cmp.total_commits).toBe(1)
+    expect(cmp.commits[0].commit.message).toBe(`Set status of ${FILE} to checked`)
+    const file = await (
+      await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE}?ref=${branch}`, {
+        headers: { authorization: `Bearer ${GH_TOKEN}`, accept: 'application/vnd.github.raw' },
+      })
+    ).text()
+    expect(file).toMatch(/<revisionDesc[^>]*status="checked"/)
+
+    await page.goto(`/ja/books?${new URLSearchParams({ owner: OWNER, repo: REPO, branch })}`)
+    await expect(page.getByTestId('file-books-table')).toBeVisible({ timeout: 60_000 })
+    const filter = page.locator('[data-filter="checked"]')
+    await expect(filter).toContainText('確認済')
+    await filter.click()
+    const rows = page.getByTestId('file-books-table').locator('tbody tr')
+    await expect(rows).toHaveCount(1)
+    await expect(rows.first()).toContainText(BOOK)
+    await expect(rows.first()).toContainText('確認済')
+    await page.screenshot({ path: 'e2e/.report/ocr-books-status-custom-list.png' })
+  } finally {
+    await gh(`/git/refs/heads/${branch}`, { method: 'DELETE' }).catch((e) => console.error(e))
+  }
+})
