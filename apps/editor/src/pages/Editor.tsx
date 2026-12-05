@@ -47,6 +47,7 @@ import {
   appendZonesAndLines,
   replaceRangeWithOcr,
   materializeLinesForZones,
+  type OcrLineAttrs,
 } from '@/lib/ocr/apply'
 import { OcrModal } from '@/components/ocr/OcrModal'
 import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
@@ -1228,9 +1229,9 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   // inside that range, in its place in the reading order (replaceRangeWithOcr);
   // the zone drawn to mark the range goes too. Lines the engine could not
   // place come in as lines without a zone.
-  const handleApplyPageOcr = useCallback((detections: OcrDetection[], rangeZoneId?: string) => {
+  const handleApplyPageOcr = useCallback((detections: OcrDetection[], rangeZoneId?: string, attrs?: OcrLineAttrs) => {
     if (!detections.length) return
-    const created = detectionsToZonesAndLines(detections)
+    const created = detectionsToZonesAndLines(detections, undefined, attrs)
     if (!created.length) return
 
     if (rangeZoneId) setSelectedZoneId(null)
@@ -1540,6 +1541,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         cropContext={buildCropContext()}
         selectedZone={currentPage?.zones.find(z => z.id === selectedZoneId) ?? null}
         pageZones={currentPage?.zones ?? []}
+        availableTypes={availableTypes}
+        availableSubtypes={availableSubtypes}
         onApply={handleApplyPageOcr}
       />
     </div>
