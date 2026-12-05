@@ -176,6 +176,8 @@
     "redo": "やり直す (Ctrl/⌘+Shift+Z)",
     "textSmaller": "文字を小さくする",
     "textLarger": "文字を大きくする",
+    "lineSpacingCompact": "行間を狭める（一画面に多くの行を表示）",
+    "lineSpacingNormal": "行間を元に戻す",
     "layout": "並び方",
     "layoutAuto": "自動",
     "layoutSide": "左右に並べる",
