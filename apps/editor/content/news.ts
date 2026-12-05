@@ -19,6 +19,26 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    id: 'bookmark',
+    date: '2026-12-06',
+    title: {
+      ja: '前に作業していたページから続けられるようになりました',
+      en: 'Continue from the page where you stopped',
+    },
+    body: {
+      ja: [
+        '本を開くと、前に作業していたページから続ける「N ページ目から続ける」ボタンが出ます。押したときだけそのページに移ります。ページを指定したリンクは、そのとおりに開きます。',
+        'OCR の本の一覧には、作業したことのある本の横に「続き」のリンクが出ます。',
+        '続きの位置は、このブラウザの中だけに記憶します。GitHub には保存しないので、ほかの人には見えず、別のパソコンには移りません。',
+      ],
+      en: [
+        'When you open a book, a button "Continue from page N" offers to go back to where you stopped. It moves only when you press it, and a link that names a page opens as written.',
+        'In the OCR book list, a "Continue" link appears next to books you have worked on.',
+        'The place is remembered in this browser only. It is not saved to GitHub, so other people do not see it and it does not move to another computer.',
+      ],
+    },
+  },
+  {
     id: 'status-history',
     date: '2026-12-05',
     title: {

@@ -121,3 +121,35 @@ test('sets the book status in one small commit, keeps it through a text save, an
   await expect(rows.first()).toContainText(BOOK)
   await page.screenshot({ path: 'e2e/.report/ocr-books-status-list.png' })
 })
+
+// The bookmark (docs/plans/workflow-status.md (d)): kept in this browser, offered but never taken by itself.
+test('remembers the page in this browser, offers it, and never overrides a link with a page', async ({ page }) => {
+  const q = (extra: Record<string, string> = {}) => `/ja/editor?${new URLSearchParams({ gh_owner: OWNER, gh_repo: REPO, gh_path: FILE, gh_branch: BRANCH, ...extra })}`
+  // A link with a page opens that page and saves it as the bookmark; nothing is offered.
+  await page.goto(q({ page: '3' }))
+  await expect(page.getByTestId('book-status')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('bookmark-offer')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('utsushi-bookmarks') ?? '')).toContain('"page":3')
+
+  // No page in the link: the offer shows, and the editor stays on page 1 until it is accepted.
+  await page.goto(q())
+  await expect(page.getByTestId('bookmark-offer')).toBeVisible({ timeout: 60_000 })
+  await expect(page).toHaveURL(/page=1(&|$)/)
+  await expect(page.getByTestId('bookmark-continue')).toContainText('3')
+  await page.getByTestId('bookmark-continue').click()
+  await expect(page).toHaveURL(/page=3(&|$)/)
+  await expect(page.getByTestId('bookmark-offer')).toHaveCount(0)
+
+  // Another link with a page is followed as written, and does not offer anything.
+  await page.goto(q({ page: '2' }))
+  await expect(page.getByTestId('book-status')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('bookmark-offer')).toHaveCount(0)
+  await page.goto(q({ page: '3' }))
+  await expect(page.getByTestId('book-status')).toBeVisible({ timeout: 60_000 })
+
+  // The book list shows "continue" for it.
+  await page.goto(`/ja/books?${new URLSearchParams({ owner: OWNER, repo: REPO, branch: BRANCH })}`)
+  await expect(page.getByTestId('file-books-table')).toBeVisible({ timeout: 60_000 })
+  const link = page.getByTestId('file-books-table').locator('tbody tr').filter({ hasText: BOOK }).getByTestId('book-continue')
+  await expect(link).toHaveAttribute('href', /page=3/)
+})

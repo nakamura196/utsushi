@@ -12,6 +12,14 @@ No setting is needed. Repositories without the settings file, and local files, o
 3. Press "Add region" and click two opposite corners on the image. A new region and an empty line are inserted right after the selected line.
 4. Run OCR on a single region or on the whole page. When done, save to GitHub or download the XML.
 
+## Continue where you stopped
+
+When you move between pages, the editor remembers the page (and the selected line) in this browser.
+Open the same book later without a page in the link, and a button offers "Continue from page N". It never jumps by itself, and a link that names a page is always followed as written.
+In the book list, a "Continue" link appears next to books you have worked on.
+
+The bookmark lives in this browser only. It is not saved to GitHub, so other people do not see it and it does not follow you to another computer or browser. Clearing the site data forgets it. The latest 500 books are kept.
+
 ## Lines
 
 Add lines with "Insert line" between lines or "Add to End". Drag to reorder. Press the expand icon to edit a line's attributes.

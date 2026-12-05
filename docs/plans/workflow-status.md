@@ -1,6 +1,6 @@
 # Plan: a workflow each project defines, kept in the TEI
 
-Status: design, 2026-12-05 (Stages 1 and 2 built). Extends `status-by.md` (who last changed a status) and `ocr-books.md` (book list for
+Status: design, 2026-12-05 (Stages 1–3 built). Extends `status-by.md` (who last changed a status) and `ocr-books.md` (book list for
 OCR repositories). Applies to both book layouts (file-per-book and folder-per-book).
 
 ## Why
@@ -258,3 +258,23 @@ be written to `revisionDesc/@status`.
   it must keep `change[@type="status"]` before Stage 2 is used there. The smoke tests are extended
   (`e2e/ocr-books-status.signed-in.spec.ts`, `e2e/genetic.signed-in.spec.ts`: two successive changes leave two lines, the pop-up
   lists both) but were not run against real GitHub.
+
+## Stage 3 as built (2026-12-06)
+
+(d) the bookmark, in the browser only. No TEI, index or config change.
+
+- `lib/bookmarks.ts` (pure apart from the storage lookup, tested): one `localStorage` entry `utsushi-bookmarks`, a map from
+  `owner/repo@branch:path` to `{page, pageId?, line?, at}`; only the latest 500 books are kept. Every access is in try/catch and
+  parsing is tolerant, so the editor works with storage blocked.
+- Choice where the plan was silent: the plan says "canvas id"; the OCR editor's own address is the page number (`page=`), so the
+  bookmark stores the page number and the page's id in the file (`TEIPage.id`). On reading, the id is tried first (pages added or removed
+  in between), then the number; a bookmark that fits neither is not offered.
+- Saving: the OCR editor (`src/pages/Editor.tsx`) writes it whenever the page or the selected line changes, for any GitHub file, not only
+  books. While the offer is open nothing is written (the editor is on page 1 only because it just opened).
+- Offer: on opening a GitHub file whose address has no `page`, a bar with a "Continue from page N (date)" button. It never moves by
+  itself; moving to another page by hand, or "Not now", closes it. An address with `page` is never overridden and never offered.
+  Page 1 is not offered (nothing to continue). Accepting also selects the stored line.
+- Book list: the OCR list (`FileBookList`) shows "Continue (p. N)" next to a book with a bookmark on page 2 or later; it links to
+  the editor with `page=N`. Not done: the genetic book list and genetic editor (the pages are separate files there; a bookmark per
+  page file would need its own design).
+- Docs: `content/docs/modes/ocr/01-using.{ja,en}.md` say it lives in this browser only; news item `bookmark`.

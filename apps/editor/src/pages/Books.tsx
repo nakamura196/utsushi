@@ -15,6 +15,7 @@ import { useSearchParams } from '@/src/navigation'
 import { Link, useRouter } from '@/src/i18n/navigation'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
 import { booksConfigOf, resolveEditorMode, workflowStatusesOf, type BooksConfig, type EditorModeConfig } from '@/lib/editor-mode'
+import { bookmarkKey, readBookmarks } from '@/lib/bookmarks'
 import { compareBookNames, countBookStatuses, type BooksIndex } from '@/lib/ocr-books'
 import { downloadCsv, csvFileName, geneticPagesCsv, ocrBooksCsv, type GeneticPageRow } from '@/lib/books-csv'
 import { useStatusLabels } from '@/lib/use-status-labels'
@@ -643,6 +644,8 @@ function FileBookList({
   // The status marked `credit` in the config: the list shows who set it last, and can be filtered by that person.
   const creditStatus = statuses.find((s) => s.credit)
   const [person, setPerson] = useState('')
+  // Where this browser stopped in each book (lib/bookmarks.ts); nothing is read from GitHub for it.
+  const bookmarks = useMemo(() => readBookmarks(), [])
 
   const load = useCallback(() => {
     let cancelled = false
@@ -827,6 +830,20 @@ function FileBookList({
                           <FileText aria-hidden className="w-3.5 h-3.5" />
                           {name}
                         </Link>
+                        {(() => {
+                          const bm = bookmarks[bookmarkKey({ owner, repo, branch, path: e.file })]
+                          if (!bm || bm.page < 2 || (e.pages > 0 && bm.page > e.pages)) return null
+                          return (
+                            <Link
+                              href={`${editorHref(owner, repo, e.file, branch)}&page=${bm.page}`}
+                              className="ml-2 text-xs text-[var(--ds-primary)] hover:underline font-sans"
+                              title={t('continueFromTitle', { page: bm.page, date: new Date(bm.at).toLocaleDateString() })}
+                              data-testid="book-continue"
+                            >
+                              {t('continueFrom', { page: bm.page })}
+                            </Link>
+                          )
+                        })()}
                       </td>
                       <td className="px-3 py-2">{e.title}</td>
                       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
