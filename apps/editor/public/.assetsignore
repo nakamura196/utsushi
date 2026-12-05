@@ -1,0 +1,4 @@
+# Files Wrangler must not upload as static assets (Cloudflare limit: 25 MiB per file).
+# Production loads ONNX models from NEXT_PUBLIC_OCR_MODEL_BASE (see scripts/copy-ocr-models.mjs),
+# so any local *.onnx copies left under public/ are never needed in the deploy.
+*.onnx
