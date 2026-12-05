@@ -1,0 +1,10 @@
+{
+  // Redirects the old address tei-editor.ldas.jp to utsushi.ldas.jp (same path and query).
+  // Deploy: npx wrangler deploy (from this directory), after the main Worker
+  // (apps/editor) has moved its custom domain to utsushi.ldas.jp.
+  "name": "tei-editor-redirect",
+  "main": "index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "tei-editor.ldas.jp", "custom_domain": true }]
+}

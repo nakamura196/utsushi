@@ -16,8 +16,8 @@ const mockedFetch = vi.mocked(fetchGitHubAPI)
 
 const repo: GitHubRepo = {
   id: 1,
-  name: 'toyo_urenja_tei',
-  fullName: 'toyo-bunko/toyo_urenja_tei',
+  name: 'books-tei',
+  fullName: 'toyo-bunko/books-tei',
   owner: 'toyo-bunko',
   defaultBranch: 'main',
   private: false,

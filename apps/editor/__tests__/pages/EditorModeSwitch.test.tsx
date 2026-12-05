@@ -128,23 +128,23 @@ it('OCR editor saves to another repository: it stays mounted during the new look
 it('passes gh_branch to resolveEditorMode when present in the URL', async () => {
   params = new URLSearchParams({
     gh_owner: 'toyo-bunko',
-    gh_repo: 'toyo_urenja_tei',
+    gh_repo: 'books-tei',
     gh_path: 'docs/001.xml',
     gh_branch: 'feat/trial',
   })
   mockResolve.mockResolvedValue({ mode: 'genetic', profile: 'ge-v1', source: 'file', base: '' })
   render(<EditorModeSwitch />)
   expect(await screen.findByTestId('genetic-editor')).toHaveTextContent('ge-v1')
-  expect(mockResolve).toHaveBeenCalledWith('toyo-bunko', 'toyo_urenja_tei', undefined, 'feat/trial', 'docs')
+  expect(mockResolve).toHaveBeenCalledWith('toyo-bunko', 'books-tei', undefined, 'feat/trial', 'docs')
 })
 
 it('file-per-book OCR repository: the OCR editor gets the book settings and the repository they came from', async () => {
-  params = new URLSearchParams({ gh_owner: 'Toyo-Bunko', gh_repo: 'toyo_urenja_tei', gh_path: 'docs/001-01.xml', gh_branch: 'books-list' })
+  params = new URLSearchParams({ gh_owner: 'Toyo-Bunko', gh_repo: 'books-tei', gh_path: 'docs/001-01.xml', gh_branch: 'books-list' })
   mockResolve.mockResolvedValue({ mode: 'ocr', source: 'file', base: '', books: { layout: 'file-per-book', dir: 'docs', index: 'books-index.json' } })
   render(<EditorModeSwitch />)
   const editor = await screen.findByTestId('ocr-editor')
   expect(JSON.parse(editor.dataset.books!)).toEqual({
-    repoKey: 'toyo-bunko/toyo_urenja_tei@books-list',
+    repoKey: 'toyo-bunko/books-tei@books-list',
     config: { layout: 'file-per-book', dir: 'docs', index: 'books-index.json' },
   })
 })

@@ -1,6 +1,7 @@
 {
   "name": "tei-iiif-editor-monorepo",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",

@@ -45,7 +45,7 @@ const index: BooksIndex = {
 
 beforeEach(() => {
   vi.mocked(useSession).mockReturnValue({ data: null, status: 'authenticated', update: vi.fn() } as unknown as ReturnType<typeof useSession>)
-  params = new URLSearchParams({ owner: 'toyo-bunko', repo: 'toyo_urenja_tei', branch: 'books' })
+  params = new URLSearchParams({ owner: 'toyo-bunko', repo: 'books-tei', branch: 'books' })
   mockResolve.mockResolvedValue(
     parseModeConfig('{"mode":"ocr","books":{"layout":"file-per-book","dir":"docs","index":"books-index.json"}}'),
   )
@@ -63,7 +63,7 @@ it('lists books from the index in shelf-number order and links each to the OCR e
   expect(href.pathname).toMatch(/\/editor$/)
   expect(href.searchParams.get('gh_path')).toBe('docs/001-02.xml')
   expect(href.searchParams.get('gh_branch')).toBe('books')
-  expect(mockIndex).toHaveBeenCalledWith('toyo-bunko', 'toyo_urenja_tei', 'books-index.json', undefined, 'books')
+  expect(mockIndex).toHaveBeenCalledWith('toyo-bunko', 'books-tei', 'books-index.json', undefined, 'books')
   // Read only: none of the folder-per-book reads or writes run.
   expect(listBooks).not.toHaveBeenCalled()
   expect(createBook).not.toHaveBeenCalled()

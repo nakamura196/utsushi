@@ -139,7 +139,7 @@ One Worker, `tei-iiif-editor`, serves both parts (`wrangler.jsonc`):
 
 - the Vite build in `dist/` is served as static assets, with unknown paths falling back to `index.html`;
 - only `/api/*` runs the Worker code, so page loads do not use Worker CPU time;
-- the custom domain is `tei-editor.ldas.jp`.
+- the custom domain is `utsushi.ldas.jp`; the former `tei-editor.ldas.jp` redirects to it (same path and query).
 
 The maintainer deploys by hand:
 

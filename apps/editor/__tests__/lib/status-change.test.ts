@@ -23,9 +23,9 @@ import { generateTEIXML, parseTEIXML } from '@/lib/tei-parser'
 const parser = new DOMParser()
 const TEI_NS = 'http://www.tei-c.org/ns/1.0'
 const NOW = new Date('2026-12-03T05:12:34.567Z')
-const DONE = newStatusChange('done', 'aitani', NOW)
+const DONE = newStatusChange('done', 'editor1', NOW)
 
-// Shaped like toyo-bunko/toyo_urenja_tei docs/001-01.xml (revisionDesc > listChange > change).
+// Shaped like a real one-book-per-file TEI (docs/001-01.xml) (revisionDesc > listChange > change).
 const ocrBook = (revisionDesc: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <TEI xmlns="http://www.tei-c.org/ns/1.0">
   <teiHeader>
@@ -50,8 +50,8 @@ const revOf = (xml: string) => parser.parseFromString(xml, 'application/xml').ge
 
 describe('the record', () => {
   it('is one element with whole seconds and a GitHub account URL', () => {
-    expect(statusChangeXml(DONE)).toBe('<change type="status" status="done" when="2026-12-03T05:12:34Z" who="https://github.com/aitani"/>')
-    expect(statusChangeXml(newStatusChange(null, 'aitani', NOW))).toBe('<change type="status" when="2026-12-03T05:12:34Z" who="https://github.com/aitani"/>')
+    expect(statusChangeXml(DONE)).toBe('<change type="status" status="done" when="2026-12-03T05:12:34Z" who="https://github.com/editor1"/>')
+    expect(statusChangeXml(newStatusChange(null, 'editor1', NOW))).toBe('<change type="status" when="2026-12-03T05:12:34Z" who="https://github.com/editor1"/>')
   })
 
   it('refuses something that is not a GitHub login', () => {
@@ -75,7 +75,7 @@ describe('setStatusChangeText (file-per-book: only revisionDesc changes)', () =>
         `<listChange>\n        ${statusChangeXml(DONE)}\n`,
       ),
     )
-    expect(readStatusChange(revOf(after))).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'aitani' })
+    expect(readStatusChange(revOf(after))).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'editor1' })
   })
 
   it('replaces the earlier record instead of adding another', () => {
@@ -107,10 +107,10 @@ describe('setStatusChangeText (file-per-book: only revisionDesc changes)', () =>
 
   it('with the status itself: the index entry carries who and when', () => {
     const edited = setStatusChangeText(setRevisionDescStatus(ocrBook(LIST), 'done', parser), DONE, parser)
-    expect(summarizeBookTei(edited, parser).statusChange).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'aitani' })
+    expect(summarizeBookTei(edited, parser).statusChange).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'editor1' })
     expect(bookIndexEntry('docs/001-01.xml', edited, parser)).toMatchObject({
       status: 'done',
-      statusBy: 'aitani',
+      statusBy: 'editor1',
       statusAt: '2026-12-03T05:12:34Z',
     })
   })
@@ -123,7 +123,7 @@ describe('the OCR editor header (xml2js): a later text save keeps the record', (
     const saved = generateTEIXML({ ...doc, originalHeader: withHeaderBookStatus(doc.originalHeader, 'done', DONE) })
     const s = summarizeBookTei(saved, parser)
     expect(s.status).toBe('done')
-    expect(s.statusChange).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'aitani' })
+    expect(s.statusChange).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'editor1' })
     expect(saved).toContain('画像と照らして校正した。')
     expect(saved).toContain('IIIF マニフェストの画像を')
     // The record sits inside listChange (TEI: revisionDesc holds listChange or change, not both).
@@ -143,13 +143,13 @@ describe('the OCR editor header (xml2js): a later text save keeps the record', (
     const withRecord = setStatusChangeText(ocrBook(LIST), DONE, parser)
     const doc = await parseTEIXML(withRecord)
     const saved = generateTEIXML({ ...doc, originalHeader: withHeaderBookStatus(doc.originalHeader, 'done') })
-    expect(summarizeBookTei(saved, parser).statusChange).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'aitani' })
+    expect(summarizeBookTei(saved, parser).statusChange).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'editor1' })
   })
 
   it('an empty revisionDesc gets the record directly', async () => {
     const doc = await parseTEIXML(ocrBook('<revisionDesc/>'))
     const saved = generateTEIXML({ ...doc, originalHeader: withHeaderBookStatus(doc.originalHeader, 'done', DONE) })
-    expect(summarizeBookTei(saved, parser).statusChange?.by).toBe('aitani')
+    expect(summarizeBookTei(saved, parser).statusChange?.by).toBe('editor1')
   })
 })
 
@@ -161,7 +161,7 @@ describe('genetic pages', () => {
     sourceDesc: 'S',
     created: '2026-11-01T00:00:00Z',
     status: 'done',
-    statusChange: { status: 'done', when: '2026-12-03T05:12:34Z', by: 'aitani' },
+    statusChange: { status: 'done', when: '2026-12-03T05:12:34Z', by: 'editor1' },
     graphic: 'https://i/p/full/full/0/default.jpg',
     width: 10,
     height: 20,

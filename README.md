@@ -4,7 +4,7 @@
 
 A web-based editor for TEI (Text Encoding Initiative) documents, edited side by side with page images: IIIF (International Image Interoperability Framework) images, ordinary image files, or uploaded photos. It is a Vite + React single-page app, plus one small Hono API Worker for GitHub sign-in. Both are served by a single Cloudflare Worker.
 
-Live site: https://tei-editor.ldas.jp
+Live site: https://utsushi.ldas.jp (the former address https://tei-editor.ldas.jp redirects there, keeping the path and query)
 
 ## Editing modes
 
@@ -118,3 +118,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). In short: create a feature branch, make 
 ## Tech
 
 Vite, React, TypeScript, Tailwind CSS, react-router, use-intl, Hono, Cloudflare Workers.
+
+## License
+
+[MIT](LICENSE)

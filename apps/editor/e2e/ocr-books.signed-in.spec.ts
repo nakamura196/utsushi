@@ -9,11 +9,11 @@ import { SESSION_COOKIE } from '../worker/src/app'
 // OCR_BOOKS_REPO / OCR_BOOKS_BRANCH: a branch with `.tei-editor.json` ("books": file-per-book) and its index.
 // Screenshots go to e2e/.report/ocr-books-*.png.
 
-const [OWNER, REPO] = (process.env.OCR_BOOKS_REPO ?? 'toyo-bunko/toyo_urenja_tei').split('/')
+const [OWNER, REPO] = (process.env.OCR_BOOKS_REPO ?? '').split('/')
 const BRANCH = process.env.OCR_BOOKS_BRANCH ?? 'books-list'
 const { SESSION_KEY, GH_TOKEN, GH_LOGIN } = process.env
 
-test.skip(!SESSION_KEY || !GH_TOKEN, 'needs SESSION_KEY and GH_TOKEN (pnpm smoke:ocr-books)')
+test.skip(!SESSION_KEY || !GH_TOKEN || !OWNER || !REPO, 'needs SESSION_KEY, GH_TOKEN and OCR_BOOKS_REPO=<owner>/<repo> (pnpm smoke:ocr-books)')
 test.setTimeout(120_000)
 
 test.beforeEach(async ({ context, baseURL }) => {

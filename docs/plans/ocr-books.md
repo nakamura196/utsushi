@@ -9,7 +9,7 @@ Correctors of OCR output want what the genetic mode already has: a list of books
 with `"mode": "genetic"`, which also switches the editing screen, and it expects one folder per book with a
 `book.json` and one TEI file per page.
 
-The first repository is `toyo-bunko/toyo_urenja_tei` (private), and its layout is different.
+The first repository is a private data repository, and its layout is different.
 
 ## The data as found (2026-12-01)
 
@@ -104,7 +104,7 @@ The data repository gets `.tei-editor.json` and `books-index.json` on a branch f
 - Index format: one book per line, in natural shelf-number order, so a status change in Stage 2 is a one-line diff.
   `pages` counts `facsimile/surface`, or `text//pb` when there are no surfaces. `updated` is the last commit touching
   the file (one `git log` pass); in a shallow clone it is left out, since every book would get the same date.
-- Run on the full `toyo_urenja_tei` main (shallow clone): 2,389 books directly under `docs/`, about 55 s, index
+- Run on the full data repository's main (shallow clone): 2,389 books directly under `docs/`, about 55 s, index
   584 KB. All 2,389 are "not set". 634 books have 0 pages: their `<body/>` is empty (no OCR text yet), shown as
   "no text yet" in the list.
 - The list reads an index over 1 MB through the blob API (the contents API returns no content past 1 MB).

@@ -4,11 +4,11 @@ import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { useSession } from '@/lib/session'
 import { LoginButton } from '@/components/auth/LoginButton'
 import { UserDropdown } from '@/components/auth/UserDropdown'
-import { ThemeToggle } from '@/components/ui/ThemeToggle'
+import { useTheme } from '@/components/providers/ThemeProvider'
 import { LayoutToggle, type Layout } from '@/components/ui/LayoutToggle'
-import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
+import { languages, useSwitchLanguage } from '@/components/ui/LanguageSwitcher'
 import { Link } from '@/src/i18n/navigation'
-import { ExternalLink, HelpCircle, Download, MoreHorizontal } from 'lucide-react'
+import { ExternalLink, HelpCircle, Download, MoreHorizontal, Upload, Moon, Check, Languages } from 'lucide-react'
 import { useTranslations } from 'use-intl'
 
 
@@ -47,7 +47,7 @@ interface HeaderProps {
   /** Current layout and how to change it; the toggle is hidden when omitted. */
   layout?: Layout
   onLayoutChange?: (next: Layout) => void
-  /** Shown first among the desktop actions, e.g. the book status selector. */
+  /** Shown in the bar before the save button (inside "More" on narrow screens), e.g. the book status selector. */
   extraActions?: ReactNode
 }
 
@@ -67,11 +67,12 @@ export function Header({
   extraActions,
 }: HeaderProps) {
   const { data: session } = useSession()
-  const [showMobileMenu, setShowMobileMenu] = useState(false)
   const [showMoreMenu, setShowMoreMenu] = useState(false)
   const moreMenuRef = useRef<HTMLDivElement>(null)
   const t = useTranslations('Editor')
   const tc = useTranslations('Common')
+  const { resolvedTheme, setTheme } = useTheme()
+  const { currentLocale, switchTo } = useSwitchLanguage()
 
   // Close the "More" dropdown on outside click or Escape.
   useEffect(() => {
@@ -90,248 +91,175 @@ export function Header({
     }
   }, [showMoreMenu])
 
-  // Secondary file actions (Save As… / Download XML) live behind a "More" menu
-  // so the primary "Save" (overwrite) button stays unambiguous.
-  const hasMoreActions = (!!session && !!onGitHubSave) || !!onDownload
 
+  const closeMenu = () => setShowMoreMenu(false)
+  const blobUrl = currentFile
+    ? `https://github.com/${currentFile.owner}/${currentFile.repo}/blob/${(currentFile.branch || 'main').split('/').map(encodeURIComponent).join('/')}/${currentFile.path}`
+    : null
+  const branchBadge = (testId?: string) =>
+    currentFile?.branch && (
+      <span
+        className="ml-1.5 px-1.5 py-0.5 text-xs font-mono rounded-full border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300 flex-shrink-0"
+        data-testid={testId}
+      >
+        {currentFile.branch}
+      </span>
+    )
+  const itemClass = 'w-full text-left px-3 py-2 text-sm text-[var(--ds-fg)] hover:bg-[var(--ds-surface)] flex items-center gap-2 cursor-pointer'
+  const separator = <div role="separator" className="my-1 border-t border-[var(--ds-border)]" />
+
+  // Only what is used while correcting stays in the bar: the file, the book controls (extraActions), save,
+  // and the account. Everything else (load / save as / download, layout, theme, language, help) is under "More".
   return (
     <header className="bg-[var(--ds-bg)] border-b border-[var(--ds-border)] shadow-sm">
-      <div className="px-3 lg:px-4 py-3">
-        <div className="flex items-center justify-between">
-          {/* Logo and Title */}
-          <div className="flex items-center space-x-2 lg:space-x-4 min-w-0 flex-1">
-            <Link href="/" className="text-lg lg:text-xl font-bold text-[var(--ds-fg)] hover:text-[var(--ds-primary)] transition-colors whitespace-nowrap flex-shrink-0">
-              Utsushi
-            </Link>
-            {currentFile && (
-              <div className="text-sm text-[var(--ds-fg-muted)] hidden sm:flex items-center gap-2 min-w-0 overflow-hidden">
-                <div className="flex items-center min-w-0">
-                  <span className="font-medium flex-shrink-0">{currentFile.repo}</span>
-                  {currentFile.branch && (
-                    <span
-                      className="ml-1.5 px-1.5 py-0.5 text-xs font-mono rounded-full border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300 flex-shrink-0"
-                      data-testid="header-branch-badge"
-                    >
-                      {currentFile.branch}
-                    </span>
-                  )}
-                  <span className="mx-1 flex-shrink-0">/</span>
-                  <span className="truncate">{currentFile.path}</span>
-                </div>
-                <a
-                  href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/${(currentFile.branch || 'main').split('/').map(encodeURIComponent).join('/')}/${currentFile.path}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] transition-colors flex-shrink-0"
-                  title="View on GitHub"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
+      <div className="px-3 lg:px-4 py-2.5 flex items-center gap-3">
+        {/* Logo and file */}
+        <div className="flex items-center gap-2 lg:gap-4 min-w-0 flex-1">
+          <Link href="/" className="text-lg lg:text-xl font-bold text-[var(--ds-fg)] hover:text-[var(--ds-primary)] transition-colors whitespace-nowrap flex-shrink-0">
+            Utsushi
+          </Link>
+          {currentFile && blobUrl && (
+            <div className="text-sm text-[var(--ds-fg-muted)] hidden sm:flex items-center gap-2 min-w-0 overflow-hidden">
+              <div className="flex items-center min-w-0" title={`${currentFile.repo}${currentFile.branch ? ` (${currentFile.branch})` : ''} / ${currentFile.path}`}>
+                <span className="font-medium flex-shrink-0 hidden xl:inline">{currentFile.repo}</span>
+                {branchBadge('header-branch-badge')}
+                <span className="mx-1 flex-shrink-0">/</span>
+                <span className="truncate">{currentFile.path}</span>
               </div>
-            )}
-          </div>
-
-          {/* Mobile menu toggle */}
-          <button
-            onClick={() => setShowMobileMenu(!showMobileMenu)}
-            className="lg:hidden p-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] cursor-pointer"
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
-
-          {/* Desktop Actions */}
-          <div className="hidden lg:flex items-center space-x-3 ml-3">
-            {extraActions && <div className="flex items-center border-r pr-3">{extraActions}</div>}
-            {/* File operations */}
-            <div className="flex items-center space-x-2 border-r pr-3">
-              <button
-                onClick={onFileUpload}
-                className="px-3 py-1.5 text-sm bg-[var(--ds-surface-2)] text-[var(--ds-fg)] rounded hover:bg-[var(--ds-surface-2)] cursor-pointer transition-colors flex items-center gap-1.5"
+              <a
+                href={blobUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] transition-colors flex-shrink-0"
+                title="View on GitHub"
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                </svg>
-                {t('loadXML') || 'Load XML'}
-              </button>
-              
-              {hasDocument && (
-                <>
-                  <button
-                    onClick={onSave}
-                    disabled={isSaving}
-                    title={saveTitle}
-                    className="px-3 py-1.5 text-sm bg-[var(--ds-primary)] text-white rounded hover:bg-[var(--ds-primary-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    {isSaving ? (t('saving') || 'Saving...') : (saveLabel || t('downloadXML') || 'Download XML')}
-                  </button>
-
-                  {hasMoreActions && (
-                    <div className="relative" ref={moreMenuRef}>
-                      <button
-                        onClick={() => setShowMoreMenu((v) => !v)}
-                        aria-haspopup="menu"
-                        aria-expanded={showMoreMenu}
-                        className="px-3 py-1.5 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <MoreHorizontal className="w-4 h-4" />
-                        {t('moreActions') || 'More'}
-                      </button>
-                      {showMoreMenu && (
-                        <div
-                          role="menu"
-                          className="absolute right-0 mt-1 z-30 min-w-[200px] bg-[var(--ds-bg)] border border-[var(--ds-border)] rounded shadow-lg py-1"
-                        >
-                          {session && onGitHubSave && (
-                            <button
-                              role="menuitem"
-                              onClick={() => { setShowMoreMenu(false); onGitHubSave() }}
-                              className="w-full text-left px-3 py-2 text-sm text-[var(--ds-fg)] hover:bg-[var(--ds-surface)] flex items-center gap-2 cursor-pointer"
-                            >
-                              <Github className="w-4 h-4" />
-                              {t('saveToGitHub') || 'Save As…'}
-                            </button>
-                          )}
-                          {onDownload && (
-                            <button
-                              role="menuitem"
-                              onClick={() => { setShowMoreMenu(false); onDownload() }}
-                              className="w-full text-left px-3 py-2 text-sm text-[var(--ds-fg)] hover:bg-[var(--ds-surface)] flex items-center gap-2 cursor-pointer"
-                            >
-                              <Download className="w-4 h-4" />
-                              {downloadLabel || t('downloadXML') || 'Download XML'}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
+                <ExternalLink className="w-4 h-4" />
+              </a>
             </div>
-
-            {/* User section */}
-            <div className="flex items-center gap-2">
-              <Link
-                href="/docs"
-                title={tc('help')}
-                className="p-1.5 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] rounded transition-colors"
-              >
-                <HelpCircle className="w-5 h-5" />
-              </Link>
-              <LanguageSwitcher />
-              {layout && onLayoutChange && <LayoutToggle value={layout} onChange={onLayoutChange} />}
-              <ThemeToggle />
-              {session ? <UserDropdown /> : <LoginButton />}
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* Mobile menu */}
-        {showMobileMenu && (
-          <div className="lg:hidden mt-3 pb-2 border-t border-[var(--ds-border)] pt-3">
-            <div className="space-y-3">
-              {/* Current file info */}
-              {currentFile && (
-                <div className="text-sm text-[var(--ds-fg-muted)] bg-[var(--ds-surface)] p-2 rounded">
-                  <div className="flex items-center justify-between">
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium flex items-center gap-1.5 flex-wrap">
-                        <span>{currentFile.repo}</span>
-                        {currentFile.branch && (
-                          <span className="px-1.5 py-0.5 text-xs font-mono rounded-full border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
-                            {currentFile.branch}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs truncate">{currentFile.path}</div>
-                    </div>
-                    <a
-                      href={`https://github.com/${currentFile.owner}/${currentFile.repo}/blob/${(currentFile.branch || 'main').split('/').map(encodeURIComponent).join('/')}/${currentFile.path}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ml-2 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] transition-colors"
-                      title="View on GitHub"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                    </a>
-                  </div>
-                </div>
-              )}
-              
-              {/* File operations */}
-              <div className="space-y-2">
-                <button
-                  onClick={onFileUpload}
-                  className="w-full px-4 py-3 text-sm bg-[var(--ds-surface-2)] text-[var(--ds-fg)] rounded hover:bg-[var(--ds-surface-2)] cursor-pointer transition-colors flex items-center gap-2 touch-manipulation"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                  </svg>
-                  {t('loadXMLFile') || 'Load XML File'}
-                </button>
-                
-                {hasDocument && (
-                  <>
-                    <button
-                      onClick={onSave}
-                      disabled={isSaving}
-                      title={saveTitle}
-                      className="w-full px-4 py-3 text-sm bg-[var(--ds-primary)] text-white rounded hover:bg-[var(--ds-primary-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
-                    >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                      </svg>
-                      {isSaving ? (t('saving') || 'Saving...') : (saveLabel || t('downloadXML') || 'Download XML')}
-                    </button>
+        {extraActions && <div className="hidden md:flex items-center flex-shrink-0">{extraActions}</div>}
 
-                    {session && onGitHubSave && (
-                      <button
-                        onClick={onGitHubSave}
-                        className="w-full px-4 py-3 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
-                      >
-                        <Github className="w-5 h-5" />
-                        {t('saveToGitHub') || 'Save to GitHub'}
-                      </button>
-                    )}
-                    {onDownload && (
-                      <button
-                        onClick={onDownload}
-                        className="w-full px-4 py-3 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
-                      >
-                        <Download className="w-5 h-5" />
-                        {downloadLabel || t('downloadXML') || 'Download XML'}
-                      </button>
-                    )}
-                  </>
-                )}
-
-                <Link
-                  href="/docs"
-                  className="w-full px-4 py-3 text-sm bg-[var(--ds-surface-2)] text-[var(--ds-fg)] rounded hover:bg-[var(--ds-surface-2)] cursor-pointer transition-colors flex items-center gap-2 touch-manipulation"
-                >
-                  <HelpCircle className="w-5 h-5" />
-                  {tc('help')}
-                </Link>
-              </div>
-
-              {/* User controls */}
-              <div className="flex items-center justify-between pt-2 border-t border-[var(--ds-border)]">
-                <div className="flex items-center gap-2">
-                  <LanguageSwitcher />
-                  {layout && onLayoutChange && <LayoutToggle value={layout} onChange={onLayoutChange} />}
-                  <ThemeToggle />
-                </div>
-                {session ? <UserDropdown /> : <LoginButton />}
-              </div>
-            </div>
-          </div>
+        {hasDocument ? (
+          <button
+            onClick={onSave}
+            disabled={isSaving}
+            title={saveTitle}
+            className="px-3 py-1.5 text-sm bg-[var(--ds-primary)] text-white rounded hover:bg-[var(--ds-primary-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer whitespace-nowrap flex-shrink-0"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            {isSaving ? (t('saving') || 'Saving...') : (saveLabel || t('downloadXML') || 'Download XML')}
+          </button>
+        ) : (
+          <button
+            onClick={onFileUpload}
+            className="px-3 py-1.5 text-sm bg-[var(--ds-surface-2)] text-[var(--ds-fg)] rounded cursor-pointer transition-colors flex items-center gap-1.5 whitespace-nowrap flex-shrink-0"
+          >
+            <Upload className="w-4 h-4" aria-hidden="true" />
+            {t('loadXML') || 'Load XML'}
+          </button>
         )}
 
+        {/* More: secondary file actions and settings */}
+        <div className="relative flex-shrink-0" ref={moreMenuRef}>
+          <button
+            onClick={() => setShowMoreMenu((v) => !v)}
+            aria-haspopup="menu"
+            aria-expanded={showMoreMenu}
+            aria-label={t('moreActions') || 'More'}
+            title={t('moreActions') || 'More'}
+            className="px-2.5 py-1.5 text-sm bg-white dark:bg-[var(--ds-surface-2)] text-[var(--ds-fg)] border border-[var(--ds-border)] rounded hover:bg-[var(--ds-surface)] transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+            <span className="hidden lg:inline">{t('moreActions') || 'More'}</span>
+          </button>
+          {showMoreMenu && (
+            <div
+              role="menu"
+              className="absolute right-0 mt-1 z-30 w-64 max-w-[calc(100vw-1.5rem)] bg-[var(--ds-bg)] border border-[var(--ds-border)] rounded shadow-lg py-1"
+            >
+              {/* On narrow screens the file and the book controls are not in the bar; show them here. */}
+              {(currentFile || extraActions) && (
+                <div className="md:hidden px-3 py-2 space-y-2 border-b border-[var(--ds-border)] mb-1">
+                  {currentFile && blobUrl && (
+                    <div className="text-xs text-[var(--ds-fg-muted)] min-w-0">
+                      <div className="font-medium flex items-center flex-wrap">
+                        <span>{currentFile.repo}</span>
+                        {branchBadge()}
+                      </div>
+                      <a href={blobUrl} target="_blank" rel="noopener noreferrer" className="break-all hover:underline">
+                        {currentFile.path}
+                      </a>
+                    </div>
+                  )}
+                  {extraActions}
+                </div>
+              )}
+              {hasDocument && (
+                <button role="menuitem" onClick={() => { closeMenu(); onFileUpload() }} className={itemClass}>
+                  <Upload className="w-4 h-4" aria-hidden="true" />
+                  {t('loadXML') || 'Load XML'}
+                </button>
+              )}
+              {hasDocument && session && onGitHubSave && (
+                <button role="menuitem" onClick={() => { closeMenu(); onGitHubSave() }} className={itemClass}>
+                  <Github className="w-4 h-4" />
+                  {t('saveToGitHub') || 'Save As…'}
+                </button>
+              )}
+              {hasDocument && onDownload && (
+                <button role="menuitem" onClick={() => { closeMenu(); onDownload() }} className={itemClass}>
+                  <Download className="w-4 h-4" aria-hidden="true" />
+                  {downloadLabel || t('downloadXML') || 'Download XML'}
+                </button>
+              )}
+              {hasDocument && separator}
+
+              {layout && onLayoutChange && (
+                <div className="px-3 py-1.5 flex items-center justify-between gap-2 text-sm text-[var(--ds-fg)]">
+                  <span>{t('layout')}</span>
+                  <LayoutToggle value={layout} onChange={onLayoutChange} />
+                </div>
+              )}
+              <button
+                role="menuitemcheckbox"
+                aria-checked={resolvedTheme === 'dark'}
+                onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+                className={itemClass}
+              >
+                <Moon className="w-4 h-4" aria-hidden="true" />
+                <span className="flex-1">{t('darkMode')}</span>
+                {resolvedTheme === 'dark' && <Check className="w-4 h-4" aria-hidden="true" />}
+              </button>
+              <div className="px-3 pt-1.5 pb-0.5 text-xs text-[var(--ds-fg-muted)] flex items-center gap-2">
+                <Languages className="w-4 h-4" aria-hidden="true" />
+                {t('language')}
+              </div>
+              {languages.map((lang) => (
+                <button
+                  key={lang.code}
+                  role="menuitemradio"
+                  aria-checked={currentLocale === lang.code}
+                  onClick={() => { closeMenu(); if (currentLocale !== lang.code) switchTo(lang.code) }}
+                  className={`${itemClass} pl-9`}
+                >
+                  <span className="flex-1">{lang.name}</span>
+                  {currentLocale === lang.code && <Check className="w-4 h-4" aria-hidden="true" />}
+                </button>
+              ))}
+              {separator}
+              <Link href="/docs" role="menuitem" onClick={closeMenu} className={itemClass}>
+                <HelpCircle className="w-4 h-4" aria-hidden="true" />
+                {tc('help')}
+              </Link>
+            </div>
+          )}
+        </div>
+
+        <div className="flex-shrink-0">{session ? <UserDropdown /> : <LoginButton />}</div>
       </div>
     </header>
   )

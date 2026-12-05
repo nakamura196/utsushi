@@ -5,7 +5,7 @@
 // ~0.9B vision-language model that needs a GPU. The proofreader serves it from
 // the Local OCR desktop app (Settings → "Let other tools use this", which
 // already allows this editor's origin), or with the older launcher in the
-// toyo_urenja_tei repo (scripts/paddle/local/). Both run llama-server on the
+// project's data repository (scripts/paddle/local/). Both run llama-server on the
 // same port, and this adapter POSTs one cropped line to its OpenAI-compatible endpoint. Nothing
 // leaves the machine. llama-server allows all origins by default, so no proxy
 // or server-side change is involved.
@@ -55,8 +55,8 @@ export const LOCAL_OCR_APP_URL = 'https://lo.ldas.jp/'
 
 /** The older way: the launcher the proofreader downloads to start that server. Published from
  *  `public/`, so it is served from the same origin as the editor and needs no
- *  GitHub account — the launchers also live in the toyo_urenja_tei repo, which
- *  is private. Rebuild this zip from `scripts/paddle/local/` when those change. */
+ *  GitHub account — the launchers also live in a
+ *  private data repository. Rebuild this zip from `scripts/paddle/local/` when those change. */
 export const PADDLE_LAUNCHER_PATH = '/downloads/paddle-ocr-launcher.zip'
 
 /** Pixel budget per line, matching the reference implementation used to measure

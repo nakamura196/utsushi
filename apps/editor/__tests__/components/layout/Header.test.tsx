@@ -8,11 +8,21 @@ vi.mock('@/lib/session', () => ({
 }))
 vi.mock('@/components/auth/LoginButton', () => ({ LoginButton: () => null }))
 vi.mock('@/components/auth/UserDropdown', () => ({ UserDropdown: () => null }))
-vi.mock('@/components/ui/ThemeToggle', () => ({ ThemeToggle: () => null }))
-vi.mock('@/components/ui/LanguageSwitcher', () => ({ LanguageSwitcher: () => null }))
+const setTheme = vi.fn()
+const switchTo = vi.fn()
+vi.mock('@/components/providers/ThemeProvider', () => ({
+  useTheme: () => ({ theme: 'light', resolvedTheme: 'light', setTheme }),
+}))
+vi.mock('@/components/ui/LanguageSwitcher', () => ({
+  languages: [
+    { code: 'en', name: 'English', flag: '' },
+    { code: 'ja', name: '日本語', flag: '' },
+  ],
+  useSwitchLanguage: () => ({ currentLocale: 'ja', switchTo }),
+}))
 vi.mock('@/src/i18n/navigation', () => ({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  Link: ({ children }: any) => <>{children}</>,
+  Link: ({ children, href, role }: any) => <a href={href} role={role}>{children}</a>,
 }))
 
 // use-intl is globally mocked to echo the key, so t('moreActions') === 'moreActions'.
@@ -62,19 +72,42 @@ describe('Header — file actions toolbar', () => {
     expect(screen.queryByRole('menuitem', { name: 'XMLをダウンロード' })).not.toBeInTheDocument()
   })
 
-  it('does not render the More menu when there are no secondary actions', () => {
-    renderHeader({ onGitHubSave: undefined, onDownload: undefined })
-    expect(screen.queryByRole('button', { name: 'moreActions' })).not.toBeInTheDocument()
+  it('keeps only save in the bar; load, layout, theme, language and help are in More', () => {
+    const { onFileUpload } = renderHeader({ layout: 'auto', onLayoutChange: vi.fn() })
+    expect(screen.queryByText('loadXML')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('layout-side')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'moreActions' }))
+    expect(screen.getByTestId('layout-side')).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'help' })).toHaveAttribute('href', '/docs')
+
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'darkMode' }))
+    expect(setTheme).toHaveBeenCalledWith('dark')
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'English' }))
+    expect(switchTo).toHaveBeenCalledWith('en')
+
+    fireEvent.click(screen.getByRole('button', { name: 'moreActions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'loadXML' }))
+    expect(onFileUpload).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows "Load XML" in the bar, not save, when no document is open', () => {
+    const { onFileUpload } = renderHeader({ hasDocument: false })
+    expect(screen.queryByRole('button', { name: '上書き保存' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'loadXML' }))
+    expect(onFileUpload).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'moreActions' }))
+    expect(screen.queryByRole('menuitem', { name: 'saveToGitHub' })).not.toBeInTheDocument()
   })
 
   it('omits branch badge and links to main when no branch is specified', () => {
     renderHeader({
-      currentFile: { owner: 'toyo-bunko', repo: 'toyo_urenja_tei', path: 'docs/001-01.xml' },
+      currentFile: { owner: 'toyo-bunko', repo: 'books-tei', path: 'docs/001-01.xml' },
     })
     expect(screen.queryByTestId('header-branch-badge')).not.toBeInTheDocument()
     expect(screen.getByTitle('View on GitHub')).toHaveAttribute(
       'href',
-      'https://github.com/toyo-bunko/toyo_urenja_tei/blob/main/docs/001-01.xml',
+      'https://github.com/toyo-bunko/books-tei/blob/main/docs/001-01.xml',
     )
   })
 
@@ -82,7 +115,7 @@ describe('Header — file actions toolbar', () => {
     renderHeader({
       currentFile: {
         owner: 'toyo-bunko',
-        repo: 'toyo_urenja_tei',
+        repo: 'books-tei',
         path: 'docs/001-01.xml',
         branch: 'feat/ocr-trial',
       },
@@ -90,7 +123,7 @@ describe('Header — file actions toolbar', () => {
     expect(screen.getByTestId('header-branch-badge')).toHaveTextContent('feat/ocr-trial')
     expect(screen.getByTitle('View on GitHub')).toHaveAttribute(
       'href',
-      'https://github.com/toyo-bunko/toyo_urenja_tei/blob/feat/ocr-trial/docs/001-01.xml',
+      'https://github.com/toyo-bunko/books-tei/blob/feat/ocr-trial/docs/001-01.xml',
     )
   })
 })
