@@ -506,6 +506,7 @@
     "continueFrom": "Continue (p. {page})",
     "continueFromTitle": "Continue from page {page} ({date}). Remembered in this browser only.",
     "assignee": "Assignee",
+    "assigneeShort": "Assignee: {name}",
     "assigneeNone": "Nobody",
     "assigneeOther": "Other name…",
     "assigneeName": "Name",

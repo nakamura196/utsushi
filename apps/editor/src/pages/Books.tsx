@@ -990,7 +990,7 @@ function FileBookList({
                       </td>
                       <td className="px-3 py-2 max-w-48">
                         {e.statusAt ? (
-                          <StatusChangeLabel by={e.statusBy} at={e.statusAt} />
+                          <StatusChangeLabel by={e.statusBy} at={e.statusAt} className="flex-wrap" />
                         ) : (
                           <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>
                         )}
@@ -1003,7 +1003,7 @@ function FileBookList({
                       {creditStatus && (
                         <td className="px-3 py-2 max-w-48" data-testid="file-books-credit">
                           {e.stages?.[creditStatus.id] ? (
-                            <StatusChangeLabel by={e.stages[creditStatus.id].by || undefined} at={e.stages[creditStatus.id].at} />
+                            <StatusChangeLabel by={e.stages[creditStatus.id].by || undefined} at={e.stages[creditStatus.id].at} className="flex-wrap" />
                           ) : (
                             <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>
                           )}
