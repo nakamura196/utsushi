@@ -15,8 +15,8 @@
 ## Project Information
 
 Utsushi (formerly TEI/OCR Editor), an editor for TEI/XML transcriptions over IIIF images, used daily by Toyo Bunko staff.
-Production: https://tei-editor.ldas.jp/ (one Cloudflare Worker, `tei-iiif-editor`; the internal name stays).
-Repository: `nakamura196/utsushi`
+Production: https://utsushi.ldas.jp/ (one Cloudflare Worker, `tei-iiif-editor`; the internal name stays).
+The former address https://tei-editor.ldas.jp/ redirects to the same path and query. Repository: `nakamura196/utsushi`
 (formerly `nakamura196/tei-iiif-editor`). Internal identifiers keep the old name on purpose: the package names
 `@tei-iiif-editor/*`, the Worker name, and the `.tei-editor.json` config file that data repositories depend on.
 Since 2026-11 it is a Vite + React single-page app plus a small Hono API Worker; it used to be Next.js

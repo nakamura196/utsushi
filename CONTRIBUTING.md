@@ -6,7 +6,7 @@
 進め方の全体（「そのまま作る」依頼と「先に方針の確認をもらう」依頼の違い、プルリクエストに付けるもの、書き込んではいけない場所）は、
 [開発の進め方（nakamura196/maintenance）](https://github.com/nakamura196/maintenance/blob/main/%E9%96%8B%E7%99%BA%E3%81%AE%E9%80%B2%E3%82%81%E6%96%B9%EF%BC%88%E5%A6%BB%E5%90%91%E3%81%91%EF%BC%89.md) にあります。先に読んでください。
 
-本番のサイトは https://tei-editor.ldas.jp/ です。東洋文庫の方が毎日の翻刻作業に使っています。
+本番のサイトは https://utsushi.ldas.jp/ です（以前のアドレス https://tei-editor.ldas.jp/ からは自動で移ります）。東洋文庫の方が毎日の翻刻作業に使っています。
 main に入った変更は、中村が手で本番へ配ります。
 main は次に本番へ出る中身なので、main への直接の push とプルリクエストの取り込み（マージ）は、中村だけが行います。
 
