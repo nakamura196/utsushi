@@ -173,6 +173,7 @@ test('assigns one book from its screen and several from the list, each as one co
   const box = page.getByTestId('book-assignee')
   await expect(box).toBeVisible({ timeout: 60_000 })
   const before = (await gh(`/git/ref/heads/${BRANCH}`)).object.sha
+  await box.getByTestId('book-assignee-toggle').click()
   await box.getByTestId('assignee-select').selectOption('__other')
   await box.getByTestId('assignee-text').fill('山田 smoke')
   await box.getByTestId('assignee-apply').click()

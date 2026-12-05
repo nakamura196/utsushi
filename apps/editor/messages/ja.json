@@ -506,6 +506,7 @@
     "continueFrom": "続き（{page} ページ）",
     "continueFromTitle": "{page} ページ目から続ける（{date}）。このブラウザにだけ記憶されています。",
     "assignee": "担当者",
+    "assigneeShort": "担当: {name}",
     "assigneeNone": "なし",
     "assigneeOther": "ほかの名前…",
     "assigneeName": "名前",

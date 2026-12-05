@@ -114,10 +114,11 @@ export function Header({
     <header className="bg-[var(--ds-bg)] border-b border-[var(--ds-border)] shadow-sm">
       <div className="px-3 lg:px-4 py-2.5 flex items-center gap-3">
         {/* Logo and file */}
+        {/* The logo sits outside the shrinking part, so a crowded bar shortens the file name instead of drawing over the logo. */}
+        <Link href="/" className="text-lg lg:text-xl font-bold text-[var(--ds-fg)] hover:text-[var(--ds-primary)] transition-colors whitespace-nowrap flex-shrink-0">
+          Utsushi
+        </Link>
         <div className="flex items-center gap-2 lg:gap-4 min-w-0 flex-1">
-          <Link href="/" className="text-lg lg:text-xl font-bold text-[var(--ds-fg)] hover:text-[var(--ds-primary)] transition-colors whitespace-nowrap flex-shrink-0">
-            Utsushi
-          </Link>
           {currentFile && blobUrl && (
             <div className="text-sm text-[var(--ds-fg-muted)] hidden sm:flex items-center gap-2 min-w-0 overflow-hidden">
               <div className="flex items-center min-w-0" title={`${currentFile.repo}${currentFile.branch ? ` (${currentFile.branch})` : ''} / ${currentFile.path}`}>
