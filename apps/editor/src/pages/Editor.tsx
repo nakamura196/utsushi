@@ -23,7 +23,7 @@ import { BookStatusSelect } from '@/components/editor/BookStatusSelect'
 import { bookStatusTarget, type EditorBooks } from '@/lib/book-status-target'
 import { setFileBookStatus } from '@/lib/book-store'
 import { errorText } from '@/lib/error-text'
-import { headerBookStatus, headerBookStatusChange, withHeaderBookStatus, type OcrBookStatus } from '@/lib/ocr-books'
+import { headerBookStatus, headerBookStatusChange, headerBookStatusChanges, withBookStatusChanges, type OcrBookStatus } from '@/lib/ocr-books'
 import type { StatusChange } from '@/lib/status-change'
 import { type BranchTarget, branchFor } from '@/lib/branch-target'
 import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
@@ -151,7 +151,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   // A book status committed from the status selector (file-per-book repositories). It is kept outside the
   // undo history, so undo never brings back the old status, and is written into the header on every save
   // of the same document (`docForSave`). Tied to the store: loading another document drops it.
-  const [statusOverride, setStatusOverride] = useState<{ store: DocumentStore; status: OcrBookStatus | null; change?: StatusChange } | null>(null)
+  const [statusOverride, setStatusOverride] = useState<{ store: DocumentStore; status: OcrBookStatus | null; changes: StatusChange[] } | null>(null)
   // Zone currently hovered from a panel — used to highlight its rectangle.
   const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null)
   // Client-side OCR (engine selection + run state).
@@ -220,7 +220,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const activeStatus = statusOverride?.store === store ? statusOverride : null
   const docForSave = (doc: TEIDocument): TEIDocument =>
     activeStatus && doc.originalHeader
-      ? { ...doc, originalHeader: withHeaderBookStatus(doc.originalHeader, activeStatus.status, activeStatus.change) }
+      ? { ...doc, originalHeader: withBookStatusChanges(doc.originalHeader, activeStatus.status, activeStatus.changes) }
       : doc
   const statusTarget = bookStatusTarget(books, currentGitHubFile)
   // Trial mode (docs/plans/public-trial.md, C): GitHub says this user cannot push here.
@@ -1352,7 +1352,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       )
       setStore(next)
       // The file just written carries the committed status; keep writing it.
-      if (activeStatus) setStatusOverride({ store: next, status: activeStatus.status })
+      if (activeStatus) setStatusOverride({ store: next, status: activeStatus.status, changes: activeStatus.changes })
       showSnackbar(t('successfullySavedToGitHub'), 'success')
     } catch (error) {
       console.error('Error saving to GitHub:', error)
@@ -1370,7 +1370,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       setStatusOverride((prev) => ({
         store: forStore,
         status,
-        change: change ?? (prev?.store === forStore ? prev.change : undefined),
+        // Changes made in this session, newest first; they are written with the next text save.
+        changes: [...(change ? [change] : []), ...(prev?.store === forStore ? prev.changes : [])],
       }))
       showSnackbar(t('bookStatusSaved'), 'success')
     } catch (error) {
@@ -1422,7 +1423,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                 <BookStatusSelect
                   value={activeStatus ? activeStatus.status : headerBookStatus(teiDoc.originalHeader)}
                   statuses={books?.statuses}
-                  changed={activeStatus?.change ?? headerBookStatusChange(teiDoc.originalHeader)}
+                  changed={activeStatus?.changes[0] ?? headerBookStatusChange(teiDoc.originalHeader)}
+                  history={[...(activeStatus?.changes ?? []), ...headerBookStatusChanges(teiDoc.originalHeader)]}
                   onChange={handleBookStatus}
                   disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
                 />

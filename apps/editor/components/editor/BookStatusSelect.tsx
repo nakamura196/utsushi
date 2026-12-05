@@ -7,6 +7,7 @@ import { useTranslations } from 'use-intl'
 import type { OcrBookStatus } from '@/lib/ocr-books'
 import type { StatusChange } from '@/lib/status-change'
 import { StatusChangeLabel } from '@/components/books/StatusChangeLabel'
+import { StatusHistoryButton } from '@/components/books/StatusHistoryButton'
 import { useStatusLabels } from '@/lib/use-status-labels'
 import { DEFAULT_STATUSES, statusIndexOf, type WorkflowStatus } from '@/lib/workflow-statuses'
 
@@ -14,6 +15,7 @@ export function BookStatusSelect({
   value,
   statuses = DEFAULT_STATUSES,
   changed,
+  history,
   onChange,
   disabledReason,
 }: {
@@ -23,6 +25,8 @@ export function BookStatusSelect({
   statuses?: readonly WorkflowStatus[]
   /** Who last changed the status, and when (docs/plans/status-by.md). */
   changed?: StatusChange | null
+  /** All status changes of the opened book, newest first; the "History" button shows when this is given. */
+  history?: readonly StatusChange[]
   /** Commit the new status. Rejects when it was not saved; the selector then shows the old value. */
   onChange: (next: OcrBookStatus | null) => Promise<void>
   /** When set, the selector is disabled and this is its tooltip (trial mode: cannot write). */
@@ -47,7 +51,8 @@ export function BookStatusSelect({
   }
 
   return (
-    <label className="flex items-center gap-1.5 flex-shrink-0 text-sm" data-testid="book-status">
+    <div className="flex items-center gap-1.5 flex-shrink-0 text-sm" data-testid="book-status">
+      <label className="flex items-center gap-1.5">
       <span className="whitespace-nowrap">{te('bookStatus')}</span>
       <select
         value={value ?? 'unset'}
@@ -71,6 +76,8 @@ export function BookStatusSelect({
       </select>
       {saving && <span className="whitespace-nowrap text-[var(--ds-fg-muted)]">{te('bookStatusSaving')}</span>}
       {!saving && changed && <StatusChangeLabel by={changed.by ?? changed.who} at={changed.when} className="max-w-40" />}
-    </label>
+      </label>
+      {history && <StatusHistoryButton changes={history} statuses={statuses} />}
+    </div>
   )
 }

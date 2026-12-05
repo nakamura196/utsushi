@@ -7,7 +7,7 @@
 // This module is pure and imports nothing at run time, so the Node script can load it directly
 // (`node scripts/books-index.ts`, type stripping) as well as the browser app. Its one import is pure too.
 
-import { headerStatusChange, readStatusChange, withHeaderStatusChange, type StatusChange } from './status-change.ts'
+import { headerStatusChange, headerStatusChanges, latestChangePerStatus, readStatusChanges, withHeaderStatusChange, type StatusChange } from './status-change.ts'
 import { DEFAULT_STATUSES, isStatusId, statusValue, tallyStatuses, type StatusTally, type WorkflowStatus } from './workflow-statuses.ts'
 
 /**
@@ -16,7 +16,15 @@ import { DEFAULT_STATUSES, isStatusId, statusValue, tallyStatuses, type StatusTa
  */
 export type OcrBookStatus = string
 
-export const BOOKS_INDEX_VERSION = 1
+/** Version written. The reader also accepts 1 (no `stages`). */
+export const BOOKS_INDEX_VERSION = 2
+const BOOKS_INDEX_READABLE_VERSIONS = [1, 2]
+
+/** Who and when, for one status. */
+export interface StatusStage {
+  by: string
+  at: string
+}
 
 export interface BooksIndexEntry {
   /** Path of the book file in the repository, e.g. "docs/001-01.xml". */
@@ -34,10 +42,12 @@ export interface BooksIndexEntry {
   statusBy?: string
   /** When the status was last changed (`change[@type="status"]/@when`), ISO 8601. */
   statusAt?: string
+  /** For each status id, the latest change that set it (version 2); `by` is empty when `@who` names nobody. */
+  stages?: Record<string, StatusStage>
 }
 
 export interface BooksIndex {
-  version: typeof BOOKS_INDEX_VERSION
+  version: 1 | typeof BOOKS_INDEX_VERSION
   /** Keyed by book name: the file name without ".xml", e.g. "001-01". */
   books: Record<string, BooksIndexEntry>
 }
@@ -76,8 +86,8 @@ export function parseBooksIndex(text: string): BooksIndex {
     throw new BooksIndexError('The books index must be a JSON object')
   }
   const obj = data as Record<string, unknown>
-  if (obj.version !== BOOKS_INDEX_VERSION) {
-    throw new BooksIndexError(`The books index has version ${JSON.stringify(obj.version)}; this editor reads version ${BOOKS_INDEX_VERSION}`)
+  if (typeof obj.version !== 'number' || !BOOKS_INDEX_READABLE_VERSIONS.includes(obj.version)) {
+    throw new BooksIndexError(`The books index has version ${JSON.stringify(obj.version)}; this editor reads versions ${BOOKS_INDEX_READABLE_VERSIONS.join(' and ')}`)
   }
   const books = obj.books
   if (typeof books !== 'object' || books === null || Array.isArray(books)) {
@@ -98,6 +108,18 @@ export function parseBooksIndex(text: string): BooksIndex {
     if (e.statusBy !== undefined && typeof e.statusBy !== 'string') throw bad('has a "statusBy" that is not a string')
     if (e.statusAt !== undefined && typeof e.statusAt !== 'string') throw bad('has a "statusAt" that is not a string')
     const entry: BooksIndexEntry = { file: e.file, title: e.title, pages: e.pages }
+    if (e.stages !== undefined) {
+      if (typeof e.stages !== 'object' || e.stages === null || Array.isArray(e.stages)) throw bad('has "stages" that is not an object')
+      const stages: Record<string, StatusStage> = {}
+      for (const [id, v] of Object.entries(e.stages as Record<string, unknown>)) {
+        const st = v as Record<string, unknown> | null
+        if (typeof st !== 'object' || st === null || typeof st.at !== 'string' || (st.by !== undefined && typeof st.by !== 'string')) {
+          throw bad(`has a "stages" entry "${id}" that is not {by, at}`)
+        }
+        stages[id] = { by: (st.by as string | undefined) ?? '', at: st.at }
+      }
+      if (Object.keys(stages).length) entry.stages = stages
+    }
     if (e.manifest) entry.manifest = e.manifest as string
     if (e.status) entry.status = e.status as OcrBookStatus
     if (e.updated) entry.updated = e.updated as string
@@ -123,6 +145,7 @@ export function serializeBooksIndex(index: BooksIndex): string {
     if (e.updated) entry.updated = e.updated
     if (e.statusBy) entry.statusBy = e.statusBy
     if (e.statusAt) entry.statusAt = e.statusAt
+    if (e.stages) entry.stages = e.stages
     return `    ${JSON.stringify(name)}: ${JSON.stringify(entry)}`
   })
   const books = lines.length ? `{\n${lines.join(',\n')}\n  }` : '{}'
@@ -137,6 +160,8 @@ export interface BookFileSummary {
   status?: OcrBookStatus
   /** The last status change recorded in the file, if any. */
   statusChange?: StatusChange
+  /** Every status change in the file, newest first. */
+  statusChanges?: StatusChange[]
 }
 
 const TEI_NS = 'http://www.tei-c.org/ns/1.0'
@@ -175,8 +200,11 @@ export function summarizeBookTei(xml: string, parser: DOMParser): BookFileSummar
   const revisionDesc = header ? first(header, 'revisionDesc') : null
   const status = statusValue(revisionDesc?.getAttribute('status'))
   if (status) summary.status = status
-  const change = readStatusChange(revisionDesc)
-  if (change) summary.statusChange = change
+  const changes = readStatusChanges(revisionDesc)
+  if (changes.length) {
+    summary.statusChange = changes[0]
+    summary.statusChanges = changes
+  }
   return summary
 }
 
@@ -261,6 +289,10 @@ export function bookIndexEntry(file: string, xml: string, parser: DOMParser): Bo
     if (by) entry.statusBy = by
     entry.statusAt = s.statusChange.when
   }
+  if (s.statusChanges) {
+    const stages = latestChangePerStatus(s.statusChanges)
+    if (Object.keys(stages).length) entry.stages = stages
+  }
   return entry
 }
 
@@ -276,9 +308,14 @@ export function headerBookStatus(header: unknown): OcrBookStatus | null {
   return typeof status === 'string' ? (statusValue(status) ?? null) : null
 }
 
-/** The status record (`change[@type="status"]`) in an xml2js teiHeader, or null. */
+/** The latest status change (`change[@type="status"]`) in an xml2js teiHeader, or null. */
 export function headerBookStatusChange(header: unknown): StatusChange | null {
   return headerStatusChange((header as XmlNode | undefined)?.revisionDesc)
+}
+
+/** Every status change in an xml2js teiHeader, newest first. */
+export function headerBookStatusChanges(header: unknown): StatusChange[] {
+  return headerStatusChanges((header as XmlNode | undefined)?.revisionDesc)
 }
 
 /**
@@ -306,4 +343,17 @@ export function withHeaderBookStatus<T>(header: T, status: OcrBookStatus | null,
   else delete node.$
   if (change) node = withHeaderStatusChange(node, change)
   return { ...h, revisionDesc: Object.keys(node).length ? node : '' } as T
+}
+
+/**
+ * The header with `status` set and the status changes made in this session put in (`changes` newest first;
+ * they are added oldest first, so the newest ends up first). Earlier changes in the header are kept,
+ * and one that is already there is not added again.
+ */
+export function withBookStatusChanges<T>(header: T, status: OcrBookStatus | null, changes: readonly StatusChange[]): T {
+  let out = withHeaderBookStatus(header, status)
+  // A change already in the header (the file was read again after a save) is not added twice.
+  const has = (c: StatusChange) => headerBookStatusChanges(out).some((h) => h.when === c.when && h.status === c.status && h.by === c.by && h.who === c.who)
+  for (const c of [...changes].reverse()) if (!has(c)) out = withHeaderBookStatus(out, status, c)
+  return out
 }

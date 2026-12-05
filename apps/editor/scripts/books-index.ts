@@ -9,7 +9,8 @@
 //          "Per-folder configuration"). The index lists repository paths either way.
 //
 // Run it again whenever book files are changed outside the editor (bulk OCR pull requests etc.), and commit
-// the index. It reads `revisionDesc/@status` from each file and never writes into the book files.
+// the index. It reads `revisionDesc/@status` and the whole history of status changes from each file (the index
+// carries the latest change per status as `stages`, version 2) and never writes into the book files.
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -122,7 +123,7 @@ async function main() {
     try {
       const xml = readFileSync(path.join(folder, name), 'utf8')
       // The same entry the editor writes on a status change, including statusBy / statusAt
-      // from `change[@type="status"]`, so a rebuilt index does not drop who changed it and when.
+      // and `stages` from the history of `change[@type="status"]`, so a rebuilt index does not drop who changed it and when.
       const entry: BooksIndexEntry = bookIndexEntry(file, xml, parser)
       const updated = times.get(file)
       if (updated) entry.updated = updated

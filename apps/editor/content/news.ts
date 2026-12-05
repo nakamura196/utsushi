@@ -19,6 +19,28 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    id: 'status-history',
+    date: '2026-12-05',
+    title: {
+      ja: '状態の変更が履歴として残り、「完了」にした人が見えるようになりました',
+      en: 'Status changes are now kept as a history',
+    },
+    body: {
+      ja: [
+        'これまでは、状態を変えると、前の変更の記録が置き換えられていました。今回から、変更のたびに記録が 1 件ずつ足され、前の記録も残ります。',
+        'そのため、校正した人が「作業完了」にしたあと、確認する人が「確認済」にしても、「作業完了」にした人と日時が見られます。本の画面の状態の横にある「履歴」を押すと、これまでの変更が新しい順に並びます。',
+        'リポジトリの設定で、ある状態に「credit」を付けると（任意）、本の一覧にその状態の担当者と日付の列が増え、その人での絞り込みや、CSV への書き出しもできます。',
+        '一覧にこれを出すには、索引を作り直す必要があります（pnpm books-index）。',
+      ],
+      en: [
+        'Until now, changing a status replaced the record of the previous change. From now on every change adds one record and the earlier ones stay.',
+        'So when a corrector sets a book to "Work done" and a lead then sets it to "Checked", you can still see who set "Work done" and when. The "History" button next to the status on the book screen lists all changes, newest first.',
+        'If you give one status "credit" in the repository settings (optional), the book list gets a column with who set that status and the date, a filter by that person, and the same columns in the CSV.',
+        'To see this in the list, build the index again (pnpm books-index).',
+      ],
+    },
+  },
+  {
     id: 'renamed-utsushi',
     date: '2026-12-05',
     title: {

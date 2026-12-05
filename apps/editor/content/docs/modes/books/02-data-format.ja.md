@@ -18,12 +18,14 @@
 
 ```xml
 <revisionDesc status="in-progress">
-  <change type="status" status="in-progress" when="2026-12-03T05:12:00Z" who="https://github.com/example-user"/>
+  <change type="status" status="in-progress" when="2026-12-18T07:31:12Z" who="https://github.com/example-user"/>
+  <change type="status" status="todo" when="2026-12-03T05:12:00Z" who="https://github.com/example-user"/>
 </revisionDesc>
 ```
 
-`change[@type="status"]` は、最後に状態を変えた人と時刻です。状態を変えるたびに、1 つだけ置き換えられます。
-状態を変えても、ファイルの中で変わるのは、この部分だけです。
+`change[@type="status"]` は、状態を変えた人と時刻です。状態を変えるたびに、新しい記録が先頭に 1 行足され、前の記録は残ります（履歴）。
+いちばん先頭の記録が、最後の変更です。状態を空に戻したときは、`status` の無い記録が足されます。
+状態を変えても、ファイルの中で変わるのは、`revisionDesc` の開始タグと、この 1 行だけです。
 
 ### 索引ファイル
 
@@ -32,7 +34,7 @@
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "books": {
     "001-01": {
       "file": "docs/001-01.xml",
@@ -40,12 +42,16 @@
       "manifest": "https://example.org/iiif/001-01/manifest",
       "pages": 111,
       "status": "done",
-      "updated": "2026-12-01T00:00:00Z"
+      "updated": "2026-12-01T00:00:00Z",
+      "statusBy": "lead",
+      "statusAt": "2026-12-20T02:10:00Z",
+      "stages": { "done": { "by": "corrector", "at": "2026-12-18T07:31:12Z" } }
     }
   }
 }
 ```
 
+- `stages` は、状態ごとに、その状態にした最後の変更の人（`by`）と時刻（`at`）です。履歴から作られます。`version` は 2 です（1 も読めます）。
 - 索引は、手元で `pnpm books-index <リポジトリの checkout>` を実行して作ります。`--check` を付けると、索引が最新かどうかだけを確かめます。
   設定ファイルがフォルダの中にあるときは、`--folder <フォルダ>` を付けます（例: `--folder books`）。
 - Utsushi で状態を変えると、本のファイルと索引の項目が、1 つのコミットで更新されます。

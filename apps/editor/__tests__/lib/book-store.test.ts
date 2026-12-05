@@ -225,7 +225,7 @@ describe('savePage', () => {
     const now = new Date('2026-12-03T05:12:34.567Z')
     const repo = fakeRepo({ 'b/p.xml': ORIGINAL })
     const changed = await savePage('o', 'r', 'b/p.xml', { expected: ORIGINAL, page: { ...PAGE, status: 'done' }, octokit: repo.asOctokit, now, login: 'editor1' })
-    expect(changed.page.statusChange).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'editor1' })
+    expect(changed.page.statusChanges).toEqual([{ status: 'done', when: '2026-12-03T05:12:34Z', by: 'editor1' }])
     expect(contentOf(repo.trees[0], 'b/p.xml')!.content).toContain(
       '<change type="status" status="done" when="2026-12-03T05:12:34Z" who="https://github.com/editor1"/>',
     )
@@ -239,12 +239,26 @@ describe('savePage', () => {
       now: new Date('2026-12-04T00:00:00Z'),
       login: 'nakamura196',
     })
-    expect(text.page.statusChange).toEqual(changed.page.statusChange)
+    expect(text.page.statusChanges).toEqual(changed.page.statusChanges)
+
+    // A second status change adds a line; the first stays.
+    const third = await savePage('o', 'r', 'b/p.xml', {
+      expected: changed.text,
+      page: { ...changed.page, status: 'in-progress' },
+      octokit: next.asOctokit,
+      now: new Date('2026-12-05T00:00:00Z'),
+      login: 'lead',
+    })
+    expect(third.page.statusChanges?.map((c) => [c.status, c.by])).toEqual([
+      ['in-progress', 'lead'],
+      ['done', 'editor1'],
+    ])
+    expect(contentOf(next.trees.at(-1)!, 'b/p.xml')!.content!.match(/type="status"/g)).toHaveLength(2)
 
     // No login (not signed in as far as the page knows): nothing is recorded.
     const anon = fakeRepo({ 'b/p.xml': ORIGINAL })
     const plain = await savePage('o', 'r', 'b/p.xml', { expected: ORIGINAL, page: { ...PAGE, status: 'done' }, octokit: anon.asOctokit, now })
-    expect(plain.page.statusChange).toBeUndefined()
+    expect(plain.page.statusChanges).toBeUndefined()
   })
 
   it('writes the page with the time of the change, in one commit', async () => {
@@ -329,7 +343,7 @@ describe('setFileBookStatus (file-per-book, Stage 2)', () => {
   <text><body><p><pb n="1"/>a<pb n="2"/>b</p></body></text>
 </TEI>`
   const index: BooksIndex = {
-    version: 1,
+    version: 2,
     books: {
       '001-01': { file: 'docs/001-01.xml', title: '大般若', manifest: 'https://example.org/001-01/manifest', pages: 2, updated: '2026-01-01T00:00:00Z' },
       '001-02': { file: 'docs/001-02.xml', title: '別の本', pages: 5, status: 'done' },
@@ -357,8 +371,35 @@ describe('setFileBookStatus (file-per-book, Stage 2)', () => {
       updated: '2026-12-03T01:02:03Z',
       statusBy: 'editor1',
       statusAt: '2026-12-03T01:02:03Z',
+      stages: { 'in-progress': { by: 'editor1', at: '2026-12-03T01:02:03Z' } },
     })
     expect(written.books['001-02']).toEqual(index.books['001-02'])
+  })
+
+  it('two successive changes leave two lines, and the index keeps the latest change per status', async () => {
+    const first = fakeRepo({ 'docs/001-01.xml': tei('<revisionDesc>'), 'books-index.json': serializeBooksIndex(index) })
+    await setFileBookStatus('o', 'r', 'docs/001-01.xml', 'done', { ...opts(first.asOctokit), login: 'alice', now: new Date('2026-12-03T01:00:00Z') })
+    const afterFirst = {
+      'docs/001-01.xml': contentOf(first.trees[0], 'docs/001-01.xml')!.content!,
+      'books-index.json': contentOf(first.trees[0], 'books-index.json')!.content!,
+    }
+    const second = fakeRepo(afterFirst)
+    await setFileBookStatus('o', 'r', 'docs/001-01.xml', 'checked', { ...opts(second.asOctokit), login: 'lead', now: new Date('2026-12-04T01:00:00Z') })
+    const xml = contentOf(second.trees[0], 'docs/001-01.xml')!.content!
+    expect(xml.match(/<change type="status"/g)).toHaveLength(2)
+    expect(xml).toBe(
+      tei('<revisionDesc status="checked">').replace(
+        '<listChange>',
+        '<listChange><change type="status" status="checked" when="2026-12-04T01:00:00Z" who="https://github.com/lead"/>' +
+          '<change type="status" status="done" when="2026-12-03T01:00:00Z" who="https://github.com/alice"/>',
+      ),
+    )
+    const entry = parseBooksIndex(contentOf(second.trees[0], 'books-index.json')!.content!).books['001-01']
+    expect(entry.statusBy).toBe('lead')
+    expect(entry.stages).toEqual({
+      done: { by: 'alice', at: '2026-12-03T01:00:00Z' },
+      checked: { by: 'lead', at: '2026-12-04T01:00:00Z' },
+    })
   })
 
   it('a file already at that status only corrects a stale index entry', async () => {

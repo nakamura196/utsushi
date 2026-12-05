@@ -46,15 +46,24 @@ export const OCR_BOOKS_CSV_HEADER = [
   'editor_url',
 ] as const
 
+/** Added after `editor_url` when a status has `credit`: who set that status last, and when (the index's `stages`). */
+export const OCR_BOOKS_CSV_CREDIT_HEADER = ['credit_status', 'credit_by', 'credit_at'] as const
+
 export const GENETIC_PAGES_CSV_HEADER = ['book', 'page_file', 'status', 'status_label', 'status_changed_by', 'status_changed_at', 'editor_url'] as const
 
 /** OCR layout: one row per book, in the order given (as filtered and sorted on screen). */
 export function ocrBooksCsv(
   rows: ReadonlyArray<readonly [string, BooksIndexEntry]>,
-  options: { statusLabel: (id: string | null | undefined) => string; editorUrl: (file: string) => string },
+  options: {
+    statusLabel: (id: string | null | undefined) => string
+    editorUrl: (file: string) => string
+    /** The status that has `credit` in the config; its columns are added when given. */
+    creditStatus?: string
+  },
 ): string {
+  const credit = options.creditStatus
   return toCsv([
-    OCR_BOOKS_CSV_HEADER,
+    credit ? [...OCR_BOOKS_CSV_HEADER, ...OCR_BOOKS_CSV_CREDIT_HEADER] : OCR_BOOKS_CSV_HEADER,
     ...rows.map(([name, e]) => [
       name,
       e.file,
@@ -65,6 +74,7 @@ export function ocrBooksCsv(
       e.statusBy ?? '',
       isoUtc(e.statusAt),
       options.editorUrl(e.file),
+      ...(credit ? [credit, e.stages?.[credit]?.by ?? '', isoUtc(e.stages?.[credit]?.at)] : []),
     ]),
   ])
 }
