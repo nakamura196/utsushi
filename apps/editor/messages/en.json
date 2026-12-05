@@ -233,7 +233,9 @@
     "bookStatus": "Book status",
     "bookStatusSaving": "Saving…",
     "bookStatusSaved": "Book status committed to GitHub",
-    "bookStatusFailed": "The book status was not saved: {detail}"
+    "bookStatusFailed": "The book status was not saved: {detail}",
+    "darkMode": "Dark mode",
+    "language": "Language"
   },
   "Common": {
     "loading": "Loading...",
