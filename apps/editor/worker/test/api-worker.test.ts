@@ -78,6 +78,7 @@ describe('isAllowed', () => {
     ['PATCH', '/repos/o/r/git/refs/heads%2Ffeat%2Ftrial'],
     ['GET', '/repos/o/r/contents/docs%2Fa.xml'],
     ['PUT', '/repos/o/r/contents/docs%2Fa.xml'],
+    ['GET', '/repos/o/r/collaborators'],
   ])('allows %s %s', (m, p) => expect(isAllowed(m, p)).toBe(true))
 
   it.each([

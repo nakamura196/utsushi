@@ -35,9 +35,14 @@ export function AssigneeChooser({
   className?: string
 }) {
   const t = useTranslations('Books')
-  const initial = !current ? NONE : collaborators.includes(current) ? current : OTHER
-  const [choice, setChoice] = useState(initial)
-  const [text, setText] = useState(initial === OTHER ? (current ?? '') : '')
+  // Until the person changes something, show the current assignee. Derived on every render, not kept in state:
+  // the collaborator list arrives after the first render, and the current assignee changes after a save.
+  const login = current ? collaborators.find((c) => c.toLowerCase() === current.toLowerCase()) : undefined
+  const shown = { choice: !current ? NONE : (login ?? OTHER), text: !current || login ? '' : current }
+  const [picked, setPicked] = useState<{ choice: string; text: string } | null>(null)
+  const { choice, text } = picked ?? shown
+  const setChoice = (c: string) => setPicked({ choice: c, text })
+  const setText = (s: string) => setPicked({ choice, text: s })
   const other = choice === OTHER
   const free = text.trim()
 
@@ -48,6 +53,7 @@ export function AssigneeChooser({
     else assignee = assigneeFrom(choice, true)
     try {
       await onApply(assignee)
+      setPicked(null) // show what was saved, as the caller now passes it in `current`
     } catch {
       // The caller reports the error.
     }
