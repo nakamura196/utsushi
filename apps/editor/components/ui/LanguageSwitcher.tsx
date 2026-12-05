@@ -5,33 +5,39 @@ import { useParams, usePathname, useSearchParams } from '@/src/navigation'
 import { useRouter } from '@/src/navigation'
 import { useTranslations } from 'use-intl'
 
-const languages = [
+export const languages = [
   { code: 'en', name: 'English', flag: '🇺🇸' },
   { code: 'ja', name: '日本語', flag: '🇯🇵' }
 ]
 
-export function LanguageSwitcher() {
-  const [isOpen, setIsOpen] = useState(false)
+/** The current locale and a function that reopens the same page (path and query) in another locale. */
+export function useSwitchLanguage() {
   const params = useParams()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const router = useRouter()
-  const t = useTranslations('LanguageSwitcher')
   const currentLocale = params.locale as string
+
+  const switchTo = (langCode: string) => {
+    // Get the current path without locale
+    const pathWithoutLocale = pathname.replace(`/${currentLocale}`, '') || '/'
+    // Preserve query parameters
+    const queryString = searchParams.toString()
+    router.push(`/${langCode}${pathWithoutLocale === '/' ? '' : pathWithoutLocale}${queryString ? `?${queryString}` : ''}`)
+  }
+  return { currentLocale, switchTo }
+}
+
+export function LanguageSwitcher() {
+  const [isOpen, setIsOpen] = useState(false)
+  const { currentLocale, switchTo } = useSwitchLanguage()
+  const t = useTranslations('LanguageSwitcher')
 
   const currentLanguage = languages.find(lang => lang.code === currentLocale) || languages[0]
 
   const handleLanguageChange = (langCode: string) => {
     setIsOpen(false)
-    
-    // Get the current path without locale
-    const pathWithoutLocale = pathname.replace(`/${currentLocale}`, '') || '/'
-    
-    // Preserve query parameters
-    const queryString = searchParams.toString()
-    const newPath = `/${langCode}${pathWithoutLocale === '/' ? '' : pathWithoutLocale}${queryString ? `?${queryString}` : ''}`
-    
-    router.push(newPath)
+    switchTo(langCode)
   }
 
   return (
