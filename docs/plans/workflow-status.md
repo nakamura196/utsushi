@@ -227,3 +227,40 @@ be written to `revisionDesc/@status`.
   editor's selector (an unknown value shows as a disabled "(unknown status)" option). With four stages "in progress"
   and "done" were the same amber, so the statuses between the first and the last now take amber, sky, violet in turn
   (`middleRankOf` in `lib/workflow-statuses.ts`, `components/books/status-tones.ts`); the default list is unchanged.
+
+## Stage 2 as built (2026-12-05)
+
+(b) history, index v2 with `stages`, the credit column, the CSV columns, the history pop-up.
+
+- Writing (`lib/status-change.ts`): `setStatusChangeText` only inserts (first inside `listChange`, else first inside
+  `revisionDesc`, an empty `<revisionDesc/>` is opened); it also checks that the earlier records read back unchanged.
+  `readStatusChanges` returns all records in file order; `readStatusChange` is the first. `latestPerStatus` builds `stages`.
+- OCR check: `setFileBookStatus` runs `setRevisionDescStatus` (start tag), `setStatusChangeText` (one line), then
+  `assertStatusEdit(before, after, change)` (`lib/ocr-books.ts`): take the one line out of the new file (with its
+  whitespace, at most two line breaks) and what is left must equal the old file except for the start tag. Anything else
+  throws before the commit. The status is only written, and a record only added, when the status really changes.
+- OCR editor keeps `changes: StatusChange[]` (all records committed in the session, newest first) instead of one, and
+  `withHeaderBookStatus` puts them in front of the header's own records, skipping any the header already has (compared by
+  their XML), so repeated saves never double a record and a second change before a text save is not lost. Also fixed: after
+  "save to a new location" the override used to drop its record; it now keeps them.
+- Genetic: `GePage.statusChange` became `statusChanges` (a list, newest first). `savePage` puts a new record in front when
+  the status differs from the opened file. Files with 0 or 1 record round-trip as before. `PageSummary.statusChange` (the
+  latest) is unchanged for the book view.
+- Index: `BOOKS_INDEX_VERSION` is 2, versions 1 and 2 are read. `stages` is `{ [statusId]: { by?, at } }`; `by` is left out
+  when `@who` names nobody. A status write rebuilds the entry from the file, so `stages` is always complete for that book.
+  Consequence: the first status write on a version 1 index rewrites the file as version 2 with `stages` only for that book;
+  the others fill in when the index is rebuilt with `pnpm books-index`. Until then their credit cell shows "—".
+- Credit column: `FileBookList` shows a column named after the `credit` status (from `stages`, with `StatusChangeLabel`) and a
+  drop-down of the people found there. CSV: `ocrBooksCsvHeader(ids)`; `<id>_by` / `<id>_at` for every status of the list, ids
+  not labels, between `status_changed_at` and `editor_url`. The genetic CSV is unchanged (one row per page, latest change).
+- History pop-up: `components/books/StatusHistory.tsx` (button with the number of records, a dialog with label, who, when),
+  in `BookStatusSelect` (OCR) and next to the page status in `GeneticEditor`. It shows the saved records, not an unsaved status.
+- Differs from or adds to the plan: the plan said the genetic round trip and the OCR check; both as written. The CSV
+  column header names are the status ids (`done_by`), not `<label> by`, so a rename of a label does not break a sheet
+  (consistent with Stage 1's decision on fixed English headers). Not done: the data repository's `add_header.py` (see
+  "To watch"), and "filter by that person" is a drop-down above the table, not a typed search.
+- Smoke tests on real GitHub (2026-12-05): `smoke:ocr-books-status` (two changes, two text saves, history pop-up; the
+  source index was version 1, so its version line changed too), `smoke:genetic` and `smoke:ocr-books` pass.
+- Order of release: an editor before this change reads only version 1 and refuses a version 2 index. Deploy first, then
+  rebuild the index of a data repository with `pnpm books-index`; a tab left open on the old version shows the error
+  until reloaded (it does not write).

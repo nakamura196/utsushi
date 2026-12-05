@@ -212,7 +212,7 @@ test('open a page: layers, signs, picking, and a page that cannot be saved', asy
   await expect(page.getByTestId('ge-save-status')).toHaveText('Saved', { timeout: 30_000 })
   expect((await get(`${folder}/p1.xml`)).text).toContain('<seg>Je suis né !</seg>')
 
-  // Changing the page status records who and when (docs/plans/status-by.md); a text-only save does not.
+  // Changing the page status adds a record of who and when (docs/plans/workflow-status.md (b)); a text-only save does not.
   expect((await get(`${folder}/p1.xml`)).text).not.toContain('type="status"')
   await page.getByTestId('ge-page-status').selectOption('done')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -221,6 +221,20 @@ test('open a page: layers, signs, picking, and a page that cannot be saved', asy
   const record = new RegExp(`<change type="status" status="done" when="[0-9T:-]+Z" who="https://github.com/${login}"/>`)
   expect((await get(`${folder}/p1.xml`)).text).toMatch(record)
   await expect(page.getByTestId('status-change')).toContainText(login)
+  // A second change adds a second record in front of the first, which stays; changing back adds a third.
+  const records = async () => ((await get(`${folder}/p1.xml`)).text.match(/type="status"/g) ?? []).length
+  expect(await records()).toBe(1)
+  await page.getByTestId('ge-page-status').selectOption('in-progress')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(records, { timeout: 30_000 }).toBe(2)
+  const twice = (await get(`${folder}/p1.xml`)).text
+  expect(twice.indexOf('status="in-progress" when')).toBeLessThan(twice.indexOf('status="done" when'))
+  await page.getByTestId('ge-page-status').selectOption('done')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(records, { timeout: 30_000 }).toBe(3)
+  await page.getByTestId('status-history-button').click()
+  await expect(page.getByTestId('status-history-list').locator('li')).toHaveCount(3)
+  await page.keyboard.press('Escape')
 
   // A page with a comment opens, but is marked as not saveable, and cannot be edited.
   await open('p2')

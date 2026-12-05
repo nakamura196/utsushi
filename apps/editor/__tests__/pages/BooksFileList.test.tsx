@@ -40,7 +40,7 @@ const mockResolve = resolveEditorMode as MockedFunction<typeof resolveEditorMode
 const mockIndex = readBooksIndex as MockedFunction<typeof readBooksIndex>
 
 const index: BooksIndex = {
-  version: 1,
+  version: 2,
   books: {
     '001-10': { file: 'docs/001-10.xml', title: '大般若波羅蜜多經 46', pages: 100, status: 'done' },
     '001-02': { file: 'docs/001-02.xml', title: '大般若波羅蜜多經 6', pages: 107, status: 'in-progress' },
@@ -117,7 +117,7 @@ const toyoConfig = `{"mode":"ocr","books":{"layout":"file-per-book","dir":"docs"
 
 describe('a status list of the repository\'s own (docs/plans/workflow-status.md)', () => {
   const custom: BooksIndex = {
-    version: 1,
+    version: 2,
     books: {
       '001-01': { file: 'docs/001-01.xml', title: 'A', pages: 1, status: 'checked' },
       '001-02': { file: 'docs/001-02.xml', title: 'B', pages: 1, status: 'todo' },
@@ -144,7 +144,7 @@ describe('a status list of the repository\'s own (docs/plans/workflow-status.md)
   })
 
   it('shows no filter for unknown statuses when there are none', async () => {
-    mockIndex.mockResolvedValue({ version: 1, books: { a: custom.books['001-01'] } })
+    mockIndex.mockResolvedValue({ version: 2, books: { a: custom.books['001-01'] } })
     const { container } = render(<Books />)
     await screen.findByTestId('file-books-table')
     expect(container.querySelector('[data-filter="unknown"]')).toBeNull()
@@ -160,9 +160,60 @@ describe('a status list of the repository\'s own (docs/plans/workflow-status.md)
     const [text, fileName] = vi.mocked(downloadCsv).mock.calls[0]
     const lines = text.slice(1).split('\r\n')
     expect(lines).toHaveLength(3) // header, one book, empty after the last CRLF
-    expect(lines[1]).toMatch(/^001-01,docs\/001-01\.xml,A,1,checked,確認済,,,http/)
+    expect(lines[1]).toMatch(/^001-01,docs\/001-01\.xml,A,1,checked,確認済,,,{9}http/)
     expect(lines[1]).toContain('gh_branch=books')
     expect(fileName).toMatch(/^books-tei-books-\d{8}\.csv$/)
+  })
+})
+
+describe('the credit column (docs/plans/workflow-status.md, (b))', () => {
+  const credited: BooksIndex = {
+    version: 2,
+    books: {
+      '001-01': {
+        file: 'docs/001-01.xml', title: 'A', pages: 1, status: 'checked', statusBy: 'lead', statusAt: '2026-12-20T02:10:00Z',
+        stages: { done: { by: 'corrector1', at: '2026-12-18T07:31:12Z' }, checked: { by: 'lead', at: '2026-12-20T02:10:00Z' } },
+      },
+      '001-02': { file: 'docs/001-02.xml', title: 'B', pages: 1, status: 'done', stages: { done: { by: 'corrector2', at: '2026-12-19T00:00:00Z' } } },
+      '001-03': { file: 'docs/001-03.xml', title: 'C', pages: 1, status: 'todo' },
+    },
+  }
+  const rowNames = () =>
+    within(screen.getByTestId('file-books-table')).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
+
+  it('has a column named after the credit status, with who set it and when', async () => {
+    mockResolve.mockResolvedValue(parseModeConfig(toyoConfig))
+    mockIndex.mockResolvedValue(credited)
+    render(<Books />)
+    const table = await screen.findByTestId('file-books-table')
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toContain('作業完了')
+    const cells = within(table).getAllByTestId('file-books-credit')
+    expect(cells.map((c) => c.textContent)).toEqual([expect.stringContaining('corrector1'), expect.stringContaining('corrector2'), '—'])
+  })
+
+  it('filters by the person who set it', async () => {
+    mockResolve.mockResolvedValue(parseModeConfig(toyoConfig))
+    mockIndex.mockResolvedValue(credited)
+    render(<Books />)
+    await screen.findByTestId('file-books-table')
+    const filter = screen.getByTestId('file-books-credit-filter')
+    expect([...filter.querySelectorAll('option')].map((o) => o.getAttribute('value'))).toEqual(['', 'corrector1', 'corrector2'])
+    fireEvent.change(filter, { target: { value: 'corrector2' } })
+    expect(rowNames()).toEqual(['001-02'])
+  })
+
+  it('is not there without a credit status, and the CSV has the columns of every status', async () => {
+    mockResolve.mockResolvedValue(parseModeConfig(toyoConfig.replace(',"credit":true', '')))
+    mockIndex.mockResolvedValue(credited)
+    vi.mocked(downloadCsv).mockClear()
+    render(<Books />)
+    await screen.findByTestId('file-books-table')
+    expect(screen.queryByTestId('file-books-credit-filter')).toBeNull()
+    expect(screen.queryAllByTestId('file-books-credit')).toHaveLength(0)
+    fireEvent.click(screen.getByTestId('books-download-csv'))
+    const lines = vi.mocked(downloadCsv).mock.calls[0][0].slice(1).split('\r\n')
+    expect(lines[0]).toContain(',todo_by,todo_at,in-progress_by,in-progress_at,done_by,done_at,checked_by,checked_at,editor_url')
+    expect(lines[1]).toContain(',,,corrector1,2026-12-18T07:31:12Z,lead,2026-12-20T02:10:00Z,')
   })
 })
 
@@ -174,5 +225,5 @@ it('the default list: Download CSV is there too, and a book with no status has e
   fireEvent.click(screen.getByTestId('books-download-csv'))
   const lines = vi.mocked(downloadCsv).mock.calls[0][0].slice(1).split('\r\n')
   expect(lines).toHaveLength(5)
-  expect(lines[3]).toMatch(/^332,docs\/332\.xml,收録經典不明,0,,,,,http/)
+  expect(lines[3]).toMatch(/^332,docs\/332\.xml,收録經典不明,0,,{10}http/)
 })

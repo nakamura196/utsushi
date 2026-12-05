@@ -83,7 +83,7 @@ A page looks like this:
 - A **sign** (region) is a `zone` with `type="sign"` inside a layer. A rectangle uses `ulx`, `uly`, `lrx` and `lry`. A polygon, a line or a freehand stroke uses `subtype` and `path/@points`.
 - The **text** of a sign is its `seg`, its **tags** are `ana` (separated by spaces), and its **notes** are `note` elements whose `corresp` points to the sign's ID.
 - The **status** of a page is `revisionDesc/@status`: `todo`, `in-progress` or `done`. Without it, a page with signs counts as in progress and an empty page as not started.
-- Who last changed the status, and when, is one `change[@type="status"]` in `revisionDesc`.
+- Who changed the status, and when, is kept as `change[@type="status"]` in `revisionDesc`. Every change adds one, newest first; earlier ones stay.
 
 ## Pages that open read-only
 

@@ -83,7 +83,7 @@
 - **領域**は、レイヤーの中の `type="sign"` の `zone` です。矩形は `ulx`・`uly`・`lrx`・`lry` で、多角形・線・フリーハンドは `subtype` と `path/@points` で表します。
 - 領域の**文字**は `seg`、**タグ**は `ana`（空白で区切る）、**注**は `note/@corresp` で、領域の ID を指します。
 - 頁の**状態**は、`revisionDesc/@status` で、`todo`・`in-progress`・`done` のどれかです。書いていなければ、領域があれば作業中、無ければ未着手とみなします。
-- 最後に状態を変えた人と時刻は、`revisionDesc` の `change[@type="status"]` に 1 つだけ入ります。
+- 状態を変えた人と時刻は、`revisionDesc` の `change[@type="status"]` に入ります。状態を変えるたびに 1 つ増え、新しいものが先頭です。前の記録は残ります。
 
 ## 読み取り専用になる頁
 

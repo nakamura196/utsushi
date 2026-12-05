@@ -19,6 +19,28 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    id: 'status-history',
+    date: '2026-12-05',
+    title: {
+      ja: '状態の変更が履歴として残り、「作業完了にした人」が一覧に出るようになりました',
+      en: 'Status changes are now kept as a history, and the list can show who finished each book',
+    },
+    body: {
+      ja: [
+        '本や頁の状態を変えるたびに、誰がいつ何にしたかの記録が 1 つずつ増えるようになりました。これまでは、最後の 1 回だけが残っていました。別の人が確認して状態を変えても、先に作業した人の記録は消えません。',
+        '本の状態を選ぶ欄（OCR の校正）と、頁の状態を選ぶ欄（生成論的編集）の隣に、履歴のボタンが付きました。押すと、変更の一覧が新しい順に開きます。',
+        'リポジトリの設定ファイルで、ある状態に「"credit": true」を付けると、OCR の本の一覧に、その状態にした最後の人と日時の列が増えます。その人で絞り込むこともできます。「作業完了」にした人を、確認のあとでも確かめたいときに使えます。CSV にも、状態ごとに誰がいつ設定したかの列が入ります。',
+        '一覧にこの列を出すには、索引（books-index.json）の作り直しが必要です。作り直すまでは「—」と表示されます。これまでの記録は、最後の 1 回の分だけが履歴に入っています。',
+      ],
+      en: [
+        'Each time the status of a book or page changes, one more record is added: who set it to what, and when. Until now only the last one was kept. When someone else checks a book and changes the status, the record of the person who did the work stays.',
+        'A history button now sits next to the status selector (OCR proofreading, for books) and the page status selector (genetic edition). It opens the list of changes, newest first.',
+        'If your settings file marks a status with "credit": true, the OCR book list gets a column with who set that status last and when, and can be filtered by that person. Use it to see who marked a book Done even after it has been checked. The CSV also gets a who and when column pair for each status.',
+        'To show this column, the index (books-index.json) has to be built again; until then it shows "—". For earlier changes, only the last one is in the history.',
+      ],
+    },
+  },
+  {
     id: 'renamed-utsushi',
     date: '2026-12-05',
     title: {

@@ -7,13 +7,14 @@ import { useTranslations } from 'use-intl'
 import type { OcrBookStatus } from '@/lib/ocr-books'
 import type { StatusChange } from '@/lib/status-change'
 import { StatusChangeLabel } from '@/components/books/StatusChangeLabel'
+import { StatusHistoryButton } from '@/components/books/StatusHistory'
 import { useStatusLabels } from '@/lib/use-status-labels'
 import { DEFAULT_STATUSES, statusIndexOf, type WorkflowStatus } from '@/lib/workflow-statuses'
 
 export function BookStatusSelect({
   value,
   statuses = DEFAULT_STATUSES,
-  changed,
+  history = [],
   onChange,
   disabledReason,
 }: {
@@ -21,8 +22,8 @@ export function BookStatusSelect({
   value: OcrBookStatus | null
   /** The repository's status list (`.tei-editor.json`), in order. */
   statuses?: readonly WorkflowStatus[]
-  /** Who last changed the status, and when (docs/plans/status-by.md). */
-  changed?: StatusChange | null
+  /** The recorded status changes, newest first (docs/plans/workflow-status.md, (b)); the first is shown, all in the pop-up. */
+  history?: readonly StatusChange[]
   /** Commit the new status. Rejects when it was not saved; the selector then shows the old value. */
   onChange: (next: OcrBookStatus | null) => Promise<void>
   /** When set, the selector is disabled and this is its tooltip (trial mode: cannot write). */
@@ -70,7 +71,8 @@ export function BookStatusSelect({
         ))}
       </select>
       {saving && <span className="whitespace-nowrap text-[var(--ds-fg-muted)]">{te('bookStatusSaving')}</span>}
-      {!saving && changed && <StatusChangeLabel by={changed.by ?? changed.who} at={changed.when} className="max-w-40" />}
+      {!saving && history[0] && <StatusChangeLabel by={history[0].by ?? history[0].who} at={history[0].when} className="max-w-40" />}
+      {history.length > 0 && <StatusHistoryButton changes={history} statuses={statuses} />}
     </label>
   )
 }

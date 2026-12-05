@@ -37,7 +37,7 @@ How to write it: [Repository settings](/docs/repository-config).
 The "Download CSV" button on the list saves what you see as a file that Excel and other spreadsheets open (UTF-8, comma separated).
 It uses only what the list already has, so nothing more is read from GitHub.
 
-- OCR repository: one row per book, in the order on screen after your filter and sort. Columns: `id`, `file`, `title`, `pages`, `status` (the id written in the file), `status_label`, `status_changed_by`, `status_changed_at` (UTC, ISO 8601), `editor_url` (link to the book in Utsushi, including the branch).
+- OCR repository: one row per book, in the order on screen after your filter and sort. Columns: `id`, `file`, `title`, `pages`, `status` (the id written in the file), `status_label`, `status_changed_by`, `status_changed_at` (UTC, ISO 8601), then `<id>_by` and `<id>_at` for each status of the list (who set that status last, and when; `id` is the status id from the settings file, for example `done_by`, `done_at`), and `editor_url` (link to the book in Utsushi, including the branch).
 - Genetic edition: one row per page. Columns: `book`, `page_file`, `status`, `status_label`, `status_changed_by`, `status_changed_at`, `editor_url`.
 - The file name is `<repository>-books-YYYYMMDD.csv`. The column names are always in English, whatever language the screen uses; `status_label` is in the language of the screen.
 - A book with no status has empty status columns. A status that is not in the list shows its id and an empty label.
@@ -46,5 +46,14 @@ It uses only what the list already has, so nothing more is read from GitHub.
 
 "Status last changed" shows who (GitHub account) last changed the status, and when.
 Changes are recorded from 4 December 2026; older ones show "—".
+
+## History and credit
+
+Every change of the status is kept (from the version of 5 December 2026), not only the last one.
+Next to the status selector, the history button (a clock icon with the number of records) opens a list of all changes: the status, who set it, and when, newest first.
+
+If your settings file marks one status with `"credit": true` (see [Repository settings](/docs/repository-config)), the OCR book list gets one more column named after that status, showing who set it last and when.
+Use it to see who did the work even after someone else has checked the book. A drop-down above the table filters the books by that person.
+Books whose history has not been read into the index yet show "—" there; build the index again to fill it.
 
 Next: [the data format](/docs/modes/books/data-format).

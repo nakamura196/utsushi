@@ -28,6 +28,7 @@ import { parseGePage, serializeGePage, type GePage } from '@/lib/ge-profile'
 import { revisionTime } from '@/lib/ge-edit'
 import type { ErrorText } from '@/lib/error-text'
 import {
+  assertStatusEdit,
   BooksIndexError,
   bookIndexEntry,
   bookOfPath,
@@ -331,7 +332,10 @@ export async function savePage(
 ): Promise<{ text: string; page: GePage }> {
   const saved: GePage = { ...page, updated: revisionTime(now) }
   // A status that differs from the opened file's is recorded with who and when (docs/plans/status-by.md).
-  if (login && page.status !== statusOfText(expected)) saved.statusChange = newStatusChange(page.status ?? null, login, now)
+  // Added in front of the earlier ones, which stay (docs/plans/workflow-status.md, (b)).
+  if (login && page.status !== statusOfText(expected)) {
+    saved.statusChanges = [newStatusChange(page.status ?? null, login, now), ...(page.statusChanges ?? [])]
+  }
   const text = serializeGePage(saved)
   try {
     await commitFiles(octokit, {
@@ -367,7 +371,7 @@ function statusOfText(xml: string): GePage['status'] {
 
 /**
  * Set a book's status in a file-per-book repository (docs/plans/ocr-books.md, Stage 2). One commit writes the
- * book file, changed only in its `<revisionDesc>` start tag, and that book's entry in the index. Both are read
+ * book file, changed only in its `<revisionDesc>` start tag and one added status record, and that book's entry in the index. Both are read
  * at the branch head just before the commit, so other books' entries and other people's saves are kept.
  * The text being edited in the OCR editor is not part of this commit; it keeps the new status in memory and
  * writes it with the next text save.
@@ -405,11 +409,13 @@ export async function setFileBookStatus(
         try {
           books = parseBooksIndex(indexText)
           edited = setRevisionDescStatus(xml, status, parser)
-          // Who and when, only when the status really changes (docs/plans/status-by.md).
+          // Who and when, one more record, only when the status really changes (docs/plans/workflow-status.md, (b)).
           recorded = null
           if (edited !== xml) {
             recorded = newStatusChange(status, login, now)
             edited = setStatusChangeText(edited, recorded, parser)
+            // The file may differ from the old one only in the start tag and this one line.
+            assertStatusEdit(xml, edited, recorded)
           }
         } catch (error) {
           if (error instanceof BooksIndexError || error instanceof StatusChangeError) {

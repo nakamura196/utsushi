@@ -34,27 +34,31 @@ export function csvFileName(repo: string, now: Date): string {
   return `${repo}-books-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}.csv`
 }
 
-export const OCR_BOOKS_CSV_HEADER = [
-  'id',
-  'file',
-  'title',
-  'pages',
-  'status',
-  'status_label',
-  'status_changed_by',
-  'status_changed_at',
-  'editor_url',
-] as const
+const OCR_BOOKS_CSV_HEAD = ['id', 'file', 'title', 'pages', 'status', 'status_label', 'status_changed_by', 'status_changed_at'] as const
+
+/**
+ * The header of the OCR books CSV: the fixed columns, then `<id>_by` and `<id>_at` for each status of the list
+ * (who set it last, and when: the credit), then the editor link. Ids, not labels, so a rename does not break a sheet.
+ */
+export function ocrBooksCsvHeader(statusIds: readonly string[]): string[] {
+  return [...OCR_BOOKS_CSV_HEAD, ...statusIds.flatMap((id) => [`${id}_by`, `${id}_at`]), 'editor_url']
+}
 
 export const GENETIC_PAGES_CSV_HEADER = ['book', 'page_file', 'status', 'status_label', 'status_changed_by', 'status_changed_at', 'editor_url'] as const
 
 /** OCR layout: one row per book, in the order given (as filtered and sorted on screen). */
 export function ocrBooksCsv(
   rows: ReadonlyArray<readonly [string, BooksIndexEntry]>,
-  options: { statusLabel: (id: string | null | undefined) => string; editorUrl: (file: string) => string },
+  options: {
+    statusLabel: (id: string | null | undefined) => string
+    editorUrl: (file: string) => string
+    /** Ids of the repository's status list, in order; each gets `<id>_by` and `<id>_at` columns. */
+    statusIds?: readonly string[]
+  },
 ): string {
+  const ids = options.statusIds ?? []
   return toCsv([
-    OCR_BOOKS_CSV_HEADER,
+    ocrBooksCsvHeader(ids),
     ...rows.map(([name, e]) => [
       name,
       e.file,
@@ -64,6 +68,7 @@ export function ocrBooksCsv(
       options.statusLabel(e.status),
       e.statusBy ?? '',
       isoUtc(e.statusAt),
+      ...ids.flatMap((id) => [e.stages?.[id]?.by ?? '', isoUtc(e.stages?.[id]?.at)]),
       options.editorUrl(e.file),
     ]),
   ])

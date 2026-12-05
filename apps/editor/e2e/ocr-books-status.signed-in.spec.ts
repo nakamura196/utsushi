@@ -7,7 +7,7 @@ import { SESSION_COOKIE } from '../worker/src/app'
 // the branch people look at is never written. Not part of `pnpm e2e`. Run with `pnpm smoke:ocr-books-status`.
 //
 // Checks: choosing a status makes one commit that changes the revisionDesc start tag and adds one status record
-// (who and when, docs/plans/status-by.md) in the book file, and one line of the index; a later text save keeps
+// (who and when, docs/plans/workflow-status.md (b): one more record per change, earlier ones kept) in the book file, and one line of the index; a later text save keeps
 // both; the book list shows the status and who changed it.
 
 const [OWNER, REPO] = (process.env.OCR_BOOKS_REPO ?? '').split('/')
@@ -59,6 +59,11 @@ test('sets the book status in one small commit, keeps it through a text save, an
   await expect(select).toHaveValue('unset')
 
   const base = (await gh(`/git/ref/heads/${BRANCH}`)).object.sha
+  // The source file may already have records; each change adds exactly one.
+  const records = (text: string) => text.match(/type="status"/g)?.length ?? 0
+  const recordsBefore = records(await rawFile(FILE))
+  // A version 1 index is rewritten as version 2 on its first write: one more changed line.
+  const indexV1 = JSON.parse(await rawFile('books-index.json')).version === 1
   await select.selectOption('in-progress')
   await expect(page.getByText('本の状態を GitHub に保存しました')).toBeVisible({ timeout: 30_000 })
   await page.screenshot({ path: 'e2e/.report/ocr-books-status-editor.png' })
@@ -67,10 +72,12 @@ test('sets the book status in one small commit, keeps it through a text save, an
   expect(cmp.total_commits).toBe(1)
   expect(cmp.commits[0].commit.message).toBe(`Set status of ${FILE} to in-progress`)
   const changes = Object.fromEntries(cmp.files.map((f: { filename: string; additions: number; deletions: number }) => [f.filename, [f.additions, f.deletions]]))
-  expect(changes).toEqual({ [FILE]: [2, 1], 'books-index.json': [1, 1] })
+  expect(changes).toEqual({ [FILE]: [2, 1], 'books-index.json': indexV1 ? [2, 2] : [1, 1] })
   const login = GH_LOGIN ?? 'smoke'
   const record = new RegExp(`<change type="status" status="in-progress" when="[0-9T:-]+Z" who="https://github.com/${login}"/>`)
-  expect(await rawFile(FILE)).toMatch(record)
+  const afterChange = await rawFile(FILE)
+  expect(afterChange).toMatch(record)
+  expect(records(afterChange)).toBe(recordsBefore + 1)
   await expect(page.getByTestId('book-status').getByTestId('status-change')).toContainText(login)
 
   // A text save afterwards writes the whole file again; the status must survive it.
@@ -79,15 +86,30 @@ test('sets the book status in one small commit, keeps it through a text save, an
   const afterText = await rawFile(FILE)
   expect(afterText).toMatch(/<revisionDesc[^>]*status="in-progress"/)
   expect(afterText).toMatch(record)
-  expect(afterText.match(/type="status"/g)).toHaveLength(1)
+  expect(records(afterText)).toBe(recordsBefore + 1)
+
+  // A second change adds a second record in front; the first stays, and the history pop-up lists both.
+  await select.selectOption('done')
+  await expect.poll(async () => records(await rawFile(FILE)), { timeout: 30_000 }).toBe(recordsBefore + 2)
+  const twice = await rawFile(FILE)
+  expect(twice.indexOf('status="done" when')).toBeLessThan(twice.indexOf('status="in-progress" when'))
+  await page.getByTestId('status-history-button').click()
+  await expect(page.getByTestId('status-history-list').locator('li')).toHaveCount(recordsBefore + 2)
+  await page.keyboard.press('Escape')
+  // A text save after two changes keeps both.
+  await page.getByRole('button', { name: '上書き保存' }).first().click()
+  await expect(page.getByText('GitHubに正常に保存されました！').last()).toBeVisible({ timeout: 30_000 })
+  expect(records(await rawFile(FILE))).toBe(recordsBefore + 2)
+  expect(await rawFile(FILE)).toMatch(/<revisionDesc[^>]*status="done"/)
 
   await page.goto(`/ja/books?${new URLSearchParams({ owner: OWNER, repo: REPO, branch: BRANCH })}`)
   await expect(page.getByTestId('file-books-table')).toBeVisible({ timeout: 60_000 })
-  await page.locator('[data-filter="in-progress"]').click()
+  await page.locator('[data-filter="done"]').click()
   const rows = page.getByTestId('file-books-table').locator('tbody tr')
-  await expect(rows).toHaveCount(1)
-  await expect(rows.first()).toContainText(BOOK)
-  await expect(rows.first().getByTestId('status-change')).toContainText(login)
+  // Other books on the source branch may be done already; look at this book's row.
+  const row = rows.filter({ hasText: BOOK })
+  await expect(row).toHaveCount(1)
+  await expect(row.getByTestId('status-change')).toContainText(login)
   // Sorted by the latest status change, the book comes first even without the filter.
   await page.locator('[data-filter="all"]').click()
   await page.getByTestId('file-books-sort').selectOption('changed')

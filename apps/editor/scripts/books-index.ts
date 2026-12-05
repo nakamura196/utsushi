@@ -122,7 +122,7 @@ async function main() {
     try {
       const xml = readFileSync(path.join(folder, name), 'utf8')
       // The same entry the editor writes on a status change, including statusBy / statusAt
-      // from `change[@type="status"]`, so a rebuilt index does not drop who changed it and when.
+      // and `stages` from `change[@type="status"]` (the whole history), so a rebuilt index does not drop who changed it and when.
       const entry: BooksIndexEntry = bookIndexEntry(file, xml, parser)
       const updated = times.get(file)
       if (updated) entry.updated = updated

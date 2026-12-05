@@ -1,11 +1,13 @@
 // Who last changed a status, and when (docs/plans/status-by.md).
 //
 // Shared by both book layouts: the status of a book file (OCR, file-per-book) and of a page file (genetic,
-// folder-per-book). The record is one TEI element in the file's revisionDesc, replaced on every change:
+// folder-per-book). Each change of the status adds one TEI element to the file's revisionDesc, newest first
+// (docs/plans/workflow-status.md, (b)); earlier records are never removed or rewritten:
 //
 //   <change type="status" status="done" when="2026-12-03T05:12:00Z" who="https://github.com/editor1"/>
 //
-// A cleared status ("not set") is a change without @status. The history of earlier changes is in Git.
+// A cleared status ("not set") is a change without @status. "The latest" is the first record, so a file with
+// one record (written before the history existed) reads the same.
 // `revisionDesc` may hold `change` elements directly or a `listChange` (TEI allows one or the other), so the
 // record goes inside `listChange` when there is one.
 //
@@ -68,16 +70,34 @@ function fromAttributes(get: (name: string) => string | null | undefined): Statu
   return c
 }
 
-/** The status record in a revisionDesc element (DOM), or null. */
-export function readStatusChange(revisionDesc: Element | null | undefined): StatusChange | null {
-  if (!revisionDesc) return null
+/** All status records in a revisionDesc element (DOM), in file order (newest first when written by this editor). */
+export function readStatusChanges(revisionDesc: Element | null | undefined): StatusChange[] {
+  if (!revisionDesc) return []
+  const out: StatusChange[] = []
   for (const el of Array.from(revisionDesc.getElementsByTagNameNS(TEI_NS, 'change'))) {
     if (el.getAttribute('type') !== STATUS_CHANGE_TYPE) continue
     const parent = el.parentElement
     if (parent !== revisionDesc && !(parent?.localName === 'listChange' && parent.parentElement === revisionDesc)) continue
-    return fromAttributes((n) => el.getAttribute(n))
+    const c = fromAttributes((n) => el.getAttribute(n))
+    if (c) out.push(c)
   }
-  return null
+  return out
+}
+
+/** The latest status record (the first one) in a revisionDesc element (DOM), or null. */
+export function readStatusChange(revisionDesc: Element | null | undefined): StatusChange | null {
+  return readStatusChanges(revisionDesc)[0] ?? null
+}
+
+/** `{by, at}` of the latest change that set each status (the first record that names it); a book sent back counts its latest. */
+export function latestPerStatus(changes: readonly StatusChange[]): Record<string, { by?: string; at: string }> {
+  const out: Record<string, { by?: string; at: string }> = {}
+  for (const c of changes) {
+    if (!c.status || out[c.status]) continue
+    const by = c.by ?? c.who
+    out[c.status] = by ? { by, at: c.when } : { at: c.when }
+  }
+  return out
 }
 
 function escAttr(s: string): string {
@@ -102,7 +122,6 @@ export function statusChangeXml(c: StatusChange): string {
 
 const REVISION_DESC = /<revisionDesc(?=[\s/>])[^>]*?(\/?)>/g
 const LIST_CHANGE_START = /<listChange(?=[\s/>])[^>]*?(\/?)>/y
-const STATUS_CHANGE_TAG = /<change(?=[\s/>])[^>]*\stype\s*=\s*("status"|'status')[^>]*\/>/g
 
 function indentBefore(xml: string, pos: number): string {
   const lineStart = xml.lastIndexOf('\n', pos - 1) + 1
@@ -111,8 +130,9 @@ function indentBefore(xml: string, pos: number): string {
 }
 
 /**
- * Put `change` in place of the file's status record, or add it, as a text edit inside `revisionDesc`:
- * everything outside `revisionDesc` stays as it was. Throws StatusChangeError when that cannot be done safely.
+ * Add `change` as the newest record, as a text edit inside `revisionDesc`: first inside its `listChange`, else
+ * first inside `revisionDesc`. Earlier records and everything outside `revisionDesc` stay as they were; the one
+ * thing added is one line. Throws StatusChangeError when that cannot be done safely.
  */
 export function setStatusChangeText(xml: string, change: StatusChange, parser: DOMParser): string {
   const revs = [...xml.matchAll(REVISION_DESC)]
@@ -128,12 +148,7 @@ export function setStatusChangeText(xml: string, change: StatusChange, parser: D
 
   let out: string
   const inner = xml.slice(revTagEnd, revEnd)
-  const existing = selfClosing ? [] : [...inner.matchAll(STATUS_CHANGE_TAG)]
-  if (existing.length > 1) throw new StatusChangeError('<revisionDesc> has more than one status change')
-  if (existing.length === 1) {
-    const at = revTagEnd + existing[0].index!
-    out = xml.slice(0, at) + element + xml.slice(at + existing[0][0].length)
-  } else if (selfClosing) {
+  if (selfClosing) {
     const open = rev[0].replace(/\s*\/>$/, '>')
     out = `${xml.slice(0, revStart)}${open}\n${indent}  ${element}\n${indent}</revisionDesc>${xml.slice(revTagEnd)}`
   } else {
@@ -149,16 +164,28 @@ export function setStatusChangeText(xml: string, change: StatusChange, parser: D
     out = `${xml.slice(0, after)}${sep}${element}${xml.slice(after)}`
   }
 
-  // The check: nothing outside revisionDesc changed, well-formed, and the record reads back.
+  // The check: nothing outside revisionDesc changed, well-formed, the new record reads first, and the earlier
+  // records are all still there, unchanged.
   const tail = selfClosing ? xml.slice(revTagEnd) : xml.slice(revEnd)
   if (!out.startsWith(xml.slice(0, revStart)) || !out.endsWith(tail)) throw new StatusChangeError('the edit changed more than revisionDesc')
   const doc = parser.parseFromString(out, 'application/xml')
   if (doc.getElementsByTagName('parsererror').length > 0) throw new StatusChangeError('the edited file is not well-formed XML')
   const revEls = doc.getElementsByTagNameNS(TEI_NS, 'revisionDesc')
   if (revEls.length !== 1) throw new StatusChangeError('the edited file does not have exactly one revisionDesc')
-  const back = readStatusChange(revEls[0])
-  if (!back || statusChangeXml(back) !== element) throw new StatusChangeError('the edited file does not read back with the new status change')
+  const back = readStatusChanges(revEls[0])
+  if (back.length === 0 || statusChangeXml(back[0]) !== element) throw new StatusChangeError('the edited file does not read back with the new status change')
+  const beforeDoc = parser.parseFromString(xml, 'application/xml')
+  const had = readStatusChanges(beforeDoc.getElementsByTagNameNS(TEI_NS, 'revisionDesc')[0])
+  if (back.length !== had.length + 1 || back.slice(1).some((c, i) => statusChangeXml(c) !== statusChangeXml(had[i]))) {
+    throw new StatusChangeError('the edited file does not keep the earlier status changes')
+  }
   return out
+}
+
+/** `fresh` (newest first) in front of `existing`, leaving out a record that `existing` already has. */
+export function mergeStatusChanges(fresh: readonly StatusChange[], existing: readonly StatusChange[]): StatusChange[] {
+  const have = new Set(existing.map(statusChangeXml))
+  return [...fresh.filter((c) => !have.has(statusChangeXml(c))), ...existing]
 }
 
 // ---- xml2js (the OCR editor keeps the teiHeader as parsed by xml2js, `explicitArray: false`) ----
@@ -169,40 +196,52 @@ function isStatusChangeNode(n: unknown): boolean {
   return !!n && typeof n === 'object' && ((n as XmlNode).$ as XmlNode | undefined)?.type === STATUS_CHANGE_TYPE
 }
 
-function withRecord(changes: unknown, node: XmlNode): unknown[] {
-  const list = changes === undefined ? [] : Array.isArray(changes) ? changes : [changes]
-  const rest = list.filter((c) => !isStatusChangeNode(c))
-  return [node, ...rest]
-}
-
-/** The status record in an xml2js revisionDesc node, or null. */
-export function headerStatusChange(revisionDesc: unknown): StatusChange | null {
-  if (!revisionDesc || typeof revisionDesc !== 'object' || Array.isArray(revisionDesc)) return null
+/** The status records in an xml2js revisionDesc node, in file order. */
+export function headerStatusChanges(revisionDesc: unknown): StatusChange[] {
+  if (!revisionDesc || typeof revisionDesc !== 'object' || Array.isArray(revisionDesc)) return []
   const r = revisionDesc as XmlNode
   const lists = r.listChange === undefined ? [] : Array.isArray(r.listChange) ? r.listChange : [r.listChange]
   const pools = [r.change, ...lists.map((l) => (l && typeof l === 'object' ? (l as XmlNode).change : undefined))]
+  const out: StatusChange[] = []
   for (const pool of pools) {
     const items = pool === undefined ? [] : Array.isArray(pool) ? pool : [pool]
-    const hit = items.find(isStatusChangeNode) as XmlNode | undefined
-    if (hit) {
+    for (const hit of items.filter(isStatusChangeNode) as XmlNode[]) {
       const a = hit.$ as XmlNode
-      return fromAttributes((n) => (typeof a[n] === 'string' ? (a[n] as string) : null))
+      const c = fromAttributes((n) => (typeof a[n] === 'string' ? (a[n] as string) : null))
+      if (c) out.push(c)
     }
   }
-  return null
+  return out
 }
 
-/** A copy of an xml2js revisionDesc node with the status record put in (first in its list). */
-export function withHeaderStatusChange(revisionDesc: XmlNode, change: StatusChange): XmlNode {
-  const node: XmlNode = { $: Object.fromEntries(attributes(change)) }
+/** The latest status record in an xml2js revisionDesc node, or null. */
+export function headerStatusChange(revisionDesc: unknown): StatusChange | null {
+  return headerStatusChanges(revisionDesc)[0] ?? null
+}
+
+/**
+ * A copy of an xml2js revisionDesc node with the given records (newest first) put in front of its list. A record
+ * the node already has is not added again, so putting the same change in twice (a save after a save) is harmless.
+ */
+export function withHeaderStatusChanges(revisionDesc: XmlNode, changes: readonly StatusChange[]): XmlNode {
+  const have = new Set(headerStatusChanges(revisionDesc).map(statusChangeXml))
+  const fresh = changes.filter((c) => !have.has(statusChangeXml(c)))
+  if (fresh.length === 0) return revisionDesc
+  const nodes: XmlNode[] = fresh.map((c) => ({ $: Object.fromEntries(attributes(c)) }))
+  const prepend = (existing: unknown): unknown[] => [...nodes, ...(existing === undefined ? [] : Array.isArray(existing) ? existing : [existing])]
   const r = { ...revisionDesc }
   if (r.listChange !== undefined && !Array.isArray(r.listChange) && typeof r.listChange === 'object') {
     const l = { ...(r.listChange as XmlNode) }
-    l.change = withRecord(l.change, node)
+    l.change = prepend(l.change)
     r.listChange = l
   } else if (r.listChange === undefined) {
-    r.change = withRecord(r.change, node)
+    r.change = prepend(r.change)
   }
   // Several listChange: not touched (not written by this editor).
   return r
+}
+
+/** One record in front: `withHeaderStatusChanges` for a single change. */
+export function withHeaderStatusChange(revisionDesc: XmlNode, change: StatusChange): XmlNode {
+  return withHeaderStatusChanges(revisionDesc, [change])
 }

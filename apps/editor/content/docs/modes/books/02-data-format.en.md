@@ -17,13 +17,19 @@ Write `books` in the settings file.
 - **The status is kept in the book file, in `revisionDesc/@status`.**
 
 ```xml
-<revisionDesc status="in-progress">
-  <change type="status" status="in-progress" when="2026-12-03T05:12:00Z" who="https://github.com/example-user"/>
+<revisionDesc status="checked">
+  <listChange>
+    <change type="status" status="checked" when="2026-12-20T02:10:00Z" who="https://github.com/example-lead"/>
+    <change type="status" status="done" when="2026-12-18T07:31:12Z" who="https://github.com/example-user"/>
+    <change type="status" status="in-progress" when="2026-12-10T01:02:03Z" who="https://github.com/example-user"/>
+  </listChange>
 </revisionDesc>
 ```
 
-`change[@type="status"]` records who last changed the status, and when. It is replaced on every change, so there is only one.
-Changing a status changes nothing else in the file.
+Every change of the status adds one `change[@type="status"]`, newest first: who changed it, to what, and when.
+Earlier records are never removed or rewritten, so the history stays in the file, and "who set it to Done" is still known after someone else changes the status.
+The first record is the latest change. A cleared status is a record without `status`.
+A change adds one line (inside `listChange` when the file has one, otherwise first inside `revisionDesc`); nothing else in the file changes except the `status` attribute on the `revisionDesc` tag.
 
 ### The index file
 
@@ -32,7 +38,7 @@ The index is a copy made from the book files.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "books": {
     "001-01": {
       "file": "docs/001-01.xml",
@@ -40,7 +46,10 @@ The index is a copy made from the book files.
       "manifest": "https://example.org/iiif/001-01/manifest",
       "pages": 111,
       "status": "done",
-      "updated": "2026-12-01T00:00:00Z"
+      "updated": "2026-12-01T00:00:00Z",
+      "statusBy": "example-user",
+      "statusAt": "2026-12-18T07:31:12Z",
+      "stages": { "done": { "by": "example-user", "at": "2026-12-18T07:31:12Z" } }
     }
   }
 }
@@ -48,6 +57,7 @@ The index is a copy made from the book files.
 
 - Build the index locally with `pnpm books-index <checkout of the repository>`. With `--check`, it only reports whether the index is up to date.
   When the settings file is in a folder, add `--folder <folder>` (for example `--folder books`).
+- `statusBy` and `statusAt` are the latest change. `stages` holds, for each status, the latest change that set it (a book sent back and set to Done again counts the latest one). It is what the credit column and the CSV use. Version 1 indexes (without `stages`) are still read; build the index again with the current script to fill `stages` from the files' history.
 - When you change a status in Utsushi, the book file and its index entry are updated in one commit.
 - When files are changed outside Utsushi (bulk OCR and so on), build the index again and commit it.
 

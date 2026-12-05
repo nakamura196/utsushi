@@ -70,7 +70,7 @@ Here is an example with four stages: the XML is prepared, a corrector works on i
 - `id` is what is written in the TEI file (`revisionDesc/@status`). Use lowercase letters, digits and hyphens, starting with a letter (`checked`, `in-progress`). No two statuses can have the same `id`. Keep an `id` once files use it; change the `label` when you only want another name.
 - `label` is what people see. Write one text, or `{ "ja": "…", "en": "…" }` for each language. If one language is missing, the other is shown.
 - The order is the order of the stages. The selector, the counts and the progress bar follow it, and the last status counts as finished in the percentage.
-- `credit: true` marks the status whose setter is the worker (at most one status). It is read and checked now; the screens will use it in a later version.
+- `credit: true` marks the status whose setter is the worker (at most one status). The OCR book list gets a column named after that status with who set it last and when, and can be filtered by that person. The history of every status change is kept in the files, so changing `credit` later needs no new index for the files that have a history.
 - Without `statuses`, the three default statuses are used, so existing repositories need no change. A book with no status is still "Not set", outside the list.
 - A status written in a file that is not in the list (a renamed id, a typo) is shown as it is with "unknown status", counted apart, and left untouched unless someone chooses another status.
 - Like the screen mode, the list comes from the nearest settings file. A settings file in a folder without `statuses` uses the default three; it does not borrow the list from a folder above.

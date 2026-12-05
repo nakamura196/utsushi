@@ -640,6 +640,9 @@ function FileBookList({
   const [filter, setFilter] = useState<FileBookFilter>('all')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'shelf' | 'changed'>('shelf')
+  const [creditBy, setCreditBy] = useState('')
+  // The status marked `credit: true` in the config: its column shows who set it last (docs/plans/workflow-status.md, (b)).
+  const credit = statuses.find((s) => s.credit)
 
   const load = useCallback(() => {
     let cancelled = false
@@ -659,6 +662,15 @@ function FileBookList({
     () => (index ? Object.entries(index.books).sort(([a], [b]) => compareBookNames(a, b)) : []),
     [index],
   )
+  const creditPeople = useMemo(() => {
+    if (!credit) return []
+    const people = new Set<string>()
+    for (const [, e] of rows) {
+      const by = e.stages?.[credit.id]?.by
+      if (by) people.add(by)
+    }
+    return [...people].sort((a, b) => a.localeCompare(b))
+  }, [rows, credit])
   const counts = useMemo(() => {
     const tally = countBookStatuses(rows.map(([, e]) => e), statuses)
     return { ...tally, finished: finishedCount(tally, statuses), percent: finishedPercent(tally, statuses) }
@@ -673,6 +685,7 @@ function FileBookList({
       } else if (filter !== 'all' && e.status !== filter) {
         return false
       }
+      if (credit && creditBy && e.stages?.[credit.id]?.by !== creditBy) return false
       return !q || name.toLowerCase().includes(q) || e.title.toLowerCase().includes(q)
     })
     if (sort === 'changed') {
@@ -681,12 +694,12 @@ function FileBookList({
       return [...matched].sort(([, a], [, b]) => at(b) - at(a))
     }
     return matched
-  }, [rows, filter, query, sort, statuses])
+  }, [rows, filter, query, sort, statuses, credit, creditBy])
 
   // The rows as on screen: filtered and sorted. Only the index is read, so no request is made.
   const downloadBooksCsv = () =>
     downloadCsv(
-      ocrBooksCsv(visible, { statusLabel: text.labels.plain, editorUrl: (file) => absoluteEditorUrl(locale, owner, repo, file, branch) }),
+      ocrBooksCsv(visible, { statusLabel: text.labels.plain, statusIds: statuses.map((s) => s.id), editorUrl: (file) => absoluteEditorUrl(locale, owner, repo, file, branch) }),
       csvFileName(repo, new Date()),
     )
 
@@ -765,6 +778,25 @@ function FileBookList({
                 <option value="changed">{t('sortStatusChanged')}</option>
               </select>
             </label>
+            {credit && creditPeople.length > 0 && (
+              <label className="flex items-center gap-1.5 text-xs text-[var(--ds-fg-muted)]">
+                {statusLabel(credit.id)}
+                <select
+                  value={creditBy}
+                  onChange={(e) => setCreditBy(e.target.value)}
+                  aria-label={t('creditFilterLabel')}
+                  className="rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 py-1 text-xs text-[var(--ds-fg)]"
+                  data-testid="file-books-credit-filter"
+                >
+                  <option value="">{t('creditFilterAll')}</option>
+                  {creditPeople.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <span className="ml-auto">
               <CsvButton onClick={downloadBooksCsv} disabled={visible.length === 0} />
             </span>
@@ -781,6 +813,7 @@ function FileBookList({
                     <th className="px-3 py-2 font-medium text-right whitespace-nowrap">{t('pages')}</th>
                     <th className="px-3 py-2 font-medium whitespace-nowrap">{t('status')}</th>
                     <th className="px-3 py-2 font-medium whitespace-nowrap">{t('statusChanged')}</th>
+                    {credit && <th className="px-3 py-2 font-medium whitespace-nowrap">{statusLabel(credit.id)}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -811,6 +844,15 @@ function FileBookList({
                           <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>
                         )}
                       </td>
+                      {credit && (
+                        <td className="px-3 py-2 max-w-48" data-testid="file-books-credit">
+                          {e.stages?.[credit.id] ? (
+                            <StatusChangeLabel by={e.stages[credit.id].by} at={e.stages[credit.id].at} />
+                          ) : (
+                            <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

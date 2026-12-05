@@ -21,6 +21,7 @@ import { DraftNotice } from '@/components/DraftNotice'
 import { useSnackbar } from '@/contexts/SnackbarContext'
 import { removeDraft, storeDraft, takeDraft, type SaveDraft } from '@/lib/save-draft'
 import { StatusChangeLabel } from '@/components/books/StatusChangeLabel'
+import { StatusHistoryButton } from '@/components/books/StatusHistory'
 import { useStatusLabels } from '@/lib/use-status-labels'
 import { middleRankOf, statusStageOf } from '@/lib/workflow-statuses'
 import { middleTone } from '@/components/books/status-tones'
@@ -319,7 +320,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               draft:
                 e.draft === current.draft
                   ? result.page
-                  : { ...e.draft, updated: result.page.updated, statusChange: result.page.statusChange },
+                  : { ...e.draft, updated: result.page.updated, statusChanges: result.page.statusChanges },
             }
           : e,
       )
@@ -657,9 +658,10 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               {statusLabel(pageStatus)}
             </span>
           )}
-          {p.statusChange && (
-            <StatusChangeLabel by={p.statusChange.by ?? p.statusChange.who} at={p.statusChange.when} className="max-w-40" />
+          {p.statusChanges?.[0] && (
+            <StatusChangeLabel by={p.statusChanges[0].by ?? p.statusChanges[0].who} at={p.statusChanges[0].when} className="max-w-40" />
           )}
+          {p.statusChanges && <StatusHistoryButton changes={p.statusChanges} statuses={statuses} />}
           <button
             type="button"
             className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer"

@@ -7,7 +7,15 @@
 // This module is pure and imports nothing at run time, so the Node script can load it directly
 // (`node scripts/books-index.ts`, type stripping) as well as the browser app. Its one import is pure too.
 
-import { headerStatusChange, readStatusChange, withHeaderStatusChange, type StatusChange } from './status-change.ts'
+import {
+  headerStatusChange,
+  headerStatusChanges,
+  latestPerStatus,
+  readStatusChanges,
+  statusChangeXml,
+  withHeaderStatusChanges,
+  type StatusChange,
+} from './status-change.ts'
 import { DEFAULT_STATUSES, isStatusId, statusValue, tallyStatuses, type StatusTally, type WorkflowStatus } from './workflow-statuses.ts'
 
 /**
@@ -16,7 +24,15 @@ import { DEFAULT_STATUSES, isStatusId, statusValue, tallyStatuses, type StatusTa
  */
 export type OcrBookStatus = string
 
-export const BOOKS_INDEX_VERSION = 1
+/** Version 2 adds `stages` to the entries; version 1 files are still read (their entries have no `stages`). */
+export const BOOKS_INDEX_VERSION = 2
+export const BOOKS_INDEX_READABLE_VERSIONS: readonly number[] = [1, 2]
+
+/** Who set a status last, and when: one item of an entry's `stages`. */
+export interface StageRecord {
+  by?: string
+  at: string
+}
 
 export interface BooksIndexEntry {
   /** Path of the book file in the repository, e.g. "docs/001-01.xml". */
@@ -34,6 +50,8 @@ export interface BooksIndexEntry {
   statusBy?: string
   /** When the status was last changed (`change[@type="status"]/@when`), ISO 8601. */
   statusAt?: string
+  /** For each status, the latest change that set it (docs/plans/workflow-status.md, (b)); the basis of credit. */
+  stages?: Record<string, StageRecord>
 }
 
 export interface BooksIndex {
@@ -65,6 +83,19 @@ export function compareBookNames(a: string, b: string): number {
   return a.localeCompare(b, 'en', { numeric: true })
 }
 
+function parseStages(raw: unknown, bad: (why: string) => Error): Record<string, StageRecord> {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw bad('has "stages" that is not an object')
+  const out: Record<string, StageRecord> = {}
+  for (const [id, r] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof r !== 'object' || r === null || Array.isArray(r)) throw bad(`has a stage "${id}" that is not an object`)
+    const { by, at } = r as Record<string, unknown>
+    if (typeof at !== 'string' || at === '') throw bad(`has a stage "${id}" with no "at"`)
+    if (by !== undefined && typeof by !== 'string') throw bad(`has a stage "${id}" whose "by" is not a string`)
+    out[id] = by ? { by, at } : { at }
+  }
+  return out
+}
+
 export function parseBooksIndex(text: string): BooksIndex {
   let data: unknown
   try {
@@ -76,8 +107,8 @@ export function parseBooksIndex(text: string): BooksIndex {
     throw new BooksIndexError('The books index must be a JSON object')
   }
   const obj = data as Record<string, unknown>
-  if (obj.version !== BOOKS_INDEX_VERSION) {
-    throw new BooksIndexError(`The books index has version ${JSON.stringify(obj.version)}; this editor reads version ${BOOKS_INDEX_VERSION}`)
+  if (typeof obj.version !== 'number' || !BOOKS_INDEX_READABLE_VERSIONS.includes(obj.version)) {
+    throw new BooksIndexError(`The books index has version ${JSON.stringify(obj.version)}; this editor reads versions ${BOOKS_INDEX_READABLE_VERSIONS.join(' and ')}`)
   }
   const books = obj.books
   if (typeof books !== 'object' || books === null || Array.isArray(books)) {
@@ -97,12 +128,14 @@ export function parseBooksIndex(text: string): BooksIndex {
     if (e.updated !== undefined && typeof e.updated !== 'string') throw bad('has an "updated" that is not a string')
     if (e.statusBy !== undefined && typeof e.statusBy !== 'string') throw bad('has a "statusBy" that is not a string')
     if (e.statusAt !== undefined && typeof e.statusAt !== 'string') throw bad('has a "statusAt" that is not a string')
+    const stages = e.stages === undefined ? undefined : parseStages(e.stages, bad)
     const entry: BooksIndexEntry = { file: e.file, title: e.title, pages: e.pages }
     if (e.manifest) entry.manifest = e.manifest as string
     if (e.status) entry.status = e.status as OcrBookStatus
     if (e.updated) entry.updated = e.updated as string
     if (e.statusBy) entry.statusBy = e.statusBy as string
     if (e.statusAt) entry.statusAt = e.statusAt as string
+    if (stages && Object.keys(stages).length) entry.stages = stages
     out[name] = entry
   }
   return { version: BOOKS_INDEX_VERSION, books: out }
@@ -123,6 +156,7 @@ export function serializeBooksIndex(index: BooksIndex): string {
     if (e.updated) entry.updated = e.updated
     if (e.statusBy) entry.statusBy = e.statusBy
     if (e.statusAt) entry.statusAt = e.statusAt
+    if (e.stages && Object.keys(e.stages).length) entry.stages = e.stages
     return `    ${JSON.stringify(name)}: ${JSON.stringify(entry)}`
   })
   const books = lines.length ? `{\n${lines.join(',\n')}\n  }` : '{}'
@@ -137,6 +171,8 @@ export interface BookFileSummary {
   status?: OcrBookStatus
   /** The last status change recorded in the file, if any. */
   statusChange?: StatusChange
+  /** Every status change recorded in the file, newest first. */
+  statusChanges?: StatusChange[]
 }
 
 const TEI_NS = 'http://www.tei-c.org/ns/1.0'
@@ -175,8 +211,11 @@ export function summarizeBookTei(xml: string, parser: DOMParser): BookFileSummar
   const revisionDesc = header ? first(header, 'revisionDesc') : null
   const status = statusValue(revisionDesc?.getAttribute('status'))
   if (status) summary.status = status
-  const change = readStatusChange(revisionDesc)
-  if (change) summary.statusChange = change
+  const changes = readStatusChanges(revisionDesc)
+  if (changes.length) {
+    summary.statusChange = changes[0]
+    summary.statusChanges = changes
+  }
   return summary
 }
 
@@ -250,6 +289,46 @@ export function setRevisionDescStatus(xml: string, status: OcrBookStatus | null,
   return out
 }
 
+/**
+ * The check for one status change of a book file: `after` differs from `before` only in the `<revisionDesc` start
+ * tag and in one inserted line, and that line is exactly `change`. Throws BooksIndexError otherwise.
+ */
+export function assertStatusEdit(before: string, after: string, change: StatusChange): void {
+  const tag = (x: string) => {
+    const m = [...x.matchAll(REVISION_DESC_START)]
+    if (m.length !== 1) throw new BooksIndexError('the file does not have exactly one <revisionDesc>')
+    return m[0]
+  }
+  const b = tag(before)
+  const a = tag(after)
+  if (before.slice(0, b.index!) !== after.slice(0, a.index!)) throw new BooksIndexError('the edit changed more than the start tag and one line')
+  const rest = (x: string, m: RegExpMatchArray) => x.slice(m.index! + m[0].length)
+  const rb = rest(before, b)
+  const ra = rest(after, a)
+  const element = statusChangeXml(change)
+  const at = ra.indexOf(element)
+  if (at < 0) throw new BooksIndexError('the edit changed more than the start tag and one line')
+  // Take the line out again (with the whitespace that came with it): what is left must be the old text, exactly.
+  // An empty `<revisionDesc/>` has to be opened to take a record, so its closing tag is taken out with the line.
+  const selfClosing = /\/>$/.test(b[0])
+  const lead = /[ \t]*\r?\n?[ \t]*$/.exec(ra.slice(0, at))![0].length
+  const trail = /^[ \t]*\r?\n?[ \t]*/.exec(ra.slice(at + element.length))![0].length
+  for (let l = 0; l <= lead; l++) {
+    for (let t = 0; t <= trail; t++) {
+      let end = at + element.length + t
+      if (selfClosing) {
+        const close = /^\s*<\/revisionDesc>/.exec(ra.slice(end))
+        if (!close) continue
+        end += close[0].length
+      }
+      const removed = ra.slice(at - l, end)
+      if ((removed.match(/\n/g) ?? []).length > 2) continue
+      if (ra.slice(0, at - l) + ra.slice(end) === rb) return
+    }
+  }
+  throw new BooksIndexError('the edit changed more than the start tag and one line')
+}
+
 /** The index entry for a book file, as the index script would write it (without "updated"). */
 export function bookIndexEntry(file: string, xml: string, parser: DOMParser): BooksIndexEntry {
   const s = summarizeBookTei(xml, parser)
@@ -261,6 +340,8 @@ export function bookIndexEntry(file: string, xml: string, parser: DOMParser): Bo
     if (by) entry.statusBy = by
     entry.statusAt = s.statusChange.when
   }
+  const stages = latestPerStatus(s.statusChanges ?? [])
+  if (Object.keys(stages).length) entry.stages = stages
   return entry
 }
 
@@ -281,18 +362,25 @@ export function headerBookStatusChange(header: unknown): StatusChange | null {
   return headerStatusChange((header as XmlNode | undefined)?.revisionDesc)
 }
 
+/** Every status record in an xml2js teiHeader, newest first. */
+export function headerBookStatusChanges(header: unknown): StatusChange[] {
+  return headerStatusChanges((header as XmlNode | undefined)?.revisionDesc)
+}
+
 /**
  * A copy of an xml2js teiHeader with `revisionDesc/@status` set (null removes it) and, when given, the status
- * record put in. Other parts are shared.
+ * records (newest first) put in front of the header's own; one the header has already is not added twice.
+ * Other parts are shared.
  */
-export function withHeaderBookStatus<T>(header: T, status: OcrBookStatus | null, change?: StatusChange): T {
+export function withHeaderBookStatus<T>(header: T, status: OcrBookStatus | null, change?: StatusChange | readonly StatusChange[]): T {
+  const changes: readonly StatusChange[] = change === undefined ? [] : Array.isArray(change) ? change : [change as StatusChange]
   if (!header || typeof header !== 'object') return header
   const h = header as XmlNode
   const rev = h.revisionDesc
   if (Array.isArray(rev)) return header // several revisionDesc: not TEI; leave as read
   let node: XmlNode
   if (rev === undefined || rev === null) {
-    if (!status && !change) return header
+    if (!status && changes.length === 0) return header
     node = {}
   } else if (typeof rev === 'string') {
     node = rev.trim() ? { _: rev } : {}
@@ -304,6 +392,6 @@ export function withHeaderBookStatus<T>(header: T, status: OcrBookStatus | null,
   else delete attrs.status
   if (Object.keys(attrs).length) node.$ = attrs
   else delete node.$
-  if (change) node = withHeaderStatusChange(node, change)
+  if (changes.length) node = withHeaderStatusChanges(node, changes)
   return { ...h, revisionDesc: Object.keys(node).length ? node : '' } as T
 }

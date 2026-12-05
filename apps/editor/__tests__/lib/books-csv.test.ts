@@ -1,6 +1,6 @@
 // The book list as CSV (docs/plans/workflow-status.md, (e)).
 
-import { CSV_BOM, csvField, csvFileName, geneticPagesCsv, isoUtc, ocrBooksCsv, toCsv } from '@/lib/books-csv'
+import { CSV_BOM, csvField, csvFileName, geneticPagesCsv, isoUtc, ocrBooksCsv, ocrBooksCsvHeader, toCsv } from '@/lib/books-csv'
 
 describe('csvField', () => {
   it('leaves plain text alone', () => {
@@ -76,6 +76,44 @@ describe('ocrBooksCsv', () => {
   })
   it('keeps a status id that is not in the list, with no label', () => {
     expect(lines[3]).toBe('001-03,docs/001-03.xml,C,3,proofread,,,,https://tei-editor.ldas.jp/ja/editor?gh_path=docs/001-03.xml')
+  })
+})
+
+describe('ocrBooksCsv with the credit columns', () => {
+  const ids = ['todo', 'in-progress', 'done', 'checked']
+  const rows = [
+    [
+      '001-01',
+      {
+        file: 'docs/001-01.xml',
+        title: 'A',
+        pages: 2,
+        status: 'checked',
+        statusBy: 'lead',
+        statusAt: '2026-12-20T11:10:00+09:00',
+        stages: { 'in-progress': { by: 'corrector', at: '2026-12-10T01:02:03Z' }, done: { by: 'corrector', at: '2026-12-18T07:31:12Z' }, checked: { by: 'lead', at: '2026-12-20T02:10:00Z' } },
+      },
+    ],
+    ['001-02', { file: 'docs/001-02.xml', title: 'B', pages: 1, status: 'done', stages: { done: { at: '2026-12-01T00:00:00Z' } } }],
+    ['001-03', { file: 'docs/001-03.xml', title: 'C', pages: 1 }],
+  ] as const
+  const text = ocrBooksCsv(rows, { statusLabel: label, editorUrl: (f) => `u/${f}`, statusIds: ids })
+  const lines = text.slice(1).split('\r\n')
+
+  it('has <id>_by and <id>_at for each status of the list, ids not labels, before the editor link', () => {
+    expect(ocrBooksCsvHeader(ids)).toEqual([
+      'id', 'file', 'title', 'pages', 'status', 'status_label', 'status_changed_by', 'status_changed_at',
+      'todo_by', 'todo_at', 'in-progress_by', 'in-progress_at', 'done_by', 'done_at', 'checked_by', 'checked_at', 'editor_url',
+    ])
+    expect(lines[0]).toBe(ocrBooksCsvHeader(ids).join(','))
+  })
+  it('fills who and when per status from stages (UTC), and leaves the others empty', () => {
+    expect(lines[1]).toBe('001-01,docs/001-01.xml,A,2,checked,,lead,2026-12-20T02:10:00Z,,,corrector,2026-12-10T01:02:03Z,corrector,2026-12-18T07:31:12Z,lead,2026-12-20T02:10:00Z,u/docs/001-01.xml')
+    expect(lines[2]).toBe('001-02,docs/001-02.xml,B,1,done,作業完了,,,,,,,,2026-12-01T00:00:00Z,,,u/docs/001-02.xml')
+    expect(lines[3]).toBe('001-03,docs/001-03.xml,C,1,,,,,,,,,,,,,u/docs/001-03.xml')
+  })
+  it('every row has as many fields as the header', () => {
+    for (const l of lines.slice(1, 4)) expect(l.split(',')).toHaveLength(17)
   })
 })
 

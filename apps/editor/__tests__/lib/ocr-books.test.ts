@@ -89,7 +89,7 @@ describe('summarizeBookTei', () => {
 
 describe('the index file', () => {
   const index: BooksIndex = {
-    version: 1,
+    version: 2,
     books: {
       '001-10': { file: 'docs/001-10.xml', title: 'B', pages: 3, status: 'done', updated: '2026-12-01T00:00:00Z' },
       '001-02': { file: 'docs/001-02.xml', title: 'A', manifest: 'https://x/m', pages: 111 },
@@ -115,13 +115,49 @@ describe('the index file', () => {
     expect(parseBooksIndex(serializeBooksIndex(parsed))).toEqual(parsed)
   })
 
+  it('reads version 1 (no stages) and writes version 2', () => {
+    const v1 = '{"version":1,"books":{"a":{"file":"a.xml","title":"t","pages":1,"status":"done","statusBy":"u","statusAt":"2026-12-01T00:00:00Z"}}}'
+    const parsed = parseBooksIndex(v1)
+    expect(parsed.version).toBe(2)
+    expect(parsed.books.a.stages).toBeUndefined()
+    expect(serializeBooksIndex(parsed)).toContain('"version": 2')
+  })
+
+  it('keeps stages through a round trip, one book per line', () => {
+    const withStages: BooksIndex = {
+      version: 2,
+      books: {
+        a: {
+          file: 'a.xml',
+          title: 't',
+          pages: 1,
+          status: 'checked',
+          statusBy: 'lead',
+          statusAt: '2026-12-20T02:10:00Z',
+          stages: { done: { by: 'corrector', at: '2026-12-18T07:31:12Z' }, checked: { by: 'lead', at: '2026-12-20T02:10:00Z' }, 'in-progress': { at: '2026-12-10T01:02:03Z' } },
+        },
+      },
+    }
+    const text = serializeBooksIndex(withStages)
+    expect(text.split('\n').filter((l) => l.startsWith('    "a"'))).toHaveLength(1)
+    expect(parseBooksIndex(text)).toEqual(withStages)
+  })
+
+  it.each([
+    ['stages that is not an object', '{"version":2,"books":{"a":{"file":"a.xml","title":"t","pages":1,"stages":[]}}}'],
+    ['a stage without "at"', '{"version":2,"books":{"a":{"file":"a.xml","title":"t","pages":1,"stages":{"done":{"by":"u"}}}}}'],
+    ['a stage whose by is not a string', '{"version":2,"books":{"a":{"file":"a.xml","title":"t","pages":1,"stages":{"done":{"by":3,"at":"x"}}}}}'],
+  ])('rejects %s', (_name, text) => {
+    expect(() => parseBooksIndex(text)).toThrow(BooksIndexError)
+  })
+
   it('an empty index is valid', () => {
-    expect(parseBooksIndex(serializeBooksIndex({ version: 1, books: {} }))).toEqual({ version: 1, books: {} })
+    expect(parseBooksIndex(serializeBooksIndex({ version: 2, books: {} }))).toEqual({ version: 2, books: {} })
   })
 
   it.each([
     ['not JSON', '{'],
-    ['another version', '{"version":2,"books":{}}'],
+    ['another version', '{"version":3,"books":{}}'],
     ['books not an object', '{"version":1,"books":[]}'],
     ['an entry without file', '{"version":1,"books":{"a":{"title":"t","pages":1}}}'],
     ['a negative page count', '{"version":1,"books":{"a":{"file":"a.xml","title":"t","pages":-1}}}'],
