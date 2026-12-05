@@ -434,4 +434,41 @@ describe('TEI Parser', () => {
       expect(doc.pages[1].lines[0].corresp).toBe('#f2_l1')
     })
   })
+
+  describe('character references in line and zone text', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader><fileDesc><titleStmt><title>T</title></titleStmt></fileDesc></teiHeader>
+  <text><body><p>
+    <pb n="1"/>
+    <lb corresp="#z1" n="1" type="line"/>one &lt;surface&gt; per page &amp; &#x4E00;
+  </p></body></text>
+  <facsimile>
+    <surface xml:id="s1" n="1"><zone xml:id="z1" ulx="0" uly="0" lrx="1" lry="1">a &lt; b</zone></surface>
+  </facsimile>
+</TEI>`
+
+    it('shows the characters, not their escapes', async () => {
+      const doc = await parseTEIXML(xml)
+      expect(doc.pages[0].lines[0].text).toBe('one <surface> per page & 一')
+      expect(doc.pages[0].zones[0].text).toBe('a < b')
+    })
+
+    it('escapes them again on save, so the file stays well-formed and round-trips', async () => {
+      const doc = await parseTEIXML(xml)
+      const out = generateTEIXML(doc)
+      expect(out).toContain('one &lt;surface&gt; per page &amp; 一')
+      expect(out).toContain('>a &lt; b</zone>')
+      const again = await parseTEIXML(out)
+      expect(again.pages[0].lines[0].text).toBe('one <surface> per page & 一')
+      expect(again.pages[0].zones[0].text).toBe('a < b')
+    })
+
+    it('escapes text typed with < and & (e.g. from OCR)', async () => {
+      const doc = await parseTEIXML(xml)
+      doc.pages[0].lines[0].text = 'x < y && z'
+      const again = await parseTEIXML(generateTEIXML(doc))
+      expect(again.pages[0].lines[0].text).toBe('x < y && z')
+    })
+  })
 })

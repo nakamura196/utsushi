@@ -36,3 +36,11 @@ test('2-column layout: zone column removed, controls relocated', async ({ page }
 
   await page.screenshot({ path: 'e2e/.artifacts/layout-2col.png' })
 })
+
+test('English sample: escaped characters show as < and >, not &lt;', async ({ page }) => {
+  await page.goto('/en/editor?sample=english&page=1')
+  const panel = page.getByTestId('text-panel')
+  await expect(panel.getByText('with one <surface> per page image')).toBeVisible()
+  await expect(panel.getByText('&lt;', { exact: false })).toHaveCount(0)
+  await panel.screenshot({ path: 'e2e/.artifacts/sample-english-entities.png' })
+})

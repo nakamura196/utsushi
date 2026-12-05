@@ -229,9 +229,11 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
                   lineEndIdx = Math.min(lineEndIdx, lineStartIdx + nextPbMatch.index)
                 }
                 
-                const lineText = xmlContent.substring(lineStartIdx, lineEndIdx)
-                  .replace(/<[^>]+>/g, '') // Remove any remaining tags
-                  .trim()
+                const lineText = decodeXmlText(
+                  xmlContent.substring(lineStartIdx, lineEndIdx)
+                    .replace(/<[^>]+>/g, '') // Remove any remaining tags
+                    .trim(),
+                )
                 
                 const line: TEILine = {
                   id: crypto.randomUUID(),
@@ -255,6 +257,26 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
       }
     })
   })
+}
+
+/** Line text is cut out of the raw XML, so character references (`&lt;`, `&amp;`, `&#x4E00;`) are still
+ *  escaped there; turn them into the characters they stand for. Unknown names are left as they are. */
+export function decodeXmlText(text: string): string {
+  return text.replace(/&(?:#x([0-9a-fA-F]+)|#([0-9]+)|(lt|gt|amp|quot|apos));/g, (m, hex, dec, name) => {
+    if (name) return ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" } as Record<string, string>)[name]
+    const code = hex ? parseInt(hex, 16) : parseInt(dec, 10)
+    try {
+      return String.fromCodePoint(code)
+    } catch {
+      return m
+    }
+  })
+}
+
+/** Escape text content for XML. `>` need not be escaped, but existing files write it as `&gt;`, so do the same
+ *  and a load-and-save leaves them unchanged. */
+export function escapeXmlText(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 export function generateTEIXML(teiDoc: TEIDocument): string {
@@ -317,7 +339,7 @@ export function generateTEIXML(teiDoc: TEIDocument): string {
       
       // Add the text content after the line break
       if (line.text) {
-        xml += line.text
+        xml += escapeXmlText(line.text)
       }
       xml += `\n`
     })
@@ -355,7 +377,7 @@ export function generateTEIXML(teiDoc: TEIDocument): string {
     page.zones.forEach(zone => {
       xml += `      <zone xml:id="${zone.id}" ulx="${zone.ulx}" uly="${zone.uly}" lrx="${zone.lrx}" lry="${zone.lry}"`
       if (zone.text) {
-        xml += `>${zone.text}</zone>\n`
+        xml += `>${escapeXmlText(zone.text)}</zone>\n`
       } else {
         xml += `/>\n`
       }
