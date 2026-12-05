@@ -32,7 +32,7 @@ project would ask for its own report screen.
 
 Claim candidate: workflow information (status, who, when, assignee) is kept in the TEI `revisionDesc` instead of a
 separate table, so the data and its production record travel together and survive the editor
-(evidence to be gathered when Stage 2 runs on `toyo_urenja_tei`).
+(evidence to be gathered when Stage 2 runs on the first private data repository).
 
 ## (a) Statuses defined in `.tei-editor.json`
 
@@ -184,7 +184,7 @@ Each stage: unit tests, the existing smoke tests on real GitHub (`smoke:ocr-book
 
 ## To watch
 
-- `toyo_urenja_tei` `scripts/header/add_header.py` rebuilds `revisionDesc`; with a history it would drop all of it.
+- The first private data repository's `scripts/header/add_header.py` rebuilds `revisionDesc`; with a history it would drop all of it.
   Before Stage 2 ships, make that script keep `change[@type="status"]` and `change[@type="assignment"]`, or stop
   running it on books that have them.
 - Two people changing the status of the same book at the same moment: both read at the branch head before the

@@ -46,7 +46,7 @@ describe('isoUtc / csvFileName', () => {
     expect(isoUtc('not a time')).toBe('not a time')
   })
   it('names the file <repo>-books-YYYYMMDD.csv', () => {
-    expect(csvFileName('toyo_urenja_tei', new Date(2026, 11, 5, 23, 59))).toBe('toyo_urenja_tei-books-20261205.csv')
+    expect(csvFileName('books-tei', new Date(2026, 11, 5, 23, 59))).toBe('books-tei-books-20261205.csv')
   })
 })
 

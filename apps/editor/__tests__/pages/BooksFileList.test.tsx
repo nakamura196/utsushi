@@ -162,7 +162,7 @@ describe('a status list of the repository\'s own (docs/plans/workflow-status.md)
     expect(lines).toHaveLength(3) // header, one book, empty after the last CRLF
     expect(lines[1]).toMatch(/^001-01,docs\/001-01\.xml,A,1,checked,確認済,,,http/)
     expect(lines[1]).toContain('gh_branch=books')
-    expect(fileName).toMatch(/^toyo_urenja_tei-books-\d{8}\.csv$/)
+    expect(fileName).toMatch(/^books-tei-books-\d{8}\.csv$/)
   })
 })
 

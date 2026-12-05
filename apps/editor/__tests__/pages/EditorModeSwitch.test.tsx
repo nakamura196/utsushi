@@ -151,7 +151,7 @@ it('file-per-book OCR repository: the OCR editor gets the book settings and the 
 })
 
 it('the status list of the same .tei-editor.json reaches the OCR editor', async () => {
-  params = ghFile('toyo-bunko', 'toyo_urenja_tei')
+  params = ghFile('toyo-bunko', 'books-tei')
   const statuses = [{ id: 'todo', label: 'Ready' }, { id: 'checked', label: { ja: '確認済' } }]
   mockResolve.mockResolvedValue({ mode: 'ocr', source: 'file', base: '', statuses })
   render(<EditorModeSwitch />)
