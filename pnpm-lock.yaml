@@ -59,8 +59,8 @@ importers:
         specifier: ^1.0.7
         version: 1.0.7
       '@nakamura196/react-ui':
-        specifier: github:nakamura196/react-ui#v0.5.0
-        version: git+https://github.com/nakamura196/react-ui.git#78a7216e08453a40af6c457d0ef21c12f7786f20(@types/react@19.3.0)(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: github:nakamura196/react-ui#v0.6.0
+        version: git+https://github.com/nakamura196/react-ui.git#aa75dcf160199e5b8e31549342ec2f5760fa110b(@types/react@19.3.0)(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@octokit/rest':
         specifier: ^21.1.1
         version: 21.1.1
@@ -1004,9 +1004,9 @@ packages:
   '@nakamura196/ndl-koten-ocr-web@1.0.7':
     resolution: {integrity: sha512-4mbsPLxclYEZeHL0Kn7pBg1zcBUjderPrm1dCEMYOlCdbTmhrFnFcgpKdfYdsyee6KXsHdFRdKGM+C6P9/fyCA==}
 
-  '@nakamura196/react-ui@git+https://github.com/nakamura196/react-ui.git#78a7216e08453a40af6c457d0ef21c12f7786f20':
-    resolution: {commit: 78a7216e08453a40af6c457d0ef21c12f7786f20, repo: https://github.com/nakamura196/react-ui.git, type: git}
-    version: 0.5.0
+  '@nakamura196/react-ui@git+https://github.com/nakamura196/react-ui.git#aa75dcf160199e5b8e31549342ec2f5760fa110b':
+    resolution: {commit: aa75dcf160199e5b8e31549342ec2f5760fa110b, repo: https://github.com/nakamura196/react-ui.git, type: git}
+    version: 0.6.0
     peerDependencies:
       next-themes: '>=0.4'
       react: '>=19'
@@ -4135,7 +4135,7 @@ snapshots:
       js-yaml: 4.3.2
       onnxruntime-web: 1.30.0
 
-  '@nakamura196/react-ui@git+https://github.com/nakamura196/react-ui.git#78a7216e08453a40af6c457d0ef21c12f7786f20(@types/react@19.3.0)(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@nakamura196/react-ui@git+https://github.com/nakamura196/react-ui.git#aa75dcf160199e5b8e31549342ec2f5760fa110b(@types/react@19.3.0)(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       next-themes: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
