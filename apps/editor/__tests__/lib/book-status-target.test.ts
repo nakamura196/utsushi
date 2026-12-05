@@ -4,12 +4,12 @@
 import { bookStatusTarget, repoKey, type EditorBooks } from '@/lib/book-status-target'
 
 const books: EditorBooks = {
-  repoKey: repoKey('toyo-bunko', 'toyo_urenja_tei', 'books-list'),
+  repoKey: repoKey('toyo-bunko', 'books-tei', 'books-list'),
   config: { layout: 'file-per-book', dir: 'docs', index: 'books-index.json' },
 }
 const file = (path: string, more: Partial<{ owner: string; repo: string; branch?: string }> = {}) => ({
   owner: 'toyo-bunko',
-  repo: 'toyo_urenja_tei',
+  repo: 'books-tei',
   branch: 'books-list',
   path,
   ...more,

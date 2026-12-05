@@ -48,7 +48,7 @@ function fakeOctokit(head: HeadOverrides = {}, refShas: string[] = ['HEAD', 'HEA
 
 const input = {
   owner: 'toyo-bunko',
-  repo: 'toyo_urenja_tei',
+  repo: 'books-tei',
   path: PATH,
   content: '<TEI>edited</TEI>',
   message: MESSAGE,

@@ -20,7 +20,7 @@ import {
 import { GE_PAGE_STATUSES } from '@/lib/ge-profile'
 import { generateTEIXML, parseTEIXML } from '@/lib/tei-parser'
 
-// Shaped like toyo-bunko/toyo_urenja_tei docs/001-01.xml, cut down to two pages.
+// Shaped like a real one-book-per-file TEI (docs/001-01.xml), cut down to two pages.
 const bookTei = (revisionDesc = '<revisionDesc>', body = '<pb n="1"/>壹函之一<pb n="2"/>大般若') => `<?xml version="1.0" encoding="UTF-8"?>
 <TEI xmlns="http://www.tei-c.org/ns/1.0">
   <teiHeader>

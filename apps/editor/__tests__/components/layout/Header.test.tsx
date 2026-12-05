@@ -69,12 +69,12 @@ describe('Header — file actions toolbar', () => {
 
   it('omits branch badge and links to main when no branch is specified', () => {
     renderHeader({
-      currentFile: { owner: 'toyo-bunko', repo: 'toyo_urenja_tei', path: 'docs/001-01.xml' },
+      currentFile: { owner: 'toyo-bunko', repo: 'books-tei', path: 'docs/001-01.xml' },
     })
     expect(screen.queryByTestId('header-branch-badge')).not.toBeInTheDocument()
     expect(screen.getByTitle('View on GitHub')).toHaveAttribute(
       'href',
-      'https://github.com/toyo-bunko/toyo_urenja_tei/blob/main/docs/001-01.xml',
+      'https://github.com/toyo-bunko/books-tei/blob/main/docs/001-01.xml',
     )
   })
 
@@ -82,7 +82,7 @@ describe('Header — file actions toolbar', () => {
     renderHeader({
       currentFile: {
         owner: 'toyo-bunko',
-        repo: 'toyo_urenja_tei',
+        repo: 'books-tei',
         path: 'docs/001-01.xml',
         branch: 'feat/ocr-trial',
       },
@@ -90,7 +90,7 @@ describe('Header — file actions toolbar', () => {
     expect(screen.getByTestId('header-branch-badge')).toHaveTextContent('feat/ocr-trial')
     expect(screen.getByTitle('View on GitHub')).toHaveAttribute(
       'href',
-      'https://github.com/toyo-bunko/toyo_urenja_tei/blob/feat/ocr-trial/docs/001-01.xml',
+      'https://github.com/toyo-bunko/books-tei/blob/feat/ocr-trial/docs/001-01.xml',
     )
   })
 })

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Test fixture: page-1 facsimile of toyo-bunko/toyo_urenja_tei sample/001-01.xml.
+<!-- Test fixture: page-1 facsimile of the u-renja collection, 001-01.
      A zones-only IIIF document (no <line> elements, no declared <graphic
      width/height>) — exactly the shape that exposed the full-page OCR
      coordinate bug. Used by coordinate-fixture.test.ts. -->
@@ -10,7 +10,7 @@
         <title>urenja 001-01 (fixture, page 1)</title>
       </titleStmt>
       <publicationStmt>
-        <p>Test fixture — subset of toyo-bunko/toyo_urenja_tei sample/001-01.xml.</p>
+        <p>Test fixture — subset of the u-renja collection, 001-01.</p>
       </publicationStmt>
       <sourceDesc>
         <p>IIIF: https://u-renja.toyobunko-lab.jp/api/iiif/2/001-01/manifest</p>

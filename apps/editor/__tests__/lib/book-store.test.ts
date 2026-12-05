@@ -224,10 +224,10 @@ describe('savePage', () => {
   it('records who changed the status and when, only when the status changes (docs/plans/status-by.md)', async () => {
     const now = new Date('2026-12-03T05:12:34.567Z')
     const repo = fakeRepo({ 'b/p.xml': ORIGINAL })
-    const changed = await savePage('o', 'r', 'b/p.xml', { expected: ORIGINAL, page: { ...PAGE, status: 'done' }, octokit: repo.asOctokit, now, login: 'aitani' })
-    expect(changed.page.statusChange).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'aitani' })
+    const changed = await savePage('o', 'r', 'b/p.xml', { expected: ORIGINAL, page: { ...PAGE, status: 'done' }, octokit: repo.asOctokit, now, login: 'editor1' })
+    expect(changed.page.statusChange).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'editor1' })
     expect(contentOf(repo.trees[0], 'b/p.xml')!.content).toContain(
-      '<change type="status" status="done" when="2026-12-03T05:12:34Z" who="https://github.com/aitani"/>',
+      '<change type="status" status="done" when="2026-12-03T05:12:34Z" who="https://github.com/editor1"/>',
     )
 
     // Saved again by someone else with only a text edit: the record stays as it was.
@@ -335,7 +335,7 @@ describe('setFileBookStatus (file-per-book, Stage 2)', () => {
       '001-02': { file: 'docs/001-02.xml', title: '別の本', pages: 5, status: 'done' },
     },
   }
-  const opts = (octokit: Octokit) => ({ dir: 'docs', index: 'books-index.json', octokit, branch: 'books-list', now: new Date('2026-12-03T01:02:03.456Z'), login: 'aitani' })
+  const opts = (octokit: Octokit) => ({ dir: 'docs', index: 'books-index.json', octokit, branch: 'books-list', now: new Date('2026-12-03T01:02:03.456Z'), login: 'editor1' })
 
   it('writes the start tag and the one index entry in one commit on the branch', async () => {
     const { octokit, trees, asOctokit } = fakeRepo({ 'docs/001-01.xml': tei('<revisionDesc>'), 'books-index.json': serializeBooksIndex(index) })
@@ -347,7 +347,7 @@ describe('setFileBookStatus (file-per-book, Stage 2)', () => {
     expect(contentOf(trees[0], 'docs/001-01.xml')?.content).toBe(
       tei('<revisionDesc status="in-progress">').replace(
         '<listChange>',
-        '<listChange><change type="status" status="in-progress" when="2026-12-03T01:02:03Z" who="https://github.com/aitani"/>',
+        '<listChange><change type="status" status="in-progress" when="2026-12-03T01:02:03Z" who="https://github.com/editor1"/>',
       ),
     )
     const written = parseBooksIndex(contentOf(trees[0], 'books-index.json')!.content!)
@@ -355,7 +355,7 @@ describe('setFileBookStatus (file-per-book, Stage 2)', () => {
       ...index.books['001-01'],
       status: 'in-progress',
       updated: '2026-12-03T01:02:03Z',
-      statusBy: 'aitani',
+      statusBy: 'editor1',
       statusAt: '2026-12-03T01:02:03Z',
     })
     expect(written.books['001-02']).toEqual(index.books['001-02'])
