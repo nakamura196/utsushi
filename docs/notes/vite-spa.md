@@ -432,3 +432,80 @@ CPU, before and after (Workers Free limit 10 ms):
 | API routes | median 8–37 ms; most over 10 ms | 0–3 ms on every route (tail samples of 25 and 30 requests, 2026-11-14; 0 ms after the cutover) |
 
 Not checked yet: a full day of production analytics after the cutover (only tail samples so far).
+
+## 2026-12-02 — Branch support (#95) deployed
+
+- Before deploying, checked #95 in a real browser against local `vite dev` + `wrangler dev` (session cookie
+  sealed from the `gh auth token`), on branch `check-1201` of `nakamura196/tei-iiif-editor-squash-test`:
+  save (9140ea2), "Create new file" (46c5742) and "Save as" to the same repository (11d0cd9) all landed on
+  the branch and `main` did not move; a save with no branch landed on `main` (74816c9).
+- Found, not caused by #95 (present since 2025-07): the folder lists in "Create new file" and "Save as"
+  are always empty. The API returns `{type: 'directory', files}`, but the dialogs read `{type: 'dir', content}`
+  or a bare array; the new-file browser also fetches before the selected repository is set. Saving still works.
+- Deployed 2026-12-02 04:40 UTC (13:40 JST) from 2528ec7: `tei-iiif-editor` version 36cb8d91; previous
+  version a0947428 (rollback target). `wrangler tail` showed 0 API requests in the 40 s before.
+- Pitfall: an untracked `apps/editor/public/models-ndl-lite/` (local ONNX copies, up to 40 MB) is copied
+  into `dist` and wrangler refuses assets over 25 MiB, so the first deploy attempt failed with nothing
+  uploaded. Moved the folder aside for the deploy. The same folder stops `wrangler dev` from starting
+  (worked around with `--assets` pointing at an empty folder).
+
+## 2026-12-04 — OCR book list and book status (#96, #97) deployed
+
+- Deployed 2026-12-04 05:5x UTC (14:5x JST, during staff hours, at the owner's request) from f816233:
+  `tei-iiif-editor` version fe3a7c9e; previous version 36cb8d91 (rollback target). `wrangler tail` showed
+  23 API requests in the 40 s before, so someone was working. 0 requests and 0 exceptions in the 30 s after.
+- The same `public/models-ndl-lite/` pitfall as on 12-02: the first attempt failed with nothing uploaded; the
+  folder was moved aside for the deploy and put back.
+- Production serves the new editor chunk (it contains the book status selector).
+
+## 2026-12-04 — Rename to Utsushi, public trial, docs (#98–#103) deployed
+
+- Deployed 2026-12-04 ~22:4x JST from 72e63c7: version e190fb48; previous version fe3a7c9e (rollback target).
+  Before this, the latest deployment was still fe3a7c9e, so #98 (status-by) also went out only now.
+- Pitfall: the owner's first `pnpm deploy:cf` ran on a local `main` still at d890c0e (not pulled), and also
+  hit the `public/models-ndl-lite/` 25 MiB limit (nothing uploaded). Pulled to 72e63c7, moved the folder
+  aside, deployed, put it back. Pull before deploying.
+- Checked in production (Chrome, signed in): /ja/docs and all 13 linked pages render; /en/docs renders
+  (title "Documentation - Utsushi"). On a public repo without push access (dracor-org/gerdracor) the
+  editor shows the "trial" banner and Save opens the dialog "cannot save to this repository" with
+  Cancel / Download XML. Not checked: the signed-out dialog (sign in and restore the edits), fork-free.
+
+## 2026-12-05 deploy (#107 + #108 + #109)
+
+- Deployed 2026-12-05 ~09:5x JST from main 5e982fa: version c53f68e9; previous version 7e9be471 (rollback target).
+  Includes #107 (utsushi.ldas.jp route, merged just before), #108 (editor header menu) and #109 (`&lt;` fix).
+- Pitfall avoided: until #107 was merged, main still had the route `tei-editor.ldas.jp`; deploying main without it
+  would have taken utsushi.ldas.jp off the Worker and clashed with the redirect Worker. Check `wrangler.jsonc` on main
+  before deploying whenever production was deployed from a branch.
+- `public/models-ndl-lite/` (150 MB, untracked) moved aside for the deploy and put back.
+- Checked: unit 587, build; tei-editor.ldas.jp/editor?x=1 → 301 to utsushi.ldas.jp/editor?x=1; English sample
+  shows `<surface>` / `<zone>` as characters; the editor bar shows only Load/Download XML, More, Sign in.
+
+## 2026-12-05 deploy (#106)
+
+- Deployed 2026-12-05 10:25 JST (01:25 UTC) from main c314603: version 1124d7b9; previous version c53f68e9 (rollback target).
+  #106 (news and docs pages on the LDAS Design System v0.6.0 page components) was first brought up to main
+  (merge 3aa7c7c, no conflicts); unit 587, typecheck, lint, build and CI passed before merging.
+- The `public/models-ndl-lite/` pitfall again: the first attempt failed with "Asset too large" (nothing uploaded).
+  Moved the folder aside, deployed, put it back. This keeps recurring; consider excluding it from the build.
+- Checked on production: /ja/news (list with the 2026-12-05 rename item), /ja/docs (left TOC, mode cards, right TOC).
+- Follow-up: PR #113 (merged a3c1adf) adds `apps/editor/public/.assetsignore` with `*.onnx`. `wrangler deploy --dry-run`
+  fails with "Asset too large" without it and passes with it, so the folder no longer needs moving aside.
+
+## 2026-12-05 deploy (#112)
+
+- Deployed 2026-12-05 01:28 UTC (10:28 JST) from main 444989b: version d99b3ae7; previous version 1124d7b9 (rollback target).
+  Only #112 (page OCR: choose the type and subtype given to the lines read; toyo-bunko/requests#13) is new.
+
+## 2026-12-05 deploy (#113 + #111 + #115)
+
+- Deployed 2026-12-05 03:21 UTC (12:21 JST) from main cc1e234: version 9c1c226d; previous version d99b3ae7 (rollback target).
+  New: #113 (`.assetsignore` for `*.onnx`), #111 (workflow statuses per folder, CSV export of the book list; Stage 1)
+  and #115 (status history, index v2, credit column, history pop-up; Stage 2).
+- Recorded afterwards (2026-12-05) from `wrangler deployments list` and `git log`; checks made at the time were not noted.
+
+## 2026-12-05 deploy (#119)
+
+- Deployed 2026-12-05 16:16 UTC (2026-12-06 01:16 JST) from main b9b53a2: version 06d4eedb; previous version 9c1c226d
+  (cc1e234, rollback target). Only #119 (narrow line spacing toggle in the transcription list) is new.
+- `public/models-ndl-lite/` stayed in place; `.assetsignore` (#113) kept the onnx files out, the deploy passed first time.
