@@ -8,6 +8,7 @@
 // (`node scripts/books-index.ts`, type stripping) as well as the browser app. Its one import is pure too.
 
 import { headerStatusChange, headerStatusChanges, latestChangePerStatus, readStatusChanges, withHeaderStatusChange, type StatusChange } from './status-change.ts'
+import { currentAssignee, headerAssignmentChanges, readAssignmentChanges, withHeaderAssignmentChange, type AssignmentChange } from './assignment-change.ts'
 import { DEFAULT_STATUSES, isStatusId, statusValue, tallyStatuses, type StatusTally, type WorkflowStatus } from './workflow-statuses.ts'
 
 /**
@@ -44,6 +45,8 @@ export interface BooksIndexEntry {
   statusAt?: string
   /** For each status id, the latest change that set it (version 2); `by` is empty when `@who` names nobody. */
   stages?: Record<string, StatusStage>
+  /** The current assignee: a GitHub login or free text (latest `change[@type="assignment"]`, lib/assignment-change.ts). Absent = nobody. */
+  assignee?: string
 }
 
 export interface BooksIndex {
@@ -107,6 +110,7 @@ export function parseBooksIndex(text: string): BooksIndex {
     if (e.updated !== undefined && typeof e.updated !== 'string') throw bad('has an "updated" that is not a string')
     if (e.statusBy !== undefined && typeof e.statusBy !== 'string') throw bad('has a "statusBy" that is not a string')
     if (e.statusAt !== undefined && typeof e.statusAt !== 'string') throw bad('has a "statusAt" that is not a string')
+    if (e.assignee !== undefined && typeof e.assignee !== 'string') throw bad('has an "assignee" that is not a string')
     const entry: BooksIndexEntry = { file: e.file, title: e.title, pages: e.pages }
     if (e.stages !== undefined) {
       if (typeof e.stages !== 'object' || e.stages === null || Array.isArray(e.stages)) throw bad('has "stages" that is not an object')
@@ -125,6 +129,7 @@ export function parseBooksIndex(text: string): BooksIndex {
     if (e.updated) entry.updated = e.updated as string
     if (e.statusBy) entry.statusBy = e.statusBy as string
     if (e.statusAt) entry.statusAt = e.statusAt as string
+    if (e.assignee) entry.assignee = e.assignee as string
     out[name] = entry
   }
   return { version: BOOKS_INDEX_VERSION, books: out }
@@ -146,6 +151,7 @@ export function serializeBooksIndex(index: BooksIndex): string {
     if (e.statusBy) entry.statusBy = e.statusBy
     if (e.statusAt) entry.statusAt = e.statusAt
     if (e.stages) entry.stages = e.stages
+    if (e.assignee) entry.assignee = e.assignee
     return `    ${JSON.stringify(name)}: ${JSON.stringify(entry)}`
   })
   const books = lines.length ? `{\n${lines.join(',\n')}\n  }` : '{}'
@@ -162,6 +168,8 @@ export interface BookFileSummary {
   statusChange?: StatusChange
   /** Every status change in the file, newest first. */
   statusChanges?: StatusChange[]
+  /** Every assignment change in the file, newest first (lib/assignment-change.ts). */
+  assignmentChanges?: AssignmentChange[]
 }
 
 const TEI_NS = 'http://www.tei-c.org/ns/1.0'
@@ -205,6 +213,8 @@ export function summarizeBookTei(xml: string, parser: DOMParser): BookFileSummar
     summary.statusChange = changes[0]
     summary.statusChanges = changes
   }
+  const assignments = readAssignmentChanges(revisionDesc)
+  if (assignments.length) summary.assignmentChanges = assignments
   return summary
 }
 
@@ -293,6 +303,8 @@ export function bookIndexEntry(file: string, xml: string, parser: DOMParser): Bo
     const stages = latestChangePerStatus(s.statusChanges)
     if (Object.keys(stages).length) entry.stages = stages
   }
+  const assignee = s.assignmentChanges ? currentAssignee(s.assignmentChanges) : undefined
+  if (assignee) entry.assignee = assignee
   return entry
 }
 
@@ -316,6 +328,26 @@ export function headerBookStatusChange(header: unknown): StatusChange | null {
 /** Every status change in an xml2js teiHeader, newest first. */
 export function headerBookStatusChanges(header: unknown): StatusChange[] {
   return headerStatusChanges((header as XmlNode | undefined)?.revisionDesc)
+}
+
+/** Every assignment change in an xml2js teiHeader, newest first. */
+export function headerBookAssignmentChanges(header: unknown): AssignmentChange[] {
+  return headerAssignmentChanges((header as XmlNode | undefined)?.revisionDesc)
+}
+
+/**
+ * The header with the assignment changes made in this session put in (`changes` newest first; added oldest first,
+ * so the newest ends up first). One that is already in the header is not added twice.
+ */
+export function withBookAssignmentChanges<T>(header: T, changes: readonly AssignmentChange[]): T {
+  if (!header || typeof header !== 'object') return header
+  const h = header as XmlNode
+  const rev = h.revisionDesc
+  if (Array.isArray(rev)) return header
+  let node: XmlNode = rev === undefined || rev === null ? {} : typeof rev === 'string' ? (rev.trim() ? { _: rev } : {}) : { ...(rev as XmlNode) }
+  const has = (c: AssignmentChange) => headerAssignmentChanges(node).some((x) => x.when === c.when && x.by === c.by && x.who === c.who && JSON.stringify(x.assignee) === JSON.stringify(c.assignee))
+  for (const c of [...changes].reverse()) if (!has(c)) node = withHeaderAssignmentChange(node, c)
+  return { ...h, revisionDesc: Object.keys(node).length ? node : '' } as T
 }
 
 /**

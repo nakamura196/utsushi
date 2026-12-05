@@ -20,11 +20,13 @@ import { useTranslations } from 'use-intl'
 import { useSnackbar } from '@/contexts/SnackbarContext'
 import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
 import { bookmarkPageIndex, readBookmark, writeBookmark, type Bookmark } from '@/lib/bookmarks'
+import { BookAssigneeSelect } from '@/components/editor/BookAssigneeSelect'
+import { currentAssignee, type Assignee, type AssignmentChange } from '@/lib/assignment-change'
 import { BookStatusSelect } from '@/components/editor/BookStatusSelect'
 import { bookStatusTarget, type EditorBooks } from '@/lib/book-status-target'
-import { setFileBookStatus } from '@/lib/book-store'
+import { setFileBookAssignments, setFileBookStatus } from '@/lib/book-store'
 import { errorText } from '@/lib/error-text'
-import { headerBookStatus, headerBookStatusChange, headerBookStatusChanges, withBookStatusChanges, type OcrBookStatus } from '@/lib/ocr-books'
+import { headerBookAssignmentChanges, headerBookStatus, headerBookStatusChange, headerBookStatusChanges, withBookAssignmentChanges, withBookStatusChanges, type OcrBookStatus } from '@/lib/ocr-books'
 import type { StatusChange } from '@/lib/status-change'
 import { type BranchTarget, branchFor } from '@/lib/branch-target'
 import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
@@ -154,6 +156,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   // A book status committed from the status selector (file-per-book repositories). It is kept outside the
   // undo history, so undo never brings back the old status, and is written into the header on every save
   // of the same document (`docForSave`). Tied to the store: loading another document drops it.
+  // Assignment changes made in this session (newest first), written with the next text save like the status.
+  const [assignOverride, setAssignOverride] = useState<{ store: DocumentStore; changes: AssignmentChange[] } | null>(null)
   const [statusOverride, setStatusOverride] = useState<{ store: DocumentStore; status: OcrBookStatus | null; changes: StatusChange[] } | null>(null)
   // Zone currently hovered from a panel — used to highlight its rectangle.
   const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null)
@@ -221,10 +225,14 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const currentGitHubFile =
     store.kind === 'github' ? (store as GitHubDocumentStore).ref : null
   const activeStatus = statusOverride?.store === store ? statusOverride : null
-  const docForSave = (doc: TEIDocument): TEIDocument =>
-    activeStatus && doc.originalHeader
-      ? { ...doc, originalHeader: withBookStatusChanges(doc.originalHeader, activeStatus.status, activeStatus.changes) }
-      : doc
+  const activeAssign = assignOverride?.store === store ? assignOverride : null
+  const docForSave = (doc: TEIDocument): TEIDocument => {
+    let header = doc.originalHeader
+    if (!header) return doc
+    if (activeStatus) header = withBookStatusChanges(header, activeStatus.status, activeStatus.changes)
+    if (activeAssign) header = withBookAssignmentChanges(header, activeAssign.changes)
+    return header === doc.originalHeader ? doc : { ...doc, originalHeader: header }
+  }
   const statusTarget = bookStatusTarget(books, currentGitHubFile)
 
   // Remember where this browser stopped. While the offer is open the editor sits on page 1 only because it just
@@ -1378,6 +1386,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       setStore(next)
       // The file just written carries the committed status; keep writing it.
       if (activeStatus) setStatusOverride({ store: next, status: activeStatus.status, changes: activeStatus.changes })
+      if (activeAssign) setAssignOverride({ store: next, changes: activeAssign.changes })
       showSnackbar(t('successfullySavedToGitHub'), 'success')
     } catch (error) {
       console.error('Error saving to GitHub:', error)
@@ -1402,6 +1411,25 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     } catch (error) {
       console.error('Error setting the book status:', error)
       showSnackbar(t('bookStatusFailed', { detail: errorText(error, tBookErrors) }), 'error')
+      throw error
+    }
+  }
+
+  // Assign the book at once (book file + index entry), like the status; the change is also kept for the next text save.
+  const handleBookAssignee = async (assignee: Assignee | null) => {
+    if (!currentGitHubFile || !statusTarget || !session?.user.login || readOnly) return
+    const forStore = store
+    try {
+      const { owner, repo, path, branch } = currentGitHubFile
+      const written = await setFileBookAssignments(owner, repo, [path], assignee, { ...statusTarget, branch, login: session.user.login })
+      const change = written[path]
+      if (change) {
+        setAssignOverride((prev) => ({ store: forStore, changes: [change, ...(prev?.store === forStore ? prev.changes : [])] }))
+      }
+      showSnackbar(t('bookAssigneeSaved'), 'success')
+    } catch (error) {
+      console.error('Error setting the assignee:', error)
+      showSnackbar(t('bookAssigneeFailed', { detail: errorText(error, tBookErrors) }), 'error')
       throw error
     }
   }
@@ -1451,6 +1479,15 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                   changed={activeStatus?.changes[0] ?? headerBookStatusChange(teiDoc.originalHeader)}
                   history={[...(activeStatus?.changes ?? []), ...headerBookStatusChanges(teiDoc.originalHeader)]}
                   onChange={handleBookStatus}
+                  disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
+                />
+              )}
+              {teiDoc && books?.assignment && (
+                <BookAssigneeSelect
+                  owner={currentGitHubFile.owner}
+                  repo={currentGitHubFile.repo}
+                  current={currentAssignee([...(activeAssign?.changes ?? []), ...headerBookAssignmentChanges(teiDoc.originalHeader)])}
+                  onChange={handleBookAssignee}
                   disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
                 />
               )}

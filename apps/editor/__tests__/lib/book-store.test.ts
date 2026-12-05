@@ -1,7 +1,7 @@
 import type { Octokit } from '@octokit/rest'
 import { utf8ToBase64 } from '@/lib/base64'
 import { commitFiles, CommitConflictError } from '@/lib/github-commit'
-import { addPages, BookStoreError, createBook, getBook, listBooks, savePage, setFileBookStatus } from '@/lib/book-store'
+import { addPages, BookStoreError, createBook, getBook, listBooks, savePage, setFileBookAssignments, setFileBookStatus } from '@/lib/book-store'
 import { parseBooksIndex, serializeBooksIndex, type BooksIndex } from '@/lib/ocr-books'
 import { openGePage, serializeGePage, type GePage } from '@/lib/ge-profile'
 import { parseBook } from '@/lib/books'
@@ -428,6 +428,79 @@ describe('setFileBookStatus (file-per-book, Stage 2)', () => {
       await expect(setFileBookStatus('o', 'r', path, 'done', opts(asOctokit))).rejects.toMatchObject(error)
       expect(octokit.git.createCommit).not.toHaveBeenCalled()
     }
+  })
+})
+
+describe('setFileBookAssignments (several books, one commit)', () => {
+  const tei = (name: string, rev = '<revisionDesc>') => `<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc><titleStmt><title>${name}</title></titleStmt></fileDesc>
+    ${rev}<listChange><change>x</change></listChange></revisionDesc>
+  </teiHeader>
+  <text><body><p><pb n="1"/>a</p></body></text>
+</TEI>`
+  const index: BooksIndex = {
+    version: 2,
+    books: {
+      '001-01': { file: 'docs/001-01.xml', title: 'A', pages: 1, status: 'done' },
+      '001-02': { file: 'docs/001-02.xml', title: 'B', pages: 1 },
+      '001-03': { file: 'docs/001-03.xml', title: 'C', pages: 1 },
+    },
+  }
+  const files = () => ({
+    'docs/001-01.xml': tei('A', '<revisionDesc status="done">'),
+    'docs/001-02.xml': tei('B'),
+    'docs/001-03.xml': tei('C'),
+    'books-index.json': serializeBooksIndex(index),
+  })
+  const opts = (octokit: Octokit) => ({ dir: 'docs', index: 'books-index.json', octokit, branch: 'b', now: new Date('2026-12-09T00:00:00Z'), login: 'lead' })
+
+  it('writes every chosen book and the index in ONE commit, and nothing else', async () => {
+    const { octokit, trees, asOctokit } = fakeRepo(files())
+    const written = await setFileBookAssignments('o', 'r', ['docs/001-01.xml', 'docs/001-02.xml'], { login: 'corrector' }, opts(asOctokit))
+    expect(octokit.git.createCommit).toHaveBeenCalledTimes(1)
+    expect(octokit.git.createCommit).toHaveBeenCalledWith(expect.objectContaining({ message: 'Assign 2 books to corrector' }))
+    expect(trees[0].map((e) => (e as TreeEntry).path).sort()).toEqual(['books-index.json', 'docs/001-01.xml', 'docs/001-02.xml'])
+    expect(Object.keys(written).sort()).toEqual(['docs/001-01.xml', 'docs/001-02.xml'])
+    const line = '<change type="assignment" when="2026-12-09T00:00:00Z" who="https://github.com/lead"><name ref="https://github.com/corrector"/></change>'
+    expect(contentOf(trees[0], 'docs/001-02.xml')?.content).toBe(tei('B').replace('<listChange>', `<listChange>${line}`))
+    const idx = parseBooksIndex(contentOf(trees[0], 'books-index.json')!.content!)
+    expect(idx.books['001-01'].assignee).toBe('corrector')
+    expect(idx.books['001-01'].status).toBe('done')
+    expect(idx.books['001-02'].assignee).toBe('corrector')
+    expect(idx.books['001-03']).toEqual(index.books['001-03'])
+  })
+
+  it('leaves out a book that already has that assignee, and commits nothing when none changes', async () => {
+    const f = { ...files(), 'docs/001-01.xml': tei('A', '<revisionDesc status="done">').replace('<listChange>', '<listChange><change type="assignment" when="2026-12-01T00:00:00Z" who="https://github.com/lead"><name>山田</name></change>') }
+    const { octokit, trees, asOctokit } = fakeRepo(f)
+    const written = await setFileBookAssignments('o', 'r', ['docs/001-01.xml', 'docs/001-02.xml'], { name: '山田' }, opts(asOctokit))
+    expect(Object.keys(written)).toEqual(['docs/001-02.xml'])
+    expect(trees[0].map((e) => (e as TreeEntry).path).sort()).toEqual(['books-index.json', 'docs/001-02.xml'])
+    const none = fakeRepo(f)
+    expect(await setFileBookAssignments('o', 'r', ['docs/001-01.xml'], { name: '山田' }, opts(none.asOctokit))).toEqual({})
+    expect(none.octokit.git.createCommit).not.toHaveBeenCalled()
+    expect(octokit.git.createCommit).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears with a change that has no name, and only when there is an assignee to clear', async () => {
+    const assigned = { ...files(), 'docs/001-02.xml': tei('B').replace('<listChange>', '<listChange><change type="assignment" when="2026-12-01T00:00:00Z" who="https://github.com/lead"><name ref="https://github.com/x"/></change>') }
+    const { octokit, trees, asOctokit } = fakeRepo(assigned)
+    await setFileBookAssignments('o', 'r', ['docs/001-01.xml', 'docs/001-02.xml'], null, opts(asOctokit))
+    expect(octokit.git.createCommit).toHaveBeenCalledWith(expect.objectContaining({ message: 'Clear the assignee of 2 books' }))
+    expect(trees[0].map((e) => (e as TreeEntry).path).sort()).toEqual(['books-index.json', 'docs/001-02.xml'])
+    const xml = contentOf(trees[0], 'docs/001-02.xml')!.content!
+    expect(xml).toContain('<change type="assignment" when="2026-12-09T00:00:00Z" who="https://github.com/lead"/>')
+    expect(parseBooksIndex(contentOf(trees[0], 'books-index.json')!.content!).books['001-02'].assignee).toBeUndefined()
+  })
+
+  it('writes nothing when any one book cannot be edited safely', async () => {
+    const { octokit, asOctokit } = fakeRepo({ ...files(), 'docs/001-02.xml': '<TEI/>' })
+    await expect(setFileBookAssignments('o', 'r', ['docs/001-01.xml', 'docs/001-02.xml'], { login: 'x' }, opts(asOctokit))).rejects.toMatchObject({ code: 'failed', text: expect.objectContaining({ key: 'assignmentNotSet' }) })
+    expect(octokit.git.createCommit).not.toHaveBeenCalled()
+    const other = fakeRepo(files())
+    await expect(setFileBookAssignments('o', 'r', ['docs/sub/x.xml'], { login: 'x' }, opts(other.asOctokit))).rejects.toMatchObject({ text: expect.objectContaining({ key: 'notBookFile' }) })
   })
 })
 

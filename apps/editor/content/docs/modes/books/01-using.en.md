@@ -43,6 +43,18 @@ It shows who last set that status and on what date (for example "corrector, 2026
 If a book is sent back and set to "Work done" again, the latest "Work done" counts.
 Without `credit`, there is no such column.
 
+## Assignee (when switched on)
+
+If the repository settings have `"assignment": true` ([repository settings](/docs/repository-config)), books can be assigned to someone. Otherwise none of this appears.
+
+- On the book screen, pick the assignee next to the status and press "Assign". Choose "Nobody" to clear it.
+- In the book list, tick several books, pick the assignee and press "Assign N selected". All the books and the index go into one commit.
+- You choose from the repository's collaborators, or "Other name…" and type any name (for someone without a GitHub account). If the collaborator list cannot be read, typing a name still works.
+- Each assignment is added as one record in the book file (who assigned it and when); nothing is replaced, and the latest one is the current assignee. Setting a status does not change the assignee, and assigning does not change the status.
+- The list has an "Assignee" column and a filter by person. The CSV has an `assignee` column.
+
+Credit for a book still comes from who set the "credit" status. The assignee is the plan; the history of status changes is what happened.
+
 ## Download CSV
 
 The "Download CSV" button on the list saves what you see as a file that Excel and other spreadsheets open (UTF-8, comma separated).

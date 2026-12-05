@@ -37,6 +37,7 @@ import {
   type BooksIndex,
   type OcrBookStatus,
 } from '@/lib/ocr-books'
+import { assertOnlyAssignmentEdit, currentAssignee, newAssignmentChange, readAssignmentChanges, setAssignmentChangeText, type Assignee, type AssignmentChange } from '@/lib/assignment-change'
 import { assertOnlyStatusEdit, newStatusChange, setStatusChangeText, StatusChangeError, type StatusChange } from '@/lib/status-change'
 
 type Fetcher = (input: string) => Promise<Response>
@@ -429,6 +430,93 @@ export async function setFileBookStatus(
           entry.updated = old.updated
         }
         books.books[name] = entry
+        const nextIndex = serializeBooksIndex(books)
+        if (nextIndex !== indexText) files.push({ path: index, content: nextIndex })
+        return files
+      },
+    })
+  } catch (error) {
+    throw asStoreError(error)
+  }
+  return recorded
+}
+
+/**
+ * Assign books to someone (null clears), in ONE commit: every changed book file and the index
+ * (docs/plans/workflow-status.md (c)). Each file gets one inserted `change[@type="assignment"]` line and
+ * nothing else; a book that already has that assignee is left out. Returns what was written for each book
+ * (the changes, newest first is the caller's job: one new change per book). Throws before anything is
+ * committed when any book cannot be edited safely.
+ */
+export async function setFileBookAssignments(
+  owner: string,
+  repo: string,
+  paths: readonly string[],
+  assignee: Assignee | null,
+  {
+    dir,
+    index,
+    now = new Date(),
+    octokit = browserOctokit(),
+    branch,
+    parser = new DOMParser(),
+    login,
+  }: { dir: string; index: string; now?: Date; octokit?: Octokit; branch?: string; parser?: DOMParser; login: string },
+): Promise<Record<string, AssignmentChange>> {
+  const names = paths.map((path) => {
+    const name = bookOfPath(dir, path)
+    if (!name) throw new BookStoreError('failed', `${path} is not a book file in ${dir || 'the repository root'}`, { key: 'notBookFile', values: { path } })
+    return name
+  })
+  if (paths.length === 0) return {}
+  const recorded: Record<string, AssignmentChange> = {}
+  const label = assignee ? (assignee.login ?? assignee.name ?? '') : ''
+  try {
+    await commitFiles(octokit, {
+      owner,
+      repo,
+      branch,
+      message: paths.length === 1
+        ? `${assignee ? `Assign ${paths[0]} to ${label}` : `Clear the assignee of ${paths[0]}`}`
+        : `${assignee ? `Assign ${paths.length} books to ${label}` : `Clear the assignee of ${paths.length} books`}`,
+      prepare: async (head) => {
+        for (const k of Object.keys(recorded)) delete recorded[k]
+        const indexText = await head.readText(index)
+        if (indexText === null) throw new BookStoreError('not-found', `${index} was not found`, { key: 'notFound', values: { path: index } })
+        let books: BooksIndex
+        try {
+          books = parseBooksIndex(indexText)
+        } catch (error) {
+          if (error instanceof BooksIndexError) throw new BookStoreError('failed', `${index}: ${error.message}`, { key: 'assignmentNotSet', values: { path: index, detail: error.message } })
+          throw error
+        }
+        const files: CommitFile[] = []
+        for (let i = 0; i < paths.length; i++) {
+          const path = paths[i]
+          const xml = await head.readText(path)
+          if (xml === null) throw new BookStoreError('not-found', `${path} was not found`, { key: 'notFound', values: { path } })
+          try {
+            const doc = parser.parseFromString(xml, 'application/xml')
+            const rev = doc.getElementsByTagNameNS('http://www.tei-c.org/ns/1.0', 'revisionDesc')[0]
+            const now0 = currentAssignee(readAssignmentChanges(rev))
+            const want = assignee ? (assignee.login ?? assignee.name) : undefined
+            if (now0 === want) continue // already so: no new line
+            const change = newAssignmentChange(assignee, login, now)
+            const edited = setAssignmentChangeText(xml, change, parser)
+            assertOnlyAssignmentEdit(xml, edited, change)
+            recorded[path] = change
+            files.push({ path, content: edited })
+            const entry = bookIndexEntry(path, edited, parser)
+            entry.updated = revisionTime(now)
+            books.books[names[i]] = entry
+          } catch (error) {
+            if (error instanceof BooksIndexError || error instanceof StatusChangeError) {
+              throw new BookStoreError('failed', `${path}: ${error.message}`, { key: 'assignmentNotSet', values: { path, detail: error.message } })
+            }
+            throw error
+          }
+        }
+        if (files.length === 0) return []
         const nextIndex = serializeBooksIndex(books)
         if (nextIndex !== indexText) files.push({ path: index, content: nextIndex })
         return files

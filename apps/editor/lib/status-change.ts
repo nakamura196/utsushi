@@ -26,7 +26,7 @@ export interface StatusChange {
 }
 
 const TEI_NS = 'http://www.tei-c.org/ns/1.0'
-const GITHUB_PERSON = /^https:\/\/github\.com\/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))$/
+export const GITHUB_PERSON = /^https:\/\/github\.com\/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))$/
 
 export class StatusChangeError extends Error {
   constructor(message: string) {
@@ -136,6 +136,16 @@ function indentBefore(xml: string, pos: number): string {
  * done safely.
  */
 export function setStatusChangeText(xml: string, change: StatusChange, parser: DOMParser): string {
+  return insertChangeText(xml, statusChangeXml(change), parser, (rev) => readStatusChanges(rev).map(statusChangeXml))
+}
+
+/**
+ * Insert one `change` element (a line) as the first child of `revisionDesc` (inside `listChange` when it starts with
+ * one). Shared by the status and assignment changes. `read` lists, as text, the changes of the element's own type in
+ * a revisionDesc; the check is that the new one reads back first, the earlier ones are all still there, and nothing
+ * outside revisionDesc changed.
+ */
+export function insertChangeText(xml: string, element: string, parser: DOMParser, read: (revisionDesc: Element) => string[]): string {
   const revs = [...xml.matchAll(REVISION_DESC)]
   if (revs.length !== 1) throw new StatusChangeError(revs.length ? 'the file has more than one <revisionDesc>' : 'the file has no <revisionDesc>')
   const rev = revs[0]
@@ -144,11 +154,10 @@ export function setStatusChangeText(xml: string, change: StatusChange, parser: D
   const selfClosing = rev[1] === '/'
   const revEnd = selfClosing ? revTagEnd : xml.indexOf('</revisionDesc>', revTagEnd)
   if (revEnd < 0) throw new StatusChangeError('<revisionDesc> is not closed')
-  const element = statusChangeXml(change)
   const indent = indentBefore(xml, revStart)
   const before = parser.parseFromString(xml, 'application/xml')
   const beforeRev = before.getElementsByTagNameNS(TEI_NS, 'revisionDesc')[0]
-  const beforeChanges = beforeRev ? readStatusChanges(beforeRev) : []
+  const beforeChanges = beforeRev ? read(beforeRev) : []
 
   let out: string
   const inner = xml.slice(revTagEnd, revEnd)
@@ -168,17 +177,15 @@ export function setStatusChangeText(xml: string, change: StatusChange, parser: D
     out = `${xml.slice(0, after)}${sep}${element}${xml.slice(after)}`
   }
 
-  // The check: nothing outside revisionDesc changed, well-formed, the new change reads back first and the
-  // earlier ones are all still there.
   const tail = selfClosing ? xml.slice(revTagEnd) : xml.slice(revEnd)
   if (!out.startsWith(xml.slice(0, revStart)) || !out.endsWith(tail)) throw new StatusChangeError('the edit changed more than revisionDesc')
   const doc = parser.parseFromString(out, 'application/xml')
   if (doc.getElementsByTagName('parsererror').length > 0) throw new StatusChangeError('the edited file is not well-formed XML')
   const revEls = doc.getElementsByTagNameNS(TEI_NS, 'revisionDesc')
   if (revEls.length !== 1) throw new StatusChangeError('the edited file does not have exactly one revisionDesc')
-  const back = readStatusChanges(revEls[0])
-  if (back.length !== beforeChanges.length + 1 || statusChangeXml(back[0]) !== element) {
-    throw new StatusChangeError('the edited file does not read back with the new status change')
+  const back = read(revEls[0])
+  if (back.length !== beforeChanges.length + 1 || back[0] !== element || beforeChanges.some((c, i) => c !== back[i + 1])) {
+    throw new StatusChangeError('the edited file does not read back with the new change')
   }
   return out
 }
@@ -191,16 +198,25 @@ const REVISION_DESC_START_TAG = /<revisionDesc(?=[\s/>])[^>]*>/
  * A self-closing `<revisionDesc/>` gains a closing tag as well; that case is checked by setStatusChangeText.
  */
 export function assertOnlyStatusEdit(before: string, after: string, change: StatusChange): void {
+  assertOnlyInsertedChange(before, after, statusChangeXml(change), true)
+}
+
+/**
+ * `after` may differ from `before` only by the one inserted line `element` (and, with `allowStartTag`, the
+ * `<revisionDesc` start tag). Throws StatusChangeError otherwise.
+ */
+export function assertOnlyInsertedChange(before: string, after: string, element: string, allowStartTag: boolean): void {
   const beforeTag = REVISION_DESC_START_TAG.exec(before)
   if (beforeTag && beforeTag[0].endsWith('/>')) return
-  const element = statusChangeXml(change)
   const at = after.indexOf(element)
-  if (at < 0) throw new StatusChangeError('the edited file does not contain the new status change')
+  if (at < 0) throw new StatusChangeError('the edited file does not contain the new change')
   const lineStart = after.lastIndexOf('\n', at - 1)
   const lead = /^[ \t]*$/.test(after.slice(lineStart + 1, at)) && lineStart >= 0 ? lineStart : at
   const without = after.slice(0, lead) + after.slice(at + element.length)
-  const normalize = (x: string) => x.replace(REVISION_DESC_START_TAG, '<revisionDesc>')
-  if (normalize(without) !== normalize(before)) throw new StatusChangeError('the edit changed more than the revisionDesc start tag and one line')
+  const normalize = (x: string) => (allowStartTag ? x.replace(REVISION_DESC_START_TAG, '<revisionDesc>') : x)
+  if (normalize(without) !== normalize(before)) {
+    throw new StatusChangeError(allowStartTag ? 'the edit changed more than the revisionDesc start tag and one line' : 'the edit changed more than one line')
+  }
 }
 
 // ---- xml2js (the OCR editor keeps the teiHeader as parsed by xml2js, `explicitArray: false`) ----
@@ -242,7 +258,11 @@ export function headerStatusChange(revisionDesc: unknown): StatusChange | null {
 
 /** A copy of an xml2js revisionDesc node with the new status change put in, first in its list (earlier ones are kept). */
 export function withHeaderStatusChange(revisionDesc: XmlNode, change: StatusChange): XmlNode {
-  const node: XmlNode = { $: Object.fromEntries(attributes(change)) }
+  return insertHeaderChange(revisionDesc, { $: Object.fromEntries(attributes(change)) })
+}
+
+/** A copy of an xml2js revisionDesc node with a `change` node put in first (inside `listChange` when there is one). */
+export function insertHeaderChange(revisionDesc: XmlNode, node: XmlNode): XmlNode {
   const r = { ...revisionDesc }
   if (r.listChange !== undefined && !Array.isArray(r.listChange) && typeof r.listChange === 'object') {
     const l = { ...(r.listChange as XmlNode) }

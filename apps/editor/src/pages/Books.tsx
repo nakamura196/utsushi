@@ -15,6 +15,9 @@ import { useSearchParams } from '@/src/navigation'
 import { Link, useRouter } from '@/src/i18n/navigation'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
 import { booksConfigOf, resolveEditorMode, workflowStatusesOf, type BooksConfig, type EditorModeConfig } from '@/lib/editor-mode'
+import { AssigneeChooser } from '@/components/books/AssigneeChooser'
+import { type Assignee } from '@/lib/assignment-change'
+import { listCollaborators } from '@/lib/collaborators'
 import { bookmarkKey, readBookmarks } from '@/lib/bookmarks'
 import { compareBookNames, countBookStatuses, type BooksIndex } from '@/lib/ocr-books'
 import { downloadCsv, csvFileName, geneticPagesCsv, ocrBooksCsv, type GeneticPageRow } from '@/lib/books-csv'
@@ -47,6 +50,7 @@ import {
   listBooks,
   mapLimit,
   readBooksIndex,
+  setFileBookAssignments,
   type BookDetail,
   type BookEntry,
   type BookListing,
@@ -188,7 +192,7 @@ export default function Books() {
     return (
       <Shell>
         {trialBanner}
-        <FileBookList owner={owner} repo={repo} branch={branch} config={booksConfig} statuses={statuses} />
+        <FileBookList owner={owner} repo={repo} branch={branch} config={booksConfig} statuses={statuses} assignment={mode.config?.assignment === true} />
       </Shell>
     )
   }
@@ -623,14 +627,34 @@ function FileBookList({
   branch,
   config,
   statuses,
+  assignment = false,
 }: {
   owner: string
   repo: string
   branch?: string
   config: Extract<BooksConfig, { layout: 'file-per-book' }>
   statuses: readonly WorkflowStatus[]
+  /** `"assignment": true` in the config: the assignee column, filter and bulk assignment (docs/plans/workflow-status.md (c)). */
+  assignment?: boolean
 }) {
   const t = useTranslations('Books')
+  const te2 = useTranslations('BookErrors')
+  const { data: session } = useSession()
+  const login = session?.user?.login
+  const readOnly = isReadOnly(useRepoAccess(owner, repo))
+  const [assigneeFilter, setAssigneeFilter] = useState('')
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [assigning, setAssigning] = useState(false)
+  const [assignNote, setAssignNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const [collaborators, setCollaborators] = useState<string[]>([])
+  const canAssign = assignment && !!login && !readOnly
+  useEffect(() => {
+    let cancelled = false
+    if (canAssign) void listCollaborators(owner, repo).then((c) => !cancelled && setCollaborators(c))
+    return () => {
+      cancelled = true
+    }
+  }, [canAssign, owner, repo])
   const locale = useLocale()
   const text = useProgressTexts(statuses)
   const statusLabel = text.labels.label
@@ -678,9 +702,16 @@ function FileBookList({
     }
     return [...set].sort((a, b) => a.localeCompare(b))
   }, [rows, creditStatus])
+  const assignees = useMemo(() => {
+    if (!assignment) return []
+    return [...new Set(rows.map(([, e]) => e.assignee).filter((a): a is string => !!a))].sort((a, b) => a.localeCompare(b))
+  }, [rows, assignment])
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
     const matched = rows.filter(([name, e]) => {
+      if (assignment && assigneeFilter) {
+        if (assigneeFilter === '__none' ? !!e.assignee : e.assignee !== assigneeFilter) return false
+      }
       if (creditStatus && person && e.stages?.[creditStatus.id]?.by !== person) return false
       if (filter === 'unset') {
         if (e.status) return false
@@ -697,7 +728,7 @@ function FileBookList({
       return [...matched].sort(([, a], [, b]) => at(b) - at(a))
     }
     return matched
-  }, [rows, filter, query, sort, statuses, creditStatus, person])
+  }, [rows, filter, query, sort, statuses, creditStatus, person, assignment, assigneeFilter])
 
   // The rows as on screen: filtered and sorted. Only the index is read, so no request is made.
   const downloadBooksCsv = () =>
@@ -706,9 +737,50 @@ function FileBookList({
         statusLabel: text.labels.plain,
         editorUrl: (file) => absoluteEditorUrl(locale, owner, repo, file, branch),
         creditStatus: creditStatus?.id,
+        assignment,
       }),
       csvFileName(repo, new Date()),
     )
+
+  // Assign the selected books in ONE commit (every changed book file and the index).
+  const assignSelected = async (assignee: Assignee | null) => {
+    if (!login || !index) return
+    const names = visible.filter(([name]) => selected.has(name)).map(([name]) => name)
+    if (names.length === 0) return
+    setAssigning(true)
+    setAssignNote(null)
+    try {
+      const paths = names.map((n) => index.books[n].file)
+      const written = await setFileBookAssignments(owner, repo, paths, assignee, { dir: config.dir, index: config.index, branch, login })
+      const done = names.filter((n) => written[index.books[n].file])
+      // Show it at once: the committed entries differ only in `assignee` and `updated`.
+      setIndex((prev) => {
+        if (!prev) return prev
+        const books = { ...prev.books }
+        for (const n of done) {
+          const { assignee: _old, ...rest } = books[n]
+          void _old
+          const text = assignee?.login ?? assignee?.name
+          books[n] = { ...rest, ...(text ? { assignee: text } : {}) }
+        }
+        return { ...prev, books }
+      })
+      setSelected(new Set())
+      const who = assignee?.login ?? assignee?.name ?? ''
+      setAssignNote({
+        kind: 'ok',
+        text: done.length === 0 ? t('assigneeUnchanged') : assignee ? t('assigneeSaved', { count: done.length, who }) : t('assigneeClearedSaved', { count: done.length }),
+      })
+    } catch (error) {
+      setAssignNote({ kind: 'error', text: t('assigneeFailed', { detail: errorText(error, te2) }) })
+      throw error
+    } finally {
+      setAssigning(false)
+    }
+  }
+  const visibleNames = visible.map(([name]) => name)
+  const allShownSelected = visibleNames.length > 0 && visibleNames.every((n) => selected.has(n))
+  const selectedShown = visibleNames.filter((n) => selected.has(n)).length
 
   return (
     <>
@@ -803,10 +875,46 @@ function FileBookList({
                 </select>
               </label>
             )}
+            {assignment && (
+              <label className="flex items-center gap-1.5 text-xs text-[var(--ds-fg-muted)]">
+                {t('assignee')}
+                <select
+                  value={assigneeFilter}
+                  onChange={(e) => setAssigneeFilter(e.target.value)}
+                  className="rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 py-1 text-xs text-[var(--ds-fg)]"
+                  data-testid="file-books-assignee-filter"
+                >
+                  <option value="">{t('assigneeFilterAll')}</option>
+                  <option value="__none">{t('assigneeFilterNone')}</option>
+                  {assignees.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <span className="ml-auto">
               <CsvButton onClick={downloadBooksCsv} disabled={visible.length === 0} />
             </span>
           </div>
+          {canAssign && (
+            <div className="flex flex-wrap items-center gap-3 rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 py-2" data-testid="file-books-assign-bar">
+              <span className="text-sm" data-testid="file-books-selected-count">{t('selectedCount', { count: selectedShown })}</span>
+              <AssigneeChooser
+                collaborators={collaborators}
+                busy={assigning}
+                applyLabel={t('assignSelected', { count: selectedShown })}
+                onApply={assignSelected}
+              />
+              {selectedShown === 0 && <span className="text-xs text-[var(--ds-fg-muted)]">{t('selectBooksFirst')}</span>}
+            </div>
+          )}
+          {assignNote && (
+            <p className={`text-sm ${assignNote.kind === 'error' ? 'text-red-600' : 'text-[var(--ds-fg-muted)]'}`} role="status" data-testid="file-books-assign-note">
+              {assignNote.text}
+            </p>
+          )}
           {visible.length === 0 ? (
             <p className="text-sm text-[var(--ds-fg-muted)]">{t('noMatchingBooks')}</p>
           ) : (
@@ -814,17 +922,40 @@ function FileBookList({
               <table className="w-full text-sm" data-testid="file-books-table">
                 <thead className="bg-[var(--ds-surface)] text-xs text-[var(--ds-fg-muted)] text-left">
                   <tr>
+                    {canAssign && (
+                      <th className="px-3 py-2 w-8">
+                        <input
+                          type="checkbox"
+                          aria-label={t('selectAllShown')}
+                          checked={allShownSelected}
+                          onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...visibleNames]) : new Set([...selected].filter((n) => !visibleNames.includes(n))))}
+                          data-testid="file-books-select-all"
+                        />
+                      </th>
+                    )}
                     <th className="px-3 py-2 font-medium whitespace-nowrap">{t('shelfNumber')}</th>
                     <th className="px-3 py-2 font-medium">{t('bookTitle')}</th>
                     <th className="px-3 py-2 font-medium text-right whitespace-nowrap">{t('pages')}</th>
                     <th className="px-3 py-2 font-medium whitespace-nowrap">{t('status')}</th>
                     <th className="px-3 py-2 font-medium whitespace-nowrap">{t('statusChanged')}</th>
+                    {assignment && <th className="px-3 py-2 font-medium whitespace-nowrap" data-testid="file-books-assignee-head">{t('assignee')}</th>}
                     {creditStatus && <th className="px-3 py-2 font-medium whitespace-nowrap" data-testid="file-books-credit-head">{statusLabel(creditStatus.id)}</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {visible.map(([name, e]) => (
                     <tr key={name} className="border-t border-[var(--ds-border)] hover:bg-[var(--ds-surface)]">
+                      {canAssign && (
+                        <td className="px-3 py-2">
+                          <input
+                            type="checkbox"
+                            aria-label={t('selectBook', { name })}
+                            checked={selected.has(name)}
+                            onChange={(ev) => setSelected((prev) => { const next = new Set(prev); if (ev.target.checked) next.add(name); else next.delete(name); return next })}
+                            data-testid="file-books-select"
+                          />
+                        </td>
+                      )}
                       <td className="px-3 py-2 font-mono whitespace-nowrap">
                         <Link href={editorHref(owner, repo, e.file, branch)} className="inline-flex items-center gap-1.5 text-[var(--ds-primary)] hover:underline">
                           <FileText aria-hidden className="w-3.5 h-3.5" />
@@ -864,6 +995,11 @@ function FileBookList({
                           <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>
                         )}
                       </td>
+                      {assignment && (
+                        <td className="px-3 py-2 whitespace-nowrap" data-testid="file-books-assignee">
+                          {e.assignee ?? <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
+                        </td>
+                      )}
                       {creditStatus && (
                         <td className="px-3 py-2 max-w-48" data-testid="file-books-credit">
                           {e.stages?.[creditStatus.id] ? (

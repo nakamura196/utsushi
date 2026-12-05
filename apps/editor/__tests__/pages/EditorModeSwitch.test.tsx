@@ -159,6 +159,17 @@ it('the status list of the same .tei-editor.json reaches the OCR editor', async 
   expect(JSON.parse(editor.dataset.books!).statuses).toEqual(statuses)
 })
 
+it('"assignment": true of the same .tei-editor.json reaches the OCR editor; without it nothing is passed', async () => {
+  params = ghFile('toyo-bunko', 'books-tei')
+  mockResolve.mockResolvedValue({ mode: 'ocr', source: 'file', base: '', assignment: true })
+  const { unmount } = render(<EditorModeSwitch />)
+  expect(JSON.parse((await screen.findByTestId('ocr-editor')).dataset.books!).assignment).toBe(true)
+  unmount()
+  mockResolve.mockResolvedValue({ mode: 'ocr', source: 'file', base: '' })
+  render(<EditorModeSwitch />)
+  expect(JSON.parse((await screen.findByTestId('ocr-editor')).dataset.books!).assignment).toBeUndefined()
+})
+
 it('signed out: the book settings reach the OCR editor as when signed in', async () => {
   params = ghFile('o', 'r')
   signedIn('unauthenticated')

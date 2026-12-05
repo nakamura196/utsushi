@@ -126,7 +126,7 @@ export default function EditorModeSwitch() {
       {config.mode === 'genetic' ? (
         <GeneticEditor config={config} />
       ) : (
-        <OcrEditor books={needsLookup ? { repoKey: configKey, config: booksConfigOf(config), statuses: workflowStatusesOf(config) } : undefined} />
+        <OcrEditor books={needsLookup ? { repoKey: configKey, config: booksConfigOf(config), statuses: workflowStatusesOf(config), ...(config.assignment ? { assignment: true } : {}) } : undefined} />
       )}
     </Suspense>
   )

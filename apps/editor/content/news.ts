@@ -19,6 +19,28 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    id: 'assignee',
+    date: '2026-12-06',
+    title: {
+      ja: '本ごとに担当者を決められるようになりました（設定すると使えます）',
+      en: 'Books can be assigned to someone (switch on in the settings)',
+    },
+    body: {
+      ja: [
+        'リポジトリの設定ファイルに "assignment": true を足すと、本ごとに担当者を決められます。足さなければ、これまでと何も変わりません。',
+        '本の画面では状態の横で選び、本の一覧では複数の本にチェックを付けてまとめて割り当てられます（1 回のコミットで保存します）。選べるのはリポジトリの共同作業者か、自由に入力した名前です。',
+        '一覧には「担当者」の列と絞り込み、CSV には assignee の列が付きます。担当者は、状態と同じく履歴として TEI に記録され、状態の変更とは互いに影響しません。',
+        '一覧に出すには、索引を作り直す必要があります（pnpm books-index）。',
+      ],
+      en: [
+        'Add "assignment": true to the repository settings file and each book can be assigned to someone. Without it nothing changes.',
+        'On the book screen pick the assignee next to the status; in the book list tick several books and assign them together (saved in one commit). You can choose a collaborator of the repository or type any name.',
+        'The list gets an "Assignee" column and a filter, and the CSV gets an assignee column. Like the status, the assignee is kept as a history in the TEI, and the two do not affect each other.',
+        'To see it in the list, build the index again (pnpm books-index).',
+      ],
+    },
+  },
+  {
     id: 'bookmark',
     date: '2026-12-06',
     title: {

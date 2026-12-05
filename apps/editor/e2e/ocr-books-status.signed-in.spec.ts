@@ -153,3 +153,82 @@ test('remembers the page in this browser, offers it, and never overrides a link 
   const link = page.getByTestId('file-books-table').locator('tbody tr').filter({ hasText: BOOK }).getByTestId('book-continue')
   await expect(link).toHaveAttribute('href', /page=3/)
 })
+
+// The assignee (docs/plans/workflow-status.md (c)): off unless "assignment": true; one change line per assignment;
+// several books in ONE commit; status changes and assignments do not disturb each other.
+test('assigns one book from its screen and several from the list, each as one commit', async ({ page }) => {
+  const login = GH_LOGIN ?? 'smoke'
+  // Switch it on for the throwaway branch only: the settings file there gets "assignment": true.
+  const cfgPath = '.tei-editor.json'
+  const cfg = await gh(`/contents/${cfgPath}?ref=${BRANCH}`)
+  const cfgJson = JSON.parse(Buffer.from(cfg.content, 'base64').toString('utf-8'))
+  const switchedOn = JSON.stringify({ ...cfgJson, assignment: true }, null, 2) + '\n'
+  await gh(`/contents/${cfgPath}`, {
+    method: 'PUT',
+    body: JSON.stringify({ message: 'Smoke: switch assignment on', content: Buffer.from(switchedOn).toString('base64'), sha: cfg.sha, branch: BRANCH }),
+  })
+
+  // The book screen: free text. One commit, one inserted line in the book file, the index entry gains "assignee".
+  await page.goto(`/ja/editor?${new URLSearchParams({ gh_owner: OWNER, gh_repo: REPO, gh_path: FILE, gh_branch: BRANCH })}`)
+  const box = page.getByTestId('book-assignee')
+  await expect(box).toBeVisible({ timeout: 60_000 })
+  const before = (await gh(`/git/ref/heads/${BRANCH}`)).object.sha
+  await box.getByTestId('assignee-select').selectOption('__other')
+  await box.getByTestId('assignee-text').fill('山田 smoke')
+  await box.getByTestId('assignee-apply').click()
+  await expect(page.getByText('担当者を GitHub に保存しました')).toBeVisible({ timeout: 30_000 })
+  const one = await gh(`/compare/${before}...${BRANCH}`)
+  expect(one.total_commits).toBe(1)
+  expect(Object.fromEntries(one.files.map((f: { filename: string; additions: number; deletions: number }) => [f.filename, [f.additions, f.deletions]]))[FILE]).toEqual([1, 0])
+  const afterOne = await rawFile(FILE)
+  expect(afterOne).toMatch(new RegExp(`<change type="assignment" when="[0-9T:-]+Z" who="https://github.com/${login}"><name>山田 smoke</name></change>`))
+  expect(afterOne.match(/type="status"/g)?.length ?? 0).toBe(2) // the status history from the first test is untouched
+
+  // A status change afterwards keeps the assignment line, and a text save too.
+  await page.getByTestId('book-status').locator('select').selectOption('in-progress')
+  await expect.poll(async () => (await rawFile(FILE)).match(/type="status"/g)?.length ?? 0, { timeout: 30_000 }).toBe(3)
+  await page.getByRole('button', { name: '上書き保存' }).first().click()
+  await expect(page.getByText('GitHubに正常に保存されました！')).toBeVisible({ timeout: 30_000 })
+  const afterText = await rawFile(FILE)
+  expect(afterText.match(/type="assignment"/g)).toHaveLength(1)
+  expect(afterText.match(/type="status"/g)).toHaveLength(3)
+
+  // The list: tick this book and one other, assign a collaborator (the signed-in user): ONE commit, two books and the index.
+  await page.goto(`/ja/books?${new URLSearchParams({ owner: OWNER, repo: REPO, branch: BRANCH })}`)
+  await expect(page.getByTestId('file-books-table')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('file-books-assignee-head')).toBeVisible()
+  const rows = page.getByTestId('file-books-table').locator('tbody tr')
+  const mine = rows.filter({ hasText: BOOK })
+  await expect(mine.getByTestId('file-books-assignee')).toContainText('山田 smoke')
+  const other = rows.filter({ hasNotText: BOOK }).first()
+  const otherName = (await other.locator('td').nth(1).innerText()).trim()
+  await mine.getByTestId('file-books-select').check()
+  await other.getByTestId('file-books-select').check()
+  await expect(page.getByTestId('file-books-selected-count')).toContainText('2')
+  const bar = page.getByTestId('file-books-assign-bar')
+  const sel = bar.getByTestId('assignee-select')
+  // The collaborator list may not be readable with this token; free text works either way.
+  if ((await sel.locator('option', { hasText: login }).count()) > 0) await sel.selectOption(login)
+  else {
+    await sel.selectOption('__other')
+    await bar.getByTestId('assignee-text').fill(login)
+  }
+  const base = (await gh(`/git/ref/heads/${BRANCH}`)).object.sha
+  await bar.getByTestId('assignee-apply').click()
+  await expect(page.getByTestId('file-books-assign-note')).toContainText('2', { timeout: 30_000 })
+  const bulk = await gh(`/compare/${base}...${BRANCH}`)
+  expect(bulk.total_commits).toBe(1)
+  expect((bulk.files as { filename: string }[]).map((f) => f.filename).sort()).toEqual([`docs/${otherName}.xml`, FILE, 'books-index.json'].sort())
+  await expect(mine.getByTestId('file-books-assignee')).toContainText(login)
+  expect(await rawFile(FILE)).toMatch(/type="assignment"[^>]*><name/g)
+  expect((await rawFile(FILE)).match(/type="assignment"/g)).toHaveLength(2)
+
+  // Filter by assignee and the CSV column.
+  await page.getByTestId('file-books-assignee-filter').selectOption(login)
+  await expect(rows.filter({ hasText: BOOK })).toHaveCount(1)
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('books-download-csv').click()])
+  const csv = (await (await import('node:fs/promises')).readFile(await download.path(), 'utf-8')).replace(/^﻿/, '').split('\r\n')
+  expect(csv[0].endsWith(',assignee')).toBe(true)
+  expect(csv[1].endsWith(`,${login}`)).toBe(true)
+  await page.screenshot({ path: 'e2e/.report/ocr-books-assignee-list.png' })
+})

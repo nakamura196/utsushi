@@ -16,6 +16,8 @@ export interface EditorBooks {
   config: BooksConfig | null
   /** The status list of the same `.tei-editor.json` (docs/plans/workflow-status.md); absent = the default three. */
   statuses?: readonly WorkflowStatus[]
+  /** `"assignment": true` in the same `.tei-editor.json`: the assignee selector is shown. */
+  assignment?: boolean
 }
 
 /** The index to update when this GitHub file's book status changes; null when the file is not such a book. */
