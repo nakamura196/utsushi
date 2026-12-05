@@ -141,6 +141,24 @@ describe('detectionsToZonesAndLines', () => {
     expect(created[1].zone).toBeNull()
     expect(created[1].line).toMatchObject({ corresp: '', text: 'b' })
   })
+
+  it('gives every line the chosen type and subtype', () => {
+    const created = detectionsToZonesAndLines(
+      [{ box: [0, 0, 10, 10], text: 'a' }, { box: null, text: 'b' }],
+      seqId,
+      { type: 'onshaku', subtype: ' head ' },
+    )
+    expect(created.map((c) => [c.line.type, c.line.subtype])).toEqual([
+      ['onshaku', 'head'],
+      ['onshaku', 'head'],
+    ])
+  })
+
+  it('falls back to type line and no subtype when they are empty', () => {
+    const [c] = detectionsToZonesAndLines([{ box: [0, 0, 10, 10], text: 'a' }], seqId, { type: ' ', subtype: '' })
+    expect(c.line.type).toBe('line')
+    expect('subtype' in c.line).toBe(false)
+  })
 })
 
 describe('appendZonesAndLines', () => {

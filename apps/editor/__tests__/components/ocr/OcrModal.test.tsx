@@ -38,8 +38,35 @@ describe('OcrModal', () => {
     await screen.findByText('recognised')
 
     fireEvent.click(screen.getByText('apply'))
-    expect(onApply).toHaveBeenCalledWith([{ box: [0, 0, 10, 10], text: 'a' }], undefined)
+    expect(onApply).toHaveBeenCalledWith([{ box: [0, 0, 10, 10], text: 'a' }], undefined, { type: 'line', subtype: '' })
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('gives the chosen type and subtype to the lines on apply', async () => {
+    const ocr = makeOcr()
+    const onApply = vi.fn()
+    render(
+      <OcrModal
+        open
+        onClose={() => {}}
+        ocr={ocr}
+        cropContext={ctx}
+        availableTypes={['line', 'onshaku']}
+        availableSubtypes={['head']}
+        onApply={onApply}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('lineType'), { target: { value: 'onshaku' } })
+    fireEvent.change(screen.getByLabelText('lineSubtype'), { target: { value: 'head' } })
+
+    fireEvent.click(screen.getByText('run'))
+    await screen.findByText('recognised')
+    fireEvent.click(screen.getByText('apply'))
+    expect(onApply).toHaveBeenCalledWith(
+      [{ box: [0, 0, 10, 10], text: 'a' }],
+      undefined,
+      { type: 'onshaku', subtype: 'head' },
+    )
   })
 
   it('reads only the selected zone and names it on apply', async () => {
@@ -55,7 +82,7 @@ describe('OcrModal', () => {
     await waitFor(() => expect(ocr.recognizePage).toHaveBeenCalledWith(ctx, undefined, zone))
     await screen.findByText('recognised')
     fireEvent.click(screen.getByText('apply'))
-    expect(onApply).toHaveBeenCalledWith([{ box: [0, 0, 10, 10], text: 'a' }], 'z9')
+    expect(onApply).toHaveBeenCalledWith([{ box: [0, 0, 10, 10], text: 'a' }], 'z9', { type: 'line', subtype: '' })
   })
 
   it('reads the whole page when the user switches back from the range', async () => {

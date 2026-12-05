@@ -15,7 +15,8 @@ import { OcrEngineSelect } from './OcrEngineSelect'
 import type { UseOcr } from '@/lib/ocr/useOcr'
 import type { CropContext } from '@/lib/ocr/crop'
 import type { OcrDetection, OcrResult } from '@/lib/ocr/types'
-import { zonesInRange } from '@/lib/ocr/apply'
+import { zonesInRange, type OcrLineAttrs } from '@/lib/ocr/apply'
+import { ComboboxInput } from '@/components/ui/ComboboxInput'
 import type { TEIZone } from '@tei-iiif-editor/shared-types'
 
 interface OcrModalProps {
@@ -27,9 +28,13 @@ interface OcrModalProps {
   selectedZone?: TEIZone | null
   /** The zones on the page, to tell how many a range read would replace. */
   pageZones?: TEIZone[]
+  /** Types and subtypes already used in the document, offered as choices. */
+  availableTypes?: string[]
+  availableSubtypes?: string[]
   /** `rangeZoneId` is set when only that zone was read; the caller replaces
-   *  it with the detected lines. */
-  onApply: (detections: OcrDetection[], rangeZoneId?: string) => void
+   *  it with the detected lines. `attrs` are the type and subtype to give every
+   *  line read. */
+  onApply: (detections: OcrDetection[], rangeZoneId?: string, attrs?: OcrLineAttrs) => void
 }
 
 /** Full-page OCR: pick an engine, run it on the whole page image — or only
@@ -42,6 +47,8 @@ export function OcrModal({
   cropContext,
   selectedZone,
   pageZones = [],
+  availableTypes = [],
+  availableSubtypes = [],
   onApply,
 }: OcrModalProps) {
   const t = useTranslations('Ocr')
@@ -50,6 +57,10 @@ export function OcrModal({
   // The zone that was actually read, so applying replaces that one even if
   // the selection moves meanwhile.
   const [readZoneId, setReadZoneId] = useState<string | undefined>()
+  // Type and subtype for the lines read. Kept while the editor is open, so a
+  // run of pages of the same kind (e.g. onshaku) needs them chosen only once.
+  const [lineType, setLineType] = useState('line')
+  const [lineSubtype, setLineSubtype] = useState('')
 
   // Default to the selected zone when the dialog opens with one.
   useEffect(() => {
@@ -87,7 +98,7 @@ export function OcrModal({
 
   const handleApply = () => {
     if (!result) return
-    onApply(result.detections, readZoneId)
+    onApply(result.detections, readZoneId, { type: lineType, subtype: lineSubtype })
     reset()
     onClose()
   }
@@ -145,6 +156,41 @@ export function OcrModal({
                 {t('rangeReplaceNote', { count: replaceCount })}
               </p>
             )}
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-1">
+            <legend className="text-sm font-medium text-[var(--ds-fg)] mb-1">
+              {t('lineAttrsLabel')}
+            </legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="ocr-line-type" className="block text-xs font-medium mb-1 text-[var(--ds-fg)]">
+                  {t('lineType')}
+                </label>
+                <ComboboxInput
+                  id="ocr-line-type"
+                  value={lineType}
+                  onChange={setLineType}
+                  options={availableTypes}
+                  placeholder="line"
+                  className="w-full p-2 text-sm border rounded dark:bg-[var(--ds-surface-2)] dark:border-[var(--ds-border)] dark:text-white"
+                />
+              </div>
+              <div>
+                <label htmlFor="ocr-line-subtype" className="block text-xs font-medium mb-1 text-[var(--ds-fg)]">
+                  {t('lineSubtype')}
+                </label>
+                <ComboboxInput
+                  id="ocr-line-subtype"
+                  value={lineSubtype}
+                  onChange={setLineSubtype}
+                  options={availableSubtypes}
+                  placeholder={t('lineSubtypeNone')}
+                  className="w-full p-2 text-sm border rounded dark:bg-[var(--ds-surface-2)] dark:border-[var(--ds-border)] dark:text-white"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-[var(--ds-fg-muted)]">{t('lineAttrsNote')}</p>
           </fieldset>
 
           {!cropContext && (

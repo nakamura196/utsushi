@@ -70,18 +70,35 @@ export interface CreatedZoneLine {
   line: TEILine
 }
 
+/** The type and subtype given to every line a page OCR creates. */
+export interface OcrLineAttrs {
+  type?: string
+  subtype?: string
+}
+
+/** Normalise the attributes chosen in the page OCR dialog: an empty type falls
+ *  back to `line`, an empty subtype is left out. */
+function lineAttrsOf(attrs?: OcrLineAttrs): { type: string; subtype?: string } {
+  const type = attrs?.type?.trim() || 'line'
+  const subtype = attrs?.subtype?.trim()
+  return subtype ? { type, subtype } : { type }
+}
+
 /** Convert full-page OCR detections (boxes in declared graphic px) into zone +
  *  line pairs, in reading order. A detection without a box becomes a line
- *  with no zone (kept so nothing read is lost). Zero-area boxes are dropped. */
+ *  with no zone (kept so nothing read is lost). Zero-area boxes are dropped.
+ *  Every line gets `attrs` (type `line`, no subtype, by default). */
 export function detectionsToZonesAndLines(
   detections: OcrDetection[],
   makeId: IdGen = defaultIdGen,
+  attrs?: OcrLineAttrs,
 ): CreatedZoneLine[] {
+  const lineAttrs = lineAttrsOf(attrs)
   const created: CreatedZoneLine[] = []
   for (const d of detections) {
     const text = d.text.trim()
     if (!d.box) {
-      if (text) created.push({ zone: null, line: { id: makeId(), corresp: '', n: '', type: 'line', text } })
+      if (text) created.push({ zone: null, line: { id: makeId(), corresp: '', n: '', ...lineAttrs, text } })
       continue
     }
     const [x, y, w, h] = d.box
@@ -98,7 +115,7 @@ export function detectionsToZonesAndLines(
       id: makeId(),
       corresp: `#${zoneId}`,
       n: '',
-      type: 'line',
+      ...lineAttrs,
       text,
     }
     created.push({ zone, line })
