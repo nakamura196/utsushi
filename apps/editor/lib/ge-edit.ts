@@ -3,6 +3,7 @@
 // Every function returns a new page and leaves the
 // given one as it was, so the editor can compare the draft with what was saved.
 
+import { isStatusId } from '@/lib/workflow-statuses'
 import { serializeGePage, type GeLayer, type GePage, type GePageStatus, type GeShape, type GeSign } from '@/lib/ge-profile'
 import { removeSignFromAllLines } from '@/lib/ge-lines'
 
@@ -339,6 +340,7 @@ export function addNoteToSigns(page: GePage, signIds: ReadonlySet<string>, note:
 
 /** Update the page's editorial workflow status (`revisionDesc/@status`). */
 export function setPageStatus(page: GePage, status: GePageStatus): GePage {
-  if (page.status === status) return page
+  // Any id of the configured list; only its form is checked, since it is written into the file as it is.
+  if (!isStatusId(status) || page.status === status) return page
   return { ...page, status }
 }

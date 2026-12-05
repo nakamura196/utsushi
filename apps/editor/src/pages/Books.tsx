@@ -7,15 +7,28 @@
 // nothing is ever written into an OCR (Toyo Bunko) repository from this page.
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useTranslations } from 'use-intl'
+import { useLocale, useTranslations } from 'use-intl'
 import { errorText } from '@/lib/error-text'
-import { BookOpen, ChevronRight, ExternalLink, FileText, ImagePlus, Library, Plus, Search } from 'lucide-react'
+import { BookOpen, ChevronRight, Download, ExternalLink, FileText, ImagePlus, Library, Plus, Search } from 'lucide-react'
 import { useSession } from '@/lib/session'
 import { useSearchParams } from '@/src/navigation'
 import { Link, useRouter } from '@/src/i18n/navigation'
 import { SimpleHeader } from '@/components/layout/SimpleHeader'
-import { booksConfigOf, resolveEditorMode, type BooksConfig, type EditorModeConfig } from '@/lib/editor-mode'
-import { compareBookNames, countBookStatuses, OCR_BOOK_STATUSES, type BooksIndex, type OcrBookStatus } from '@/lib/ocr-books'
+import { booksConfigOf, resolveEditorMode, workflowStatusesOf, type BooksConfig, type EditorModeConfig } from '@/lib/editor-mode'
+import { compareBookNames, countBookStatuses, type BooksIndex } from '@/lib/ocr-books'
+import { downloadCsv, csvFileName, geneticPagesCsv, ocrBooksCsv, type GeneticPageRow } from '@/lib/books-csv'
+import { useStatusLabels } from '@/lib/use-status-labels'
+import {
+  finishedCount,
+  finishedId,
+  finishedPercent,
+  isDefaultStatuses,
+  statusIndexOf,
+  statusStageOf,
+  middleRankOf,
+  type StatusStage,
+  type WorkflowStatus,
+} from '@/lib/workflow-statuses'
 import {
   countProgress,
   isValidName,
@@ -26,7 +39,6 @@ import {
   type PageSummary,
   type ProgressCounts,
 } from '@/lib/books'
-import { GE_PAGE_STATUSES, type GePageStatus } from '@/lib/ge-profile'
 import {
   createBook,
   getBook,
@@ -44,6 +56,7 @@ import { AddPagesDialog } from '@/components/books/AddPagesDialog'
 import { isReadOnly, useRepoAccess } from '@/lib/repo-access'
 import { TrialBanner } from '@/components/TrialBanner'
 import { latestStatusChange, StatusChangeLabel } from '@/components/books/StatusChangeLabel'
+import { middleTone } from '@/components/books/status-tones'
 
 const inputClass =
   'w-full px-2 py-1.5 text-sm border border-[var(--ds-border)] rounded bg-[var(--ds-bg)] text-[var(--ds-fg)] placeholder:text-[var(--ds-fg-muted)] placeholder:opacity-70'
@@ -69,6 +82,19 @@ const editorHref = (owner: string, repo: string, path: string, branch?: string) 
   const q = new URLSearchParams({ gh_owner: owner, gh_repo: repo, gh_path: path })
   if (branch) q.set('gh_branch', branch)
   return `/editor?${q.toString()}`
+}
+/** The same link with the site address and the language, for a file that leaves this page (the CSV). */
+const absoluteEditorUrl = (locale: string, owner: string, repo: string, path: string, branch?: string) =>
+  `${window.location.origin}/${locale}${editorHref(owner, repo, path, branch)}`
+
+function CsvButton({ onClick, disabled, title }: { onClick: () => void; disabled?: boolean; title?: string }) {
+  const t = useTranslations('Books')
+  return (
+    <button type="button" className={`${subtleButton} inline-flex items-center gap-1.5`} onClick={onClick} disabled={disabled} title={title} data-testid="books-download-csv">
+      <Download aria-hidden className="w-4 h-4" />
+      {t('downloadCsv')}
+    </button>
+  )
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -145,6 +171,8 @@ export default function Books() {
     )
   }
   const booksConfig = mode.config ? booksConfigOf(mode.config) : null
+  // The status list of the same `.tei-editor.json` that decided the list (docs/plans/workflow-status.md).
+  const statuses = workflowStatusesOf(mode.config)
   if (!booksConfig) {
     return (
       <Shell>
@@ -159,7 +187,7 @@ export default function Books() {
     return (
       <Shell>
         {trialBanner}
-        <FileBookList owner={owner} repo={repo} branch={branch} config={booksConfig} />
+        <FileBookList owner={owner} repo={repo} branch={branch} config={booksConfig} statuses={statuses} />
       </Shell>
     )
   }
@@ -167,9 +195,9 @@ export default function Books() {
     <Shell>
       {trialBanner}
       {book ? (
-        <BookPage owner={owner} repo={repo} branch={branch} name={book} folder={booksConfig.root} />
+        <BookPage owner={owner} repo={repo} branch={branch} name={book} folder={booksConfig.root} statuses={statuses} />
       ) : (
-        <BookList owner={owner} repo={repo} branch={branch} root={booksConfig.root} />
+        <BookList owner={owner} repo={repo} branch={branch} root={booksConfig.root} statuses={statuses} />
       )}
     </Shell>
   )
@@ -245,23 +273,28 @@ const cardClass =
 
 const MAX_LIST_SUMMARY_PAGES = 200
 
-function statusBadgeStyle(status: GePageStatus | 'unset'): { pill: string; dot: string } {
-  if (status === 'done') {
+/** Colours follow the position in the status list: the last is green, those between are `middleTone`, the first is grey. */
+function statusBadgeStyle(stage: StatusStage, middleRank = 0): { pill: string; dot: string } {
+  if (stage === 'last') {
     return {
       pill: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
       dot: 'bg-emerald-500',
     }
   }
-  if (status === 'in-progress') {
-    return {
-      pill: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
-      dot: 'bg-amber-500',
-    }
+  if (stage === 'middle') {
+    const { pill, dot } = middleTone(middleRank)
+    return { pill, dot }
   }
-  if (status === 'unset') {
+  if (stage === 'unset') {
     return {
       pill: 'bg-transparent text-[var(--ds-fg-muted)] border-dashed border-[var(--ds-border)]',
       dot: 'border border-neutral-400',
+    }
+  }
+  if (stage === 'unknown') {
+    return {
+      pill: 'bg-transparent text-red-800 border-dashed border-red-300 dark:text-red-300 dark:border-red-800',
+      dot: 'bg-red-400',
     }
   }
   return {
@@ -270,19 +303,43 @@ function statusBadgeStyle(status: GePageStatus | 'unset'): { pill: string; dot: 
   }
 }
 
-function StatusBadge({ status, label }: { status: GePageStatus | 'unset'; label: string }) {
-  const { pill, dot } = statusBadgeStyle(status)
+function StatusBadge({
+  status,
+  stage,
+  label,
+  middleRank = 0,
+}: {
+  status: string | null
+  stage: StatusStage
+  label: string
+  middleRank?: number
+}) {
+  const { pill, dot } = statusBadgeStyle(stage, middleRank)
   return (
-    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded-full border shrink-0 whitespace-nowrap ${pill}`} data-page-status={status}>
+    <span
+      className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded-full border shrink-0 whitespace-nowrap ${pill}`}
+      data-page-status={status ?? 'unset'}
+    >
       <span className={`w-1.5 h-1.5 rounded-full ${dot}`} aria-hidden />
       {label}
     </span>
   )
 }
 
-function ProgressBar({ progress, compact = false }: { progress: ProgressCounts; compact?: boolean }) {
-  const donePct = progress.total > 0 ? (progress.done / progress.total) * 100 : 0
-  const inProgPct = progress.total > 0 ? (progress.inProgress / progress.total) * 100 : 0
+/** One segment per status after the first (the first is "nothing done yet"): the last green, the ones between in `middleTone` colours. */
+function ProgressBar({
+  progress,
+  statuses,
+  total = progress.total,
+  compact = false,
+}: {
+  progress: ProgressCounts
+  statuses: readonly WorkflowStatus[]
+  /** The width of the whole bar; defaults to the tallied total. */
+  total?: number
+  compact?: boolean
+}) {
+  const last = statuses.length - 1
   return (
     <div
       className={`w-full rounded-full overflow-hidden bg-[var(--ds-surface)] border border-[var(--ds-border)] flex ${compact ? 'h-1.5' : 'h-2.5'}`}
@@ -291,10 +348,48 @@ function ProgressBar({ progress, compact = false }: { progress: ProgressCounts; 
       aria-valuemin={0}
       aria-valuemax={100}
     >
-      {donePct > 0 && <div className="bg-emerald-500 h-full transition-all" style={{ width: `${donePct}%` }} />}
-      {inProgPct > 0 && <div className="bg-amber-400 h-full transition-all" style={{ width: `${inProgPct}%` }} />}
+      {/* Finished first, then the stages before it, nearest first, so the bar reads as the way to "done". */}
+      {statuses
+        .map((s, i) => ({ s, i }))
+        .filter(({ i }) => i > 0 || last === 0)
+        .reverse()
+        .map(({ s, i }) => {
+          const pct = total > 0 ? ((progress.byId[s.id] ?? 0) / total) * 100 : 0
+          if (pct <= 0) return null
+          const colour = i === last ? 'bg-emerald-500' : middleTone(i - 1).bar
+          return <div key={s.id} className={`${colour} h-full transition-all`} style={{ width: `${pct}%` }} data-progress-status={s.id} />
+        })}
     </div>
   )
+}
+
+/** The texts about progress, for the default list (the messages that always existed) or a list of the repository's own. */
+function useProgressTexts(statuses: readonly WorkflowStatus[]) {
+  const t = useTranslations('Books')
+  const labels = useStatusLabels(statuses)
+  const isDefault = isDefaultStatuses(statuses)
+  const finishedLabel = labels.label(finishedId(statuses))
+  return {
+    labels,
+    pages: (p: ProgressCounts, total = p.total) =>
+      isDefault
+        ? t('progressSummary', { done: p.finished, total, percent: p.percent })
+        : t('progressSummaryStage', { label: finishedLabel, done: p.finished, total, percent: p.percent }),
+    books: (p: ProgressCounts) =>
+      isDefault
+        ? t('bookProgressSummary', { done: p.finished, total: p.total, percent: p.percent })
+        : t('bookProgressSummaryStage', { label: finishedLabel, done: p.finished, total: p.total, percent: p.percent }),
+    short: (p: ProgressCounts, total: number) =>
+      isDefault ? t('progressShort', { done: p.finished, total }) : t('progressShortStage', { label: finishedLabel, done: p.finished, total }),
+    breakdown: (p: ProgressCounts) =>
+      isDefault
+        ? t('progressBreakdown', { done: p.byId.done, inProgress: p.byId['in-progress'], todo: p.byId.todo })
+        : [
+            ...statuses.map((s) => `${labels.label(s.id)} ${p.byId[s.id] ?? 0}`),
+            ...(p.unset > 0 ? [`${t('statusUnset')} ${p.unset}`] : []),
+            ...(p.unknown > 0 ? [`${t('statusUnknown')} ${p.unknown}`] : []),
+          ].join(' · '),
+  }
 }
 
 // ------------------------------------------------------------------ book list
@@ -311,8 +406,9 @@ function BookCover({ owner, repo, branch, book, graphic }: { owner: string; repo
   return <PageThumbnail owner={owner} repo={repo} branch={branch} book={book.name} graphic={graphic} alt="" className="w-full aspect-[3/4]" px={400} />
 }
 
-function BookList({ owner, repo, branch, root }: { owner: string; repo: string; branch?: string; root: string }) {
+function BookList({ owner, repo, branch, root, statuses }: { owner: string; repo: string; branch?: string; root: string; statuses: readonly WorkflowStatus[] }) {
   const t = useTranslations('Books')
+  const text = useProgressTexts(statuses)
   const tTrial = useTranslations('Trial')
   const readOnly = isReadOnly(useRepoAccess(owner, repo))
   const te = useTranslations('BookErrors')
@@ -364,13 +460,39 @@ function BookList({ owner, repo, branch, root }: { owner: string; repo: string; 
     const loaded = allPaths.filter((p) => summaries[p])
     if (loaded.length === 0) return null
     return {
-      counts: countProgress(loaded.map((p) => summaryStatus(summaries[p]))),
+      counts: countProgress(loaded.map((p) => summaryStatus(summaries[p], statuses)), statuses),
       loaded: loaded.length,
       total: allPaths.length,
       capped: allPaths.length > MAX_LIST_SUMMARY_PAGES,
     }
-  }, [listing, summaries])
+  }, [listing, summaries, statuses])
 
+  const locale = useLocale()
+  // One row per page already read (no extra requests), in the order of the list.
+  const downloadPagesCsv = () => {
+    if (!listing) return
+    const rows: GeneticPageRow[] = []
+    for (const b of listing.books) {
+      for (const p of b.meta.pages) {
+        const path = pagePath(b.name, p)
+        const s = summaries[path]
+        if (!s) continue
+        rows.push({ book: b.name, path, status: summaryStatus(s, statuses), by: s.statusChange?.by ?? s.statusChange?.who, at: s.statusChange?.when })
+      }
+    }
+    downloadCsv(
+      geneticPagesCsv(rows, { statusLabel: text.labels.plain, editorUrl: (path) => absoluteEditorUrl(locale, owner, repo, path, branch) }),
+      csvFileName(repo, new Date()),
+    )
+  }
+  const csvCapped = listing !== null && listing.books.reduce((n, b) => n + b.meta.pages.length, 0) > MAX_LIST_SUMMARY_PAGES
+  const csvButton = (
+    <CsvButton
+      onClick={downloadPagesCsv}
+      disabled={summaryTotal === 0 || Object.keys(summaries).length < summaryTotal}
+      title={csvCapped ? t('downloadCsvCapped', { count: MAX_LIST_SUMMARY_PAGES }) : undefined}
+    />
+  )
   const empty = listing !== null && listing.books.length === 0 && listing.broken.length === 0
   const addButton = (
     <button
@@ -393,7 +515,12 @@ function BookList({ owner, repo, branch, root }: { owner: string; repo: string; 
           <h1 className="text-2xl font-semibold">{t('books')}</h1>
           <p className="text-sm text-[var(--ds-fg-muted)]">{t('booksIntro')}</p>
         </div>
-        {listing && !empty && !showForm && addButton}
+        {listing && !empty && (
+          <div className="flex flex-wrap items-center gap-2">
+            {csvButton}
+            {!showForm && addButton}
+          </div>
+        )}
       </div>
       {listing && !empty && summaryTotal > 0 && (
         <section
@@ -404,22 +531,14 @@ function BookList({ owner, repo, branch, root }: { owner: string; repo: string; 
             <>
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
                 <span className="font-medium">
-                  {t('progressSummary', {
-                    done: repoProgress.counts.done,
-                    total: repoProgress.counts.total,
-                    percent: repoProgress.counts.percent,
-                  })}
+                  {text.pages(repoProgress.counts)}
                 </span>
                 <span className="text-xs text-[var(--ds-fg-muted)]">
-                  {t('progressBreakdown', {
-                    done: repoProgress.counts.done,
-                    inProgress: repoProgress.counts.inProgress,
-                    todo: repoProgress.counts.todo,
-                  })}
+                  {text.breakdown(repoProgress.counts)}
                   {repoProgress.loaded < summaryTotal ? ` · ${t('progressLoading')}` : ''}
                 </span>
               </div>
-              <ProgressBar progress={repoProgress.counts} />
+              <ProgressBar progress={repoProgress.counts} statuses={statuses} />
             </>
           ) : (
             <span className="text-xs text-[var(--ds-fg-muted)]">{t('progressLoading')}</span>
@@ -452,7 +571,7 @@ function BookList({ owner, repo, branch, root }: { owner: string; repo: string; 
           {listing.books.map((b) => {
             const firstPath = b.meta.pages[0] ? pagePath(b.name, b.meta.pages[0]) : undefined
             const loadedPages = b.meta.pages.map((p) => summaries[pagePath(b.name, p)]).filter((s): s is PageSummary => Boolean(s))
-            const bookProgress = loadedPages.length > 0 ? countProgress(loadedPages.map((s) => summaryStatus(s))) : null
+            const bookProgress = loadedPages.length > 0 ? countProgress(loadedPages.map((s) => summaryStatus(s, statuses)), statuses) : null
             const lastChange = latestStatusChange(loadedPages.map((s) => (s.statusChange ? { by: s.statusChange.by ?? s.statusChange.who, at: s.statusChange.when } : null)))
             return (
               <li key={b.name}>
@@ -467,11 +586,11 @@ function BookList({ owner, repo, branch, root }: { owner: string; repo: string; 
                       <span>{t('pageCount', { count: b.meta.pages.length })}</span>
                       {bookProgress && (
                         <span className="font-medium text-[var(--ds-fg)]">
-                          {t('progressShort', { done: bookProgress.done, total: b.meta.pages.length })}
+                          {text.short(bookProgress, b.meta.pages.length)}
                         </span>
                       )}
                     </div>
-                    {bookProgress && <ProgressBar progress={{ ...bookProgress, total: b.meta.pages.length }} compact />}
+                    {bookProgress && <ProgressBar progress={bookProgress} statuses={statuses} total={b.meta.pages.length} compact />}
                     {lastChange && <StatusChangeLabel by={lastChange.by} at={lastChange.at} />}
                   </div>
                 </Link>
@@ -492,7 +611,9 @@ function BookList({ owner, repo, branch, root }: { owner: string; repo: string; 
 
 // ------------------------------------------------- book list, one file per book
 
-type FileBookFilter = 'all' | 'unset' | OcrBookStatus
+/** 'all', 'unset' (no status), '__unknown' (a status not in the list), or a status id of the list. */
+type FileBookFilter = string
+const UNKNOWN_FILTER = '__unknown'
 
 /** Books of an OCR repository where one TEI file is one book, read from the index (read only). */
 function FileBookList({
@@ -500,13 +621,18 @@ function FileBookList({
   repo,
   branch,
   config,
+  statuses,
 }: {
   owner: string
   repo: string
   branch?: string
   config: Extract<BooksConfig, { layout: 'file-per-book' }>
+  statuses: readonly WorkflowStatus[]
 }) {
   const t = useTranslations('Books')
+  const locale = useLocale()
+  const text = useProgressTexts(statuses)
+  const statusLabel = text.labels.label
   const te = useTranslations('BookErrors')
   const [index, setIndex] = useState<BooksIndex | null | undefined>(undefined)
   // The error itself, translated when shown, so loading does not depend on the translator.
@@ -533,11 +659,20 @@ function FileBookList({
     () => (index ? Object.entries(index.books).sort(([a], [b]) => compareBookNames(a, b)) : []),
     [index],
   )
-  const counts = useMemo(() => countBookStatuses(rows.map(([, e]) => e)), [rows])
+  const counts = useMemo(() => {
+    const tally = countBookStatuses(rows.map(([, e]) => e), statuses)
+    return { ...tally, finished: finishedCount(tally, statuses), percent: finishedPercent(tally, statuses) }
+  }, [rows, statuses])
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
     const matched = rows.filter(([name, e]) => {
-      if (filter !== 'all' && (e.status ?? 'unset') !== filter) return false
+      if (filter === 'unset') {
+        if (e.status) return false
+      } else if (filter === UNKNOWN_FILTER) {
+        if (!e.status || statusIndexOf(statuses, e.status) >= 0) return false
+      } else if (filter !== 'all' && e.status !== filter) {
+        return false
+      }
       return !q || name.toLowerCase().includes(q) || e.title.toLowerCase().includes(q)
     })
     if (sort === 'changed') {
@@ -546,10 +681,14 @@ function FileBookList({
       return [...matched].sort(([, a], [, b]) => at(b) - at(a))
     }
     return matched
-  }, [rows, filter, query, sort])
+  }, [rows, filter, query, sort, statuses])
 
-  const statusLabel = (s: OcrBookStatus | 'unset') =>
-    s === 'unset' ? t('statusUnset') : s === 'done' ? t('statusDone') : s === 'in-progress' ? t('statusInProgress') : t('statusTodo')
+  // The rows as on screen: filtered and sorted. Only the index is read, so no request is made.
+  const downloadBooksCsv = () =>
+    downloadCsv(
+      ocrBooksCsv(visible, { statusLabel: text.labels.plain, editorUrl: (file) => absoluteEditorUrl(locale, owner, repo, file, branch) }),
+      csvFileName(repo, new Date()),
+    )
 
   return (
     <>
@@ -575,39 +714,28 @@ function FileBookList({
           >
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
               <span className="font-medium">
-                {t('bookProgressSummary', {
-                  done: counts.done,
-                  total: counts.total,
-                  percent: counts.total > 0 ? Math.round((counts.done / counts.total) * 100) : 0,
-                })}
+                {text.books(counts)}
               </span>
             </div>
-            <ProgressBar
-              progress={{
-                total: counts.total,
-                done: counts.done,
-                inProgress: counts['in-progress'],
-                todo: counts.todo + counts.unset,
-                percent: counts.total > 0 ? Math.round((counts.done / counts.total) * 100) : 0,
-              }}
-            />
+            <ProgressBar progress={counts} statuses={statuses} />
             <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label={t('filterAll')}>
-              {(['all', 'unset', ...OCR_BOOK_STATUSES] as const).map((f) => {
+              {['all', 'unset', ...statuses.map((s) => s.id), ...(counts.unknown > 0 ? [UNKNOWN_FILTER] : [])].map((f) => {
                 const active = filter === f
+                const count = f === 'all' ? counts.total : f === 'unset' ? counts.unset : f === UNKNOWN_FILTER ? counts.unknown : counts.byId[f]
                 return (
                   <button
                     key={f}
                     type="button"
                     onClick={() => setFilter(f)}
                     aria-pressed={active}
-                    data-filter={f}
+                    data-filter={f === UNKNOWN_FILTER ? 'unknown' : f}
                     className={`px-2.5 py-1 rounded-full border cursor-pointer transition ${
                       active
                         ? 'bg-[var(--ds-primary)] text-white border-[var(--ds-primary)]'
                         : 'border-[var(--ds-border)] text-[var(--ds-fg-muted)] hover:bg-[var(--ds-surface)]'
                     }`}
                   >
-                    {f === 'all' ? t('filterAll') : statusLabel(f)} ({f === 'all' ? counts.total : counts[f]})
+                    {f === 'all' ? t('filterAll') : f === UNKNOWN_FILTER ? t('statusUnknown') : statusLabel(f === 'unset' ? null : f)} ({count})
                   </button>
                 )
               })}
@@ -637,6 +765,9 @@ function FileBookList({
                 <option value="changed">{t('sortStatusChanged')}</option>
               </select>
             </label>
+            <span className="ml-auto">
+              <CsvButton onClick={downloadBooksCsv} disabled={visible.length === 0} />
+            </span>
           </div>
           {visible.length === 0 ? (
             <p className="text-sm text-[var(--ds-fg-muted)]">{t('noMatchingBooks')}</p>
@@ -666,7 +797,12 @@ function FileBookList({
                         {e.pages > 0 ? e.pages : <span className="text-xs text-[var(--ds-fg-muted)]">{t('noTextYet')}</span>}
                       </td>
                       <td className="px-3 py-2">
-                        <StatusBadge status={e.status ?? 'unset'} label={statusLabel(e.status ?? 'unset')} />
+                        <StatusBadge
+                          status={e.status ?? null}
+                          stage={statusStageOf(statuses, e.status)}
+                          middleRank={middleRankOf(statuses, e.status)}
+                          label={statusLabel(e.status)}
+                        />
                       </td>
                       <td className="px-3 py-2 max-w-48">
                         {e.statusAt ? (
@@ -810,19 +946,33 @@ function AddBookForm({
 
 // ------------------------------------------------------------------ one book
 
-function BookPage({ owner, repo, branch, name, folder }: { owner: string; repo: string; branch?: string; name: string; folder: string }) {
+function BookPage({
+  owner,
+  repo,
+  branch,
+  name,
+  folder,
+  statuses,
+}: {
+  owner: string
+  repo: string
+  branch?: string
+  name: string
+  folder: string
+  statuses: readonly WorkflowStatus[]
+}) {
   const t = useTranslations('Books')
+  const text = useProgressTexts(statuses)
   const tTrial = useTranslations('Trial')
   const readOnly = isReadOnly(useRepoAccess(owner, repo))
   const te = useTranslations('BookErrors')
   const [book, setBook] = useState<BookDetail | null>(null)
   const [summaries, setSummaries] = useState<Record<string, PageSummary>>({})
-  const [statusFilter, setStatusFilter] = useState<'all' | GePageStatus>('all')
+  const [statusFilter, setStatusFilter] = useState<string>('all')
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
 
-  const statusLabel = (s: GePageStatus) =>
-    s === 'done' ? t('statusDone') : s === 'in-progress' ? t('statusInProgress') : t('statusTodo')
+  const statusLabel = text.labels.label
 
   const load = useCallback(() => {
     let cancelled = false
@@ -873,19 +1023,22 @@ function BookPage({ owner, repo, branch, name, folder }: { owner: string; repo: 
   const allSummarized = book.pages.every((p) => p.missing || summaries[p.path])
   const presentPages = book.pages.filter((p) => !p.missing)
   const loadedPresent = presentPages.filter((p) => summaries[p.path])
-  const bookProgress = loadedPresent.length > 0 ? countProgress(loadedPresent.map((p) => summaryStatus(summaries[p.path]))) : null
+  const bookProgress = loadedPresent.length > 0 ? countProgress(loadedPresent.map((p) => summaryStatus(summaries[p.path], statuses)), statuses) : null
   const filteredPages = book.pages
     .map((p, i) => ({ page: p, index: i + 1 }))
     .filter(({ page }) => {
       if (statusFilter === 'all') return true
       if (page.missing) return false
       const s = summaries[page.path]
-      return s ? summaryStatus(s) === statusFilter : false
+      if (!s) return false
+      const effective = summaryStatus(s, statuses)
+      return statusFilter === 'unset' ? effective === null : effective === statusFilter
     })
 
   const card = (p: { name: string; path: string; missing?: boolean }, n?: number) => {
     const s = summaries[p.path]
-    const st = s && !p.missing ? summaryStatus(s) : null
+    const loaded = Boolean(s) && !p.missing
+    const st = loaded ? summaryStatus(s, statuses) : null
     const words = s?.wordCount ?? 0
     const lines = s?.lineCount ?? 0
     const { label, side } = pageDisplay(s?.title, book.meta.title, p.name)
@@ -910,7 +1063,9 @@ function BookPage({ owner, repo, branch, name, folder }: { owner: string; repo: 
           <span className={`text-sm font-medium truncate ${p.missing ? 'text-red-700 dark:text-red-400' : 'group-hover:text-[var(--ds-primary)]'}`} title={label}>
             {s || p.missing ? label : ' '}
           </span>
-          {st && <StatusBadge status={st} label={statusLabel(st)} />}
+          {loaded && (
+            <StatusBadge status={st} stage={statusStageOf(statuses, st)} middleRank={middleRankOf(statuses, st)} label={statusLabel(st)} />
+          )}
         </div>
         <span className="flex items-center gap-1.5 text-[11px] text-[var(--ds-fg-muted)] min-w-0">
           <span className="truncate" title={p.name}>
@@ -1004,34 +1159,22 @@ function BookPage({ owner, repo, branch, name, folder }: { owner: string; repo: 
             >
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
                 <span className="font-medium">
-                  {t('progressSummary', {
-                    done: bookProgress.done,
-                    total: presentPages.length,
-                    percent: presentPages.length > 0 ? Math.round((bookProgress.done / presentPages.length) * 100) : 0,
-                  })}
+                  {text.pages(
+                    { ...bookProgress, percent: presentPages.length > 0 ? Math.round((bookProgress.finished / presentPages.length) * 100) : 0 },
+                    presentPages.length,
+                  )}
                 </span>
                 <span className="text-xs text-[var(--ds-fg-muted)]">
-                  {t('progressBreakdown', {
-                    done: bookProgress.done,
-                    inProgress: bookProgress.inProgress,
-                    todo: bookProgress.todo,
-                  })}
+                  {text.breakdown(bookProgress)}
                   {!allSummarized ? ` · ${t('progressLoading')}` : ''}
                 </span>
               </div>
-              <ProgressBar progress={{ ...bookProgress, total: presentPages.length }} />
+              <ProgressBar progress={bookProgress} statuses={statuses} total={presentPages.length} />
               <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label={t('filterAll')}>
-                {(['all', ...GE_PAGE_STATUSES] as const).map((f) => {
-                  const count =
-                    f === 'all'
-                      ? book.pages.length
-                      : f === 'done'
-                        ? bookProgress.done
-                        : f === 'in-progress'
-                          ? bookProgress.inProgress
-                          : bookProgress.todo
+                {['all', ...(bookProgress.unset > 0 ? ['unset'] : []), ...statuses.map((s) => s.id)].map((f) => {
+                  const count = f === 'all' ? book.pages.length : f === 'unset' ? bookProgress.unset : bookProgress.byId[f]
                   const active = statusFilter === f
-                  const label = f === 'all' ? t('filterAll') : statusLabel(f)
+                  const label = f === 'all' ? t('filterAll') : statusLabel(f === 'unset' ? null : f)
                   return (
                     <button
                       key={f}

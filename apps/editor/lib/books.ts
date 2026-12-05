@@ -9,7 +9,8 @@
 // GitHub reads and writes are in lib/book-store.ts.
 
 import type { ErrorText } from '@/lib/error-text'
-import { effectivePageStatus, isGePageStatus, type GePageStatus } from '@/lib/ge-profile'
+import { effectivePageStatus, type GePageStatus } from '@/lib/ge-profile'
+import { DEFAULT_STATUSES, finishedCount, finishedPercent, statusValue, tallyStatuses, type StatusTally, type WorkflowStatus } from '@/lib/workflow-statuses'
 import { readStatusChange, type StatusChange } from '@/lib/status-change'
 
 export const BOOK_FILE = 'book.json'
@@ -414,33 +415,22 @@ export interface PageSummary {
   layerCount?: number
 }
 
-export interface ProgressCounts {
-  total: number
-  done: number
-  inProgress: number
-  todo: number
-  /** Integer percentage (0–100) of `done / total`. */
+export interface ProgressCounts extends StatusTally {
+  /** Pages in the last status of the list. */
+  finished: number
+  /** Integer percentage (0–100) of `finished / total`. */
   percent: number
 }
 
-/** Tally page progress from a list of effective statuses. */
-export function countProgress(statuses: GePageStatus[]): ProgressCounts {
-  let done = 0
-  let inProgress = 0
-  let todo = 0
-  for (const s of statuses) {
-    if (s === 'done') done++
-    else if (s === 'in-progress') inProgress++
-    else todo++
-  }
-  const total = statuses.length
-  const percent = total > 0 ? Math.round((done / total) * 100) : 0
-  return { total, done, inProgress, todo, percent }
+/** Tally page progress from a list of effective statuses (null = not set), against the status list. */
+export function countProgress(statuses: (GePageStatus | null)[], list: readonly WorkflowStatus[] = DEFAULT_STATUSES): ProgressCounts {
+  const tally = tallyStatuses(statuses, list)
+  return { ...tally, finished: finishedCount(tally, list), percent: finishedPercent(tally, list) }
 }
 
-/** Effective status for a PageSummary (explicit status, or inferred from signCount). */
-export function summaryStatus(summary: PageSummary | undefined): GePageStatus {
-  return effectivePageStatus(summary?.status, summary?.signCount ?? 0)
+/** Effective status for a PageSummary (explicit status, or with the default list inferred from signCount); null = not set. */
+export function summaryStatus(summary: PageSummary | undefined, list: readonly WorkflowStatus[] = DEFAULT_STATUSES): GePageStatus | null {
+  return effectivePageStatus(summary?.status, summary?.signCount ?? 0, list)
 }
 
 /** Read graphic/@url, surface/@sameAs, title, status, and sign/line counts with a DOM parser. */
@@ -454,7 +444,7 @@ export function summarizePageTei(xml: string, parser: DOMParser = new DOMParser(
 
   const revDesc = doc.getElementsByTagNameNS('*', 'revisionDesc')[0]
   const rawStatus = revDesc?.getAttribute('status')
-  const status = isGePageStatus(rawStatus) ? rawStatus : undefined
+  const status = statusValue(rawStatus)
   const statusChange = readStatusChange(revDesc)
 
   let layerCount = 0

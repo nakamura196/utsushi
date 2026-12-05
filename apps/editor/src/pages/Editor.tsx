@@ -1421,6 +1421,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
               {teiDoc && (
                 <BookStatusSelect
                   value={activeStatus ? activeStatus.status : headerBookStatus(teiDoc.originalHeader)}
+                  statuses={books?.statuses}
                   changed={activeStatus?.change ?? headerBookStatusChange(teiDoc.originalHeader)}
                   onChange={handleBookStatus}
                   disabledReason={readOnly ? tTrial('saveDisabled') : undefined}

@@ -30,6 +30,7 @@ With one settings file at the root only, the whole repository uses one screen, a
 | `mode` | The kind of screen: `ocr` (OCR proofreading) or `genetic` (genetic edition) |
 | `profile` | The TEI profile the genetic edition uses. Currently `ge-v1` |
 | `books` | Settings for the book list (next section) |
+| `statuses` | The names and order of the statuses (see "Your own statuses" below) |
 
 ## Book list settings
 
@@ -47,8 +48,35 @@ In an OCR repository where one TEI file is one book, add `books` to get the book
 In a genetic edition, the book list works without any setting: each folder under the settings file's folder is a book.
 See [Book list and status](/docs/modes/books) for details.
 
+## Your own statuses
+
+By default a book (or a page, in the genetic edition) can be Not started, In progress or Done.
+If your work has other stages, list them in `statuses`, in the order the work goes.
+Here is an example with four stages: the XML is prepared, a corrector works on it, the corrector finishes, and the project lead checks.
+
+```json
+{
+  "mode": "ocr",
+  "books": { "layout": "file-per-book", "dir": "docs" },
+  "statuses": [
+    { "id": "todo",        "label": { "ja": "準備済",   "en": "Ready" } },
+    { "id": "in-progress", "label": { "ja": "作業中",   "en": "In progress" } },
+    { "id": "done",        "label": { "ja": "作業完了", "en": "Work done" }, "credit": true },
+    { "id": "checked",     "label": { "ja": "確認済",   "en": "Checked" } }
+  ]
+}
+```
+
+- `id` is what is written in the TEI file (`revisionDesc/@status`). Use lowercase letters, digits and hyphens, starting with a letter (`checked`, `in-progress`). No two statuses can have the same `id`. Keep an `id` once files use it; change the `label` when you only want another name.
+- `label` is what people see. Write one text, or `{ "ja": "…", "en": "…" }` for each language. If one language is missing, the other is shown.
+- The order is the order of the stages. The selector, the counts and the progress bar follow it, and the last status counts as finished in the percentage.
+- `credit: true` marks the status whose setter is the worker (at most one status). It is read and checked now; the screens will use it in a later version.
+- Without `statuses`, the three default statuses are used, so existing repositories need no change. A book with no status is still "Not set", outside the list.
+- A status written in a file that is not in the list (a renamed id, a typo) is shown as it is with "unknown status", counted apart, and left untouched unless someone chooses another status.
+- Like the screen mode, the list comes from the nearest settings file. A settings file in a folder without `statuses` uses the default three; it does not borrow the list from a folder above.
+
 ## Mistakes in the settings
 
-If the settings file cannot be read as JSON, or names an unknown `mode`, an error screen is shown and no editor opens.
+If the settings file cannot be read as JSON, names an unknown `mode`, or has a `statuses` list that breaks the rules above (an id used twice, no label, more than one `credit`), an error screen is shown and no editor opens.
 A settings file further up is not used instead.
 Fix the file and open it again.

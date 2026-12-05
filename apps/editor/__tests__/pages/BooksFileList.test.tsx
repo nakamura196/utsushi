@@ -9,6 +9,7 @@ import { resolveEditorMode, parseModeConfig } from '@/lib/editor-mode'
 import { readBooksIndex, listBooks, createBook } from '@/lib/book-store'
 import { useSession } from '@/lib/session'
 import type { BooksIndex } from '@/lib/ocr-books'
+import { downloadCsv } from '@/lib/books-csv'
 
 let params = new URLSearchParams()
 vi.mock('@/src/navigation', () => ({ useSearchParams: () => params }))
@@ -17,6 +18,10 @@ vi.mock('@/components/layout/SimpleHeader', () => ({ SimpleHeader: () => null })
 vi.mock('@/lib/editor-mode', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/editor-mode')>()),
   resolveEditorMode: vi.fn(),
+}))
+vi.mock('@/lib/books-csv', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/books-csv')>()),
+  downloadCsv: vi.fn(),
 }))
 vi.mock('@/lib/book-store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/book-store')>()),
@@ -102,4 +107,72 @@ it('an OCR repository without "books" still has no book view', async () => {
   render(<Books />)
   expect(await screen.findByText('notBookRepository')).toBeInTheDocument()
   expect(mockIndex).not.toHaveBeenCalled()
+})
+
+const toyoConfig = `{"mode":"ocr","books":{"layout":"file-per-book","dir":"docs"},"statuses":[
+  {"id":"todo","label":{"ja":"準備済","en":"Ready"}},
+  {"id":"in-progress","label":{"ja":"作業中","en":"In progress"}},
+  {"id":"done","label":{"ja":"作業完了","en":"Work done"},"credit":true},
+  {"id":"checked","label":"確認済"}]}`
+
+describe('a status list of the repository\'s own (docs/plans/workflow-status.md)', () => {
+  const custom: BooksIndex = {
+    version: 1,
+    books: {
+      '001-01': { file: 'docs/001-01.xml', title: 'A', pages: 1, status: 'checked' },
+      '001-02': { file: 'docs/001-02.xml', title: 'B', pages: 1, status: 'todo' },
+      '001-03': { file: 'docs/001-03.xml', title: 'C', pages: 1, status: 'proofread' },
+      '001-04': { file: 'docs/001-04.xml', title: 'D', pages: 1 },
+    },
+  }
+  beforeEach(() => mockResolve.mockResolvedValue(parseModeConfig(toyoConfig)))
+
+  it('filters in the order of the list, with a separate filter for a status that is not in it', async () => {
+    mockIndex.mockResolvedValue(custom)
+    const { container } = render(<Books />)
+    await screen.findByTestId('file-books-table')
+    const filters = [...container.querySelectorAll('[data-filter]')].map((b) => b.getAttribute('data-filter'))
+    expect(filters).toEqual(['all', 'unset', 'todo', 'in-progress', 'done', 'checked', 'unknown'])
+    const rowNames = () =>
+      within(screen.getByTestId('file-books-table')).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
+    fireEvent.click(container.querySelector('[data-filter="checked"]')!)
+    expect(rowNames()).toEqual(['001-01'])
+    fireEvent.click(container.querySelector('[data-filter="unknown"]')!)
+    expect(rowNames()).toEqual(['001-03'])
+    // The unknown value is shown as it is, marked as unknown.
+    expect(within(screen.getByTestId('file-books-table')).getByText('proofread (statusUnknown)')).toBeInTheDocument()
+  })
+
+  it('shows no filter for unknown statuses when there are none', async () => {
+    mockIndex.mockResolvedValue({ version: 1, books: { a: custom.books['001-01'] } })
+    const { container } = render(<Books />)
+    await screen.findByTestId('file-books-table')
+    expect(container.querySelector('[data-filter="unknown"]')).toBeNull()
+  })
+
+  it('"Download CSV" writes the rows as shown: filtered, with labels of the screen language', async () => {
+    mockIndex.mockResolvedValue(custom)
+    const { container } = render(<Books />)
+    await screen.findByTestId('file-books-table')
+    fireEvent.click(container.querySelector('[data-filter="checked"]')!)
+    fireEvent.click(screen.getByTestId('books-download-csv'))
+    expect(downloadCsv).toHaveBeenCalledTimes(1)
+    const [text, fileName] = vi.mocked(downloadCsv).mock.calls[0]
+    const lines = text.slice(1).split('\r\n')
+    expect(lines).toHaveLength(3) // header, one book, empty after the last CRLF
+    expect(lines[1]).toMatch(/^001-01,docs\/001-01\.xml,A,1,checked,確認済,,,http/)
+    expect(lines[1]).toContain('gh_branch=books')
+    expect(fileName).toMatch(/^books-tei-books-\d{8}\.csv$/)
+  })
+})
+
+it('the default list: Download CSV is there too, and a book with no status has empty status columns', async () => {
+  vi.mocked(downloadCsv).mockClear()
+  mockIndex.mockResolvedValue(index)
+  render(<Books />)
+  await screen.findByTestId('file-books-table')
+  fireEvent.click(screen.getByTestId('books-download-csv'))
+  const lines = vi.mocked(downloadCsv).mock.calls[0][0].slice(1).split('\r\n')
+  expect(lines).toHaveLength(5)
+  expect(lines[3]).toMatch(/^332,docs\/332\.xml,收録經典不明,0,,,,,http/)
 })

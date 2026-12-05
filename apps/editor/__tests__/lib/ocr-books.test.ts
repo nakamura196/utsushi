@@ -11,13 +11,12 @@ import {
   BooksIndexError,
   compareBookNames,
   countBookStatuses,
-  OCR_BOOK_STATUSES,
   parseBooksIndex,
   serializeBooksIndex,
   summarizeBookTei,
   type BooksIndex,
 } from '@/lib/ocr-books'
-import { GE_PAGE_STATUSES } from '@/lib/ge-profile'
+import { DEFAULT_STATUS_IDS, type WorkflowStatus } from '@/lib/workflow-statuses'
 import { generateTEIXML, parseTEIXML } from '@/lib/tei-parser'
 
 // Shaped like a real one-book-per-file TEI (docs/001-01.xml), cut down to two pages.
@@ -65,10 +64,9 @@ describe('summarizeBookTei', () => {
     expect(summarizeBookTei(bookTei('<revisionDesc status="in-progress">'), parser).status).toBe('in-progress')
   })
 
-  it('an unknown @status is reported, not indexed', () => {
+  it('an @status that is not in any list is kept as written (the screens mark it as unknown)', () => {
     const s = summarizeBookTei(bookTei('<revisionDesc status="proofread">'), parser)
-    expect(s.status).toBeUndefined()
-    expect(s.unknownStatus).toBe('proofread')
+    expect(s.status).toBe('proofread')
   })
 
   it('counts page breaks when there are no surfaces, and 0 for an empty body (not yet OCRed)', () => {
@@ -110,6 +108,13 @@ describe('the index file', () => {
     expect(lines.at(-1)).toBe('')
   })
 
+  it('accepts any status id, also one that is not in the list, and keeps it', () => {
+    const text = '{"version":1,"books":{"a":{"file":"a.xml","title":"t","pages":1,"status":"proofread"}}}'
+    const parsed = parseBooksIndex(text)
+    expect(parsed.books.a.status).toBe('proofread')
+    expect(parseBooksIndex(serializeBooksIndex(parsed))).toEqual(parsed)
+  })
+
   it('an empty index is valid', () => {
     expect(parseBooksIndex(serializeBooksIndex({ version: 1, books: {} }))).toEqual({ version: 1, books: {} })
   })
@@ -120,7 +125,7 @@ describe('the index file', () => {
     ['books not an object', '{"version":1,"books":[]}'],
     ['an entry without file', '{"version":1,"books":{"a":{"title":"t","pages":1}}}'],
     ['a negative page count', '{"version":1,"books":{"a":{"file":"a.xml","title":"t","pages":-1}}}'],
-    ['an unknown status', '{"version":1,"books":{"a":{"file":"a.xml","title":"t","pages":1,"status":"ok"}}}'],
+    ['a status that is not a string', '{"version":1,"books":{"a":{"file":"a.xml","title":"t","pages":1,"status":3}}}'],
   ])('rejects %s', (_label, text) => {
     expect(() => parseBooksIndex(text)).toThrow(BooksIndexError)
   })
@@ -146,17 +151,43 @@ it('shelf numbers sort naturally', () => {
 })
 
 it('counts books per status, with "not set" separate from "not started"', () => {
-  expect(
-    countBookStatuses([
-      { file: 'a', title: '', pages: 1 },
-      { file: 'b', title: '', pages: 1, status: 'todo' },
-      { file: 'c', title: '', pages: 1, status: 'done' },
-    ]),
-  ).toEqual({ unset: 1, todo: 1, 'in-progress': 0, done: 1, total: 3 })
+  const c = countBookStatuses([
+    { file: 'a', title: '', pages: 1 },
+    { file: 'b', title: '', pages: 1, status: 'todo' },
+    { file: 'c', title: '', pages: 1, status: 'done' },
+  ])
+  expect(c).toEqual({ byId: { todo: 1, 'in-progress': 0, done: 1 }, unset: 1, unknown: 0, total: 3 })
 })
 
-it('uses the same status values as the genetic pages', () => {
-  expect([...OCR_BOOK_STATUSES]).toEqual([...GE_PAGE_STATUSES])
+describe('counting with a status list of the repository\'s own', () => {
+  const list: WorkflowStatus[] = [
+    { id: 'todo', label: 'Ready' },
+    { id: 'in-progress', label: 'In progress' },
+    { id: 'done', label: 'Done', credit: true },
+    { id: 'checked', label: 'Checked' },
+  ]
+  const entry = (status?: string) => ({ file: 'f', title: '', pages: 1, ...(status ? { status } : {}) })
+
+  it('counts every id of the list, in its own bucket', () => {
+    const c = countBookStatuses([entry('todo'), entry('checked'), entry('checked'), entry('done')], list)
+    expect(c.byId).toEqual({ todo: 1, 'in-progress': 0, done: 1, checked: 2 })
+    expect(c.unset + c.unknown).toBe(0)
+    expect(c.total).toBe(4)
+  })
+
+  it('counts a value that is not in the list apart, and "not set" apart from it', () => {
+    const c = countBookStatuses([entry(), entry('proofread'), entry('proofread'), entry('checked')], list)
+    expect(c).toMatchObject({ unset: 1, unknown: 2, total: 4 })
+    expect(c.byId.checked).toBe(1)
+  })
+
+  it('with the default list, a status of the repository\'s own (checked) is unknown', () => {
+    expect(countBookStatuses([entry('checked')]).unknown).toBe(1)
+  })
+})
+
+it('the default list is the three statuses the editor always had', () => {
+  expect([...DEFAULT_STATUS_IDS]).toEqual(['todo', 'in-progress', 'done'])
 })
 
 // ---- Stage 2: setting the book status ----
@@ -169,6 +200,13 @@ describe('setRevisionDescStatus', () => {
     expect(y.length).toBe(x.length)
     return x.flatMap((line, i) => (line === y[i] ? [] : [[line, y[i]]]))
   }
+
+  it('writes any configured id, and refuses one that is not a plain id', () => {
+    expect(setRevisionDescStatus(bookTei(), 'checked', parser)).toContain('<revisionDesc status="checked">')
+    for (const bad of ['Checked', '準備済', 'a b', '"x', '1st', '']) {
+      expect(() => setRevisionDescStatus(bookTei(), bad, parser)).toThrow(BooksIndexError)
+    }
+  })
 
   it('adds the attribute to the start tag and changes nothing else', () => {
     const xml = bookTei()

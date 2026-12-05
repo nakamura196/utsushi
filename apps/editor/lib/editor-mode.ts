@@ -12,6 +12,7 @@
 
 import { fetchGitHubAPI } from '@/lib/github-fetch'
 import { base64ToUtf8 } from '@/lib/base64'
+import { DEFAULT_STATUSES, STATUS_ID_PATTERN, type WorkflowStatus } from '@/lib/workflow-statuses'
 
 export const MODE_CONFIG_PATH = '.tei-editor.json'
 
@@ -47,6 +48,8 @@ export interface EditorModeConfig {
   profile?: string
   /** Book list settings, as written in the file. Use `booksConfigOf` for the effective value. */
   books?: BooksConfig
+  /** Status list, as written in the file. Use `workflowStatusesOf` for the effective value. */
+  statuses?: WorkflowStatus[]
   /** Where the mode came from: the repository's file, or the default (no file). */
   source: 'file' | 'default'
   /** Folder holding the file that decided the mode; "" = repository root (also for the default). */
@@ -144,6 +147,47 @@ export function booksConfigOf(config: EditorModeConfig): BooksConfig | null {
   return null
 }
 
+function parseStatuses(value: unknown): WorkflowStatus[] {
+  const bad = (why: string) => new ModeConfigError('invalid-config', `"statuses" in ${MODE_CONFIG_PATH} ${why}`)
+  if (!Array.isArray(value) || value.length === 0) throw bad('must be a list with at least one status')
+  const seen = new Set<string>()
+  let credits = 0
+  const out: WorkflowStatus[] = []
+  value.forEach((raw, n) => {
+    const at = `has item ${n + 1} that`
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw bad(`${at} is not an object`)
+    const { id, label, credit } = raw as Record<string, unknown>
+    if (typeof id !== 'string' || !STATUS_ID_PATTERN.test(id)) {
+      throw bad(`${at} has an "id" that is not lowercase letters, digits and hyphens starting with a letter: ${JSON.stringify(id)}`)
+    }
+    if (seen.has(id)) throw bad(`has the id ${JSON.stringify(id)} twice`)
+    seen.add(id)
+    let parsedLabel: WorkflowStatus['label']
+    if (typeof label === 'string' && label.trim() !== '') {
+      parsedLabel = label
+    } else if (typeof label === 'object' && label !== null && !Array.isArray(label)) {
+      const { ja, en, ...rest } = label as Record<string, unknown>
+      const ok = (v: unknown) => v === undefined || (typeof v === 'string' && v.trim() !== '')
+      if (Object.keys(rest).length > 0 || !ok(ja) || !ok(en) || (ja === undefined && en === undefined)) {
+        throw bad(`${at} has a "label" that is not a string or an object with "ja" and/or "en" strings (status ${JSON.stringify(id)})`)
+      }
+      parsedLabel = { ...(ja !== undefined ? { ja: ja as string } : {}), ...(en !== undefined ? { en: en as string } : {}) }
+    } else {
+      throw bad(`${at} has no "label" (status ${JSON.stringify(id)}): a string or an object with "ja" and/or "en"`)
+    }
+    if (credit !== undefined && typeof credit !== 'boolean') throw bad(`${at} has a "credit" that is not true or false (status ${JSON.stringify(id)})`)
+    if (credit) credits++
+    out.push({ id, label: parsedLabel, ...(credit ? { credit: true } : {}) })
+  })
+  if (credits > 1) throw bad('has "credit": true on more than one status')
+  return out
+}
+
+/** The status list in effect: the one in the config, or the default three (todo, in-progress, done). */
+export function workflowStatusesOf(config: Pick<EditorModeConfig, 'statuses'> | null | undefined): readonly WorkflowStatus[] {
+  return config?.statuses ?? DEFAULT_STATUSES
+}
+
 /**
  * Parse the text of `.tei-editor.json`. `base` is the folder holding it ("" = root); paths in the
  * file are relative to it. Throws ModeConfigError when it is not usable.
@@ -158,7 +202,7 @@ export function parseModeConfig(text: string, base = ''): EditorModeConfig {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     throw new ModeConfigError('invalid-config', `${MODE_CONFIG_PATH} must be a JSON object`)
   }
-  const { mode, profile, books } = data as Record<string, unknown>
+  const { mode, profile, books, statuses } = data as Record<string, unknown>
   if (mode === undefined) {
     throw new ModeConfigError('invalid-config', `${MODE_CONFIG_PATH} has no "mode"`)
   }
@@ -171,6 +215,7 @@ export function parseModeConfig(text: string, base = ''): EditorModeConfig {
   const config: EditorModeConfig = { mode, source: 'file', base }
   if (profile !== undefined) config.profile = profile
   if (books !== undefined && books !== false) config.books = parseBooksConfig(books, mode, base)
+  if (statuses !== undefined) config.statuses = parseStatuses(statuses)
   return config
 }
 

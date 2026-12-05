@@ -107,6 +107,10 @@ async function get(path: string): Promise<{ text: string; sha: string }> {
   return { text: Buffer.from(body.content, 'base64').toString('utf8'), sha: body.sha }
 }
 
+// The editor looks for .tei-editor.json in the file's folder and each folder above it; a missing one is a 404.
+const expected404 = (r: { status(): number; url(): string }) =>
+  r.status() === 404 && decodeURIComponent(new URL(r.url()).pathname).endsWith('/.tei-editor.json')
+
 test.beforeEach(async ({ context, baseURL }) => {
   const user = { login: GH_LOGIN ?? 'smoke', name: null, email: null, image: null }
   const value = await seal(SESSION_KEY!, SESSION_COOKIE, { token: GH_TOKEN!, user }, 600)
@@ -118,7 +122,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 test('open a page: layers, signs, picking, and a page that cannot be saved', async ({ page }) => {
   const failed: string[] = []
   page.on('response', (r) => {
-    if (r.url().includes('/api/gh/') && r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${r.url()}`)
+    if (r.url().includes('/api/gh/') && r.status() >= 400 && !expected404(r)) failed.push(`${r.status()} ${r.request().method()} ${r.url()}`)
   })
   page.on('pageerror', (e) => failed.push(`pageerror ${e.message}`))
   const folder = `smoke-genetic-${Date.now()}`
@@ -259,7 +263,7 @@ test('open a page: layers, signs, picking, and a page that cannot be saved', asy
 test('draw, reshape and delete signs; undo and redo; save', async ({ page }) => {
   const failed: string[] = []
   page.on('response', (r) => {
-    if (r.url().includes('/api/gh/') && r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${r.url()}`)
+    if (r.url().includes('/api/gh/') && r.status() >= 400 && !expected404(r)) failed.push(`${r.status()} ${r.request().method()} ${r.url()}`)
   })
   page.on('pageerror', (e) => failed.push(`pageerror ${e.message}`))
   const folder = `smoke-genetic-draw-${Date.now()}`
@@ -375,7 +379,7 @@ test('layers: add, rename, recolour, reorder, delete; move a sign to another lay
   expect(EMPTY_PAGE).not.toContain('listChange')
   const failed: string[] = []
   page.on('response', (r) => {
-    if (r.url().includes('/api/gh/') && r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${r.url()}`)
+    if (r.url().includes('/api/gh/') && r.status() >= 400 && !expected404(r)) failed.push(`${r.status()} ${r.request().method()} ${r.url()}`)
   })
   page.on('pageerror', (e) => failed.push(`pageerror ${e.message}`))
   const folder = `smoke-genetic-layers-${Date.now()}`

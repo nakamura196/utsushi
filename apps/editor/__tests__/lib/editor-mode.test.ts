@@ -10,6 +10,7 @@ import {
   ModeConfigError,
   parseModeConfig,
   resolveEditorMode,
+  workflowStatusesOf,
 } from '@/lib/editor-mode'
 
 function b64(text: string): string {
@@ -248,5 +249,90 @@ describe('per-folder .tei-editor.json (docs/plans/editor-modes.md, "Per-folder c
     await resolveEditorMode('o', 'r', fetcher, undefined, 'genetic/b')
     await resolveEditorMode('o', 'r', fetcher, undefined, 'genetic')
     expect(paths(fetcher)).toEqual(['genetic/a/.tei-editor.json', 'genetic/.tei-editor.json', 'genetic/b/.tei-editor.json'])
+  })
+})
+
+describe('statuses in .tei-editor.json (docs/plans/workflow-status.md, (a))', () => {
+  const toyo = `{
+    "mode": "ocr",
+    "books": { "layout": "file-per-book", "dir": "docs" },
+    "statuses": [
+      { "id": "todo",        "label": { "ja": "準備済",   "en": "Ready" } },
+      { "id": "in-progress", "label": { "ja": "作業中",   "en": "In progress" } },
+      { "id": "done",        "label": { "ja": "作業完了", "en": "Work done" }, "credit": true },
+      { "id": "checked",     "label": "Checked" }
+    ]
+  }`
+  const withStatuses = (statuses: unknown) => JSON.stringify({ mode: 'ocr', statuses })
+  const codeOf = (text: string) => {
+    try {
+      parseModeConfig(text)
+    } catch (e) {
+      return e instanceof ModeConfigError ? e.code : 'other'
+    }
+    return 'none'
+  }
+
+  it('reads the list in order, with labels and the credit flag', () => {
+    const config = parseModeConfig(toyo)
+    expect(config.statuses?.map((s) => s.id)).toEqual(['todo', 'in-progress', 'done', 'checked'])
+    expect(config.statuses?.[0].label).toEqual({ ja: '準備済', en: 'Ready' })
+    expect(config.statuses?.[3].label).toBe('Checked')
+    expect(config.statuses?.filter((s) => s.credit).map((s) => s.id)).toEqual(['done'])
+    expect(workflowStatusesOf(config)).toBe(config.statuses)
+  })
+
+  it('no "statuses" means the default three', () => {
+    const config = parseModeConfig('{"mode":"ocr"}')
+    expect(config.statuses).toBeUndefined()
+    expect(workflowStatusesOf(config).map((s) => s.id)).toEqual(['todo', 'in-progress', 'done'])
+  })
+
+  it('a label with one language is enough', () => {
+    expect(parseModeConfig(withStatuses([{ id: 'a', label: { en: 'A' } }])).statuses).toEqual([{ id: 'a', label: { en: 'A' } }])
+  })
+
+  it.each([
+    ['not a list', {}],
+    ['an empty list', []],
+    ['an item that is not an object', ['todo']],
+    ['no id', [{ label: 'x' }]],
+    ['an id with capitals', [{ id: 'Todo', label: 'x' }]],
+    ['an id starting with a digit', [{ id: '1st', label: 'x' }]],
+    ['an id in Japanese', [{ id: '準備済', label: 'x' }]],
+    ['an id with an underscore', [{ id: 'in_progress', label: 'x' }]],
+    ['a duplicate id', [{ id: 'a', label: 'x' }, { id: 'a', label: 'y' }]],
+    ['no label', [{ id: 'a' }]],
+    ['an empty label', [{ id: 'a', label: '' }]],
+    ['a label object with neither language', [{ id: 'a', label: {} }]],
+    ['a label object with another language', [{ id: 'a', label: { fr: 'x' } }]],
+    ['a label that is not text', [{ id: 'a', label: 3 }]],
+    ['a credit that is not a boolean', [{ id: 'a', label: 'x', credit: 'yes' }]],
+    ['two credit statuses', [{ id: 'a', label: 'x', credit: true }, { id: 'b', label: 'y', credit: true }]],
+  ])('rejects %s as a config error', (_label, statuses) => {
+    expect(codeOf(withStatuses(statuses))).toBe('invalid-config')
+  })
+
+  it('credit: false is allowed on any number of statuses', () => {
+    expect(codeOf(withStatuses([{ id: 'a', label: 'x', credit: false }, { id: 'b', label: 'y', credit: false }]))).toBe('none')
+  })
+
+  it('the nearest config decides the list: a nearer file without "statuses" has the default three', async () => {
+    const fetcher = async (input: string) => {
+      const path = new URL(input, 'http://x').searchParams.get('path')
+      if (path === 'docs/.tei-editor.json') return respond(200, fileBody('{"mode":"ocr"}'))
+      if (path === '.tei-editor.json') return respond(200, fileBody(toyo))
+      return respond(404)
+    }
+    const near = await fetchModeConfig('o', 'r', fetcher, undefined, 'docs')
+    expect(workflowStatusesOf(near).map((s) => s.id)).toEqual(['todo', 'in-progress', 'done'])
+    const far = await fetchModeConfig('o', 'r', fetcher, undefined, '')
+    expect(workflowStatusesOf(far).map((s) => s.id)).toEqual(['todo', 'in-progress', 'done', 'checked'])
+  })
+
+  it('a bad list is a config error from the file that holds it', async () => {
+    await expect(
+      fetchModeConfig('o', 'r', async () => respond(200, fileBody(withStatuses([])))),
+    ).rejects.toMatchObject({ code: 'invalid-config' })
   })
 })

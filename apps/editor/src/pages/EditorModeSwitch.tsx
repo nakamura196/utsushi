@@ -17,6 +17,7 @@ import {
   booksConfigOf,
   folderOf,
   resolveEditorMode,
+  workflowStatusesOf,
   type EditorModeConfig,
 } from '@/lib/editor-mode'
 import { repoKey } from '@/lib/book-status-target'
@@ -125,7 +126,7 @@ export default function EditorModeSwitch() {
       {config.mode === 'genetic' ? (
         <GeneticEditor config={config} />
       ) : (
-        <OcrEditor books={needsLookup ? { repoKey: configKey, config: booksConfigOf(config) } : undefined} />
+        <OcrEditor books={needsLookup ? { repoKey: configKey, config: booksConfigOf(config), statuses: workflowStatusesOf(config) } : undefined} />
       )}
     </Suspense>
   )

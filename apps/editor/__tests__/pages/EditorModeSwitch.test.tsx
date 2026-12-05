@@ -146,7 +146,17 @@ it('file-per-book OCR repository: the OCR editor gets the book settings and the 
   expect(JSON.parse(editor.dataset.books!)).toEqual({
     repoKey: 'toyo-bunko/books-tei@books-list',
     config: { layout: 'file-per-book', dir: 'docs', index: 'books-index.json' },
+    statuses: [{ id: 'todo' }, { id: 'in-progress' }, { id: 'done' }],
   })
+})
+
+it('the status list of the same .tei-editor.json reaches the OCR editor', async () => {
+  params = ghFile('toyo-bunko', 'books-tei')
+  const statuses = [{ id: 'todo', label: 'Ready' }, { id: 'checked', label: { ja: '確認済' } }]
+  mockResolve.mockResolvedValue({ mode: 'ocr', source: 'file', base: '', statuses })
+  render(<EditorModeSwitch />)
+  const editor = await screen.findByTestId('ocr-editor')
+  expect(JSON.parse(editor.dataset.books!).statuses).toEqual(statuses)
 })
 
 it('signed out: the book settings reach the OCR editor as when signed in', async () => {

@@ -8,10 +8,13 @@
 // (`node scripts/books-index.ts`, type stripping) as well as the browser app. Its one import is pure too.
 
 import { headerStatusChange, readStatusChange, withHeaderStatusChange, type StatusChange } from './status-change.ts'
+import { DEFAULT_STATUSES, isStatusId, statusValue, tallyStatuses, type StatusTally, type WorkflowStatus } from './workflow-statuses.ts'
 
-/** Book status values, the same as the genetic page status (`GE_PAGE_STATUSES` in lib/ge-profile.ts). */
-export const OCR_BOOK_STATUSES = ['todo', 'in-progress', 'done'] as const
-export type OcrBookStatus = (typeof OCR_BOOK_STATUSES)[number]
+/**
+ * A book status: an id of the repository's status list (`.tei-editor.json`, lib/workflow-statuses.ts).
+ * A value read from a file or the index can be any string, also one that is not in the list.
+ */
+export type OcrBookStatus = string
 
 export const BOOKS_INDEX_VERSION = 1
 
@@ -44,10 +47,6 @@ export class BooksIndexError extends Error {
     super(message)
     this.name = 'BooksIndexError'
   }
-}
-
-export function isOcrBookStatus(value: unknown): value is OcrBookStatus {
-  return typeof value === 'string' && (OCR_BOOK_STATUSES as readonly string[]).includes(value)
 }
 
 /** "001-01.xml" → "001-01"; null for anything that is not a TEI file. */
@@ -93,7 +92,8 @@ export function parseBooksIndex(text: string): BooksIndex {
     if (typeof e.title !== 'string') throw bad('has no "title"')
     if (typeof e.pages !== 'number' || !Number.isInteger(e.pages) || e.pages < 0) throw bad('has no page count')
     if (e.manifest !== undefined && typeof e.manifest !== 'string') throw bad('has a "manifest" that is not a string')
-    if (e.status !== undefined && !isOcrBookStatus(e.status)) throw bad(`has an unknown status ${JSON.stringify(e.status)}`)
+    // Any id is accepted: whether it is in the status list is for the screens to say (shown as "unknown status").
+    if (e.status !== undefined && typeof e.status !== 'string') throw bad('has a "status" that is not a string')
     if (e.updated !== undefined && typeof e.updated !== 'string') throw bad('has an "updated" that is not a string')
     if (e.statusBy !== undefined && typeof e.statusBy !== 'string') throw bad('has a "statusBy" that is not a string')
     if (e.statusAt !== undefined && typeof e.statusAt !== 'string') throw bad('has a "statusAt" that is not a string')
@@ -133,10 +133,8 @@ export interface BookFileSummary {
   title: string
   manifest?: string
   pages: number
-  /** `revisionDesc/@status` when it is a known value. */
+  /** `revisionDesc/@status`, as written (also a value that is not in the status list). */
   status?: OcrBookStatus
-  /** `revisionDesc/@status` when present but not a known value (reported, not indexed). */
-  unknownStatus?: string
   /** The last status change recorded in the file, if any. */
   statusChange?: StatusChange
 }
@@ -175,31 +173,18 @@ export function summarizeBookTei(xml: string, parser: DOMParser): BookFileSummar
   const summary: BookFileSummary = { title, pages: surfaces > 0 ? surfaces : pbs }
   if (manifest) summary.manifest = manifest
   const revisionDesc = header ? first(header, 'revisionDesc') : null
-  const status = revisionDesc?.getAttribute('status')
-  if (status) {
-    if (isOcrBookStatus(status)) summary.status = status
-    else summary.unknownStatus = status
-  }
+  const status = statusValue(revisionDesc?.getAttribute('status'))
+  if (status) summary.status = status
   const change = readStatusChange(revisionDesc)
   if (change) summary.statusChange = change
   return summary
 }
 
-export interface StatusCounts {
-  unset: number
-  todo: number
-  'in-progress': number
-  done: number
-  total: number
-}
+/** Books per status of the list; books with no status and with a status not in the list are counted apart. */
+export type StatusCounts = StatusTally
 
-export function countBookStatuses(entries: Iterable<BooksIndexEntry>): StatusCounts {
-  const counts: StatusCounts = { unset: 0, todo: 0, 'in-progress': 0, done: 0, total: 0 }
-  for (const e of entries) {
-    counts[e.status ?? 'unset']++
-    counts.total++
-  }
-  return counts
+export function countBookStatuses(entries: Iterable<BooksIndexEntry>, statuses: readonly WorkflowStatus[] = DEFAULT_STATUSES): StatusCounts {
+  return tallyStatuses(Array.from(entries, (e) => e.status), statuses)
 }
 
 // ---- Setting a book's status (Stage 2) ----
@@ -221,6 +206,8 @@ const STATUS_ATTR = /\sstatus\s*=\s*("[^"]*"|'[^']*')/g
  * safely (no revisionDesc, more than one, or a result that does not read back as intended).
  */
 export function setRevisionDescStatus(xml: string, status: OcrBookStatus | null, parser: DOMParser): string {
+  // The id goes into the file as it is, so it must be a plain id (the pattern the config allows).
+  if (status !== null && !isStatusId(status)) throw new BooksIndexError(`${JSON.stringify(status)} is not a valid status id`)
   const before = parser.parseFromString(xml, 'application/xml')
   if (before.getElementsByTagName('parsererror').length > 0) throw new BooksIndexError('the file is not well-formed XML')
 
@@ -281,12 +268,12 @@ export function bookIndexEntry(file: string, xml: string, parser: DOMParser): Bo
 // These two read and set the status there, so a later text save keeps the status that was committed.
 type XmlNode = Record<string, unknown>
 
-/** `revisionDesc/@status` from an xml2js teiHeader; null when not set or not a known value. */
+/** `revisionDesc/@status` from an xml2js teiHeader; null when not set. Any value is returned, also one not in the list. */
 export function headerBookStatus(header: unknown): OcrBookStatus | null {
   const rev = (header as XmlNode | undefined)?.revisionDesc
   if (!rev || typeof rev !== 'object' || Array.isArray(rev)) return null
   const status = ((rev as XmlNode).$ as XmlNode | undefined)?.status
-  return isOcrBookStatus(status) ? status : null
+  return typeof status === 'string' ? (statusValue(status) ?? null) : null
 }
 
 /** The status record (`change[@type="status"]`) in an xml2js teiHeader, or null. */

@@ -1,7 +1,7 @@
 # Using the book list and status
 
 See the progress of each book in one list.
-Mark books or pages Not started, In progress or Done, and see who changed the status and when.
+Mark books or pages Not started, In progress or Done (or the statuses your project defines), and see who changed the status and when.
 
 ## Where it is available
 
@@ -16,6 +16,7 @@ Pick the repository on the GitHub page. When it says "This repository is organis
 
 - The list shows how many books are done and each book's status (Not set, Not started, In progress, Done).
 - Filter by status, search by shelf number or title, and sort by number or by most recent status change.
+- "Download CSV" saves the books on screen (with the filter and order you chose) as a file for a spreadsheet; see below.
 - Choose a book to open it in the OCR proofreading editor. Choosing a value in "Book status" at the top saves it to GitHub at once.
 - When you start a book, set it to "In progress", so that others do not work on it at the same time.
 
@@ -23,6 +24,23 @@ Pick the repository on the GitHub page. When it says "This repository is organis
 
 - Create books with "Add book" and add page images with "Add pages" (from a IIIF manifest, an image address, or an uploaded photo).
 - Status is set per page.
+- "Download CSV" saves one row per page (see below). It is available once the pages have been read; at most the first 200 pages are read.
+
+## Your own statuses
+
+The names and order of the statuses can be set per repository (for example "Ready", "In progress", "Work done", "Checked").
+The filter, counts and progress bar follow that order, and the last status counts as finished.
+How to write it: [Repository settings](/docs/repository-config).
+
+## Download CSV
+
+The "Download CSV" button on the list saves what you see as a file that Excel and other spreadsheets open (UTF-8, comma separated).
+It uses only what the list already has, so nothing more is read from GitHub.
+
+- OCR repository: one row per book, in the order on screen after your filter and sort. Columns: `id`, `file`, `title`, `pages`, `status` (the id written in the file), `status_label`, `status_changed_by`, `status_changed_at` (UTC, ISO 8601), `editor_url` (link to the book in Utsushi, including the branch).
+- Genetic edition: one row per page. Columns: `book`, `page_file`, `status`, `status_label`, `status_changed_by`, `status_changed_at`, `editor_url`.
+- The file name is `<repository>-books-YYYYMMDD.csv`. The column names are always in English, whatever language the screen uses; `status_label` is in the language of the screen.
+- A book with no status has empty status columns. A status that is not in the list shows its id and an empty label.
 
 ## Status last changed
 
