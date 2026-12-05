@@ -90,6 +90,10 @@ In `apps/editor`:
 - Who last changed a status, and when (both layouts): one `change[@type="status"]` in `revisionDesc`, replaced on
   each change (`lib/status-change.ts`), written by `setFileBookStatus` and `savePage`, shown by
   `components/books/StatusChangeLabel.tsx`; the OCR index carries `statusBy` / `statusAt`. Plan: `docs/plans/status-by.md`.
+- Status list per folder: `.tei-editor.json` may have `"statuses": [{id, label, credit?}]` (`parseModeConfig`, `workflowStatusesOf` in
+  `lib/editor-mode.ts`; pure helpers in `lib/workflow-statuses.ts`, labels in `lib/use-status-labels.ts`). Default = todo / in-progress /
+  done with the messages' labels. The last status is "finished"; a value not in the list is shown as unknown and never rewritten.
+  The book list's "Download CSV" is `lib/books-csv.ts`. Plan: `docs/plans/workflow-status.md` (Stage 1 built; history/credit is Stage 2).
 - Genetic editor (Stages 3a–3d: view; edit text, tags, notes, order; draw, reshape, delete; undo; save; layers): `src/pages/GeneticEditor.tsx`,
   `lib/ge-profile.ts` (GE Editor TEI profile v1: read, write, round-trip check; a page that does not round-trip must
   never be saved), `lib/ge-edit.ts`, `lib/ge-shape.ts` (drawing geometry), `lib/ge-view.ts`. `savePage` (`lib/book-store.ts`) writes only if the file on

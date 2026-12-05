@@ -328,7 +328,7 @@ describe('round trip', () => {
     expect(canonicalLines(serializeGePage(again))).toEqual(canonicalLines(serializeGePage(p)))
   })
 
-  it('round-trips revisionDesc/@status and rejects unknown status values as read-only', () => {
+  it('round-trips revisionDesc/@status, also a value that is not in the status list', () => {
     for (const st of ['todo', 'in-progress', 'done'] as const) {
       const p: GePage = parseGePage(SAMPLE)
       p.status = st
@@ -338,10 +338,14 @@ describe('round trip', () => {
       expect(opened).toMatchObject({ ok: true, editable: true })
       if (opened.ok) expect(opened.page.status).toBe(st)
     }
+    // A value no list names (a renamed id, a typo from another tool) stays as it is; it is not dropped.
     const unknownStatus = SAMPLE.replace('<revisionDesc>', '<revisionDesc status="archived">')
     const opened = openGePage(unknownStatus)
-    expect(opened.ok).toBe(true)
-    expect(opened.ok && opened.editable).toBe(false)
+    expect(opened).toMatchObject({ ok: true, editable: true })
+    if (opened.ok) {
+      expect(opened.page.status).toBe('archived')
+      expect(serializeGePage(opened.page)).toContain('<revisionDesc status="archived">')
+    }
   })
 
   it('round-trips sourceDesc/msDesc with physical leaf dimensions (mm) and rejects unexpected markup', () => {

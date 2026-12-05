@@ -15,24 +15,30 @@
 // unexpected attribute — makes the page read-only, so saving can never drop it silently.
 
 import { readStatusChange, STATUS_CHANGE_TYPE, statusChangeXml, type StatusChange } from '@/lib/status-change'
+import { DEFAULT_STATUSES, isDefaultStatuses, statusValue, type WorkflowStatus } from '@/lib/workflow-statuses'
 
 export const PROFILE_IDENT = 'ge-editor-tei-profile'
 export const PROFILE_VERSION = '1'
 export const PROFILE_VERSION_V2 = '2'
 export type GeProfileVersion = '1' | '2'
-export const GE_PAGE_STATUSES = ['todo', 'in-progress', 'done'] as const
-export type GePageStatus = (typeof GE_PAGE_STATUSES)[number]
-
-export function isGePageStatus(value: unknown): value is GePageStatus {
-  return typeof value === 'string' && (GE_PAGE_STATUSES as readonly string[]).includes(value)
-}
+/**
+ * A page status: an id of the repository's status list (`.tei-editor.json`, lib/workflow-statuses.ts).
+ * A value read from a file can be any string, also one that is not in the list; it is kept as it is.
+ */
+export type GePageStatus = string
 
 /**
- * Effective display status for a page: explicit `@status` when set, otherwise
- * inferred (`in-progress` when the page already has signs, `todo` when empty).
+ * Display status for a page: explicit `@status` when set. Otherwise, with the default list only, inferred
+ * (`in-progress` when the page already has signs, `todo` when empty). With a list of the repository's own,
+ * the inference would use ids it does not have, so the page is "not set" (null).
  */
-export function effectivePageStatus(status: GePageStatus | undefined, signCount: number): GePageStatus {
+export function effectivePageStatus(
+  status: GePageStatus | undefined,
+  signCount: number,
+  statuses: readonly WorkflowStatus[] = DEFAULT_STATUSES,
+): GePageStatus | null {
   if (status) return status
+  if (!isDefaultStatuses(statuses)) return null
   return signCount > 0 ? 'in-progress' : 'todo'
 }
 
@@ -117,7 +123,7 @@ export interface GePage {
   msDesc?: GeMsDesc
   created?: string
   updated?: string
-  /** Editorial workflow status from `revisionDesc/@status` (`todo` | `in-progress` | `done`). */
+  /** Editorial workflow status from `revisionDesc/@status` (an id of the status list). */
   status?: GePageStatus
   /** Who last changed the status, and when (`revisionDesc/change[@type="status"]`, lib/status-change.ts). */
   statusChange?: StatusChange
@@ -302,7 +308,7 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
   }
   const revDesc = first(header, 'revisionDesc')
   const rawStatus = revDesc?.getAttribute('status')
-  const status: GePageStatus | undefined = isGePageStatus(rawStatus) ? rawStatus : undefined
+  const status: GePageStatus | undefined = statusValue(rawStatus)
   const revisions = teiChildren(revDesc ?? tei, 'change')
   const statusChangeEl = revDesc ? revisions.find((c) => c.getAttribute('type') === STATUS_CHANGE_TYPE) : undefined
 

@@ -12,7 +12,7 @@ import { errorText } from '@/lib/error-text'
 import { ArrowLeft, Download, GripVertical, Layers, Plus } from 'lucide-react'
 import { useSearchParams } from '@/src/navigation'
 import { Link } from '@/src/i18n/navigation'
-import type { EditorModeConfig } from '@/lib/editor-mode'
+import { workflowStatusesOf, type EditorModeConfig } from '@/lib/editor-mode'
 import { useSession, signIn } from '@/lib/session'
 import { isReadOnly, useRepoAccess } from '@/lib/repo-access'
 import { TrialBanner } from '@/components/TrialBanner'
@@ -21,10 +21,12 @@ import { DraftNotice } from '@/components/DraftNotice'
 import { useSnackbar } from '@/contexts/SnackbarContext'
 import { removeDraft, storeDraft, takeDraft, type SaveDraft } from '@/lib/save-draft'
 import { StatusChangeLabel } from '@/components/books/StatusChangeLabel'
+import { useStatusLabels } from '@/lib/use-status-labels'
+import { middleRankOf, statusStageOf } from '@/lib/workflow-statuses'
+import { middleTone } from '@/components/books/status-tones'
 import { BookStoreError, readPageText, repoImageObjectUrl, savePage } from '@/lib/book-store'
 import {
   effectivePageStatus,
-  GE_PAGE_STATUSES,
   openGePage,
   serializeGePage,
   type GeLayer,
@@ -165,6 +167,8 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const t = useTranslations('Genetic')
   const tm = useTranslations('EditorMode')
   const te = useTranslations('BookErrors')
+  const statuses = workflowStatusesOf(config)
+  const statusLabels = useStatusLabels(statuses)
   const searchParams = useSearchParams()
   const { status, data: session } = useSession()
   const login = session?.user.login
@@ -586,15 +590,16 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const imageReady = image?.key === `${key}|${p.graphic}` ? image : null
   const signCount = p.layers.reduce((n, l) => n + l.signs.length, 0)
   const listedSignCount = p.layers.filter((l) => !l.unlisted).reduce((n, l) => n + l.signs.length, 0)
-  const pageStatus = effectivePageStatus(p.status, listedSignCount)
+  // The status list of the `.tei-editor.json` that decided this mode; the inference from signs needs the default list.
+  const pageStatus = effectivePageStatus(p.status, listedSignCount, statuses)
+  const stage = statusStageOf(statuses, pageStatus)
   const statusDotClass =
-    pageStatus === 'done'
+    stage === 'last'
       ? 'bg-emerald-500'
-      : pageStatus === 'in-progress'
-        ? 'bg-amber-500'
+      : stage === 'middle'
+        ? middleTone(middleRankOf(statuses, pageStatus)).dot
         : 'bg-neutral-400'
-  const statusLabel = (s: GePageStatus) =>
-    s === 'done' ? t('statusDone') : s === 'in-progress' ? t('statusInProgress') : t('statusTodo')
+  const statusLabel = statusLabels.label
 
   return (
     <main data-editor-mode="genetic" className="h-screen flex flex-col bg-[var(--ds-bg)]">
@@ -624,15 +629,21 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               <span className={`w-2 h-2 rounded-full shrink-0 ${statusDotClass}`} aria-hidden />
               <span className="sr-only">{t('pageStatusLabel')}</span>
               <select
-                value={pageStatus}
+                value={pageStatus ?? ''}
                 onChange={(e) => change((pg) => setPageStatus(pg, e.target.value as GePageStatus), 'status')}
                 className="px-2 py-1 text-xs rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-fg)] cursor-pointer"
                 aria-label={t('pageStatusLabel')}
                 data-testid="ge-page-status"
               >
-                {GE_PAGE_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {statusLabel(s)}
+                {/* Not set, or a value that is not in the list: shown, never written unless another is chosen. */}
+                {(stage === 'unset' || stage === 'unknown') && (
+                  <option value={pageStatus ?? ''} disabled>
+                    {statusLabel(pageStatus)}
+                  </option>
+                )}
+                {statuses.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {statusLabel(s.id)}
                   </option>
                 ))}
               </select>

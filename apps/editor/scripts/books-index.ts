@@ -20,9 +20,7 @@ import {
   bookFilePath,
   bookIndexEntry,
   bookNameOf,
-  countBookStatuses,
   serializeBooksIndex,
-  summarizeBookTei,
   type BooksIndex,
   type BooksIndexEntry,
 } from '../lib/ocr-books.ts'
@@ -126,8 +124,6 @@ async function main() {
       // The same entry the editor writes on a status change, including statusBy / statusAt
       // from `change[@type="status"]`, so a rebuilt index does not drop who changed it and when.
       const entry: BooksIndexEntry = bookIndexEntry(file, xml, parser)
-      const summary = summarizeBookTei(xml, parser)
-      if (summary.unknownStatus) problems.push(`${file}: unknown revisionDesc/@status ${JSON.stringify(summary.unknownStatus)} (listed as not set)`)
       const updated = times.get(file)
       if (updated) entry.updated = updated
       index.books[bookNameOf(name)!] = entry
@@ -137,10 +133,12 @@ async function main() {
     }
   }
 
-  const counts = countBookStatuses(Object.values(index.books))
-  console.log(
-    `${counts.total} books in ${dir || '(root)'}: ${counts.done} done, ${counts['in-progress']} in progress, ${counts.todo} not started, ${counts.unset} not set`,
-  )
+  // The status list lives in .tei-editor.json and is not read here: count the ids as they are written.
+  const perId = new Map<string, number>()
+  for (const e of Object.values(index.books)) perId.set(e.status ?? '', (perId.get(e.status ?? '') ?? 0) + 1)
+  const parts = [...perId].filter(([id]) => id).sort(([a], [b]) => a.localeCompare(b)).map(([id, n]) => `${n} ${id}`)
+  parts.push(`${perId.get('') ?? 0} not set`)
+  console.log(`${Object.keys(index.books).length} books in ${dir || '(root)'}: ${parts.join(', ')}`)
   for (const p of problems) console.warn(`warning: ${p}`)
 
   const text = serializeBooksIndex(index)

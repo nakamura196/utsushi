@@ -4,24 +4,23 @@
 
 import { useState } from 'react'
 import { useTranslations } from 'use-intl'
-import { OCR_BOOK_STATUSES, type OcrBookStatus } from '@/lib/ocr-books'
+import type { OcrBookStatus } from '@/lib/ocr-books'
 import type { StatusChange } from '@/lib/status-change'
 import { StatusChangeLabel } from '@/components/books/StatusChangeLabel'
-
-const LABEL_KEYS: Record<OcrBookStatus | 'unset', string> = {
-  unset: 'statusUnset',
-  todo: 'statusTodo',
-  'in-progress': 'statusInProgress',
-  done: 'statusDone',
-}
+import { useStatusLabels } from '@/lib/use-status-labels'
+import { DEFAULT_STATUSES, statusIndexOf, type WorkflowStatus } from '@/lib/workflow-statuses'
 
 export function BookStatusSelect({
   value,
+  statuses = DEFAULT_STATUSES,
   changed,
   onChange,
   disabledReason,
 }: {
+  /** The status in the file; can be one that is not in `statuses` (it is then shown as unknown). */
   value: OcrBookStatus | null
+  /** The repository's status list (`.tei-editor.json`), in order. */
+  statuses?: readonly WorkflowStatus[]
   /** Who last changed the status, and when (docs/plans/status-by.md). */
   changed?: StatusChange | null
   /** Commit the new status. Rejects when it was not saved; the selector then shows the old value. */
@@ -31,6 +30,7 @@ export function BookStatusSelect({
 }) {
   const t = useTranslations('Books')
   const te = useTranslations('Editor')
+  const labels = useStatusLabels(statuses)
   const [saving, setSaving] = useState(false)
 
   const change = async (raw: string) => {
@@ -57,9 +57,15 @@ export function BookStatusSelect({
         className="border border-[var(--ds-border)] rounded px-1.5 py-0.5 bg-[var(--ds-surface)] text-[var(--ds-fg)] disabled:opacity-50"
       >
         <option value="unset">{t('statusUnset')}</option>
-        {OCR_BOOK_STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {t(LABEL_KEYS[s])}
+        {/* A value that is not in the list stays selectable-looking but is never written unless another is chosen. */}
+        {value !== null && statusIndexOf(statuses, value) < 0 && (
+          <option value={value} disabled>
+            {labels.label(value)}
+          </option>
+        )}
+        {statuses.map((s) => (
+          <option key={s.id} value={s.id}>
+            {labels.label(s.id)}
           </option>
         ))}
       </select>

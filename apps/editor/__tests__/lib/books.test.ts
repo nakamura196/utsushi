@@ -336,12 +336,13 @@ describe('page TEI', () => {
     expect(summaryStatus({ status: 'todo', signCount: 5 })).toBe('todo')
     expect(countProgress(['done', 'in-progress', 'todo', 'done'])).toEqual({
       total: 4,
-      done: 2,
-      inProgress: 1,
-      todo: 1,
+      byId: { todo: 1, 'in-progress': 1, done: 2 },
+      unset: 0,
+      unknown: 0,
+      finished: 2,
       percent: 50,
     })
-    expect(countProgress([])).toEqual({ total: 0, done: 0, inProgress: 0, todo: 0, percent: 0 })
+    expect(countProgress([])).toEqual({ total: 0, byId: { todo: 0, 'in-progress': 0, done: 0 }, unset: 0, unknown: 0, finished: 0, percent: 0 })
   })
 
   it('returns nothing for broken XML', () => {
