@@ -19,6 +19,7 @@ import { ImageViewer } from '@/components/viewer/ImageViewer'
 import { useTranslations } from 'use-intl'
 import { useSnackbar } from '@/contexts/SnackbarContext'
 import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
+import { bookmarkPageIndex, readBookmark, writeBookmark, type Bookmark } from '@/lib/bookmarks'
 import { BookStatusSelect } from '@/components/editor/BookStatusSelect'
 import { bookStatusTarget, type EditorBooks } from '@/lib/book-status-target'
 import { setFileBookStatus } from '@/lib/book-store'
@@ -95,6 +96,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const [canvasResyncToken, setCanvasResyncToken] = useState(0)
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null)
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
+  // "Continue from page N": offered, never taken automatically (docs/plans/workflow-status.md (d)).
+  const [bookmarkOffer, setBookmarkOffer] = useState<{ bookmark: Bookmark; index: number } | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const viewerRef = useRef<any>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -223,6 +226,22 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       ? { ...doc, originalHeader: withBookStatusChanges(doc.originalHeader, activeStatus.status, activeStatus.changes) }
       : doc
   const statusTarget = bookStatusTarget(books, currentGitHubFile)
+
+  // Remember where this browser stopped. While the offer is open the editor sits on page 1 only because it just
+  // opened, so nothing is saved until the person moves or answers the offer.
+  const bookmarkPageId = currentPage?.id
+  const bmOwner = currentGitHubFile?.owner
+  const bmRepo = currentGitHubFile?.repo
+  const bmBranch = currentGitHubFile?.branch
+  const bmPath = currentGitHubFile?.path
+  useEffect(() => {
+    if (!bmOwner || !bmRepo || !bmPath || !isInitialLoadComplete || !bookmarkPageId || bookmarkOffer) return
+    writeBookmark({ owner: bmOwner, repo: bmRepo, branch: bmBranch || undefined, path: bmPath }, { page: currentPageIndex + 1, pageId: bookmarkPageId, ...(selectedLineId ? { line: selectedLineId } : {}) })
+  }, [bmOwner, bmRepo, bmBranch, bmPath, isInitialLoadComplete, bookmarkPageId, currentPageIndex, selectedLineId, bookmarkOffer])
+  // Moving to another page by hand answers the offer.
+  useEffect(() => {
+    if (bookmarkOffer && currentPageIndex !== 0) setBookmarkOffer(null)
+  }, [bookmarkOffer, currentPageIndex])
   // Trial mode (docs/plans/public-trial.md, C): GitHub says this user cannot push here.
   const repoAccess = useRepoAccess(currentGitHubFile?.owner, currentGitHubFile?.repo)
   // Signed out is always trial mode, without waiting for the access check.
@@ -417,6 +436,12 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                 if (!isNaN(pageIndex) && pageIndex >= 0 && pageIndex < doc.pages.length) {
                   setCurrentPageIndex(pageIndex)
                 }
+                setBookmarkOffer(null)
+              } else {
+                // No page in the link: offer the place this browser stopped at. A link with a page is never overridden.
+                const bm = readBookmark(target)
+                const index = bm ? bookmarkPageIndex(bm, doc.pages.map((p) => p.id)) : null
+                setBookmarkOffer(bm && index !== null && index > 0 ? { bookmark: bm, index } : null)
               }
               setIsInitialLoadComplete(true)
               return
@@ -1436,6 +1461,26 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
       {currentGitHubFile && (
         <TrialBanner owner={currentGitHubFile.owner} repo={currentGitHubFile.repo} access={repoAccess} />
+      )}
+      {bookmarkOffer && (
+        <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm border-b border-[var(--ds-border)] bg-[var(--ds-surface)]" data-testid="bookmark-offer">
+          <button
+            type="button"
+            className="px-2.5 py-1 rounded bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)] cursor-pointer"
+            data-testid="bookmark-continue"
+            onClick={() => {
+              setCurrentPageIndex(bookmarkOffer.index)
+              if (bookmarkOffer.bookmark.line) setSelectedLineId(bookmarkOffer.bookmark.line)
+              setBookmarkOffer(null)
+            }}
+          >
+            {t('bookmarkContinue', { page: bookmarkOffer.index + 1, date: new Date(bookmarkOffer.bookmark.at).toLocaleDateString() })}
+          </button>
+          <span className="text-[var(--ds-fg-muted)]">{t('bookmarkNote')}</span>
+          <button type="button" className="ml-auto text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] cursor-pointer" onClick={() => setBookmarkOffer(null)}>
+            {t('bookmarkDismiss')}
+          </button>
+        </div>
       )}
       {staleDraft && (
         <DraftNotice

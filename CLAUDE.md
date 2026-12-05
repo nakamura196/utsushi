@@ -98,7 +98,9 @@ In `apps/editor`:
 - Status list per folder: `.tei-editor.json` may have `"statuses": [{id, label, credit?}]` (`parseModeConfig`, `workflowStatusesOf` in
   `lib/editor-mode.ts`; pure helpers in `lib/workflow-statuses.ts`, labels in `lib/use-status-labels.ts`). Default = todo / in-progress /
   done with the messages' labels. The last status is "finished"; a value not in the list is shown as unknown and never rewritten.
-  The book list's "Download CSV" is `lib/books-csv.ts`. Plan: `docs/plans/workflow-status.md` (Stages 1 and 2 built; bookmark and assignee are Stages 3 and 4).
+  The book list's "Download CSV" is `lib/books-csv.ts`. Plan: `docs/plans/workflow-status.md` (Stages 1–3 built; the assignee is Stage 4).
+- Bookmark (Stage 3): `lib/bookmarks.ts` keeps the page and selected line per repository+branch+file in `localStorage` only (latest 500 books);
+  the OCR editor offers "continue from page N" when the link has no `page` (never jumps by itself), and the OCR book list shows a "Continue" link.
 - Genetic editor (Stages 3a–3d: view; edit text, tags, notes, order; draw, reshape, delete; undo; save; layers): `src/pages/GeneticEditor.tsx`,
   `lib/ge-profile.ts` (GE Editor TEI profile v1: read, write, round-trip check; a page that does not round-trip must
   never be saved), `lib/ge-edit.ts`, `lib/ge-shape.ts` (drawing geometry), `lib/ge-view.ts`. `savePage` (`lib/book-store.ts`) writes only if the file on
