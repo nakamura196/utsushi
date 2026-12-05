@@ -176,6 +176,8 @@
     "redo": "Redo (Ctrl/⌘+Shift+Z)",
     "textSmaller": "Smaller text",
     "textLarger": "Larger text",
+    "lineSpacingCompact": "Narrow line spacing (more lines per screen)",
+    "lineSpacingNormal": "Normal line spacing",
     "layout": "Layout",
     "layoutAuto": "Auto",
     "layoutSide": "Side by side",

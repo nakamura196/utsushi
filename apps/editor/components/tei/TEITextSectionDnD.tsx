@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useEffect, useState } from 'react'
-import { ScanText, SlidersHorizontal, Undo2, Redo2 } from 'lucide-react'
+import { ScanText, SlidersHorizontal, Undo2, Redo2, Rows3, Rows4 } from 'lucide-react'
 import { TEIPage, TEILine } from '@/types/tei'
 import { OcrEngineDialog } from '@/components/ocr/OcrEngineDialog'
 import type { OcrEngineMeta } from '@/lib/ocr/types'
@@ -32,6 +32,8 @@ import { ActiveDropIndicator } from './DropIndicator'
 const TEXT_SIZE_CLASSES = ['text-sm', 'text-base', 'text-xl', 'text-2xl']
 const DEFAULT_TEXT_SIZE = 1
 const TEXT_SIZE_KEY = 'tei-editor-text-size'
+// Narrow line spacing (more lines per screen), kept per browser.
+const COMPACT_KEY = 'tei-editor-compact-lines'
 
 interface TEITextSectionProps {
   currentPage: TEIPage | undefined
@@ -110,6 +112,7 @@ export function TEITextSectionDnD({
   const [overId, setOverId] = useState<string | null>(null)
   const [engineDialogOpen, setEngineDialogOpen] = useState(false)
   const [textSize, setTextSize] = useState(DEFAULT_TEXT_SIZE)
+  const [compact, setCompact] = useState(false)
 
   // Read the saved text size on the client to avoid a hydration mismatch.
   useEffect(() => {
@@ -124,6 +127,26 @@ export function TEITextSectionDnD({
       // localStorage unavailable (private mode etc.) — keep the default size.
     }
   }, [])
+
+  // Read the saved line spacing the same way (separate effect: the one above
+  // returns early when no text size was saved).
+  useEffect(() => {
+    try {
+      setCompact(localStorage.getItem(COMPACT_KEY) === '1')
+    } catch {
+      // localStorage unavailable — keep the normal spacing.
+    }
+  }, [])
+
+  const toggleCompact = () => {
+    const next = !compact
+    setCompact(next)
+    try {
+      localStorage.setItem(COMPACT_KEY, next ? '1' : '0')
+    } catch {
+      // localStorage unavailable — the spacing still changes for this visit.
+    }
+  }
 
   const changeTextSize = (next: number) => {
     setTextSize(next)
@@ -319,6 +342,16 @@ export function TEITextSectionDnD({
                   >
                     A＋
                   </button>
+                  <button
+                    onClick={toggleCompact}
+                    title={compact ? t('lineSpacingNormal') : t('lineSpacingCompact')}
+                    aria-label={t('lineSpacingCompact')}
+                    aria-pressed={compact}
+                    data-testid="compact-lines-button"
+                    className={`p-1 transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer ${compact ? 'text-[var(--ds-primary)] bg-[var(--ds-surface-2)]' : 'text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)]'}`}
+                  >
+                    {compact ? <Rows4 className="w-3.5 h-3.5" /> : <Rows3 className="w-3.5 h-3.5" />}
+                  </button>
                 </div>
                 {(onUndo || onRedo) && (
                   <div className="flex items-center gap-0.5">
@@ -401,7 +434,7 @@ export function TEITextSectionDnD({
                   items={items}
                   strategy={verticalListSortingStrategy}
                 >
-                  <div className="space-y-1">
+                  <div className={compact ? 'space-y-0.5' : 'space-y-1'}>
                     {/* Drop indicator at the very top */}
                     {activeId && overId && items.indexOf(overId) === 0 && items.indexOf(activeId) !== 0 && (
                       <ActiveDropIndicator />
@@ -451,6 +484,7 @@ export function TEITextSectionDnD({
                             }
                             ocrBusyZoneId={ocrBusyZoneId}
                             textSizeClass={TEXT_SIZE_CLASSES[textSize]}
+                            compact={compact}
                           />
                           {showDropAfter && (
                             <ActiveDropIndicator />
@@ -467,9 +501,10 @@ export function TEITextSectionDnD({
                     )}
                     
                     {showInsertButtons && currentPage.lines.length > 0 && (
-                      <LineInsertButton 
-                        onClick={() => onAddNewLineAt(currentPage.lines.length)} 
-                        position="after" 
+                      <LineInsertButton
+                        onClick={() => onAddNewLineAt(currentPage.lines.length)}
+                        position="after"
+                        compact={compact}
                       />
                     )}
                   </div>

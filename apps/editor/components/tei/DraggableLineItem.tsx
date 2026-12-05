@@ -33,6 +33,8 @@ interface DraggableLineItemProps {
   ocrBusyZoneId?: string | null
   /** Tailwind font-size class for the line text, e.g. "text-base". */
   textSizeClass: string
+  /** Narrow line spacing: less padding, details beside the text (more lines per screen). */
+  compact?: boolean
 }
 
 export function DraggableLineItem({
@@ -55,6 +57,7 @@ export function DraggableLineItem({
   onRunLineOcr,
   ocrBusyZoneId,
   textSizeClass,
+  compact = false,
 }: DraggableLineItemProps) {
   const t = useTranslations('Editor')
 
@@ -106,16 +109,17 @@ export function DraggableLineItem({
   return (
     <>
       {showInsertButtons && (
-        <LineInsertButton 
-          onClick={() => onInsertLine(index)} 
-          position="before" 
+        <LineInsertButton
+          onClick={() => onInsertLine(index)}
+          position="before"
+          compact={compact}
         />
       )}
       <div
         ref={setNodeRef}
         style={style}
         data-line-key={lineKey}
-        className={`relative p-3 lg:p-2 rounded border cursor-pointer transition-all touch-manipulation ${
+        className={`relative ${compact ? 'px-2 py-0.5' : 'p-3 lg:p-2'} rounded border cursor-pointer transition-all touch-manipulation ${
           line.corresp && selectedLineId === line.corresp
             ? 'bg-[var(--ds-surface-2)] border-[var(--ds-primary)]'
             : 'border-[var(--ds-border)] bg-[var(--ds-surface)] hover:bg-[var(--ds-surface-2)] hover:border-[var(--ds-primary)]'
@@ -124,18 +128,20 @@ export function DraggableLineItem({
         onMouseEnter={() => onLineHover?.(line.corresp)}
         onMouseLeave={() => onLineHover?.(null)}
       >
-      <div className="flex items-start gap-3">
-        <div 
-          className="cursor-move text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:hover:text-[var(--ds-fg)] p-2 touch-manipulation transition-colors"
+      <div className={`flex items-start ${compact ? 'gap-1.5' : 'gap-3'}`}>
+        <div
+          className={`cursor-move text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:hover:text-[var(--ds-fg)] ${compact ? 'p-0.5' : 'p-2'} touch-manipulation transition-colors`}
           title={t('dragToReorder')}
           {...attributes}
           {...listeners}
         >
-          <svg className="w-6 h-6 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className={`${compact ? 'w-4 h-4' : 'w-6 h-6'} pointer-events-none`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
           </svg>
         </div>
         <div className="flex-1 min-w-0">
+          <div className={compact ? 'flex items-start gap-2' : ''}>
+          <div className={compact ? 'flex-1 min-w-0' : ''}>
           {isEditing ? (
             <textarea
               autoFocus
@@ -145,11 +151,11 @@ export function DraggableLineItem({
               onKeyDown={handleEditKey}
               onClick={(e) => e.stopPropagation()}
               rows={2}
-              className={`w-full ${textSizeClass} leading-relaxed p-1 rounded border border-[var(--ds-primary)] bg-[var(--ds-bg)] dark:text-[var(--ds-fg)] resize-y focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)]`}
+              className={`w-full ${textSizeClass} ${compact ? 'leading-snug' : 'leading-relaxed'} p-1 rounded border border-[var(--ds-primary)] bg-[var(--ds-bg)] dark:text-[var(--ds-fg)] resize-y focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)]`}
             />
           ) : (
             <p
-              className={`notranslate ${textSizeClass} leading-relaxed dark:text-[var(--ds-fg)] break-words cursor-text`}
+              className={`notranslate ${textSizeClass} ${compact ? 'leading-snug' : 'leading-relaxed'} dark:text-[var(--ds-fg)] break-words cursor-text`}
               translate="no"
               title={t('doubleClickToEdit')}
               onDoubleClick={(e) => {
@@ -164,8 +170,9 @@ export function DraggableLineItem({
               )}
             </p>
           )}
-          <div className="mt-1 flex items-center justify-between">
-            <div className="flex flex-wrap items-center gap-1 lg:gap-2 text-xs">
+          </div>
+          <div className={compact ? 'flex-shrink-0 flex items-center gap-2' : 'mt-1 flex items-center justify-between'}>
+            <div className={`flex flex-wrap items-center text-xs ${compact ? 'gap-1' : 'gap-1 lg:gap-2'}`}>
               <span className="text-[var(--ds-fg-muted)]">{t('type')}: {line.type}</span>
               {line.subtype && (
                 <>
@@ -195,12 +202,12 @@ export function DraggableLineItem({
                 disabled={!!ocrBusyZoneId}
                 title={t('ocr.zoneTitle')}
                 data-testid="line-ocr-button"
-                className="p-2 -m-1 text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className={`${compact ? 'p-0.5' : 'p-2 -m-1'} text-[var(--ds-fg-muted)] hover:text-[var(--ds-primary)] transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 {ocrBusy ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <Loader2 className={`${compact ? 'w-4 h-4' : 'w-5 h-5'} animate-spin`} />
                 ) : (
-                  <ScanText className="w-5 h-5" />
+                  <ScanText className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
                 )}
               </button>
             )}
@@ -209,14 +216,15 @@ export function DraggableLineItem({
                 e.stopPropagation()
                 setExpandedLineId(expandedLineId === lineKey ? null : lineKey)
               }}
-              className="p-2 -m-1 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer"
+              className={`${compact ? 'p-0.5' : 'p-2 -m-1'} text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer`}
               title={t('editProperties')}
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className={compact ? 'w-4 h-4' : 'w-5 h-5'} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
               </svg>
             </button>
             </div>
+          </div>
           </div>
           
           {/* Inline edit form */}
