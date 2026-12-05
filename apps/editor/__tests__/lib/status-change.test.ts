@@ -2,9 +2,12 @@
 // (file-per-book) and the genetic page files.
 
 import {
+  assertOnlyStatusEdit,
   githubPersonUri,
+  latestChangePerStatus,
   newStatusChange,
   readStatusChange,
+  readStatusChanges,
   setStatusChangeText,
   statusChangeXml,
   StatusChangeError,
@@ -12,8 +15,10 @@ import {
 import {
   bookIndexEntry,
   headerBookStatusChange,
+  headerBookStatusChanges,
   setRevisionDescStatus,
   summarizeBookTei,
+  withBookStatusChanges,
   withHeaderBookStatus,
 } from '@/lib/ocr-books'
 import { openGePage, parseGePage, serializeGePage, type GePage } from '@/lib/ge-profile'
@@ -78,12 +83,33 @@ describe('setStatusChangeText (file-per-book: only revisionDesc changes)', () =>
     expect(readStatusChange(revOf(after))).toEqual({ status: 'done', when: '2026-12-03T05:12:34Z', by: 'editor1' })
   })
 
-  it('replaces the earlier record instead of adding another', () => {
+  it('adds a line for each change, newest first, and keeps the earlier ones', () => {
     const once = setStatusChangeText(ocrBook(LIST), DONE, parser)
     const later = newStatusChange('in-progress', 'nakamura196', new Date('2026-12-04T00:00:00Z'))
     const twice = setStatusChangeText(once, later, parser)
-    expect(twice.match(/type="status"/g)).toHaveLength(1)
-    expect(twice).toBe(once.replace(statusChangeXml(DONE), statusChangeXml(later)))
+    expect(twice.match(/type="status"/g)).toHaveLength(2)
+    expect(twice).toBe(once.replace('<listChange>\n', `<listChange>\n        ${statusChangeXml(later)}\n`))
+    expect(readStatusChanges(revOf(twice)).map((c) => [c.status, c.by])).toEqual([
+      ['in-progress', 'nakamura196'],
+      ['done', 'editor1'],
+    ])
+    // The latest change is the first one.
+    expect(readStatusChange(revOf(twice))?.status).toBe('in-progress')
+    expect(() => assertOnlyStatusEdit(once, twice, later)).not.toThrow()
+  })
+
+  it('a cleared status is one more change, without @status', () => {
+    const once = setStatusChangeText(ocrBook(LIST), DONE, parser)
+    const cleared = setStatusChangeText(once, newStatusChange(null, 'editor1', new Date('2026-12-05T00:00:00Z')), parser)
+    expect(readStatusChanges(revOf(cleared)).map((c) => c.status)).toEqual([undefined, 'done'])
+  })
+
+  it('the safety check refuses an edit that touches anything but the start tag and one line', () => {
+    const before = setRevisionDescStatus(ocrBook(LIST), 'done', parser)
+    const after = setStatusChangeText(before, DONE, parser)
+    expect(() => assertOnlyStatusEdit(before, after, DONE)).not.toThrow()
+    expect(() => assertOnlyStatusEdit(before, after.replace('大般若', '大般若経'), DONE)).toThrow(/more than/)
+    expect(() => assertOnlyStatusEdit(before, after.replace('校正した。', '校正した'), DONE)).toThrow(/more than/)
   })
 
   it('works with change elements directly in revisionDesc, and with an empty revisionDesc', () => {
@@ -101,8 +127,6 @@ describe('setStatusChangeText (file-per-book: only revisionDesc changes)', () =>
     expect(() => setStatusChangeText(ocrBook(''), DONE, parser)).toThrow(/no <revisionDesc>/)
     expect(() => setStatusChangeText(ocrBook('<revisionDesc/><revisionDesc/>'), DONE, parser)).toThrow(/more than one/)
     expect(() => setStatusChangeText(ocrBook('<revisionDesc><listChange/></revisionDesc>'), DONE, parser)).toThrow(/empty/)
-    const two = ocrBook(`<revisionDesc>${statusChangeXml(DONE)}${statusChangeXml(DONE)}</revisionDesc>`)
-    expect(() => setStatusChangeText(two, DONE, parser)).toThrow(/more than one status change/)
   })
 
   it('with the status itself: the index entry carries who and when', () => {
@@ -112,7 +136,48 @@ describe('setStatusChangeText (file-per-book: only revisionDesc changes)', () =>
       status: 'done',
       statusBy: 'editor1',
       statusAt: '2026-12-03T05:12:34Z',
+      stages: { done: { by: 'editor1', at: '2026-12-03T05:12:34Z' } },
     })
+  })
+})
+
+describe('the latest change for each status (index stages)', () => {
+  const at = (day: number) => new Date(`2026-12-${String(day).padStart(2, '0')}T00:00:00Z`)
+  it('counts the latest "done" when a book was sent back and done again', () => {
+    // newest first: checked, done (again), in-progress (sent back), done, in-progress
+    const changes = [
+      newStatusChange('checked', 'lead', at(20)),
+      newStatusChange('done', 'bob', at(19)),
+      newStatusChange('in-progress', 'lead', at(18)),
+      newStatusChange('done', 'alice', at(17)),
+      newStatusChange('in-progress', 'alice', at(10)),
+    ]
+    expect(latestChangePerStatus(changes)).toEqual({
+      checked: { by: 'lead', at: '2026-12-20T00:00:00Z' },
+      done: { by: 'bob', at: '2026-12-19T00:00:00Z' },
+      'in-progress': { by: 'lead', at: '2026-12-18T00:00:00Z' },
+    })
+  })
+
+  it('a cleared status sets nothing, and an empty history has no stages', () => {
+    expect(latestChangePerStatus([newStatusChange(null, 'lead', at(1))])).toEqual({})
+    expect(latestChangePerStatus([])).toEqual({})
+  })
+
+  it('is read from the history in the file', () => {
+    let xml = ocrBook(LIST)
+    for (const [status, who, day] of [['in-progress', 'alice', 10], ['done', 'alice', 17], ['in-progress', 'lead', 18], ['done', 'bob', 19], ['checked', 'lead', 20]] as const) {
+      xml = setStatusChangeText(xml, newStatusChange(status, who, at(day)), parser)
+    }
+    const entry = bookIndexEntry('docs/001-01.xml', xml, parser)
+    expect(entry.stages?.done).toEqual({ by: 'bob', at: '2026-12-19T00:00:00Z' })
+    expect(entry.stages?.['in-progress']?.by).toBe('lead')
+    expect(entry.statusBy).toBe('lead')
+  })
+
+  it('a file written by the replace version (one record) reads as before', () => {
+    const entry = bookIndexEntry('a.xml', setStatusChangeText(ocrBook(LIST), DONE, parser), parser)
+    expect(entry.stages).toEqual({ done: { by: 'editor1', at: '2026-12-03T05:12:34Z' } })
   })
 })
 
@@ -130,13 +195,14 @@ describe('the OCR editor header (xml2js): a later text save keeps the record', (
     const rev = revOf(saved)
     expect(Array.from(rev.children).map((c) => c.localName)).toEqual(['listChange'])
 
-    // Reopened and saved again with a newer record: still one record.
+    // Reopened and saved again with a newer change: the earlier one stays, the new one is first.
     const reopened = await parseTEIXML(saved)
     expect(headerBookStatusChange(reopened.originalHeader)).toEqual(s.statusChange)
     const later = newStatusChange('in-progress', 'nakamura196', new Date('2026-12-04T00:00:00Z'))
     const again = generateTEIXML({ ...reopened, originalHeader: withHeaderBookStatus(reopened.originalHeader, 'in-progress', later) })
-    expect(again.match(/type="status"/g)).toHaveLength(1)
+    expect(again.match(/type="status"/g)).toHaveLength(2)
     expect(summarizeBookTei(again, parser).statusChange?.by).toBe('nakamura196')
+    expect(headerBookStatusChanges(reopened.originalHeader)).toHaveLength(1)
   })
 
   it('without a new record, keeps the one in the file', async () => {
@@ -153,6 +219,20 @@ describe('the OCR editor header (xml2js): a later text save keeps the record', (
   })
 })
 
+describe('several changes in one session (withBookStatusChanges)', () => {
+  it('writes all of them, newest first, and does not add one twice', async () => {
+    const doc = await parseTEIXML(ocrBook(LIST))
+    const first = newStatusChange('in-progress', 'alice', new Date('2026-12-04T00:00:00Z'))
+    const second = newStatusChange('done', 'alice', new Date('2026-12-05T00:00:00Z'))
+    const header = withBookStatusChanges(doc.originalHeader, 'done', [second, first])
+    expect(headerBookStatusChanges(header).map((c) => c.status)).toEqual(['done', 'in-progress'])
+    // Applied again to a header that has them already (the file was read again after a save): no duplicates.
+    expect(headerBookStatusChanges(withBookStatusChanges(header, 'done', [second, first]))).toHaveLength(2)
+    const saved = generateTEIXML({ ...doc, originalHeader: header })
+    expect(readStatusChanges(revOf(saved)).map((c) => c.status)).toEqual(['done', 'in-progress'])
+  })
+})
+
 describe('genetic pages', () => {
   const PAGE: GePage = {
     title: 'T',
@@ -161,21 +241,27 @@ describe('genetic pages', () => {
     sourceDesc: 'S',
     created: '2026-11-01T00:00:00Z',
     status: 'done',
-    statusChange: { status: 'done', when: '2026-12-03T05:12:34Z', by: 'editor1' },
+    statusChanges: [
+      { status: 'done', when: '2026-12-03T05:12:34Z', by: 'editor1' },
+      { status: 'in-progress', when: '2026-12-02T05:00:00Z', by: 'editor2' },
+      { when: '2026-12-01T00:00:00Z', by: 'editor2' },
+    ],
     graphic: 'https://i/p/full/full/0/default.jpg',
     width: 10,
     height: 20,
     layers: [],
   }
 
-  it('the record round-trips, so the page stays editable', () => {
+  it('the history round-trips (several changes, also a cleared one), so the page stays editable', () => {
     const xml = serializeGePage(PAGE)
     expect(xml).toContain(statusChangeXml(DONE))
-    expect(parseGePage(xml).statusChange).toEqual(PAGE.statusChange)
+    expect(parseGePage(xml).statusChanges).toEqual(PAGE.statusChanges)
     expect(openGePage(xml)).toMatchObject({ ok: true, editable: true })
   })
 
   it('the book view reads it from the page file', () => {
-    expect(summarizePageTei(serializeGePage(PAGE)).statusChange).toEqual(PAGE.statusChange)
+    const summary = summarizePageTei(serializeGePage(PAGE))
+    expect(summary.statusChange).toEqual(PAGE.statusChanges![0])
+    expect(summary.statusChanges).toEqual(PAGE.statusChanges)
   })
 })

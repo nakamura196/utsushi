@@ -37,7 +37,7 @@ import {
   type BooksIndex,
   type OcrBookStatus,
 } from '@/lib/ocr-books'
-import { newStatusChange, setStatusChangeText, StatusChangeError, type StatusChange } from '@/lib/status-change'
+import { assertOnlyStatusEdit, newStatusChange, setStatusChangeText, StatusChangeError, type StatusChange } from '@/lib/status-change'
 
 type Fetcher = (input: string) => Promise<Response>
 
@@ -330,8 +330,8 @@ export async function savePage(
   }: { expected: string; page: GePage; now?: Date; octokit?: Octokit; branch?: string; login?: string },
 ): Promise<{ text: string; page: GePage }> {
   const saved: GePage = { ...page, updated: revisionTime(now) }
-  // A status that differs from the opened file's is recorded with who and when (docs/plans/status-by.md).
-  if (login && page.status !== statusOfText(expected)) saved.statusChange = newStatusChange(page.status ?? null, login, now)
+  // A status that differs from the opened file's is added to the history with who and when (docs/plans/workflow-status.md (b)).
+  if (login && page.status !== statusOfText(expected)) saved.statusChanges = [newStatusChange(page.status ?? null, login, now), ...(page.statusChanges ?? [])]
   const text = serializeGePage(saved)
   try {
     await commitFiles(octokit, {
@@ -405,11 +405,13 @@ export async function setFileBookStatus(
         try {
           books = parseBooksIndex(indexText)
           edited = setRevisionDescStatus(xml, status, parser)
-          // Who and when, only when the status really changes (docs/plans/status-by.md).
+          // Who and when, only when the status really changes: one line is added to the history
+          // (docs/plans/status-by.md, docs/plans/workflow-status.md (b)).
           recorded = null
           if (edited !== xml) {
             recorded = newStatusChange(status, login, now)
             edited = setStatusChangeText(edited, recorded, parser)
+            assertOnlyStatusEdit(xml, edited, recorded)
           }
         } catch (error) {
           if (error instanceof BooksIndexError || error instanceof StatusChangeError) {

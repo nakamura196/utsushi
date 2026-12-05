@@ -79,6 +79,41 @@ describe('ocrBooksCsv', () => {
   })
 })
 
+describe('ocrBooksCsv with a credit status', () => {
+  const rows = [
+    [
+      '001-01',
+      {
+        file: 'docs/001-01.xml',
+        title: 'A',
+        pages: 1,
+        status: 'checked',
+        statusBy: 'lead',
+        statusAt: '2026-12-20T02:10:00Z',
+        stages: { done: { by: 'corrector', at: '2026-12-18T16:31:12+09:00' }, checked: { by: 'lead', at: '2026-12-20T02:10:00Z' } },
+      },
+    ],
+    ['001-02', { file: 'docs/001-02.xml', title: 'B', pages: 1 }],
+    ['001-03', { file: 'docs/001-03.xml', title: 'C', pages: 1, stages: { done: { by: '=cmd', at: '2026-12-01T00:00:00Z' } } }],
+  ] as const
+  const text = ocrBooksCsv(rows, { statusLabel: label, editorUrl: (f) => `u/${f}`, creditStatus: 'done' })
+  const lines = text.slice(1).split('\r\n')
+
+  it('adds the credit status and its by / at after the existing columns', () => {
+    expect(lines[0]).toBe(
+      'id,file,title,pages,status,status_label,status_changed_by,status_changed_at,editor_url,credit_status,credit_by,credit_at',
+    )
+    expect(lines[1]).toBe('001-01,docs/001-01.xml,A,1,checked,,lead,2026-12-20T02:10:00Z,u/docs/001-01.xml,done,corrector,2026-12-18T07:31:12Z')
+    expect(lines[2]).toBe('001-02,docs/001-02.xml,B,1,,,,,u/docs/001-02.xml,done,,')
+  })
+  it('keeps the formula-injection rule for the credit person too', () => {
+    expect(lines[3]).toContain(",done,'=cmd,2026-12-01T00:00:00Z")
+  })
+  it('has no credit columns when no status has credit', () => {
+    expect(ocrBooksCsv(rows, { statusLabel: label, editorUrl: (f) => f }).split('\r\n')[0]).not.toContain('credit')
+  })
+})
+
 describe('geneticPagesCsv', () => {
   it('writes one row per page', () => {
     const text = geneticPagesCsv(

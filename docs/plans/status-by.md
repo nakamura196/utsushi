@@ -1,6 +1,6 @@
 # Plan: who last changed a status, and when
 
-Status: built 2026-12-04 (one PR). Shared by the OCR book list (`docs/plans/ocr-books.md`) and the genetic book
+Status: built 2026-12-04 (one PR); the single replaced record became a history on 2026-12-05 (workflow-status.md, Stage 2). Shared by the OCR book list (`docs/plans/ocr-books.md`) and the genetic book
 view (`docs/plans/editor-modes.md`, `docs/plans/genetic-baselines.md`).
 
 ## Why

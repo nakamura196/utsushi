@@ -19,6 +19,7 @@ Pick the repository on the GitHub page. When it says "This repository is organis
 - "Download CSV" saves the books on screen (with the filter and order you chose) as a file for a spreadsheet; see below.
 - Choose a book to open it in the OCR proofreading editor. Choosing a value in "Book status" at the top saves it to GitHub at once.
 - When you start a book, set it to "In progress", so that others do not work on it at the same time.
+- The "History" button next to the status lists every status change so far (status, who, when), newest first.
 
 ## In a genetic-edition repository
 
@@ -32,12 +33,22 @@ The names and order of the statuses can be set per repository (for example "Read
 The filter, counts and progress bar follow that order, and the last status counts as finished.
 How to write it: [Repository settings](/docs/repository-config).
 
+## Keeping who set "Done"
+
+Each status change is added as one record; nothing is replaced.
+If a corrector sets a book to "Work done" and a lead then sets it to "Checked", the corrector's "Work done" stays on record.
+
+Give one status `credit: true` in the repository settings ([repository settings](/docs/repository-config)) and the book list gets a column named after that status.
+It shows who last set that status and on what date (for example "corrector, 2026/12/18" in the "Work done" column), and you can filter the list by that person.
+If a book is sent back and set to "Work done" again, the latest "Work done" counts.
+Without `credit`, there is no such column.
+
 ## Download CSV
 
 The "Download CSV" button on the list saves what you see as a file that Excel and other spreadsheets open (UTF-8, comma separated).
 It uses only what the list already has, so nothing more is read from GitHub.
 
-- OCR repository: one row per book, in the order on screen after your filter and sort. Columns: `id`, `file`, `title`, `pages`, `status` (the id written in the file), `status_label`, `status_changed_by`, `status_changed_at` (UTC, ISO 8601), `editor_url` (link to the book in Utsushi, including the branch).
+- OCR repository: one row per book, in the order on screen after your filter and sort. Columns: `id`, `file`, `title`, `pages`, `status` (the id written in the file), `status_label`, `status_changed_by`, `status_changed_at` (UTC, ISO 8601), `editor_url` (link to the book in Utsushi, including the branch). When a status has `credit`, `credit_status` (its `id`), `credit_by` and `credit_at` follow.
 - Genetic edition: one row per page. Columns: `book`, `page_file`, `status`, `status_label`, `status_changed_by`, `status_changed_at`, `editor_url`.
 - The file name is `<repository>-books-YYYYMMDD.csv`. The column names are always in English, whatever language the screen uses; `status_label` is in the language of the screen.
 - A book with no status has empty status columns. A status that is not in the list shows its id and an empty label.
@@ -46,5 +57,7 @@ It uses only what the list already has, so nothing more is read from GitHub.
 
 "Status last changed" shows who (GitHub account) last changed the status, and when.
 Changes are recorded from 4 December 2026; older ones show "—".
+From 5 December, changes pile up as a history. The list shows the latest one; all of them are under "History" on the book screen.
+To use the history in the list, build the index again (`pnpm books-index`).
 
 Next: [the data format](/docs/modes/books/data-format).

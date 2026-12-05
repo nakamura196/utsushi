@@ -89,7 +89,7 @@ describe('summarizeBookTei', () => {
 
 describe('the index file', () => {
   const index: BooksIndex = {
-    version: 1,
+    version: 2,
     books: {
       '001-10': { file: 'docs/001-10.xml', title: 'B', pages: 3, status: 'done', updated: '2026-12-01T00:00:00Z' },
       '001-02': { file: 'docs/001-02.xml', title: 'A', manifest: 'https://x/m', pages: 111 },
@@ -115,13 +115,26 @@ describe('the index file', () => {
     expect(parseBooksIndex(serializeBooksIndex(parsed))).toEqual(parsed)
   })
 
+  it('reads version 1 (no stages) and version 2 (stages), and writes version 2', () => {
+    const v1 = parseBooksIndex('{"version":1,"books":{"a":{"file":"a.xml","title":"t","pages":1,"status":"done","statusBy":"x","statusAt":"2026-12-01T00:00:00Z"}}}')
+    expect(v1.books.a.stages).toBeUndefined()
+    expect(v1.books.a.statusBy).toBe('x')
+    const v2text = '{"version":2,"books":{"a":{"file":"a.xml","title":"t","pages":1,"stages":{"done":{"by":"x","at":"2026-12-01T00:00:00Z"}}}}}'
+    const v2 = parseBooksIndex(v2text)
+    expect(v2.books.a.stages).toEqual({ done: { by: 'x', at: '2026-12-01T00:00:00Z' } })
+    expect(serializeBooksIndex(v1)).toContain('"version": 2')
+    expect(parseBooksIndex(serializeBooksIndex(v2))).toEqual(v2)
+    expect(() => parseBooksIndex('{"version":2,"books":{"a":{"file":"a.xml","title":"t","pages":1,"stages":{"done":{"by":1}}}}}')).toThrow(/stages/)
+    expect(() => parseBooksIndex('{"version":2,"books":{"a":{"file":"a.xml","title":"t","pages":1,"stages":[]}}}')).toThrow(/stages/)
+  })
+
   it('an empty index is valid', () => {
-    expect(parseBooksIndex(serializeBooksIndex({ version: 1, books: {} }))).toEqual({ version: 1, books: {} })
+    expect(parseBooksIndex(serializeBooksIndex({ version: 2, books: {} }))).toEqual({ version: 2, books: {} })
   })
 
   it.each([
     ['not JSON', '{'],
-    ['another version', '{"version":2,"books":{}}'],
+    ['another version', '{"version":3,"books":{}}'],
     ['books not an object', '{"version":1,"books":[]}'],
     ['an entry without file', '{"version":1,"books":{"a":{"title":"t","pages":1}}}'],
     ['a negative page count', '{"version":1,"books":{"a":{"file":"a.xml","title":"t","pages":-1}}}'],

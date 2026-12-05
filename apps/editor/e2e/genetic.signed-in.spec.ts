@@ -222,6 +222,17 @@ test('open a page: layers, signs, picking, and a page that cannot be saved', asy
   expect((await get(`${folder}/p1.xml`)).text).toMatch(record)
   await expect(page.getByTestId('status-change')).toContainText(login)
 
+  // A second status change adds a second line; the first stays (docs/plans/workflow-status.md (b)).
+  await page.getByTestId('ge-page-status').selectOption('in-progress')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByTestId('ge-save-status')).toHaveText('Saved', { timeout: 30_000 })
+  const twice = (await get(`${folder}/p1.xml`)).text
+  expect(twice.match(/type="status"/g)).toHaveLength(2)
+  expect(twice.indexOf('status="in-progress" when')).toBeLessThan(twice.indexOf('status="done" when'))
+  await page.getByTestId('status-history-button').click()
+  await expect(page.getByTestId('status-history-item')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+
   // A page with a comment opens, but is marked as not saveable, and cannot be edited.
   await open('p2')
   await expect(page.getByTestId('ge-read-only')).toBeVisible({ timeout: 30_000 })

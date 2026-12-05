@@ -1,6 +1,6 @@
 # Plan: a workflow each project defines, kept in the TEI
 
-Status: design, 2026-12-05. Extends `status-by.md` (who last changed a status) and `ocr-books.md` (book list for
+Status: design, 2026-12-05 (Stages 1 and 2 built). Extends `status-by.md` (who last changed a status) and `ocr-books.md` (book list for
 OCR repositories). Applies to both book layouts (file-per-book and folder-per-book).
 
 ## Why
@@ -227,3 +227,34 @@ be written to `revisionDesc/@status`.
   editor's selector (an unknown value shows as a disabled "(unknown status)" option). With four stages "in progress"
   and "done" were the same amber, so the statuses between the first and the last now take amber, sky, violet in turn
   (`middleRankOf` in `lib/workflow-statuses.ts`, `components/books/status-tones.ts`); the default list is unchanged.
+
+## Stage 2 as built (2026-12-05)
+
+(b) history, index version 2 with `stages`, the `credit` column, the history pop-up.
+
+- Writing: `setStatusChangeText` (`lib/status-change.ts`) now only inserts (it no longer replaces); the place is as before.
+  It checks that the earlier changes are all still there and the new one reads back first. `assertOnlyStatusEdit` is the
+  stricter check used by `setFileBookStatus`: after removing the inserted line and normalising the `<revisionDesc` start tag the file
+  must equal the old one. (A self-closing `<revisionDesc/>` also gains a closing tag; that case relies on the first check only.)
+  The genetic `savePage` puts the new change before `GePage.statusChanges` when the page status differs from the opened file
+  (`GePage.statusChange` is gone; the book view's `PageSummary` has both `statusChange` = latest and `statusChanges`).
+- Reading: `readStatusChanges` (all, newest first), `readStatusChange` = the first. Files written by the replace version have one change
+  and read the same.
+- OCR editor: the in-memory override now holds all changes made in the session (`changes`, newest first) and writes them with
+  the next text save (`withBookStatusChanges` in `lib/ocr-books.ts`; one already in the header is not added twice). It also survives
+  the "commit to GitHub" save, so a later text save does not lose them. The history list is the session's changes plus the header's.
+- Index: `stages` (`lib/status-change.ts`, `latestChangePerStatus`): a change without `@status` sets nothing; a book sent back
+  and done again counts the latest "done". `version` 2 written, 1 read (entries without `stages` simply have none). A status change
+  in the editor updates only that book's entry, so a version 1 index becomes version 2 with `stages` on touched books only; run
+  `pnpm books-index` to fill the rest (the news item and docs say so). `--check` fails on a version 1 file.
+- List: when a status has `credit`, a column named after its label ("corrector, 2026/12/18") and a filter by person (the people
+  found in `stages[creditId].by`; the filter composes with the status filter and the search). A book with no `stages` entry shows "—".
+  The CSV gets `credit_status` (the id), `credit_by`, `credit_at` after `editor_url` (only when a status has `credit`). The
+  per-status by/at columns for every status, the local-time column and the last-commit column of the plan's (e) are not added.
+- Pop-up: `components/books/StatusHistoryButton.tsx`, a small "History" button (closes on Escape or an outside click), next to the
+  selector in the OCR editor (`BookStatusSelect`, from the opened file, no API call) and on the genetic page screen. Times in local time.
+  The genetic book list and page cards keep showing the latest change only (no pop-up there).
+- Not done: `add_header.py` of the first private data repository (see "To watch") is outside this repository and is not changed;
+  it must keep `change[@type="status"]` before Stage 2 is used there. The smoke tests are extended
+  (`e2e/ocr-books-status.signed-in.spec.ts`, `e2e/genetic.signed-in.spec.ts`: two successive changes leave two lines, the pop-up
+  lists both) but were not run against real GitHub.

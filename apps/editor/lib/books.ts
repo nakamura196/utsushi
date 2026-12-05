@@ -11,7 +11,7 @@
 import type { ErrorText } from '@/lib/error-text'
 import { effectivePageStatus, type GePageStatus } from '@/lib/ge-profile'
 import { DEFAULT_STATUSES, finishedCount, finishedPercent, statusValue, tallyStatuses, type StatusTally, type WorkflowStatus } from '@/lib/workflow-statuses'
-import { readStatusChange, type StatusChange } from '@/lib/status-change'
+import { readStatusChanges, type StatusChange } from '@/lib/status-change'
 
 export const BOOK_FILE = 'book.json'
 export const IMAGES_DIR = 'images'
@@ -405,6 +405,8 @@ export interface PageSummary {
   status?: GePageStatus
   /** Who last changed the status, and when (lib/status-change.ts). */
   statusChange?: StatusChange
+  /** All status changes, newest first. */
+  statusChanges?: StatusChange[]
   /** Non-label sign zones (words) in listed layers. */
   wordCount?: number
   /** Total sign zones (including labels) in listed layers. */
@@ -445,7 +447,8 @@ export function summarizePageTei(xml: string, parser: DOMParser = new DOMParser(
   const revDesc = doc.getElementsByTagNameNS('*', 'revisionDesc')[0]
   const rawStatus = revDesc?.getAttribute('status')
   const status = statusValue(rawStatus)
-  const statusChange = readStatusChange(revDesc)
+  const statusChanges = readStatusChanges(revDesc)
+  const statusChange = statusChanges[0]
 
   let layerCount = 0
   let signCount = 0
@@ -476,7 +479,7 @@ export function summarizePageTei(xml: string, parser: DOMParser = new DOMParser(
     canvas,
     title,
     ...(status ? { status } : {}),
-    ...(statusChange ? { statusChange } : {}),
+    ...(statusChange ? { statusChange, statusChanges } : {}),
     wordCount,
     signCount,
     lineCount,
