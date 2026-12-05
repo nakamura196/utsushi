@@ -68,7 +68,12 @@ test('sets the book status in one small commit, keeps it through a text save, an
   expect(cmp.total_commits).toBe(1)
   expect(cmp.commits[0].commit.message).toBe(`Set status of ${FILE} to in-progress`)
   const changes = Object.fromEntries(cmp.files.map((f: { filename: string; additions: number; deletions: number }) => [f.filename, [f.additions, f.deletions]]))
-  expect(changes).toEqual({ [FILE]: [2, 1], 'books-index.json': [1, 1] })
+  // The index changes the book's line, and also its "version" line the first time a version 1 index is written as version 2.
+  const indexPatch = (cmp.files as { filename: string; patch?: string }[]).find((f) => f.filename === 'books-index.json')?.patch ?? ''
+  const indexLines = indexPatch.split('\n').filter((l) => /^[-+](?![-+])/.test(l))
+  expect(indexLines.every((l) => l.includes(`"${BOOK}"`) || /"version":/.test(l))).toBe(true)
+  expect(changes[FILE]).toEqual([2, 1])
+  expect(Object.keys(changes).sort()).toEqual(['books-index.json', FILE].sort())
   const login = GH_LOGIN ?? 'smoke'
   const record = new RegExp(`<change type="status" status="in-progress" when="[0-9T:-]+Z" who="https://github.com/${login}"/>`)
   expect(await rawFile(FILE)).toMatch(record)
@@ -106,9 +111,10 @@ test('sets the book status in one small commit, keeps it through a text save, an
   await expect(page.getByTestId('file-books-table')).toBeVisible({ timeout: 60_000 })
   await page.locator('[data-filter="done"]').click()
   const rows = page.getByTestId('file-books-table').locator('tbody tr')
-  await expect(rows).toHaveCount(1)
-  await expect(rows.first()).toContainText(BOOK)
-  await expect(rows.first().getByTestId('status-change')).toContainText(login)
+  // Other books may be done already (people use the source branch), so look for this one.
+  const row = rows.filter({ hasText: BOOK })
+  await expect(row).toHaveCount(1)
+  await expect(row.getByTestId('status-change')).toContainText(login)
   // Sorted by the latest status change, the book comes first even without the filter.
   await page.locator('[data-filter="all"]').click()
   await page.getByTestId('file-books-sort').selectOption('changed')
