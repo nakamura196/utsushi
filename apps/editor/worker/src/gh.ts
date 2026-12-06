@@ -24,6 +24,8 @@ const ALLOW: Array<[method: string, path: RegExp]> = [
   ['GET', new RegExp(`^${REPO}/git/commits/[0-9a-f]{40}$`)],
   ['GET', new RegExp(`^${REPO}/git/ref/heads/.+$`)],
   ['GET', new RegExp(`^${REPO}/commits/[^/]+$`)],
+  // The latest commit of a book's file or folder (`?path=…&per_page=1`), shown as "Last commit" in the book lists.
+  ['GET', new RegExp(`^${REPO}/commits$`)],
   // Who can be chosen as an assignee (lib/collaborators.ts). Listing only; adding or removing people is refused.
   ['GET', new RegExp(`^${REPO}/collaborators$`)],
   // Uploaded page images are binary, so they go up as base64 blobs (lib/github-commit.ts).

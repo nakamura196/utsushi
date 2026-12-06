@@ -6,7 +6,7 @@
 // gets a read-only list from its index file instead (docs/plans/ocr-books.md), so
 // nothing is ever written into an OCR (Toyo Bunko) repository from this page.
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'use-intl'
 import { errorText } from '@/lib/error-text'
 import { ChevronRight, Download, ExternalLink, FileText, ImagePlus, Library, Plus, Search } from 'lucide-react'
@@ -69,6 +69,8 @@ import { TrialBanner } from '@/components/TrialBanner'
 import { latestStatusChange, StatusChangeLabel } from '@/components/books/StatusChangeLabel'
 import { middleTone } from '@/components/books/status-tones'
 import { StatusBadge } from '@/components/books/StatusBadge'
+import { useLastCommits, type LastCommitState } from '@/lib/last-commits'
+import { formatWhen, useNow } from '@/lib/relative-time'
 
 const inputClass =
   'w-full px-2 py-1.5 text-sm border border-[var(--ds-border)] rounded bg-[var(--ds-bg)] text-[var(--ds-fg)] placeholder:text-[var(--ds-fg-muted)] placeholder:opacity-70'
@@ -389,6 +391,8 @@ interface BookRowModel {
   cover?: ReactNode
   /** Who set the status marked `credit`, per status (OCR index). */
   stages?: Record<string, { by?: string; at?: string }>
+  /** The repository path whose last commit is shown: the book's file (OCR) or folder (genetic). */
+  commitPath?: string
 }
 
 const assigneeNamesOf = (v: ReturnType<typeof bookAssigneeView>) => (v.kind === 'one' ? [v.name] : v.kind === 'several' ? v.names : [])
@@ -397,9 +401,38 @@ const assigneeNamesOf = (v: ReturnType<typeof bookAssigneeView>) => (v.kind === 
 type FileBookFilter = string
 const UNKNOWN_FILTER = '__unknown'
 
+/** "nakamura196 · 2026/12/02 10:37", linked to the commit on GitHub; "…" until asked, "—" when there is none. */
+function LastCommitCell({ owner, repo, state }: { owner: string; repo: string; state: LastCommitState | undefined }) {
+  const t = useTranslations('Books')
+  const locale = useLocale()
+  const now = useNow()
+  const muted = 'text-[11px] text-[var(--ds-fg-muted)]'
+  if (state === undefined) return <span className={muted} aria-label={t('progressLoading')}>…</span>
+  if (state === null) return <span className={muted}>—</span>
+  if (state === 'error') return <span className={muted} title={t('lastCommitError')}>—</span>
+  const { short, full } = formatWhen(state.at, locale, now)
+  return (
+    <a
+      href={`https://github.com/${owner}/${repo}/commit/${state.sha}`}
+      target="_blank"
+      rel="noreferrer"
+      className={`inline-flex flex-wrap items-center gap-1 min-w-0 ${muted} hover:underline`}
+      title={state.by ? t('lastCommitByAt', { by: state.by, at: full }) : full}
+      data-testid="last-commit"
+    >
+      {state.by && <span className="truncate font-medium">{state.by}</span>}
+      {state.by && <span aria-hidden>·</span>}
+      <time dateTime={state.at} className="whitespace-nowrap tabular-nums">
+        {short}
+      </time>
+    </a>
+  )
+}
+
 function BookListView({
   owner,
   repo,
+  branch,
   statuses,
   assignment,
   rows,
@@ -414,6 +447,7 @@ function BookListView({
 }: {
   owner: string
   repo: string
+  branch?: string
   statuses: readonly WorkflowStatus[]
   /** `"assignment": true` in the config: the assignee column, filter and bulk assignment (docs/plans/workflow-status.md (c)). */
   assignment: boolean
@@ -511,6 +545,23 @@ function BookListView({
     return matched
   }, [rows, filter, query, sort, creditStatus, person, assignment, assigneeFilter, matchesStatus])
   const hasCover = rows.some((r) => r.cover)
+
+  // "Last commit": asked from GitHub only for the rows on screen (lib/last-commits.ts), one call per book.
+  const { commits, request: requestCommits } = useLastCommits(owner, repo, branch)
+  const tbodyRef = useRef<HTMLTableSectionElement>(null)
+  useEffect(() => {
+    const body = tbodyRef.current
+    if (!body || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const paths = entries.flatMap((e) => (e.isIntersecting ? [(e.target as HTMLElement).dataset.commitPath ?? ''] : [])).filter(Boolean)
+        if (paths.length > 0) requestCommits(paths)
+      },
+      { rootMargin: '200px 0px' },
+    )
+    body.querySelectorAll('tr[data-commit-path]').forEach((tr) => observer.observe(tr))
+    return () => observer.disconnect()
+  }, [visible, requestCommits])
 
   // Assign the selected books in ONE commit.
   const assignSelected = async (assignee: Assignee | null) => {
@@ -671,13 +722,14 @@ function BookListView({
                 <th className="px-3 py-2 font-medium text-right whitespace-nowrap">{t('pages')}</th>
                 <th className="px-3 py-2 font-medium whitespace-nowrap">{t('status')}</th>
                 <th className="px-3 py-2 font-medium whitespace-nowrap">{t('statusChanged')}</th>
+                <th className="px-3 py-2 font-medium whitespace-nowrap" title={t('lastCommitTitle')} data-testid="file-books-last-commit-head">{t('lastCommit')}</th>
                 {assignment && <th className="px-3 py-2 font-medium whitespace-nowrap" data-testid="file-books-assignee-head">{t('assignee')}</th>}
                 {creditStatus && <th className="px-3 py-2 font-medium whitespace-nowrap" data-testid="file-books-credit-head">{statusLabel(creditStatus.id)}</th>}
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={tbodyRef}>
               {visible.map((r) => (
-                <tr key={r.name} className="border-t border-[var(--ds-border)] hover:bg-[var(--ds-surface)]">
+                <tr key={r.name} data-commit-path={r.commitPath} className="border-t border-[var(--ds-border)] hover:bg-[var(--ds-surface)]">
                   {canAssign && (
                     <td className="px-3 py-2">
                       <input
@@ -751,6 +803,9 @@ function BookListView({
                   </td>
                   <td className="px-3 py-2 max-w-48">
                     {r.statusAt ? <StatusChangeLabel by={r.statusBy} at={r.statusAt} className="flex-wrap" /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
+                  </td>
+                  <td className="px-3 py-2 max-w-48" data-testid="file-books-last-commit">
+                    <LastCommitCell owner={owner} repo={repo} state={r.commitPath ? commits[r.commitPath] : null} />
                   </td>
                   {assignment && (
                     <td className="px-3 py-2 whitespace-nowrap" data-testid="file-books-assignee">
@@ -897,6 +952,7 @@ function GeneticBookList({
         statusBy: lastChange?.by,
         assignee,
         openHref: booksHref(owner, repo, b.name, branch),
+        commitPath: b.name,
         editorHref: firstPath ? editorHref(owner, repo, pagePath(b.name, b.meta.pages[bmIndex !== null && bmIndex >= 1 ? bmIndex : 0]), branch) : booksHref(owner, repo, b.name, branch),
         resume:
           bm && bmIndex !== null && bmIndex >= 1
@@ -993,6 +1049,7 @@ function GeneticBookList({
         <BookListView
           owner={owner}
           repo={repo}
+          branch={branch}
           statuses={statuses}
           assignment={assignment}
           rows={rows}
@@ -1095,6 +1152,7 @@ function FileBookList({
           statusBy: e.statusBy,
           assignee: bookAssigneeView(e),
           openHref: canvasListHref(owner, repo, e.file, branch),
+          commitPath: e.file,
           editorHref: editorHref(owner, repo, e.file, branch),
           nameOpens: 'editor',
           resume:
@@ -1164,6 +1222,7 @@ function FileBookList({
         <BookListView
           owner={owner}
           repo={repo}
+          branch={branch}
           statuses={statuses}
           assignment={assignment}
           rows={rows}
