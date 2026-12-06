@@ -509,3 +509,59 @@ Not checked yet: a full day of production analytics after the cutover (only tail
 - Deployed 2026-12-05 16:16 UTC (2026-12-06 01:16 JST) from main b9b53a2: version 06d4eedb; previous version 9c1c226d
   (cc1e234, rollback target). Only #119 (narrow line spacing toggle in the transcription list) is new.
 - `public/models-ndl-lite/` stayed in place; `.assetsignore` (#113) kept the onnx files out, the deploy passed first time.
+
+## 2026-12-05 deploy (#117 + #118)
+
+- Deployed 2026-12-05 16:28 UTC (2026-12-06 01:28 JST) from main a99211b: version 58146146; previous version 06d4eedb
+  (#119, rollback target). New: #117 (continue where you stopped, browser only; Stage 3) and #118 (assignee per book; Stage 4).
+- #118 conflicted when squash-merged after #117 and was rebased onto main (unit 704, typecheck, lint, build passed).
+- Checked on production with books-list (config 7e8e0037: four statuses, `"assignment": true`): four stages,
+  the assignee column, bulk assignment and the 11 collaborators in the picker. "Continue" was checked locally on a99211b.
+
+## 2026-12-05 deploy (#120)
+
+- Deployed 2026-12-05 17:01 UTC (2026-12-06 02:01 JST) from main 6e91597 in a clean worktree at origin/main:
+  version 1d20e233; previous version 58146146 (rollback target). Only #120 (editor header no longer crowded when the
+  assignee is on: small "assignee ▾" button, logo outside the shrinking part) is new.
+- The first request after the deploy still returned the old entry script (index-CEvDgMP2.js); a few seconds later
+  every request, with and without a cache-busting query, returned the new one (index-BI6TTdzq.js).
+
+## 2026-12-06 deploy (#121)
+
+- Deployed (morning JST) from main 18180d3: version a1001e6c-6e80-4aca-86d0-6d15a843038e. Status and assignee in the
+  editor apply to the whole book again (per page in the page list). smoke:ocr-books-status 3/3 passed.
+
+## 2026-12-06 deploy (#122)
+
+- Deployed from main 84bb812 in a clean worktree at origin/main: version eeb48fd0-82f7-489e-8eb5-5a540401468a;
+  previous version a1001e6c (rollback target). Only #122 (the "last update" column in the book lists: last commit
+  per book via GET /repos/{o}/{r}/commits, visible rows only) is new.
+- Checked on production (utsushi.ldas.jp, signed in) with a private six-book test data repository: the column shows
+  "nakamura196 · 4 日前" for all six books. tei-editor.ldas.jp answers 301 to utsushi.ldas.jp.
+
+### 2026-12-06 (2): #123
+
+- #123 (line details under the text; page buttons by the image with a left/right swap) had been reported to the
+  client as live on the morning of 12-06, but it was still an open PR. Merged (1972433) and deployed by nakamura196
+  from a clean worktree at origin/main: version c0913b3f-7ff8-47b1-8cee-d987aa6ff387; previous version
+  eeb48fd0 (rollback target).
+- Checked on production: the served index-BhzTPgPs.js contains the new message "ページ送りの左右を入れ替える".
+- To keep this from happening again, CLAUDE.md gets a "Deploy after merge" section (#126).
+- #125 (ea19cce, merged 33 s after #123, about 3 minutes before this deploy) is NOT in c0913b3f. Checked on
+  2026-12-06 with a private 2,389-book data repository (signed in): none of the served chunks contains
+  the new message `lastCommitPaused`, `sessionStorage` appears only in React Router's code, nothing is written to
+  sessionStorage, and a reload asked GitHub again for the same 22 visible rows. So the worktree was built at
+  1972433, before #125 landed. #125 (ask only for rows visible 0.3 s after scrolling stops, stop below 10% of the
+  hourly limit, keep answers 10 minutes in sessionStorage) goes live with the next deploy from origin/main.
+- Lesson: after a deploy, check that the served bundle contains a string from every PR meant to go out, not only
+  from one of them.
+
+## 2026-12-06 deploy (#125)
+
+- Deployed from origin/main a27bf93 in a clean worktree: version 70e0699f-012d-40f4-ad10-20bf87c50602; previous
+  version c0913b3f (rollback target). New for users: #125 only (#124 and #127 touch tests only).
+- Checked on production with the private 2,389-book data repository (signed in): the served index-DXWPu7KL.js
+  contains the `lastCommitPaused` message; the first visit asked for the 21 visible rows and stored the answers in
+  sessionStorage; a reload asked 0 times; scrolling the whole list top to bottom in 5.6 s (112 steps, 50 ms apart)
+  then waiting 3 s asked 12 times, only for the rows left on screen at the bottom. Before #125 the same scroll could
+  queue a call for every row passed (up to 2,389).
