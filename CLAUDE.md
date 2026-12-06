@@ -56,8 +56,8 @@ In `apps/editor`:
 - `pnpm preview:cf` — production-like build, site and API together on :8787
 - `pnpm test` (both Vitest projects), `pnpm test:api` (Worker only), `pnpm e2e`
 - `pnpm smoke:api`, `pnpm smoke:browser` — save and squash-save against real GitHub on a test repository
-- `pnpm deploy:cf` — build and deploy to production. **Manual, by nakamura196 only, at a quiet hour.**
-  Merging to main does not deploy.
+- `pnpm deploy:cf` — build and deploy to production. Merging to main does not deploy by itself, so
+  **deploy right after every merge to main** (see "Deploy after merge" below).
 
 ## How it fits together
 
@@ -130,6 +130,24 @@ Locales `ja` and `en`; URLs `/ja/...`, `/en/...`; `/` picks one from the browser
   `vitest.setup.js`) and `worker` (Node, no stubs)
 - Playwright e2e in `apps/editor/e2e/`; the signed-in specs are skipped unless the API Worker is running
 - Lint: ESLint 9 with the legacy `.eslintrc.json` (eslint:recommended, @typescript-eslint, react-hooks)
+
+## Deploy after merge
+
+A merged PR is not live until it is deployed. On 2026-12-06 a fix (#123) was reported to the client as
+"live" while it was still an open PR, because the TODO said "merged and deployed". To keep that from happening:
+
+1. **Whoever merges a PR to main deploys it in the same session**, without waiting to be asked.
+   Deploy from a clean worktree of `origin/main`
+   (`git worktree add --detach ../tei-iiif-editor.worktrees/deploy origin/main`, `pnpm install --frozen-lockfile`,
+   then `pnpm deploy:cf` in `apps/editor`). A working checkout may hold untracked large files
+   (`public/models-ndl-lite/`) that fail the deploy with "Asset too large".
+   If Claude Code's permission check blocks the deploy, stop and give nakamura196 the exact one-line command
+   to run (`! cd <worktree>/apps/editor && pnpm deploy:cf`) in the same reply as the merge report.
+2. **Check production, not the build.** Fetch the JS from https://utsushi.ldas.jp and grep it for a string the PR
+   added (for example a new message in `messages/ja.json`). Only then call it deployed.
+3. Record the version ID and the rollback target in `docs/notes/vite-spa.md`.
+4. Never tell users or the client that a change is live, and never mark it done in a TODO, until step 2 passes.
+   "Merged" and "deployed" are separate states; write down which one is true.
 
 ## Rollback
 
