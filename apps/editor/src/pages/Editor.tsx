@@ -16,6 +16,7 @@ import { folderOf } from '@/lib/editor-mode'
 import { EditorIntro } from '@/components/EditorIntro'
 import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
 import { ImageViewer } from '@/components/viewer/ImageViewer'
+import { PageNav } from '@/components/viewer/PageNav'
 import { useTranslations } from 'use-intl'
 import { useSnackbar } from '@/contexts/SnackbarContext'
 import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
@@ -1578,7 +1579,6 @@ function HomeContent({ books }: { books?: EditorBooks }) {
             expandedLineId={expandedLineId}
             availableTypes={availableTypes}
             availableSubtypes={availableSubtypes}
-            onPageChange={handlePageChange}
             onUndo={handleUndo}
             onRedo={handleRedo}
             canUndo={canUndo}
@@ -1611,6 +1611,15 @@ function HomeContent({ books }: { books?: EditorBooks }) {
             onToggleDrawing={teiDoc ? handleToggleDrawing : undefined}
             onDeleteZone={teiDoc ? () => handleDeleteZone() : undefined}
             canDeleteZone={!!selectedZoneId}
+            pageNav={
+              currentPage && (teiDoc?.pages.length ?? 0) > 0 ? (
+                <PageNav
+                  currentPageIndex={currentPageIndex}
+                  totalPages={teiDoc?.pages.length ?? 0}
+                  onPageChange={handlePageChange}
+                />
+              ) : undefined
+            }
           />
         </div>
       </div>
