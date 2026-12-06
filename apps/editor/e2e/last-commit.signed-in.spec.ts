@@ -4,13 +4,13 @@ import { SESSION_COOKIE } from '../worker/src/app'
 
 // "Last commit" column of the book lists against real GitHub. Read only: nothing is written.
 // Run with `SMOKE_SPEC=e2e/last-commit.signed-in.spec.ts zsh worker/scripts/browser-smoke.zsh`.
-// LAST_COMMIT_REPOS: space-separated `owner/repo[@branch]`, a genetic and an OCR repository by default.
+// LAST_COMMIT_REPOS (required): space-separated `owner/repo[@branch]`, e.g. one genetic and one OCR repository.
 
-const REPOS = (process.env.LAST_COMMIT_REPOS ?? 'nakamura196/rousseau-ge-data toyo-bunko/toyo_urenja_tei@books-list').split(/\s+/).filter(Boolean)
+const REPOS = (process.env.LAST_COMMIT_REPOS ?? '').split(/\s+/).filter(Boolean)
 const SHOTS = process.env.LAST_COMMIT_SHOTS
 const { SESSION_KEY, GH_TOKEN, GH_LOGIN } = process.env
 
-test.skip(!SESSION_KEY || !GH_TOKEN, 'needs SESSION_KEY and GH_TOKEN (worker/scripts/browser-smoke.zsh)')
+test.skip(!SESSION_KEY || !GH_TOKEN || REPOS.length === 0, 'needs SESSION_KEY, GH_TOKEN and LAST_COMMIT_REPOS (worker/scripts/browser-smoke.zsh)')
 test.setTimeout(120_000)
 
 test.beforeEach(async ({ context, baseURL }) => {
