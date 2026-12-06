@@ -33,7 +33,7 @@ interface DraggableLineItemProps {
   ocrBusyZoneId?: string | null
   /** Tailwind font-size class for the line text, e.g. "text-base". */
   textSizeClass: string
-  /** Narrow line spacing: less padding, details beside the text (more lines per screen). */
+  /** Narrow line spacing: less padding and smaller controls (more lines per screen). */
   compact?: boolean
 }
 
@@ -140,8 +140,8 @@ export function DraggableLineItem({
           </svg>
         </div>
         <div className="flex-1 min-w-0">
-          <div className={compact ? 'flex items-start gap-2' : ''}>
-          <div className={compact ? 'flex-1 min-w-0' : ''}>
+          <div>
+          <div>
           {isEditing ? (
             <textarea
               autoFocus
@@ -171,19 +171,16 @@ export function DraggableLineItem({
             </p>
           )}
           </div>
-          <div className={compact ? 'flex-shrink-0 flex items-center gap-2' : 'mt-1 flex items-center justify-between'}>
-            <div className={`flex flex-wrap items-center text-xs ${compact ? 'gap-1' : 'gap-1 lg:gap-2'}`}>
-              <span className="text-[var(--ds-fg-muted)]">{t('type')}: {line.type}</span>
-              {line.subtype && (
-                <>
-                  <span className="text-[var(--ds-fg-muted)] dark:text-[var(--ds-fg-muted)] hidden lg:inline">|</span>
-                  <span className="text-[var(--ds-fg-muted)]">{t('subtype')}: {line.subtype}</span>
-                </>
-              )}
-              <span className="text-[var(--ds-fg-muted)] dark:text-[var(--ds-fg-muted)] hidden lg:inline">|</span>
+          {/* Details on their own row under the text, so the text keeps the full width.
+              No "Type:" / "Zone:" labels: the values are short and the tooltip names them. */}
+          <div className={`${compact ? 'mt-0' : 'mt-1'} flex items-center justify-between gap-2`}>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ds-fg-muted)]" data-testid="line-meta">
+              <span title={line.subtype ? `${t('type')}: ${line.type} / ${t('subtype')}: ${line.subtype}` : `${t('type')}: ${line.type}`}>
+                {line.type}{line.subtype ? ` / ${line.subtype}` : ''}
+              </span>
               {hasZone ? (
-                <span className="text-[var(--ds-fg-muted)]">
-                  {t('zone')}: #{(zones?.findIndex((z) => z.id === linkedZoneId) ?? -1) + 1}
+                <span title={t('zone')}>
+                  #{(zones?.findIndex((z) => z.id === linkedZoneId) ?? -1) + 1}
                 </span>
               ) : (
                 // No linked rectangle: flag it (the line has no image anchor).

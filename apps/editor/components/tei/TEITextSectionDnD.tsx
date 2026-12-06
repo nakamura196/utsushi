@@ -43,7 +43,6 @@ interface TEITextSectionProps {
   expandedLineId: string | null
   availableTypes: string[]
   availableSubtypes: string[]
-  onPageChange: (pageIndex: number) => void
   /** Undo the last document edit (#236). */
   onUndo?: () => void
   /** Redo the last undone edit (#236). */
@@ -79,7 +78,6 @@ export function TEITextSectionDnD({
   expandedLineId,
   availableTypes,
   availableSubtypes,
-  onPageChange,
   onUndo,
   onRedo,
   canUndo,
@@ -282,7 +280,7 @@ export function TEITextSectionDnD({
       {/* Header */}
       <div className="bg-[var(--ds-bg)] shadow-sm border-b dark:border-[var(--ds-border)]">
         <div className="px-3 lg:px-4 py-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center space-x-2 min-w-0">
               <svg className="w-5 h-5 text-[var(--ds-fg-muted)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -299,7 +297,7 @@ export function TEITextSectionDnD({
             </div>
             {/* Page-level OCR controls + page navigation + add line */}
             {currentPage && totalPages > 0 && (
-              <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
                 {onOpenPageOcr && (
                   <button
                     onClick={onOpenPageOcr}
@@ -377,31 +375,6 @@ export function TEITextSectionDnD({
                     </button>
                   </div>
                 )}
-                <div className="flex items-center space-x-1 text-sm">
-                  <button
-                    onClick={() => onPageChange(Math.max(0, currentPageIndex - 1))}
-                    disabled={currentPageIndex === 0}
-                    className="p-1 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] disabled:opacity-50 disabled:cursor-not-allowed"
-                    aria-label="Previous page"
-                  >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                    </svg>
-                  </button>
-                  <span className="text-[var(--ds-fg-muted)]">
-                    {t('pageOf', { current: currentPageIndex + 1, total: totalPages })}
-                  </span>
-                  <button
-                    onClick={() => onPageChange(Math.min(totalPages - 1, currentPageIndex + 1))}
-                    disabled={currentPageIndex === totalPages - 1}
-                    className="p-1 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] disabled:opacity-50 disabled:cursor-not-allowed"
-                    aria-label="Next page"
-                  >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </button>
-                </div>
                 <button
                   onClick={onAddNewLine}
                   className="px-2 py-1 text-xs bg-[var(--ds-primary)] hover:bg-[var(--ds-primary-hover)] text-white rounded-md transition-colors flex items-center gap-1 touch-manipulation cursor-pointer"
