@@ -84,7 +84,9 @@ It is off by default: without it, nothing about assignees appears on any screen.
 { "mode": "ocr", "books": { "layout": "file-per-book", "dir": "docs" }, "assignment": true }
 ```
 
-With it on, the book list gets an "Assignee" column, a filter, and tick boxes to assign several books at once; the book screen gets an "Assignee" control next to the status; and the CSV gets an `assignee` column.
+With it on, the book list gets an "Assignee" column, a filter, and tick boxes to assign several books at once; the page list of a book gets an "Assignee" column and a bulk change; the editor header gets an "Assignee" control for the page you have open; and the CSV gets an `assignee` column.
+In the OCR layout the assignee of a single page is a `change` record with a `target` (the page's `xml:id`); the book list shows the one name, or "several" when the pages differ.
+With one file per page (genetic books) the assignee is per page: the editor and the book screen get the control, the book list shows the one name or "several", and the CSV gets the column per page.
 The assignee is kept in the TEI as a history, like the status. See [Using the book list](/docs/modes/books/using).
 
 ## Mistakes in the settings

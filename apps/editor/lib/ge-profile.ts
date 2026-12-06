@@ -15,6 +15,7 @@
 // unexpected attribute — makes the page read-only, so saving can never drop it silently.
 
 import { readStatusChanges, statusChangeXml, type StatusChange } from '@/lib/status-change'
+import { assignmentChangeXml, readAssignmentChanges, type AssignmentChange } from '@/lib/assignment-change'
 import { DEFAULT_STATUSES, isDefaultStatuses, statusValue, type WorkflowStatus } from '@/lib/workflow-statuses'
 
 export const PROFILE_IDENT = 'ge-editor-tei-profile'
@@ -127,6 +128,11 @@ export interface GePage {
   status?: GePageStatus
   /** The history of status changes, newest first (`revisionDesc/change[@type="status"]`, lib/status-change.ts). */
   statusChanges?: StatusChange[]
+  /**
+   * The history of assignments of this page, newest first (`revisionDesc/change[@type="assignment"]`,
+   * lib/assignment-change.ts). Kept so a page round-trips; written by `setPageAssignments`, never by the editing screen.
+   */
+  assignmentChanges?: AssignmentChange[]
   /** facsimile/@sameAs: the book's IIIF manifest. */
   manifest?: string
   /** surface/@sameAs: the canvas. */
@@ -311,6 +317,7 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
   const status: GePageStatus | undefined = statusValue(rawStatus)
   const revisions = teiChildren(revDesc ?? tei, 'change')
   const statusChanges = readStatusChanges(revDesc)
+  const assignmentChanges = readAssignmentChanges(revDesc)
 
   const facsimile = first(tei, 'facsimile')
   const surface = first(facsimile, 'surface')
@@ -361,6 +368,7 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
     updated: revisions.find((c) => c.getAttribute('type') === 'modified')?.getAttribute('when') ?? undefined,
     ...(status ? { status } : {}),
     ...(statusChanges.length ? { statusChanges } : {}),
+    ...(assignmentChanges.length ? { assignmentChanges } : {}),
     manifest: facsimile?.getAttribute('sameAs') ?? undefined,
     canvas: surface.getAttribute('sameAs') ?? undefined,
     graphic: graphic?.getAttribute('url') ?? '',
@@ -448,7 +456,13 @@ export function serializeGePage(p: GePage): string {
     zones.push(`      <zone ${linesAttrs.join(' ')}>\n${p.lines.map((ln) => lineXml(ln, '        ')).join('\n')}\n      </zone>`)
   }
   const rev: string[] = []
-  for (const c of p.statusChanges ?? []) rev.push(`      ${statusChangeXml(c)}`)
+  // Status and assignment changes share one list, newest first (ties: the status first), as they are inserted.
+  const workflow = [
+    ...(p.statusChanges ?? []).map((c) => ({ when: c.when, xml: statusChangeXml(c) })),
+    ...(p.assignmentChanges ?? []).map((c) => ({ when: c.when, xml: assignmentChangeXml(c) })),
+  ]
+  if (p.assignmentChanges?.length) workflow.sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0))
+  for (const c of workflow) rev.push(`      ${c.xml}`)
   if (p.created) rev.push(`      <change type="created" when="${esc(p.created)}"/>`)
   if (p.updated) rev.push(`      <change type="modified" when="${esc(p.updated)}"/>`)
   const revStatusAttr = p.status ? ` status="${esc(p.status)}"` : ''

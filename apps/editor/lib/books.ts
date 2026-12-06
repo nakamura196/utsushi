@@ -12,6 +12,7 @@ import type { ErrorText } from '@/lib/error-text'
 import { effectivePageStatus, type GePageStatus } from '@/lib/ge-profile'
 import { DEFAULT_STATUSES, finishedCount, finishedPercent, statusValue, tallyStatuses, type StatusTally, type WorkflowStatus } from '@/lib/workflow-statuses'
 import { readStatusChanges, type StatusChange } from '@/lib/status-change'
+import { currentAssignee, readAssignmentChanges } from '@/lib/assignment-change'
 
 export const BOOK_FILE = 'book.json'
 export const IMAGES_DIR = 'images'
@@ -407,6 +408,8 @@ export interface PageSummary {
   statusChange?: StatusChange
   /** All status changes, newest first. */
   statusChanges?: StatusChange[]
+  /** The current assignee of the page (login or free text), when there is one (Stage 5a). */
+  assignee?: string
   /** Non-label sign zones (words) in listed layers. */
   wordCount?: number
   /** Total sign zones (including labels) in listed layers. */
@@ -449,6 +452,7 @@ export function summarizePageTei(xml: string, parser: DOMParser = new DOMParser(
   const status = statusValue(rawStatus)
   const statusChanges = readStatusChanges(revDesc)
   const statusChange = statusChanges[0]
+  const assignee = currentAssignee(readAssignmentChanges(revDesc))
 
   let layerCount = 0
   let signCount = 0
@@ -480,6 +484,7 @@ export function summarizePageTei(xml: string, parser: DOMParser = new DOMParser(
     title,
     ...(status ? { status } : {}),
     ...(statusChange ? { statusChange, statusChanges } : {}),
+    ...(assignee ? { assignee } : {}),
     wordCount,
     signCount,
     lineCount,

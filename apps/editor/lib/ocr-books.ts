@@ -9,6 +9,7 @@
 
 import { headerStatusChange, headerStatusChanges, latestChangePerStatus, readStatusChanges, withHeaderStatusChange, type StatusChange } from './status-change.ts'
 import { currentAssignee, headerAssignmentChanges, readAssignmentChanges, withHeaderAssignmentChange, type AssignmentChange } from './assignment-change.ts'
+import { canvasRowsOfDoc, hasCanvasChanges, summarizeCanvasRows, type CanvasSummary } from './canvas-workflow.ts'
 import { DEFAULT_STATUSES, isStatusId, statusValue, tallyStatuses, type StatusTally, type WorkflowStatus } from './workflow-statuses.ts'
 
 /**
@@ -47,6 +48,15 @@ export interface BooksIndexEntry {
   stages?: Record<string, StatusStage>
   /** The current assignee: a GitHub login or free text (latest `change[@type="assignment"]`, lib/assignment-change.ts). Absent = nobody. */
   assignee?: string
+  /**
+   * Only for a book some of whose canvases have their own status or assignee (`change/@target`, Stage 5b); the
+   * fields above then describe the whole book. Canvases per status id as written (ids that occur only)...
+   */
+  statusCounts?: Record<string, number>
+  /** ...the canvases with no status (written only with `statusCounts`)... */
+  statusUnset?: number
+  /** ...and, when the canvases have different assignees, the distinct ones ("several"); `assignee` is then absent. */
+  assignees?: string[]
 }
 
 export interface BooksIndex {
@@ -111,6 +121,8 @@ export function parseBooksIndex(text: string): BooksIndex {
     if (e.statusBy !== undefined && typeof e.statusBy !== 'string') throw bad('has a "statusBy" that is not a string')
     if (e.statusAt !== undefined && typeof e.statusAt !== 'string') throw bad('has a "statusAt" that is not a string')
     if (e.assignee !== undefined && typeof e.assignee !== 'string') throw bad('has an "assignee" that is not a string')
+    if (e.statusUnset !== undefined && (typeof e.statusUnset !== 'number' || !Number.isInteger(e.statusUnset) || e.statusUnset < 0)) throw bad('has a "statusUnset" that is not a count')
+    if (e.assignees !== undefined && (!Array.isArray(e.assignees) || e.assignees.some((a) => typeof a !== 'string'))) throw bad('has "assignees" that is not a list of strings')
     const entry: BooksIndexEntry = { file: e.file, title: e.title, pages: e.pages }
     if (e.stages !== undefined) {
       if (typeof e.stages !== 'object' || e.stages === null || Array.isArray(e.stages)) throw bad('has "stages" that is not an object')
@@ -124,6 +136,15 @@ export function parseBooksIndex(text: string): BooksIndex {
       }
       if (Object.keys(stages).length) entry.stages = stages
     }
+    if (e.statusCounts !== undefined) {
+      const c = e.statusCounts as Record<string, unknown> | null
+      if (typeof c !== 'object' || c === null || Array.isArray(c) || Object.values(c).some((n) => typeof n !== 'number' || !Number.isInteger(n) || n < 0)) {
+        throw bad('has "statusCounts" that is not an object of counts')
+      }
+      entry.statusCounts = c as Record<string, number>
+    }
+    if (e.statusUnset) entry.statusUnset = e.statusUnset as number
+    if (Array.isArray(e.assignees) && e.assignees.length) entry.assignees = e.assignees as string[]
     if (e.manifest) entry.manifest = e.manifest as string
     if (e.status) entry.status = e.status as OcrBookStatus
     if (e.updated) entry.updated = e.updated as string
@@ -152,6 +173,9 @@ export function serializeBooksIndex(index: BooksIndex): string {
     if (e.statusAt) entry.statusAt = e.statusAt
     if (e.stages) entry.stages = e.stages
     if (e.assignee) entry.assignee = e.assignee
+    if (e.statusCounts) entry.statusCounts = e.statusCounts
+    if (e.statusUnset) entry.statusUnset = e.statusUnset
+    if (e.assignees?.length) entry.assignees = e.assignees
     return `    ${JSON.stringify(name)}: ${JSON.stringify(entry)}`
   })
   const books = lines.length ? `{\n${lines.join(',\n')}\n  }` : '{}'
@@ -170,6 +194,8 @@ export interface BookFileSummary {
   statusChanges?: StatusChange[]
   /** Every assignment change in the file, newest first (lib/assignment-change.ts). */
   assignmentChanges?: AssignmentChange[]
+  /** Per-canvas values, only when some change names canvases (`@target`); see lib/canvas-workflow.ts. */
+  canvas?: CanvasSummary
 }
 
 const TEI_NS = 'http://www.tei-c.org/ns/1.0'
@@ -215,6 +241,7 @@ export function summarizeBookTei(xml: string, parser: DOMParser): BookFileSummar
   }
   const assignments = readAssignmentChanges(revisionDesc)
   if (assignments.length) summary.assignmentChanges = assignments
+  if (hasCanvasChanges(changes) || hasCanvasChanges(assignments)) summary.canvas = summarizeCanvasRows(canvasRowsOfDoc(doc))
   return summary
 }
 
@@ -305,6 +332,15 @@ export function bookIndexEntry(file: string, xml: string, parser: DOMParser): Bo
   }
   const assignee = s.assignmentChanges ? currentAssignee(s.assignmentChanges) : undefined
   if (assignee) entry.assignee = assignee
+  if (s.canvas) {
+    // Some canvases have their own values (Stage 5b): the book's assignee is the one all canvases share, if any.
+    delete entry.assignee
+    if (s.canvas.assignee) entry.assignee = s.canvas.assignee
+    if (s.canvas.assignees?.length) entry.assignees = s.canvas.assignees
+    const counts = Object.fromEntries(Object.entries(s.canvas.statusCounts).filter(([, n]) => n > 0))
+    entry.statusCounts = counts
+    if (s.canvas.statusUnset) entry.statusUnset = s.canvas.statusUnset
+  }
   return entry
 }
 
@@ -345,7 +381,7 @@ export function withBookAssignmentChanges<T>(header: T, changes: readonly Assign
   const rev = h.revisionDesc
   if (Array.isArray(rev)) return header
   let node: XmlNode = rev === undefined || rev === null ? {} : typeof rev === 'string' ? (rev.trim() ? { _: rev } : {}) : { ...(rev as XmlNode) }
-  const has = (c: AssignmentChange) => headerAssignmentChanges(node).some((x) => x.when === c.when && x.by === c.by && x.who === c.who && JSON.stringify(x.assignee) === JSON.stringify(c.assignee))
+  const has = (c: AssignmentChange) => headerAssignmentChanges(node).some((x) => x.when === c.when && x.by === c.by && x.who === c.who && x.target?.join(' ') === c.target?.join(' ') && JSON.stringify(x.assignee) === JSON.stringify(c.assignee))
   for (const c of [...changes].reverse()) if (!has(c)) node = withHeaderAssignmentChange(node, c)
   return { ...h, revisionDesc: Object.keys(node).length ? node : '' } as T
 }
@@ -354,7 +390,7 @@ export function withBookAssignmentChanges<T>(header: T, changes: readonly Assign
  * A copy of an xml2js teiHeader with `revisionDesc/@status` set (null removes it) and, when given, the status
  * record put in. Other parts are shared.
  */
-export function withHeaderBookStatus<T>(header: T, status: OcrBookStatus | null, change?: StatusChange): T {
+export function withHeaderBookStatus<T>(header: T, status: OcrBookStatus | null | undefined, change?: StatusChange): T {
   if (!header || typeof header !== 'object') return header
   const h = header as XmlNode
   const rev = h.revisionDesc
@@ -368,11 +404,14 @@ export function withHeaderBookStatus<T>(header: T, status: OcrBookStatus | null,
   } else {
     node = { ...(rev as XmlNode) }
   }
-  const attrs = { ...((node.$ as XmlNode | undefined) ?? {}) }
-  if (status) attrs.status = status
-  else delete attrs.status
-  if (Object.keys(attrs).length) node.$ = attrs
-  else delete node.$
+  // `undefined` leaves `@status` as it is (a change about some canvases does not touch it).
+  if (status !== undefined) {
+    const attrs = { ...((node.$ as XmlNode | undefined) ?? {}) }
+    if (status) attrs.status = status
+    else delete attrs.status
+    if (Object.keys(attrs).length) node.$ = attrs
+    else delete node.$
+  }
   if (change) node = withHeaderStatusChange(node, change)
   return { ...h, revisionDesc: Object.keys(node).length ? node : '' } as T
 }
@@ -382,10 +421,10 @@ export function withHeaderBookStatus<T>(header: T, status: OcrBookStatus | null,
  * they are added oldest first, so the newest ends up first). Earlier changes in the header are kept,
  * and one that is already there is not added again.
  */
-export function withBookStatusChanges<T>(header: T, status: OcrBookStatus | null, changes: readonly StatusChange[]): T {
+export function withBookStatusChanges<T>(header: T, status: OcrBookStatus | null | undefined, changes: readonly StatusChange[]): T {
   let out = withHeaderBookStatus(header, status)
   // A change already in the header (the file was read again after a save) is not added twice.
-  const has = (c: StatusChange) => headerBookStatusChanges(out).some((h) => h.when === c.when && h.status === c.status && h.by === c.by && h.who === c.who)
+  const has = (c: StatusChange) => headerBookStatusChanges(out).some((h) => h.when === c.when && h.status === c.status && h.by === c.by && h.who === c.who && h.target?.join(' ') === c.target?.join(' '))
   for (const c of [...changes].reverse()) if (!has(c)) out = withHeaderBookStatus(out, status, c)
   return out
 }

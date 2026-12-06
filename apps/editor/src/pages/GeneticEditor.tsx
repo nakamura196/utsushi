@@ -26,6 +26,11 @@ import { useStatusLabels } from '@/lib/use-status-labels'
 import { middleRankOf, statusStageOf } from '@/lib/workflow-statuses'
 import { middleTone } from '@/components/books/status-tones'
 import { BookStoreError, readPageText, repoImageObjectUrl, savePage } from '@/lib/book-store'
+import { BookAssigneeSelect } from '@/components/editor/BookAssigneeSelect'
+import { currentAssignee, setAssignmentChangeText, type Assignee, type AssignmentChange } from '@/lib/assignment-change'
+import { geneticAdapter } from '@/lib/workflow/adapters'
+import { geneticBookmark, geneticBookmarkTarget, pageNameOfPath } from '@/lib/workflow/bookmark-target'
+import { writeBookmark } from '@/lib/bookmarks'
 import {
   effectivePageStatus,
   openGePage,
@@ -334,6 +339,41 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
     }
   }, [current, editable, dirty, readOnly, save.state, owner, repo, path, branch, login, te])
 
+  // Where this person stopped in the book (docs/plans/workflow-status.md (d)): the canvas = the page name, in this browser only.
+  useEffect(() => {
+    if (!book || !owner || !repo || load?.key !== key || load.state !== 'ready') return
+    writeBookmark(geneticBookmarkTarget(owner, repo, branch, book), geneticBookmark(pageNameOfPath(path)))
+  }, [book, owner, repo, branch, path, key, load])
+
+  /**
+   * Assign this page (docs/plans/workflow-status.md, Stage 5a): one commit of the page file's `revisionDesc` line, made
+   * at the branch head, independent of the text being edited. The edit keeps the file as it now is on GitHub as its
+   * base (so the next save is not refused) and the new change in the draft, the saved copy and the undo lists.
+   */
+  const assignPage = useCallback(
+    async (assignee: Assignee | null) => {
+      if (!current || !login) throw new Error('not signed in')
+      const written = await geneticAdapter({ owner, repo, branch }).assign([path], assignee, { login })
+      const change: AssignmentChange | undefined = written[path]
+      if (!change) return
+      const put = (pg: GePage): GePage => ({ ...pg, assignmentChanges: [change, ...(pg.assignmentChanges ?? [])] })
+      // The base moves on only when GitHub holds the opened text plus exactly this line; otherwise the next save reports the change.
+      let baseText = current.baseText
+      try {
+        const expectedText = setAssignmentChangeText(current.baseText, change, new DOMParser())
+        if ((await readPageText(owner, repo, path, undefined, branch)) === expectedText) baseText = expectedText
+      } catch {
+        // keep the old base
+      }
+      setEdit((e) =>
+        e && e.key === current.key
+          ? { ...e, baseText, saved: put(e.saved), draft: put(e.draft), past: e.past.map(put), future: e.future.map(put) }
+          : e,
+      )
+    },
+    [current, login, owner, repo, branch, path],
+  )
+
   // Unsaved edits: warn before the tab is closed or reloaded; Ctrl/Cmd+S saves.
   useEffect(() => {
     if (!dirty) return
@@ -625,6 +665,15 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
           <span className="text-xs text-[var(--ds-fg-muted)]">{t('counts', { layers: p.layers.length, signs: signCount })}</span>
         )}
         <span className="ml-auto flex items-center gap-3 text-sm">
+          {config.assignment === true && (
+            <BookAssigneeSelect
+              owner={owner}
+              repo={repo}
+              current={currentAssignee(p.assignmentChanges ?? [])}
+              onChange={assignPage}
+              disabledReason={readOnly || !opened.editable ? tTrial('saveDisabled') : undefined}
+            />
+          )}
           {opened.editable ? (
             <label className="inline-flex items-center gap-1.5 text-xs">
               <span className={`w-2 h-2 rounded-full shrink-0 ${statusDotClass}`} aria-hidden />

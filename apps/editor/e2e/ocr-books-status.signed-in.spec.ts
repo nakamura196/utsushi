@@ -114,7 +114,7 @@ test('sets the book status in one small commit, keeps it through a text save, an
   // Other books may be done already (people use the source branch), so look for this one.
   const row = rows.filter({ hasText: BOOK })
   await expect(row).toHaveCount(1)
-  await expect(row.getByTestId('status-change')).toContainText(login)
+  await expect(row.getByTestId('status-change').first()).toContainText(login)
   // Sorted by the latest status change, the book comes first even without the filter.
   await page.locator('[data-filter="all"]').click()
   await page.getByTestId('file-books-sort').selectOption('changed')

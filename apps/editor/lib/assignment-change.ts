@@ -17,6 +17,9 @@ import {
   changeTime,
   githubPersonUri,
   GITHUB_PERSON,
+  parseTarget,
+  latestApplicable,
+  surfaceIdsOf,
   insertChangeText,
   insertHeaderChange,
   assertOnlyInsertedChange,
@@ -39,6 +42,8 @@ export interface AssignmentChange {
   who?: string
   /** Absent = the assignment was cleared. */
   assignee?: Assignee
+  /** `@target` as written, split at white space: the canvases this is about; absent = the whole book (Stage 5b). */
+  target?: string[]
 }
 
 const TEI_NS = 'http://www.tei-c.org/ns/1.0'
@@ -60,9 +65,10 @@ export function assigneeFrom(text: string, isLogin: boolean): Assignee | null {
 }
 
 /** The record for `assignee` (null clears) set by `login` at `now`. */
-export function newAssignmentChange(assignee: Assignee | null, login: string, now: Date): AssignmentChange {
+export function newAssignmentChange(assignee: Assignee | null, login: string, now: Date, target?: readonly string[]): AssignmentChange {
   githubPersonUri(login)
   const c: AssignmentChange = { when: changeTime(now), by: login }
+  if (target) c.target = [...target]
   if (assignee?.login) c.assignee = { login: assignee.login }
   else if (assignee?.name) c.assignee = { name: assignee.name }
   if (assignee?.login) githubPersonUri(assignee.login)
@@ -85,6 +91,7 @@ export function assignmentChangeXml(c: AssignmentChange): string {
   const attrs = [['type', ASSIGNMENT_CHANGE_TYPE], ['when', c.when]]
   const w = who(c)
   if (w) attrs.push(['who', w])
+  if (c.target) attrs.push(['target', c.target.join(' ')])
   const open = `<change ${attrs.map(([k, v]) => `${k}="${escAttr(v)}"`).join(' ')}`
   if (c.assignee?.login) return `${open}><name ref="${escAttr(githubPersonUri(c.assignee.login))}"/></change>`
   if (c.assignee?.name) return `${open}><name>${escText(c.assignee.name)}</name></change>`
@@ -100,9 +107,11 @@ function assigneeOf(ref: string | null | undefined, text: string): Assignee | un
   return undefined
 }
 
-function fromParts(when: string | null | undefined, whoAttr: string | null | undefined, ref: string | null | undefined, text: string): AssignmentChange | null {
+function fromParts(when: string | null | undefined, whoAttr: string | null | undefined, ref: string | null | undefined, text: string, targetAttr?: string | null): AssignmentChange | null {
   if (!when) return null
   const c: AssignmentChange = { when }
+  const target = parseTarget(targetAttr)
+  if (target) c.target = target
   if (whoAttr) {
     const m = GITHUB_PERSON.exec(whoAttr)
     if (m) c.by = m[1]
@@ -122,15 +131,25 @@ export function readAssignmentChanges(revisionDesc: Element | null | undefined):
     const parent = el.parentElement
     if (parent !== revisionDesc && !(parent?.localName === 'listChange' && parent.parentElement === revisionDesc)) continue
     const name = Array.from(el.children).find((c) => c.localName === 'name') ?? null
-    const c = fromParts(el.getAttribute('when'), el.getAttribute('who'), name?.getAttribute('ref'), name?.textContent ?? '')
+    const c = fromParts(el.getAttribute('when'), el.getAttribute('who'), name?.getAttribute('ref'), name?.textContent ?? '', el.getAttribute('target'))
     if (c) out.push(c)
   }
   return out
 }
 
-/** The current assignee (as text) from changes newest first; undefined when none or cleared. */
+/**
+ * The current assignee of the whole book (as text) from changes newest first: the latest change that is about the
+ * whole book (no `@target`). Undefined when none or cleared. Changes about some canvases do not count here.
+ */
 export function currentAssignee(changes: readonly AssignmentChange[]): string | undefined {
-  return assigneeText(changes[0]?.assignee)
+  return assigneeText(latestApplicable(changes, undefined)?.assignee)
+}
+
+/** The assignee of one canvas: the latest change that names it or the whole book. */
+export function canvasAssignee(changes: readonly AssignmentChange[], canvasId: string | undefined): { assignee?: string; change?: AssignmentChange } {
+  const change = latestApplicable(changes, canvasId)
+  const assignee = assigneeText(change?.assignee)
+  return { ...(assignee ? { assignee } : {}), ...(change ? { change } : {}) }
 }
 
 // ---- Text edit (file-per-book) ----
@@ -147,6 +166,41 @@ export function setAssignmentChangeText(xml: string, change: AssignmentChange, p
  */
 export function assertOnlyAssignmentEdit(before: string, after: string, change: AssignmentChange): void {
   assertOnlyInsertedChange(before, after, assignmentChangeXml(change), false)
+}
+
+/**
+ * The shared core of writing an assignment into one TEI file (a book file in the OCR layout, a page file in the
+ * genetic layout): null when the file already has that assignee (no empty history line), else the edited text and
+ * the change. Checks that only one line was inserted; throws StatusChangeError otherwise.
+ */
+export function applyAssignment(
+  xml: string,
+  assignee: Assignee | null,
+  login: string,
+  now: Date,
+  parser: DOMParser,
+): { text: string; change: AssignmentChange } | null {
+  const doc = parser.parseFromString(xml, 'application/xml')
+  const rev = doc.getElementsByTagNameNS(TEI_NS, 'revisionDesc')[0]
+  const changes = readAssignmentChanges(rev)
+  const want = assignee ? (assignee.login ?? assignee.name) : undefined
+  if (changes.some((c) => c.target !== undefined)) {
+    // Some canvases were assigned one by one: the whole book is already so only when every canvas has that value.
+    const values = surfaceIdsOf(doc).map((id) => assigneeText(latestApplicable(changes, id)?.assignee))
+    if (values.length > 0 ? values.every((v) => v === want) : currentAssignee(changes) === want) return null
+  } else if (currentAssignee(changes) === want) {
+    return null
+  }
+  const change = newAssignmentChange(assignee, login, now)
+  const text = setAssignmentChangeText(xml, change, parser)
+  assertOnlyAssignmentEdit(xml, text, change)
+  return { text, change }
+}
+
+/** The current assignee of a TEI file's text (null parse problems give undefined). */
+export function assigneeOfText(xml: string, parser: DOMParser): string | undefined {
+  const doc = parser.parseFromString(xml, 'application/xml')
+  return currentAssignee(readAssignmentChanges(doc.getElementsByTagNameNS(TEI_NS, 'revisionDesc')[0]))
 }
 
 // ---- xml2js (the OCR editor keeps the teiHeader as parsed by xml2js, `explicitArray: false`) ----
@@ -174,7 +228,7 @@ export function headerAssignmentChanges(revisionDesc: unknown): AssignmentChange
       if (a.type !== ASSIGNMENT_CHANGE_TYPE) continue
       const nameNode = (item as XmlNode).name
       const ref = nameNode && typeof nameNode === 'object' ? (((nameNode as XmlNode).$ as XmlNode | undefined)?.ref as string | undefined) : undefined
-      const c = fromParts(a.when as string | undefined, a.who as string | undefined, ref, textOf(nameNode))
+      const c = fromParts(a.when as string | undefined, a.who as string | undefined, ref, textOf(nameNode), typeof a.target === 'string' ? a.target : null)
       if (c) out.push(c)
     }
   }
@@ -186,6 +240,7 @@ export function withHeaderAssignmentChange(revisionDesc: XmlNode, change: Assign
   const attrs: XmlNode = { type: ASSIGNMENT_CHANGE_TYPE, when: change.when }
   const w = who(change)
   if (w) attrs.who = w
+  if (change.target) attrs.target = change.target.join(' ')
   const node: XmlNode = { $: attrs }
   if (change.assignee?.login) node.name = { $: { ref: githubPersonUri(change.assignee.login) } }
   else if (change.assignee?.name) node.name = change.assignee.name

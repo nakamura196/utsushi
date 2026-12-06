@@ -10,6 +10,19 @@ import { assigneeFrom, type Assignee } from '@/lib/assignment-change'
 
 const NONE = '__none'
 const OTHER = '__other'
+const KEEP = '__keep'
+
+type ApplyProps =
+  | {
+      keepLabel?: undefined
+      /** Rejects when it was not saved; the chooser keeps what was picked. */
+      onApply: (assignee: Assignee | null) => Promise<void> | void
+    }
+  | {
+      /** With a label, the first choice is "leave as it is" (this label) and `onApply` gets `undefined` for it. */
+      keepLabel: string
+      onApply: (assignee: Assignee | null | undefined) => Promise<void> | void
+    }
 
 export function AssigneeChooser({
   collaborators,
@@ -18,8 +31,9 @@ export function AssigneeChooser({
   disabledReason,
   label,
   applyLabel,
-  onApply,
+  extra,
   className = '',
+  ...rest
 }: {
   /** Logins from the repository's collaborators; empty when they could not be listed (free text still works). */
   collaborators: readonly string[]
@@ -30,15 +44,17 @@ export function AssigneeChooser({
   /** Visible label before the select; omit to hide it. */
   label?: string
   applyLabel?: string
-  /** Rejects when it was not saved; the chooser keeps what was picked. */
-  onApply: (assignee: Assignee | null) => Promise<void> | void
+  /** Something to show between the choices and the Apply button (the bulk bar puts the status choice here). */
+  extra?: React.ReactNode
   className?: string
-}) {
+} & ApplyProps) {
+  const keepLabel = rest.keepLabel
+  const onApply = rest.onApply as (assignee: Assignee | null | undefined) => Promise<void> | void
   const t = useTranslations('Books')
   // Until the person changes something, show the current assignee. Derived on every render, not kept in state:
   // the collaborator list arrives after the first render, and the current assignee changes after a save.
   const login = current ? collaborators.find((c) => c.toLowerCase() === current.toLowerCase()) : undefined
-  const shown = { choice: !current ? NONE : (login ?? OTHER), text: !current || login ? '' : current }
+  const shown = keepLabel ? { choice: KEEP, text: '' } : { choice: !current ? NONE : (login ?? OTHER), text: !current || login ? '' : current }
   const [picked, setPicked] = useState<{ choice: string; text: string } | null>(null)
   const { choice, text } = picked ?? shown
   const setChoice = (c: string) => setPicked({ choice: c, text })
@@ -47,8 +63,9 @@ export function AssigneeChooser({
   const free = text.trim()
 
   const apply = async () => {
-    let assignee: Assignee | null
-    if (choice === NONE) assignee = null
+    let assignee: Assignee | null | undefined
+    if (choice === KEEP) assignee = undefined
+    else if (choice === NONE) assignee = null
     else if (other) assignee = assigneeFrom(free, false)
     else assignee = assigneeFrom(choice, true)
     try {
@@ -71,6 +88,7 @@ export function AssigneeChooser({
         data-testid="assignee-select"
         className="border border-[var(--ds-border)] rounded px-1.5 py-0.5 bg-[var(--ds-surface)] text-[var(--ds-fg)] disabled:opacity-50"
       >
+        {keepLabel && <option value={KEEP}>{keepLabel}</option>}
         <option value={NONE}>{t('assigneeNone')}</option>
         {collaborators.map((c) => (
           <option key={c} value={c}>
@@ -92,6 +110,7 @@ export function AssigneeChooser({
           className="border border-[var(--ds-border)] rounded px-1.5 py-0.5 w-32 bg-[var(--ds-surface)] text-[var(--ds-fg)]"
         />
       )}
+      {extra}
       <button
         type="button"
         onClick={() => void apply()}

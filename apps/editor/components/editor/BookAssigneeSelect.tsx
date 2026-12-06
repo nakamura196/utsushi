@@ -17,6 +17,7 @@ export function BookAssigneeSelect({
   current,
   onChange,
   disabledReason,
+  several = false,
 }: {
   owner: string
   repo: string
@@ -25,6 +26,8 @@ export function BookAssigneeSelect({
   /** Commit the new assignee (null clears). Rejects when it was not saved. */
   onChange: (assignee: Assignee | null) => Promise<void>
   disabledReason?: string
+  /** The pages have different assignees (some were given their own in the page list). */
+  several?: boolean
 }) {
   const t = useTranslations('Books')
   const [collaborators, setCollaborators] = useState<string[]>([])
@@ -51,7 +54,7 @@ export function BookAssigneeSelect({
       document.removeEventListener('keydown', onKey)
     }
   }, [open])
-  const name = current || t('assigneeNone')
+  const name = several ? t('assigneeSeveral') : current || t('assigneeNone')
   return (
     <div className="relative flex-shrink-0" ref={boxRef} data-testid="book-assignee">
       <button
