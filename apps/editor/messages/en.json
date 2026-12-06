@@ -549,6 +549,7 @@
     "lastCommitTitle": "The latest commit to this book's file (for genetic books, its folder), including pushes made outside the app. Asked from GitHub only for the books on screen.",
     "lastCommitByAt": "{by}, {at} (opens the commit on GitHub)",
     "lastCommitError": "Could not be read from GitHub",
+    "lastCommitPaused": "Not asked: GitHub's hourly limit is being kept for saving. Reopen the list later.",
     "statusChangedByAt": "Status changed by {by} on {at}",
     "statusChangedAt": "Status changed on {at}",
     "statusHistory": "History",

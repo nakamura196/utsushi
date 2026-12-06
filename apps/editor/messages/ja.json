@@ -549,6 +549,7 @@
     "lastCommitTitle": "この本のファイル（genetic は本のフォルダ）に最後に入ったコミット。アプリの外から push した分も含みます。画面に見えている本だけ GitHub に問い合わせます。",
     "lastCommitByAt": "{by}・{at}（GitHub でコミットを開く）",
     "lastCommitError": "GitHub から取得できませんでした",
+    "lastCommitPaused": "保存のために GitHub の 1 時間あたりの回数を残すため、問い合わせを止めました。時間をおいて開き直してください。",
     "statusChangedByAt": "{at} に {by} が状態を変更",
     "statusChangedAt": "{at} に状態を変更",
     "statusHistory": "履歴",
