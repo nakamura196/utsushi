@@ -402,11 +402,12 @@ type FileBookFilter = string
 const UNKNOWN_FILTER = '__unknown'
 
 /** "nakamura196 · 2026/12/02 10:37", linked to the commit on GitHub; "…" until asked, "—" when there is none. */
-function LastCommitCell({ owner, repo, state }: { owner: string; repo: string; state: LastCommitState | undefined }) {
+function LastCommitCell({ owner, repo, state, paused }: { owner: string; repo: string; state: LastCommitState | undefined; paused?: boolean }) {
   const t = useTranslations('Books')
   const locale = useLocale()
   const now = useNow()
   const muted = 'text-[11px] text-[var(--ds-fg-muted)]'
+  if (state === undefined && paused) return <span className={muted} title={t('lastCommitPaused')} data-testid="last-commit-paused">—</span>
   if (state === undefined) return <span className={muted} aria-label={t('progressLoading')}>…</span>
   if (state === null) return <span className={muted}>—</span>
   if (state === 'error') return <span className={muted} title={t('lastCommitError')}>—</span>
@@ -546,22 +547,28 @@ function BookListView({
   }, [rows, filter, query, sort, creditStatus, person, assignment, assigneeFilter, matchesStatus])
   const hasCover = rows.some((r) => r.cover)
 
-  // "Last commit": asked from GitHub only for the rows on screen (lib/last-commits.ts), one call per book.
-  const { commits, request: requestCommits } = useLastCommits(owner, repo, branch)
+  // "Last commit": asked from GitHub only for the rows on screen once scrolling stops (lib/last-commits.ts).
+  const { commits, show: showCommits, paused: commitsPaused } = useLastCommits(owner, repo, branch)
   const tbodyRef = useRef<HTMLTableSectionElement>(null)
   useEffect(() => {
     const body = tbodyRef.current
     if (!body || typeof IntersectionObserver === 'undefined') return
+    const onScreen = new Set<string>()
     const observer = new IntersectionObserver(
       (entries) => {
-        const paths = entries.flatMap((e) => (e.isIntersecting ? [(e.target as HTMLElement).dataset.commitPath ?? ''] : [])).filter(Boolean)
-        if (paths.length > 0) requestCommits(paths)
+        for (const e of entries) {
+          const path = (e.target as HTMLElement).dataset.commitPath
+          if (!path) continue
+          if (e.isIntersecting) onScreen.add(path)
+          else onScreen.delete(path)
+        }
+        showCommits(onScreen)
       },
       { rootMargin: '200px 0px' },
     )
     body.querySelectorAll('tr[data-commit-path]').forEach((tr) => observer.observe(tr))
     return () => observer.disconnect()
-  }, [visible, requestCommits])
+  }, [visible, showCommits])
 
   // Assign the selected books in ONE commit.
   const assignSelected = async (assignee: Assignee | null) => {
@@ -805,7 +812,7 @@ function BookListView({
                     {r.statusAt ? <StatusChangeLabel by={r.statusBy} at={r.statusAt} className="flex-wrap" /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
                   </td>
                   <td className="px-3 py-2 max-w-48" data-testid="file-books-last-commit">
-                    <LastCommitCell owner={owner} repo={repo} state={r.commitPath ? commits[r.commitPath] : null} />
+                    <LastCommitCell owner={owner} repo={repo} state={r.commitPath ? commits[r.commitPath] : null} paused={commitsPaused} />
                   </td>
                   {assignment && (
                     <td className="px-3 py-2 whitespace-nowrap" data-testid="file-books-assignee">
