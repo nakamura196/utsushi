@@ -432,3 +432,136 @@ CPU, before and after (Workers Free limit 10 ms):
 | API routes | median 8–37 ms; most over 10 ms | 0–3 ms on every route (tail samples of 25 and 30 requests, 2026-11-14; 0 ms after the cutover) |
 
 Not checked yet: a full day of production analytics after the cutover (only tail samples so far).
+
+## 2026-12-02 — Branch support (#95) deployed
+
+- Before deploying, checked #95 in a real browser against local `vite dev` + `wrangler dev` (session cookie
+  sealed from the `gh auth token`), on branch `check-1201` of `nakamura196/tei-iiif-editor-squash-test`:
+  save (9140ea2), "Create new file" (46c5742) and "Save as" to the same repository (11d0cd9) all landed on
+  the branch and `main` did not move; a save with no branch landed on `main` (74816c9).
+- Found, not caused by #95 (present since 2025-07): the folder lists in "Create new file" and "Save as"
+  are always empty. The API returns `{type: 'directory', files}`, but the dialogs read `{type: 'dir', content}`
+  or a bare array; the new-file browser also fetches before the selected repository is set. Saving still works.
+- Deployed 2026-12-02 04:40 UTC (13:40 JST) from 2528ec7: `tei-iiif-editor` version 36cb8d91; previous
+  version a0947428 (rollback target). `wrangler tail` showed 0 API requests in the 40 s before.
+- Pitfall: an untracked `apps/editor/public/models-ndl-lite/` (local ONNX copies, up to 40 MB) is copied
+  into `dist` and wrangler refuses assets over 25 MiB, so the first deploy attempt failed with nothing
+  uploaded. Moved the folder aside for the deploy. The same folder stops `wrangler dev` from starting
+  (worked around with `--assets` pointing at an empty folder).
+
+## 2026-12-04 — OCR book list and book status (#96, #97) deployed
+
+- Deployed 2026-12-04 05:5x UTC (14:5x JST, during staff hours, at the owner's request) from f816233:
+  `tei-iiif-editor` version fe3a7c9e; previous version 36cb8d91 (rollback target). `wrangler tail` showed
+  23 API requests in the 40 s before, so someone was working. 0 requests and 0 exceptions in the 30 s after.
+- The same `public/models-ndl-lite/` pitfall as on 12-02: the first attempt failed with nothing uploaded; the
+  folder was moved aside for the deploy and put back.
+- Production serves the new editor chunk (it contains the book status selector).
+
+## 2026-12-04 — Rename to Utsushi, public trial, docs (#98–#103) deployed
+
+- Deployed 2026-12-04 ~22:4x JST from 72e63c7: version e190fb48; previous version fe3a7c9e (rollback target).
+  Before this, the latest deployment was still fe3a7c9e, so #98 (status-by) also went out only now.
+- Pitfall: the owner's first `pnpm deploy:cf` ran on a local `main` still at d890c0e (not pulled), and also
+  hit the `public/models-ndl-lite/` 25 MiB limit (nothing uploaded). Pulled to 72e63c7, moved the folder
+  aside, deployed, put it back. Pull before deploying.
+- Checked in production (Chrome, signed in): /ja/docs and all 13 linked pages render; /en/docs renders
+  (title "Documentation - Utsushi"). On a public repo without push access (dracor-org/gerdracor) the
+  editor shows the "trial" banner and Save opens the dialog "cannot save to this repository" with
+  Cancel / Download XML. Not checked: the signed-out dialog (sign in and restore the edits), fork-free.
+
+## 2026-12-05 deploy (#107 + #108 + #109)
+
+- Deployed 2026-12-05 ~09:5x JST from main 5e982fa: version c53f68e9; previous version 7e9be471 (rollback target).
+  Includes #107 (utsushi.ldas.jp route, merged just before), #108 (editor header menu) and #109 (`&lt;` fix).
+- Pitfall avoided: until #107 was merged, main still had the route `tei-editor.ldas.jp`; deploying main without it
+  would have taken utsushi.ldas.jp off the Worker and clashed with the redirect Worker. Check `wrangler.jsonc` on main
+  before deploying whenever production was deployed from a branch.
+- `public/models-ndl-lite/` (150 MB, untracked) moved aside for the deploy and put back.
+- Checked: unit 587, build; tei-editor.ldas.jp/editor?x=1 → 301 to utsushi.ldas.jp/editor?x=1; English sample
+  shows `<surface>` / `<zone>` as characters; the editor bar shows only Load/Download XML, More, Sign in.
+
+## 2026-12-05 deploy (#106)
+
+- Deployed 2026-12-05 10:25 JST (01:25 UTC) from main c314603: version 1124d7b9; previous version c53f68e9 (rollback target).
+  #106 (news and docs pages on the LDAS Design System v0.6.0 page components) was first brought up to main
+  (merge 3aa7c7c, no conflicts); unit 587, typecheck, lint, build and CI passed before merging.
+- The `public/models-ndl-lite/` pitfall again: the first attempt failed with "Asset too large" (nothing uploaded).
+  Moved the folder aside, deployed, put it back. This keeps recurring; consider excluding it from the build.
+- Checked on production: /ja/news (list with the 2026-12-05 rename item), /ja/docs (left TOC, mode cards, right TOC).
+- Follow-up: PR #113 (merged a3c1adf) adds `apps/editor/public/.assetsignore` with `*.onnx`. `wrangler deploy --dry-run`
+  fails with "Asset too large" without it and passes with it, so the folder no longer needs moving aside.
+
+## 2026-12-05 deploy (#112)
+
+- Deployed 2026-12-05 01:28 UTC (10:28 JST) from main 444989b: version d99b3ae7; previous version 1124d7b9 (rollback target).
+  Only #112 (page OCR: choose the type and subtype given to the lines read; toyo-bunko/requests#13) is new.
+
+## 2026-12-05 deploy (#113 + #111 + #115)
+
+- Deployed 2026-12-05 03:21 UTC (12:21 JST) from main cc1e234: version 9c1c226d; previous version d99b3ae7 (rollback target).
+  New: #113 (`.assetsignore` for `*.onnx`), #111 (workflow statuses per folder, CSV export of the book list; Stage 1)
+  and #115 (status history, index v2, credit column, history pop-up; Stage 2).
+- Recorded afterwards (2026-12-05) from `wrangler deployments list` and `git log`; checks made at the time were not noted.
+
+## 2026-12-05 deploy (#119)
+
+- Deployed 2026-12-05 16:16 UTC (2026-12-06 01:16 JST) from main b9b53a2: version 06d4eedb; previous version 9c1c226d
+  (cc1e234, rollback target). Only #119 (narrow line spacing toggle in the transcription list) is new.
+- `public/models-ndl-lite/` stayed in place; `.assetsignore` (#113) kept the onnx files out, the deploy passed first time.
+
+## 2026-12-05 deploy (#117 + #118)
+
+- Deployed 2026-12-05 16:28 UTC (2026-12-06 01:28 JST) from main a99211b: version 58146146; previous version 06d4eedb
+  (#119, rollback target). New: #117 (continue where you stopped, browser only; Stage 3) and #118 (assignee per book; Stage 4).
+- #118 conflicted when squash-merged after #117 and was rebased onto main (unit 704, typecheck, lint, build passed).
+- Checked on production with books-list (config 7e8e0037: four statuses, `"assignment": true`): four stages,
+  the assignee column, bulk assignment and the 11 collaborators in the picker. "Continue" was checked locally on a99211b.
+
+## 2026-12-05 deploy (#120)
+
+- Deployed 2026-12-05 17:01 UTC (2026-12-06 02:01 JST) from main 6e91597 in a clean worktree at origin/main:
+  version 1d20e233; previous version 58146146 (rollback target). Only #120 (editor header no longer crowded when the
+  assignee is on: small "assignee ▾" button, logo outside the shrinking part) is new.
+- The first request after the deploy still returned the old entry script (index-CEvDgMP2.js); a few seconds later
+  every request, with and without a cache-busting query, returned the new one (index-BI6TTdzq.js).
+
+## 2026-12-06 deploy (#121)
+
+- Deployed (morning JST) from main 18180d3: version a1001e6c-6e80-4aca-86d0-6d15a843038e. Status and assignee in the
+  editor apply to the whole book again (per page in the page list). smoke:ocr-books-status 3/3 passed.
+
+## 2026-12-06 deploy (#122)
+
+- Deployed from main 84bb812 in a clean worktree at origin/main: version eeb48fd0-82f7-489e-8eb5-5a540401468a;
+  previous version a1001e6c (rollback target). Only #122 (the "last update" column in the book lists: last commit
+  per book via GET /repos/{o}/{r}/commits, visible rows only) is new.
+- Checked on production (utsushi.ldas.jp, signed in) with a private six-book test data repository: the column shows
+  "nakamura196 · 4 日前" for all six books. tei-editor.ldas.jp answers 301 to utsushi.ldas.jp.
+
+### 2026-12-06 (2): #123
+
+- #123 (line details under the text; page buttons by the image with a left/right swap) had been reported to the
+  client as live on the morning of 12-06, but it was still an open PR. Merged (1972433) and deployed by nakamura196
+  from a clean worktree at origin/main: version c0913b3f-7ff8-47b1-8cee-d987aa6ff387; previous version
+  eeb48fd0 (rollback target).
+- Checked on production: the served index-BhzTPgPs.js contains the new message "ページ送りの左右を入れ替える".
+- To keep this from happening again, CLAUDE.md gets a "Deploy after merge" section (#126).
+- #125 (ea19cce, merged 33 s after #123, about 3 minutes before this deploy) is NOT in c0913b3f. Checked on
+  2026-12-06 with a private 2,389-book data repository (signed in): none of the served chunks contains
+  the new message `lastCommitPaused`, `sessionStorage` appears only in React Router's code, nothing is written to
+  sessionStorage, and a reload asked GitHub again for the same 22 visible rows. So the worktree was built at
+  1972433, before #125 landed. #125 (ask only for rows visible 0.3 s after scrolling stops, stop below 10% of the
+  hourly limit, keep answers 10 minutes in sessionStorage) goes live with the next deploy from origin/main.
+- Lesson: after a deploy, check that the served bundle contains a string from every PR meant to go out, not only
+  from one of them.
+
+## 2026-12-06 deploy (#125)
+
+- Deployed from origin/main a27bf93 in a clean worktree: version 70e0699f-012d-40f4-ad10-20bf87c50602; previous
+  version c0913b3f (rollback target). New for users: #125 only (#124 and #127 touch tests only).
+- Checked on production with the private 2,389-book data repository (signed in): the served index-DXWPu7KL.js
+  contains the `lastCommitPaused` message; the first visit asked for the 21 visible rows and stored the answers in
+  sessionStorage; a reload asked 0 times; scrolling the whole list top to bottom in 5.6 s (112 steps, 50 ms apart)
+  then waiting 3 s asked 12 times, only for the rows left on screen at the bottom. Before #125 the same scroll could
+  queue a call for every row passed (up to 2,389).
