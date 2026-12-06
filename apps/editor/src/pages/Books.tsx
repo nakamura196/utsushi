@@ -6,10 +6,10 @@
 // gets a read-only list from its index file instead (docs/plans/ocr-books.md), so
 // nothing is ever written into an OCR (Toyo Bunko) repository from this page.
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'use-intl'
 import { errorText } from '@/lib/error-text'
-import { BookOpen, ChevronRight, Download, ExternalLink, FileText, ImagePlus, Library, Plus, Search } from 'lucide-react'
+import { ChevronRight, Download, ExternalLink, FileText, ImagePlus, Library, Plus, Search } from 'lucide-react'
 import { useSession } from '@/lib/session'
 import { useSearchParams } from '@/src/navigation'
 import { Link, useRouter } from '@/src/i18n/navigation'
@@ -18,19 +18,25 @@ import { booksConfigOf, resolveEditorMode, workflowStatusesOf, type BooksConfig,
 import { AssigneeChooser } from '@/components/books/AssigneeChooser'
 import { type Assignee } from '@/lib/assignment-change'
 import { listCollaborators } from '@/lib/collaborators'
-import { bookmarkKey, readBookmarks } from '@/lib/bookmarks'
-import { compareBookNames, countBookStatuses, type BooksIndex } from '@/lib/ocr-books'
-import { downloadCsv, csvFileName, geneticPagesCsv, ocrBooksCsv, type GeneticPageRow } from '@/lib/books-csv'
+import { bookmarkKey, readBookmark, readBookmarks } from '@/lib/bookmarks'
+import { aggregateAssignee, type AssigneeAggregate } from '@/lib/workflow/aggregate'
+import { geneticAdapter, ocrAdapter } from '@/lib/workflow/adapters'
+import { geneticBookmarkIndex, geneticBookmarkKey, pageNameOfPath } from '@/lib/workflow/bookmark-target'
+import { compareBookNames, type BooksIndex, type BooksIndexEntry } from '@/lib/ocr-books'
+import { bookAssigneeView, bookStatusView, type CanvasRow } from '@/lib/canvas-workflow'
+import { downloadCsv, csvFileName, canvasListCsv, geneticPagesCsv, ocrBooksCsv, type CanvasCsvRow, type GeneticPageRow } from '@/lib/books-csv'
+import { CanvasTable, type CanvasListRow } from '@/components/books/CanvasTable'
+import { assigneeText } from '@/lib/assignment-change'
+import type { CanvasEditValues } from '@/lib/workflow/adapter'
 import { useStatusLabels } from '@/lib/use-status-labels'
 import {
   finishedCount,
   finishedId,
-  finishedPercent,
   isDefaultStatuses,
+  tallyStatuses,
   statusIndexOf,
   statusStageOf,
   middleRankOf,
-  type StatusStage,
   type WorkflowStatus,
 } from '@/lib/workflow-statuses'
 import {
@@ -49,10 +55,10 @@ import {
   getPageSummary,
   listBooks,
   mapLimit,
+  readBookCanvases,
   readBooksIndex,
-  setFileBookAssignments,
+  type BookCanvases,
   type BookDetail,
-  type BookEntry,
   type BookListing,
 } from '@/lib/book-store'
 import { fetchManifest } from '@/lib/page-image'
@@ -62,6 +68,7 @@ import { isReadOnly, useRepoAccess } from '@/lib/repo-access'
 import { TrialBanner } from '@/components/TrialBanner'
 import { latestStatusChange, StatusChangeLabel } from '@/components/books/StatusChangeLabel'
 import { middleTone } from '@/components/books/status-tones'
+import { StatusBadge } from '@/components/books/StatusBadge'
 
 const inputClass =
   'w-full px-2 py-1.5 text-sm border border-[var(--ds-border)] rounded bg-[var(--ds-bg)] text-[var(--ds-fg)] placeholder:text-[var(--ds-fg-muted)] placeholder:opacity-70'
@@ -78,6 +85,13 @@ export const booksHref = (owner: string, repo: string, book?: string, branch?: s
   if (book) q.set('book', book)
   return `/books?${q.toString()}`
 }
+/** The canvas list of one OCR book (the book file's path). */
+export const canvasListHref = (owner: string, repo: string, file: string, branch?: string) => {
+  const q = new URLSearchParams({ owner, repo, file })
+  if (branch) q.set('branch', branch)
+  return `/books?${q.toString()}`
+}
+const dirOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 const githubHref = (owner: string, repo: string, branch?: string) => {
   const q = new URLSearchParams({ owner, repo })
   if (branch) q.set('branch', branch)
@@ -133,9 +147,11 @@ export default function Books() {
   const owner = searchParams.get('owner') ?? ''
   const repo = searchParams.get('repo') ?? ''
   const book = searchParams.get('book') ?? ''
+  // An OCR book (one TEI file): its canvas list (Stage 5b).
+  const file = (searchParams.get('file') ?? '').replace(/^\/+/, '')
   const branch = (searchParams.get('branch') || searchParams.get('gh_branch') || '').trim() || undefined
   // Where to look for `.tei-editor.json`: a book's own folder (a book name is its folder's path), else `folder`.
-  const folder = book || (searchParams.get('folder') ?? '').replace(/^\/+|\/+$/g, '')
+  const folder = book || (file ? dirOf(file) : (searchParams.get('folder') ?? '').replace(/^\/+|\/+$/g, ''))
   const [mode, setMode] = useState<{ key: string; config?: EditorModeConfig; error?: string } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const key = `${owner}/${repo}@${branch ?? ''}:${folder}`
@@ -192,7 +208,11 @@ export default function Books() {
     return (
       <Shell>
         {trialBanner}
-        <FileBookList owner={owner} repo={repo} branch={branch} config={booksConfig} statuses={statuses} assignment={mode.config?.assignment === true} />
+        {file ? (
+          <FileCanvasList owner={owner} repo={repo} branch={branch} file={file} config={booksConfig} statuses={statuses} assignment={mode.config?.assignment === true} />
+        ) : (
+          <FileBookList owner={owner} repo={repo} branch={branch} config={booksConfig} statuses={statuses} assignment={mode.config?.assignment === true} />
+        )}
       </Shell>
     )
   }
@@ -200,9 +220,9 @@ export default function Books() {
     <Shell>
       {trialBanner}
       {book ? (
-        <BookPage owner={owner} repo={repo} branch={branch} name={book} folder={booksConfig.root} statuses={statuses} />
+        <BookPage owner={owner} repo={repo} branch={branch} name={book} folder={booksConfig.root} statuses={statuses} assignment={mode.config?.assignment === true} />
       ) : (
-        <BookList owner={owner} repo={repo} branch={branch} root={booksConfig.root} statuses={statuses} />
+        <GeneticBookList owner={owner} repo={repo} branch={branch} root={booksConfig.root} statuses={statuses} assignment={mode.config?.assignment === true} />
       )}
     </Shell>
   )
@@ -278,59 +298,6 @@ const cardClass =
 
 const MAX_LIST_SUMMARY_PAGES = 200
 
-/** Colours follow the position in the status list: the last is green, those between are `middleTone`, the first is grey. */
-function statusBadgeStyle(stage: StatusStage, middleRank = 0): { pill: string; dot: string } {
-  if (stage === 'last') {
-    return {
-      pill: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
-      dot: 'bg-emerald-500',
-    }
-  }
-  if (stage === 'middle') {
-    const { pill, dot } = middleTone(middleRank)
-    return { pill, dot }
-  }
-  if (stage === 'unset') {
-    return {
-      pill: 'bg-transparent text-[var(--ds-fg-muted)] border-dashed border-[var(--ds-border)]',
-      dot: 'border border-neutral-400',
-    }
-  }
-  if (stage === 'unknown') {
-    return {
-      pill: 'bg-transparent text-red-800 border-dashed border-red-300 dark:text-red-300 dark:border-red-800',
-      dot: 'bg-red-400',
-    }
-  }
-  return {
-    pill: 'bg-[var(--ds-surface)] text-[var(--ds-fg-muted)] border-[var(--ds-border)]',
-    dot: 'bg-neutral-400',
-  }
-}
-
-function StatusBadge({
-  status,
-  stage,
-  label,
-  middleRank = 0,
-}: {
-  status: string | null
-  stage: StatusStage
-  label: string
-  middleRank?: number
-}) {
-  const { pill, dot } = statusBadgeStyle(stage, middleRank)
-  return (
-    <span
-      className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded-full border shrink-0 whitespace-nowrap ${pill}`}
-      data-page-status={status ?? 'unset'}
-    >
-      <span className={`w-1.5 h-1.5 rounded-full ${dot}`} aria-hidden />
-      {label}
-    </span>
-  )
-}
-
 /** One segment per status after the first (the first is "nothing done yet"): the last green, the ones between in `middleTone` colours. */
 function ProgressBar({
   progress,
@@ -397,21 +364,453 @@ function useProgressTexts(statuses: readonly WorkflowStatus[]) {
   }
 }
 
-// ------------------------------------------------------------------ book list
+// ------------------------------------------------------------------ book list (one component, both layouts)
 
-/** The first page's image stands in for a cover. */
-function BookCover({ owner, repo, branch, book, graphic }: { owner: string; repo: string; branch?: string; book: BookEntry; graphic?: string }) {
-  if (!book.meta.pages[0]) {
-    return (
-      <div className="w-full aspect-[3/4] flex items-center justify-center bg-[var(--ds-surface)] text-[var(--ds-fg-muted)]">
-        <BookOpen aria-hidden className="w-10 h-10 opacity-50" />
-      </div>
-    )
-  }
-  return <PageThumbnail owner={owner} repo={repo} branch={branch} book={book.name} graphic={graphic} alt="" className="w-full aspect-[3/4]" px={400} />
+/** One row of the book list, whatever the layout: the data wrappers below build it, `BookListView` shows it. */
+interface BookRowModel {
+  /** The book's id as shown (shelf number / folder name); unique in the list. */
+  name: string
+  title: string
+  /** A second line under the title (holder, shelfmark), when there is one. */
+  subtitle?: string
+  pages: number
+  /** One status or the counts; null while the pages are still being read. */
+  status: ReturnType<typeof bookStatusView> | null
+  statusAt?: string
+  statusBy?: string
+  assignee: ReturnType<typeof bookAssigneeView>
+  /** The canvas list of the book. */
+  openHref: string
+  editorHref: string
+  /** 'editor': the book's name opens the editor and a small link opens the canvas list (OCR, as before Stage 5). */
+  nameOpens?: 'editor'
+  resume?: { href: string; page: number; at: string }
+  /** A small cover image (genetic layouts have one). */
+  cover?: ReactNode
+  /** Who set the status marked `credit`, per status (OCR index). */
+  stages?: Record<string, { by?: string; at?: string }>
 }
 
-function BookList({ owner, repo, branch, root, statuses }: { owner: string; repo: string; branch?: string; root: string; statuses: readonly WorkflowStatus[] }) {
+const assigneeNamesOf = (v: ReturnType<typeof bookAssigneeView>) => (v.kind === 'one' ? [v.name] : v.kind === 'several' ? v.names : [])
+
+/** 'all', 'unset' (no status), '__unknown' (a status not in the list), or a status id of the list. */
+type FileBookFilter = string
+const UNKNOWN_FILTER = '__unknown'
+
+function BookListView({
+  owner,
+  repo,
+  statuses,
+  assignment,
+  rows,
+  overview,
+  showCredit,
+  onAssign,
+  onCsv,
+  csvDisabled = false,
+  csvTitle,
+  actions,
+  footer,
+}: {
+  owner: string
+  repo: string
+  statuses: readonly WorkflowStatus[]
+  /** `"assignment": true` in the config: the assignee column, filter and bulk assignment (docs/plans/workflow-status.md (c)). */
+  assignment: boolean
+  rows: readonly BookRowModel[]
+  /** A replacement for the default summary line and bar (the book-level tally). */
+  overview?: ReactNode
+  /** Show the column of who set the `credit` status (needs `stages` on the rows). */
+  showCredit: boolean
+  /** Assign whole books in ONE commit; returns the names of the books that really changed. */
+  onAssign: (names: string[], assignee: Assignee | null, login: string) => Promise<string[]>
+  /** The CSV of the rows on screen (their names, in order). */
+  onCsv: (names: string[]) => void
+  csvDisabled?: boolean
+  csvTitle?: string
+  actions?: ReactNode
+  footer?: ReactNode
+}) {
+  const t = useTranslations('Books')
+  const te2 = useTranslations('BookErrors')
+  const { data: session } = useSession()
+  const login = session?.user?.login
+  const readOnly = isReadOnly(useRepoAccess(owner, repo))
+  const [assigneeFilter, setAssigneeFilter] = useState('')
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [assigning, setAssigning] = useState(false)
+  const [assignNote, setAssignNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const [collaborators, setCollaborators] = useState<string[]>([])
+  const canAssign = assignment && !!login && !readOnly
+  useEffect(() => {
+    let cancelled = false
+    if (canAssign) void listCollaborators(owner, repo).then((c) => !cancelled && setCollaborators(c))
+    return () => {
+      cancelled = true
+    }
+  }, [canAssign, owner, repo])
+  const text = useProgressTexts(statuses)
+  const statusLabel = text.labels.label
+  const [filter, setFilter] = useState<FileBookFilter>('all')
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<'shelf' | 'changed'>('shelf')
+  // The status marked `credit` in the config: the list shows who set it last, and can be filtered by that person.
+  const creditStatus = showCredit ? statuses.find((s) => s.credit) : undefined
+  const [person, setPerson] = useState('')
+
+  // A book whose canvases have different statuses is counted apart ("mixed"): it is neither done nor not started.
+  const counts = useMemo(() => {
+    const views = rows.map((r) => r.status).filter((v): v is NonNullable<typeof v> => v !== null)
+    const tally = tallyStatuses(views.flatMap((v) => (v.kind === 'one' ? [v.status] : [])), statuses)
+    const mixed = views.filter((v) => v.kind === 'mixed').length
+    const total = tally.total + mixed
+    const finished = finishedCount(tally, statuses)
+    return { ...tally, total, mixed, finished, percent: total > 0 ? Math.round((finished / total) * 100) : 0 }
+  }, [rows, statuses])
+  // Does a book have a canvas in this state? (one status for the whole book, or some canvases among several)
+  const matchesStatus = useCallback(
+    (r: BookRowModel, f: string) => {
+      const v = r.status
+      if (!v) return false
+      if (v.kind === 'one') return f === 'unset' ? !v.status : f === UNKNOWN_FILTER ? !!v.status && statusIndexOf(statuses, v.status) < 0 : v.status === f
+      if (f === 'unset') return v.unset > 0
+      if (f === UNKNOWN_FILTER) return Object.keys(v.counts).some((id) => statusIndexOf(statuses, id) < 0)
+      return (v.counts[f] ?? 0) > 0
+    },
+    [statuses],
+  )
+  const people = useMemo(() => {
+    if (!creditStatus) return []
+    const set = new Set<string>()
+    for (const r of rows) {
+      const by = r.stages?.[creditStatus.id]?.by
+      if (by) set.add(by)
+    }
+    return [...set].sort((a, b) => a.localeCompare(b))
+  }, [rows, creditStatus])
+  const assignees = useMemo(() => {
+    if (!assignment) return []
+    return [...new Set(rows.flatMap((r) => assigneeNamesOf(r.assignee)))].sort((a, b) => a.localeCompare(b))
+  }, [rows, assignment])
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const matched = rows.filter((r) => {
+      if (assignment && assigneeFilter) {
+        const names = assigneeNamesOf(r.assignee)
+        if (assigneeFilter === '__none' ? names.length > 0 : !names.some((n) => n === assigneeFilter)) return false
+      }
+      if (creditStatus && person && r.stages?.[creditStatus.id]?.by !== person) return false
+      if (filter !== 'all' && !matchesStatus(r, filter)) return false
+      return !q || r.name.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)
+    })
+    if (sort === 'changed') {
+      // Most recent status change first; books never changed keep shelf order at the end.
+      const at = (r: BookRowModel) => (r.statusAt ? Date.parse(r.statusAt) || 0 : 0)
+      return [...matched].sort((a, b) => at(b) - at(a))
+    }
+    return matched
+  }, [rows, filter, query, sort, creditStatus, person, assignment, assigneeFilter, matchesStatus])
+  const hasCover = rows.some((r) => r.cover)
+
+  // Assign the selected books in ONE commit.
+  const assignSelected = async (assignee: Assignee | null) => {
+    if (!login) return
+    const names = visible.filter((r) => selected.has(r.name)).map((r) => r.name)
+    if (names.length === 0) return
+    setAssigning(true)
+    setAssignNote(null)
+    try {
+      const done = await onAssign(names, assignee, login)
+      setSelected(new Set())
+      const who = assignee?.login ?? assignee?.name ?? ''
+      setAssignNote({
+        kind: 'ok',
+        text: done.length === 0 ? t('assigneeUnchanged') : assignee ? t('assigneeSaved', { count: done.length, who }) : t('assigneeClearedSaved', { count: done.length }),
+      })
+    } catch (error) {
+      setAssignNote({ kind: 'error', text: t('assigneeFailed', { detail: errorText(error, te2) }) })
+      throw error
+    } finally {
+      setAssigning(false)
+    }
+  }
+  const visibleNames = visible.map((r) => r.name)
+  const allShownSelected = visibleNames.length > 0 && visibleNames.every((n) => selected.has(n))
+  const selectedShown = visibleNames.filter((n) => selected.has(n)).length
+
+  return (
+    <>
+      <section
+        className="rounded-lg border border-[var(--ds-border)] bg-[var(--ds-bg)] px-4 py-3 flex flex-col gap-2.5"
+        data-testid="file-books-progress"
+      >
+        {overview ?? (
+          <>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+              <span className="font-medium">{text.books(counts)}</span>
+            </div>
+            <ProgressBar progress={counts} statuses={statuses} />
+          </>
+        )}
+        <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label={t('filterAll')}>
+          {['all', 'unset', ...statuses.map((s) => s.id), ...(rows.some((r) => matchesStatus(r, UNKNOWN_FILTER)) ? [UNKNOWN_FILTER] : [])].map((f) => {
+            const active = filter === f
+            const count = f === 'all' ? rows.length : rows.filter((r) => matchesStatus(r, f)).length
+            return (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                aria-pressed={active}
+                data-filter={f === UNKNOWN_FILTER ? 'unknown' : f}
+                className={`px-2.5 py-1 rounded-full border cursor-pointer transition ${
+                  active
+                    ? 'bg-[var(--ds-primary)] text-white border-[var(--ds-primary)]'
+                    : 'border-[var(--ds-border)] text-[var(--ds-fg-muted)] hover:bg-[var(--ds-surface)]'
+                }`}
+              >
+                {f === 'all' ? t('filterAll') : f === UNKNOWN_FILTER ? t('statusUnknown') : statusLabel(f === 'unset' ? null : f)} ({count})
+              </button>
+            )
+          })}
+        </div>
+      </section>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="relative block w-full max-w-sm">
+          <span className="sr-only">{t('searchBooks')}</span>
+          <Search aria-hidden className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-[var(--ds-fg-muted)]" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('searchBooks')} className={`${inputClass} pl-8`} />
+        </label>
+        <label className="flex items-center gap-1.5 text-xs text-[var(--ds-fg-muted)]">
+          {t('sortBy')}
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as 'shelf' | 'changed')}
+            className="rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 py-1 text-xs text-[var(--ds-fg)]"
+            data-testid="file-books-sort"
+          >
+            <option value="shelf">{t('sortShelf')}</option>
+            <option value="changed">{t('sortStatusChanged')}</option>
+          </select>
+        </label>
+        {creditStatus && (
+          <label className="flex items-center gap-1.5 text-xs text-[var(--ds-fg-muted)]">
+            {t('creditPerson', { status: statusLabel(creditStatus.id) })}
+            <select
+              value={person}
+              onChange={(e) => setPerson(e.target.value)}
+              className="rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 py-1 text-xs text-[var(--ds-fg)]"
+              data-testid="file-books-credit-filter"
+            >
+              <option value="">{t('creditPersonAll')}</option>
+              {people.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {assignment && (
+          <label className="flex items-center gap-1.5 text-xs text-[var(--ds-fg-muted)]">
+            {t('assignee')}
+            <select
+              value={assigneeFilter}
+              onChange={(e) => setAssigneeFilter(e.target.value)}
+              className="rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 py-1 text-xs text-[var(--ds-fg)]"
+              data-testid="file-books-assignee-filter"
+            >
+              <option value="">{t('assigneeFilterAll')}</option>
+              <option value="__none">{t('assigneeFilterNone')}</option>
+              {assignees.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <CsvButton onClick={() => onCsv(visibleNames)} disabled={visible.length === 0 || csvDisabled} title={csvTitle} />
+          {actions}
+        </span>
+      </div>
+      {canAssign && (
+        <div className="flex flex-wrap items-center gap-3 rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 py-2" data-testid="file-books-assign-bar">
+          <span className="text-sm" data-testid="file-books-selected-count">{t('selectedCount', { count: selectedShown })}</span>
+          <AssigneeChooser collaborators={collaborators} busy={assigning} applyLabel={t('assignSelected', { count: selectedShown })} onApply={assignSelected} />
+          {selectedShown === 0 && <span className="text-xs text-[var(--ds-fg-muted)]">{t('selectBooksFirst')}</span>}
+        </div>
+      )}
+      {assignNote && (
+        <p className={`text-sm ${assignNote.kind === 'error' ? 'text-red-600' : 'text-[var(--ds-fg-muted)]'}`} role="status" data-testid="file-books-assign-note">
+          {assignNote.text}
+        </p>
+      )}
+      {visible.length === 0 ? (
+        <p className="text-sm text-[var(--ds-fg-muted)]">{t('noMatchingBooks')}</p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-[var(--ds-border)]">
+          <table className="w-full text-sm" data-testid="file-books-table">
+            <thead className="bg-[var(--ds-surface)] text-xs text-[var(--ds-fg-muted)] text-left">
+              <tr>
+                {canAssign && (
+                  <th className="px-3 py-2 w-8">
+                    <input
+                      type="checkbox"
+                      aria-label={t('selectAllShown')}
+                      checked={allShownSelected}
+                      onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...visibleNames]) : new Set([...selected].filter((n) => !visibleNames.includes(n))))}
+                      data-testid="file-books-select-all"
+                    />
+                  </th>
+                )}
+                <th className="px-3 py-2 font-medium whitespace-nowrap">{t('shelfNumber')}</th>
+                {hasCover && <th className="px-3 py-2 w-14"><span className="sr-only">{t('cover')}</span></th>}
+                <th className="px-3 py-2 font-medium">{t('bookTitle')}</th>
+                <th className="px-3 py-2 font-medium text-right whitespace-nowrap">{t('pages')}</th>
+                <th className="px-3 py-2 font-medium whitespace-nowrap">{t('status')}</th>
+                <th className="px-3 py-2 font-medium whitespace-nowrap">{t('statusChanged')}</th>
+                {assignment && <th className="px-3 py-2 font-medium whitespace-nowrap" data-testid="file-books-assignee-head">{t('assignee')}</th>}
+                {creditStatus && <th className="px-3 py-2 font-medium whitespace-nowrap" data-testid="file-books-credit-head">{statusLabel(creditStatus.id)}</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((r) => (
+                <tr key={r.name} className="border-t border-[var(--ds-border)] hover:bg-[var(--ds-surface)]">
+                  {canAssign && (
+                    <td className="px-3 py-2">
+                      <input
+                        type="checkbox"
+                        aria-label={t('selectBook', { name: r.name })}
+                        checked={selected.has(r.name)}
+                        onChange={(ev) => setSelected((prev) => { const next = new Set(prev); if (ev.target.checked) next.add(r.name); else next.delete(r.name); return next })}
+                        data-testid="file-books-select"
+                      />
+                    </td>
+                  )}
+                  <td className="px-3 py-2 font-mono whitespace-nowrap">
+                    {r.nameOpens === 'editor' ? (
+                      <Link href={r.editorHref} className="inline-flex items-center gap-1.5 text-[var(--ds-primary)] hover:underline" data-testid="file-books-name">
+                        <FileText aria-hidden className="w-3.5 h-3.5" />
+                        {r.name}
+                      </Link>
+                    ) : (
+                      <Link href={r.openHref} className="inline-flex items-center gap-1.5 text-[var(--ds-primary)] hover:underline" title={t('openCanvasList')} data-testid="file-books-open">
+                        <FileText aria-hidden className="w-3.5 h-3.5" />
+                        {r.name}
+                      </Link>
+                    )}
+                    {r.resume && (
+                      <Link
+                        href={r.resume.href}
+                        className="ml-2 text-xs text-[var(--ds-primary)] hover:underline font-sans"
+                        title={t('continueFromTitle', { page: r.resume.page, date: new Date(r.resume.at).toLocaleDateString() })}
+                        data-testid="book-continue"
+                      >
+                        {t('continueFrom', { page: r.resume.page })}
+                      </Link>
+                    )}
+                  </td>
+                  {hasCover && <td className="px-3 py-1" data-testid="file-books-cover">{r.cover}</td>}
+                  <td className="px-3 py-2">
+                    {r.title}
+                    {r.nameOpens === 'editor' ? (
+                      <Link href={r.openHref} className="ml-2 text-xs text-[var(--ds-fg-muted)] hover:underline" title={t('openCanvasList')} data-testid="file-books-open">
+                        {t('openCanvasListShort')}
+                      </Link>
+                    ) : (
+                      <Link href={r.editorHref} className="ml-2 text-xs text-[var(--ds-fg-muted)] hover:underline" data-testid="file-books-editor">
+                        {t('openEditorShort')}
+                      </Link>
+                    )}
+                    {r.subtitle && <span className="block text-xs text-[var(--ds-fg-muted)]">{r.subtitle}</span>}
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
+                    {r.pages > 0 ? r.pages : <span className="text-xs text-[var(--ds-fg-muted)]">{t('noTextYet')}</span>}
+                  </td>
+                  <td className="px-3 py-2" data-testid="file-books-status">
+                    {(() => {
+                      const v = r.status
+                      if (!v) return <span className="text-[11px] text-[var(--ds-fg-muted)]">{t('progressLoading')}</span>
+                      if (v.kind === 'one') {
+                        return <StatusBadge status={v.status ?? null} stage={statusStageOf(statuses, v.status)} middleRank={middleRankOf(statuses, v.status)} label={statusLabel(v.status)} />
+                      }
+                      // The canvases differ: a small bar and the counts per status.
+                      const values = [...Object.entries(v.counts).flatMap(([id, n]) => Array<string | null>(n).fill(id)), ...Array<string | null>(v.unset).fill(null)]
+                      const progress = countProgress(values, statuses)
+                      return (
+                        <div className="flex flex-col gap-1 min-w-36" title={text.breakdown(progress)}>
+                          <ProgressBar progress={progress} statuses={statuses} compact />
+                          <span className="text-[11px] text-[var(--ds-fg-muted)] whitespace-nowrap" data-testid="file-books-status-counts">
+                            {text.breakdown(progress)}
+                          </span>
+                        </div>
+                      )
+                    })()}
+                  </td>
+                  <td className="px-3 py-2 max-w-48">
+                    {r.statusAt ? <StatusChangeLabel by={r.statusBy} at={r.statusAt} className="flex-wrap" /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
+                  </td>
+                  {assignment && (
+                    <td className="px-3 py-2 whitespace-nowrap" data-testid="file-books-assignee">
+                      {r.assignee.kind === 'one' ? (
+                        r.assignee.name
+                      ) : r.assignee.kind === 'several' ? (
+                        <span title={r.assignee.names.join(', ')}>{t('assigneeSeveral')}</span>
+                      ) : (
+                        <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>
+                      )}
+                    </td>
+                  )}
+                  {creditStatus && (
+                    <td className="px-3 py-2 max-w-48" data-testid="file-books-credit">
+                      {r.stages?.[creditStatus.id] ? (
+                        <StatusChangeLabel by={r.stages[creditStatus.id].by || undefined} at={r.stages[creditStatus.id].at} className="flex-wrap" />
+                      ) : (
+                        <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {footer}
+    </>
+  )
+}
+
+/** The page counts of a genetic book's pages as a status view: one status when all are alike, else the counts. */
+function geneticStatusView(pages: readonly PageSummary[], statuses: readonly WorkflowStatus[]): ReturnType<typeof bookStatusView> | null {
+  if (pages.length === 0) return null
+  const counts: Record<string, number> = {}
+  let unset = 0
+  for (const s of pages) {
+    const st = summaryStatus(s, statuses)
+    if (st) counts[st] = (counts[st] ?? 0) + 1
+    else unset++
+  }
+  return bookStatusView({ statusCounts: counts, statusUnset: unset })
+}
+
+function GeneticBookList({
+  owner,
+  repo,
+  branch,
+  root,
+  statuses,
+  assignment = false,
+}: {
+  owner: string
+  repo: string
+  branch?: string
+  root: string
+  statuses: readonly WorkflowStatus[]
+  assignment?: boolean
+}) {
   const t = useTranslations('Books')
   const text = useProgressTexts(statuses)
   const tTrial = useTranslations('Trial')
@@ -464,40 +863,90 @@ function BookList({ owner, repo, branch, root, statuses }: { owner: string; repo
     if (allPaths.length === 0) return null
     const loaded = allPaths.filter((p) => summaries[p])
     if (loaded.length === 0) return null
-    return {
-      counts: countProgress(loaded.map((p) => summaryStatus(summaries[p], statuses)), statuses),
-      loaded: loaded.length,
-      total: allPaths.length,
-      capped: allPaths.length > MAX_LIST_SUMMARY_PAGES,
-    }
+    return { counts: countProgress(loaded.map((p) => summaryStatus(summaries[p], statuses)), statuses), loaded: loaded.length }
   }, [listing, summaries, statuses])
 
   const locale = useLocale()
+  // Where this browser stopped in each book (lib/bookmarks.ts); nothing is read from GitHub for it.
+  const bookmarks = useMemo(() => readBookmarks(), [])
+
+  const rows = useMemo<BookRowModel[]>(() => {
+    if (!listing) return []
+    return listing.books.map((b) => {
+      const loadedPages = b.meta.pages.map((p) => summaries[pagePath(b.name, p)]).filter((s): s is PageSummary => Boolean(s))
+      const lastChange = latestStatusChange(loadedPages.map((s) => (s.statusChange ? { by: s.statusChange.by ?? s.statusChange.who, at: s.statusChange.when } : null)))
+      // One name when every page has the same assignee, else "several"; only once all pages were read.
+      const allRead = b.meta.pages.length > 0 && loadedPages.length === b.meta.pages.length
+      const agg = assignment && allRead ? aggregateAssignee(loadedPages.map((s) => s.assignee)) : ({ kind: 'none' } as AssigneeAggregate)
+      const assignee: BookRowModel['assignee'] =
+        agg.kind === 'one'
+          ? { kind: 'one', name: agg.name }
+          : agg.kind === 'several'
+            ? { kind: 'several', names: [...new Set(loadedPages.map((s) => s.assignee).filter((a): a is string => !!a))].sort((x, y) => x.localeCompare(y)) }
+            : { kind: 'none' }
+      const bm = bookmarks[geneticBookmarkKey(owner, repo, branch, b.name)]
+      const bmIndex = bm ? geneticBookmarkIndex(bm, b.meta.pages) : null
+      const firstPath = b.meta.pages[0] ? pagePath(b.name, b.meta.pages[0]) : undefined
+      return {
+        name: b.name,
+        title: b.meta.title,
+        subtitle: [b.meta.holder, b.meta.shelfmark].filter(Boolean).join(' · ') || undefined,
+        pages: b.meta.pages.length,
+        status: geneticStatusView(loadedPages, statuses),
+        statusAt: lastChange?.at,
+        statusBy: lastChange?.by,
+        assignee,
+        openHref: booksHref(owner, repo, b.name, branch),
+        editorHref: firstPath ? editorHref(owner, repo, pagePath(b.name, b.meta.pages[bmIndex !== null && bmIndex >= 1 ? bmIndex : 0]), branch) : booksHref(owner, repo, b.name, branch),
+        resume:
+          bm && bmIndex !== null && bmIndex >= 1
+            ? { href: editorHref(owner, repo, pagePath(b.name, b.meta.pages[bmIndex]), branch), page: bmIndex + 1, at: bm.at }
+            : undefined,
+        cover: b.meta.pages[0] ? (
+          <PageThumbnail owner={owner} repo={repo} branch={branch} book={b.name} graphic={firstPath ? summaries[firstPath]?.graphic : undefined} alt="" className="w-10 h-14" px={120} />
+        ) : undefined,
+      }
+    })
+  }, [listing, summaries, statuses, assignment, bookmarks, owner, repo, branch])
+
+  const paths = (name: string) => (listing?.books.find((b) => b.name === name)?.meta.pages ?? []).map((p) => pagePath(name, p))
   // One row per page already read (no extra requests), in the order of the list.
-  const downloadPagesCsv = () => {
+  const downloadPagesCsv = (names: string[]) => {
     if (!listing) return
-    const rows: GeneticPageRow[] = []
-    for (const b of listing.books) {
-      for (const p of b.meta.pages) {
-        const path = pagePath(b.name, p)
+    const rowsCsv: GeneticPageRow[] = []
+    for (const n of names) {
+      for (const path of paths(n)) {
         const s = summaries[path]
         if (!s) continue
-        rows.push({ book: b.name, path, status: summaryStatus(s, statuses), by: s.statusChange?.by ?? s.statusChange?.who, at: s.statusChange?.when })
+        rowsCsv.push({ book: n, path, status: summaryStatus(s, statuses), by: s.statusChange?.by ?? s.statusChange?.who, at: s.statusChange?.when, assignee: s.assignee })
       }
     }
     downloadCsv(
-      geneticPagesCsv(rows, { statusLabel: text.labels.plain, editorUrl: (path) => absoluteEditorUrl(locale, owner, repo, path, branch) }),
+      geneticPagesCsv(rowsCsv, { statusLabel: text.labels.plain, editorUrl: (path) => absoluteEditorUrl(locale, owner, repo, path, branch), assignment }),
       csvFileName(repo, new Date()),
     )
   }
+  // Assign every page of the selected books in ONE commit.
+  const assign = async (names: string[], assignee: Assignee | null, login: string) => {
+    const all = names.flatMap(paths)
+    const written = await geneticAdapter({ owner, repo, branch }).assign(all, assignee, { login, branch })
+    const doneNames = names.filter((n) => paths(n).some((p) => written[p]))
+    const who = assignee?.login ?? assignee?.name
+    // Show it at once: the committed files differ only in their assignment line.
+    setSummaries((prev) => {
+      const next = { ...prev }
+      for (const p of all) {
+        if (!written[p]) continue
+        const { assignee: _old, ...rest } = next[p] ?? {}
+        void _old
+        next[p] = { ...rest, ...(who ? { assignee: who } : {}) }
+      }
+      return next
+    })
+    return doneNames
+  }
+
   const csvCapped = listing !== null && listing.books.reduce((n, b) => n + b.meta.pages.length, 0) > MAX_LIST_SUMMARY_PAGES
-  const csvButton = (
-    <CsvButton
-      onClick={downloadPagesCsv}
-      disabled={summaryTotal === 0 || Object.keys(summaries).length < summaryTotal}
-      title={csvCapped ? t('downloadCsvCapped', { count: MAX_LIST_SUMMARY_PAGES }) : undefined}
-    />
-  )
   const empty = listing !== null && listing.books.length === 0 && listing.broken.length === 0
   const addButton = (
     <button
@@ -515,41 +964,10 @@ function BookList({ owner, repo, branch, root, statuses }: { owner: string; repo
   return (
     <>
       <Breadcrumbs owner={owner} repo={repo} branch={branch} />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('books')}</h1>
-          <p className="text-sm text-[var(--ds-fg-muted)]">{t('booksIntro')}</p>
-        </div>
-        {listing && !empty && (
-          <div className="flex flex-wrap items-center gap-2">
-            {csvButton}
-            {!showForm && addButton}
-          </div>
-        )}
+      <div>
+        <h1 className="text-2xl font-semibold">{t('books')}</h1>
+        <p className="text-sm text-[var(--ds-fg-muted)]">{t('booksIntro')}</p>
       </div>
-      {listing && !empty && summaryTotal > 0 && (
-        <section
-          className="rounded-lg border border-[var(--ds-border)] bg-[var(--ds-bg)] px-4 py-3 flex flex-col gap-2"
-          data-testid="books-progress"
-        >
-          {repoProgress ? (
-            <>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-                <span className="font-medium">
-                  {text.pages(repoProgress.counts)}
-                </span>
-                <span className="text-xs text-[var(--ds-fg-muted)]">
-                  {text.breakdown(repoProgress.counts)}
-                  {repoProgress.loaded < summaryTotal ? ` · ${t('progressLoading')}` : ''}
-                </span>
-              </div>
-              <ProgressBar progress={repoProgress.counts} statuses={statuses} />
-            </>
-          ) : (
-            <span className="text-xs text-[var(--ds-fg-muted)]">{t('progressLoading')}</span>
-          )}
-        </section>
-      )}
       {showForm && listing && (
         <AddBookForm
           owner={owner}
@@ -572,55 +990,57 @@ function BookList({ owner, repo, branch, root, statuses }: { owner: string; repo
         />
       )}
       {listing && !empty && (
-        <ul className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {listing.books.map((b) => {
-            const firstPath = b.meta.pages[0] ? pagePath(b.name, b.meta.pages[0]) : undefined
-            const loadedPages = b.meta.pages.map((p) => summaries[pagePath(b.name, p)]).filter((s): s is PageSummary => Boolean(s))
-            const bookProgress = loadedPages.length > 0 ? countProgress(loadedPages.map((s) => summaryStatus(s, statuses)), statuses) : null
-            const lastChange = latestStatusChange(loadedPages.map((s) => (s.statusChange ? { by: s.statusChange.by ?? s.statusChange.who, at: s.statusChange.when } : null)))
-            return (
-              <li key={b.name}>
-                <Link href={booksHref(owner, repo, b.name, branch)} className={cardClass}>
-                  <BookCover owner={owner} repo={repo} branch={branch} book={b} graphic={firstPath ? summaries[firstPath]?.graphic : undefined} />
-                  <div className="p-3 flex flex-col gap-1 border-t border-[var(--ds-border)]">
-                    <span className="font-medium leading-snug line-clamp-2 group-hover:text-[var(--ds-primary)]">{b.meta.title}</span>
-                    {(b.meta.holder || b.meta.shelfmark) && (
-                      <span className="text-xs text-[var(--ds-fg-muted)] truncate">{[b.meta.holder, b.meta.shelfmark].filter(Boolean).join(' · ')}</span>
-                    )}
-                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--ds-fg-muted)]">
-                      <span>{t('pageCount', { count: b.meta.pages.length })}</span>
-                      {bookProgress && (
-                        <span className="font-medium text-[var(--ds-fg)]">
-                          {text.short(bookProgress, b.meta.pages.length)}
-                        </span>
-                      )}
+        <BookListView
+          owner={owner}
+          repo={repo}
+          statuses={statuses}
+          assignment={assignment}
+          rows={rows}
+          showCredit={false}
+          overview={
+            summaryTotal > 0 ? (
+              <div data-testid="books-progress" className="flex flex-col gap-2">
+                {repoProgress ? (
+                  <>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+                      <span className="font-medium">{text.pages(repoProgress.counts)}</span>
+                      <span className="text-xs text-[var(--ds-fg-muted)]">
+                        {text.breakdown(repoProgress.counts)}
+                        {repoProgress.loaded < summaryTotal ? ` · ${t('progressLoading')}` : ''}
+                      </span>
                     </div>
-                    {bookProgress && <ProgressBar progress={bookProgress} statuses={statuses} total={b.meta.pages.length} compact />}
-                    {lastChange && <StatusChangeLabel by={lastChange.by} at={lastChange.at} />}
-                  </div>
-                </Link>
-              </li>
-            )
-          })}
-          {listing.broken.map((b) => (
-            <li key={b.name} className="p-3 rounded-lg border border-red-300 bg-red-50 text-sm text-red-800 dark:bg-red-950 dark:text-red-200 break-words">
-              <span className="font-medium">{b.name}</span>
-              <span className="block text-xs mt-1">{b.error}</span>
-            </li>
-          ))}
-        </ul>
+                    <ProgressBar progress={repoProgress.counts} statuses={statuses} />
+                  </>
+                ) : (
+                  <span className="text-xs text-[var(--ds-fg-muted)]">{t('progressLoading')}</span>
+                )}
+              </div>
+            ) : undefined
+          }
+          onAssign={assign}
+          onCsv={downloadPagesCsv}
+          csvDisabled={summaryTotal === 0 || Object.keys(summaries).length < summaryTotal}
+          csvTitle={csvCapped ? t('downloadCsvCapped', { count: MAX_LIST_SUMMARY_PAGES }) : undefined}
+          actions={!showForm ? addButton : undefined}
+          footer={
+            listing.broken.length > 0 ? (
+              <ul className="flex flex-col gap-2">
+                {listing.broken.map((b) => (
+                  <li key={b.name} className="p-3 rounded-lg border border-red-300 bg-red-50 text-sm text-red-800 dark:bg-red-950 dark:text-red-200 break-words">
+                    <span className="font-medium">{b.name}</span>
+                    <span className="block text-xs mt-1">{b.error}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : undefined
+          }
+        />
       )}
     </>
   )
 }
 
-// ------------------------------------------------- book list, one file per book
-
-/** 'all', 'unset' (no status), '__unknown' (a status not in the list), or a status id of the list. */
-type FileBookFilter = string
-const UNKNOWN_FILTER = '__unknown'
-
-/** Books of an OCR repository where one TEI file is one book, read from the index (read only). */
+/** Books of an OCR repository where one TEI file is one book, read from the index. */
 function FileBookList({
   owner,
   repo,
@@ -634,40 +1054,16 @@ function FileBookList({
   branch?: string
   config: Extract<BooksConfig, { layout: 'file-per-book' }>
   statuses: readonly WorkflowStatus[]
-  /** `"assignment": true` in the config: the assignee column, filter and bulk assignment (docs/plans/workflow-status.md (c)). */
   assignment?: boolean
 }) {
   const t = useTranslations('Books')
-  const te2 = useTranslations('BookErrors')
-  const { data: session } = useSession()
-  const login = session?.user?.login
-  const readOnly = isReadOnly(useRepoAccess(owner, repo))
-  const [assigneeFilter, setAssigneeFilter] = useState('')
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
-  const [assigning, setAssigning] = useState(false)
-  const [assignNote, setAssignNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
-  const [collaborators, setCollaborators] = useState<string[]>([])
-  const canAssign = assignment && !!login && !readOnly
-  useEffect(() => {
-    let cancelled = false
-    if (canAssign) void listCollaborators(owner, repo).then((c) => !cancelled && setCollaborators(c))
-    return () => {
-      cancelled = true
-    }
-  }, [canAssign, owner, repo])
   const locale = useLocale()
   const text = useProgressTexts(statuses)
-  const statusLabel = text.labels.label
   const te = useTranslations('BookErrors')
   const [index, setIndex] = useState<BooksIndex | null | undefined>(undefined)
   // The error itself, translated when shown, so loading does not depend on the translator.
   const [error, setError] = useState<unknown>(null)
-  const [filter, setFilter] = useState<FileBookFilter>('all')
-  const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<'shelf' | 'changed'>('shelf')
-  // The status marked `credit` in the config: the list shows who set it last, and can be filtered by that person.
   const creditStatus = statuses.find((s) => s.credit)
-  const [person, setPerson] = useState('')
   // Where this browser stopped in each book (lib/bookmarks.ts); nothing is read from GitHub for it.
   const bookmarks = useMemo(() => readBookmarks(), [])
 
@@ -685,102 +1081,68 @@ function FileBookList({
   }, [owner, repo, branch, config.index])
   useEffect(load, [load])
 
-  const rows = useMemo(
-    () => (index ? Object.entries(index.books).sort(([a], [b]) => compareBookNames(a, b)) : []),
-    [index],
+  const entries = useMemo(() => (index ? Object.entries(index.books).sort(([a], [b]) => compareBookNames(a, b)) : []), [index])
+  const rows = useMemo<BookRowModel[]>(
+    () =>
+      entries.map(([name, e]) => {
+        const bm = bookmarks[bookmarkKey({ owner, repo, branch, path: e.file })]
+        return {
+          name,
+          title: e.title,
+          pages: e.pages,
+          status: bookStatusView(e),
+          statusAt: e.statusAt,
+          statusBy: e.statusBy,
+          assignee: bookAssigneeView(e),
+          openHref: canvasListHref(owner, repo, e.file, branch),
+          editorHref: editorHref(owner, repo, e.file, branch),
+          nameOpens: 'editor',
+          resume:
+            bm && bm.page >= 2 && !(e.pages > 0 && bm.page > e.pages)
+              ? { href: `${editorHref(owner, repo, e.file, branch)}&page=${bm.page}`, page: bm.page, at: bm.at }
+              : undefined,
+          stages: e.stages,
+        }
+      }),
+    [entries, bookmarks, owner, repo, branch],
   )
-  const counts = useMemo(() => {
-    const tally = countBookStatuses(rows.map(([, e]) => e), statuses)
-    return { ...tally, finished: finishedCount(tally, statuses), percent: finishedPercent(tally, statuses) }
-  }, [rows, statuses])
-  const people = useMemo(() => {
-    if (!creditStatus) return []
-    const set = new Set<string>()
-    for (const [, e] of rows) {
-      const by = e.stages?.[creditStatus.id]?.by
-      if (by) set.add(by)
-    }
-    return [...set].sort((a, b) => a.localeCompare(b))
-  }, [rows, creditStatus])
-  const assignees = useMemo(() => {
-    if (!assignment) return []
-    return [...new Set(rows.map(([, e]) => e.assignee).filter((a): a is string => !!a))].sort((a, b) => a.localeCompare(b))
-  }, [rows, assignment])
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    const matched = rows.filter(([name, e]) => {
-      if (assignment && assigneeFilter) {
-        if (assigneeFilter === '__none' ? !!e.assignee : e.assignee !== assigneeFilter) return false
-      }
-      if (creditStatus && person && e.stages?.[creditStatus.id]?.by !== person) return false
-      if (filter === 'unset') {
-        if (e.status) return false
-      } else if (filter === UNKNOWN_FILTER) {
-        if (!e.status || statusIndexOf(statuses, e.status) >= 0) return false
-      } else if (filter !== 'all' && e.status !== filter) {
-        return false
-      }
-      return !q || name.toLowerCase().includes(q) || e.title.toLowerCase().includes(q)
-    })
-    if (sort === 'changed') {
-      // Most recent status change first; books never changed keep shelf order at the end.
-      const at = (e: (typeof rows)[number][1]) => (e.statusAt ? Date.parse(e.statusAt) || 0 : 0)
-      return [...matched].sort(([, a], [, b]) => at(b) - at(a))
-    }
-    return matched
-  }, [rows, filter, query, sort, statuses, creditStatus, person, assignment, assigneeFilter])
 
   // The rows as on screen: filtered and sorted. Only the index is read, so no request is made.
-  const downloadBooksCsv = () =>
+  const downloadBooksCsv = (names: string[]) => {
+    const byName = new Map(entries)
     downloadCsv(
-      ocrBooksCsv(visible, {
+      ocrBooksCsv(names.flatMap((n) => (byName.has(n) ? [[n, byName.get(n)!] as [string, BooksIndexEntry]] : [])), {
         statusLabel: text.labels.plain,
         editorUrl: (file) => absoluteEditorUrl(locale, owner, repo, file, branch),
+        unsetLabel: t('statusUnset'),
         creditStatus: creditStatus?.id,
         assignment,
       }),
       csvFileName(repo, new Date()),
     )
-
-  // Assign the selected books in ONE commit (every changed book file and the index).
-  const assignSelected = async (assignee: Assignee | null) => {
-    if (!login || !index) return
-    const names = visible.filter(([name]) => selected.has(name)).map(([name]) => name)
-    if (names.length === 0) return
-    setAssigning(true)
-    setAssignNote(null)
-    try {
-      const paths = names.map((n) => index.books[n].file)
-      const written = await setFileBookAssignments(owner, repo, paths, assignee, { dir: config.dir, index: config.index, branch, login })
-      const done = names.filter((n) => written[index.books[n].file])
-      // Show it at once: the committed entries differ only in `assignee` and `updated`.
-      setIndex((prev) => {
-        if (!prev) return prev
-        const books = { ...prev.books }
-        for (const n of done) {
-          const { assignee: _old, ...rest } = books[n]
-          void _old
-          const text = assignee?.login ?? assignee?.name
-          books[n] = { ...rest, ...(text ? { assignee: text } : {}) }
-        }
-        return { ...prev, books }
-      })
-      setSelected(new Set())
-      const who = assignee?.login ?? assignee?.name ?? ''
-      setAssignNote({
-        kind: 'ok',
-        text: done.length === 0 ? t('assigneeUnchanged') : assignee ? t('assigneeSaved', { count: done.length, who }) : t('assigneeClearedSaved', { count: done.length }),
-      })
-    } catch (error) {
-      setAssignNote({ kind: 'error', text: t('assigneeFailed', { detail: errorText(error, te2) }) })
-      throw error
-    } finally {
-      setAssigning(false)
-    }
   }
-  const visibleNames = visible.map(([name]) => name)
-  const allShownSelected = visibleNames.length > 0 && visibleNames.every((n) => selected.has(n))
-  const selectedShown = visibleNames.filter((n) => selected.has(n)).length
+  // Assign whole books in ONE commit (every changed book file and the index).
+  const assign = async (names: string[], assignee: Assignee | null, login: string) => {
+    if (!index) return []
+    const paths = names.map((n) => index.books[n].file)
+    const written = await ocrAdapter({ owner, repo, branch, dir: config.dir, index: config.index }).assign(paths, assignee, { login, branch })
+    const done = names.filter((n) => written[index.books[n].file])
+    // Show it at once: the committed entries differ only in `assignee` and `updated`.
+    setIndex((prev) => {
+      if (!prev) return prev
+      const books = { ...prev.books }
+      for (const n of done) {
+        // The whole book was assigned: every canvas now has this assignee, so no "several".
+        const { assignee: _old, assignees: _several, ...rest } = books[n]
+        void _old
+        void _several
+        const who = assignee?.login ?? assignee?.name
+        books[n] = { ...rest, ...(who ? { assignee: who } : {}) }
+      }
+      return { ...prev, books }
+    })
+    return done
+  }
 
   return (
     <>
@@ -799,223 +1161,185 @@ function FileBookList({
         />
       )}
       {index && (
-        <>
-          <section
-            className="rounded-lg border border-[var(--ds-border)] bg-[var(--ds-bg)] px-4 py-3 flex flex-col gap-2.5"
-            data-testid="file-books-progress"
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-              <span className="font-medium">
-                {text.books(counts)}
-              </span>
-            </div>
-            <ProgressBar progress={counts} statuses={statuses} />
-            <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label={t('filterAll')}>
-              {['all', 'unset', ...statuses.map((s) => s.id), ...(counts.unknown > 0 ? [UNKNOWN_FILTER] : [])].map((f) => {
-                const active = filter === f
-                const count = f === 'all' ? counts.total : f === 'unset' ? counts.unset : f === UNKNOWN_FILTER ? counts.unknown : counts.byId[f]
-                return (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setFilter(f)}
-                    aria-pressed={active}
-                    data-filter={f === UNKNOWN_FILTER ? 'unknown' : f}
-                    className={`px-2.5 py-1 rounded-full border cursor-pointer transition ${
-                      active
-                        ? 'bg-[var(--ds-primary)] text-white border-[var(--ds-primary)]'
-                        : 'border-[var(--ds-border)] text-[var(--ds-fg-muted)] hover:bg-[var(--ds-surface)]'
-                    }`}
-                  >
-                    {f === 'all' ? t('filterAll') : f === UNKNOWN_FILTER ? t('statusUnknown') : statusLabel(f === 'unset' ? null : f)} ({count})
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="relative block w-full max-w-sm">
-              <span className="sr-only">{t('searchBooks')}</span>
-              <Search aria-hidden className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-[var(--ds-fg-muted)]" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('searchBooks')}
-                className={`${inputClass} pl-8`}
-              />
-            </label>
-            <label className="flex items-center gap-1.5 text-xs text-[var(--ds-fg-muted)]">
-              {t('sortBy')}
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as 'shelf' | 'changed')}
-                className="rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 py-1 text-xs text-[var(--ds-fg)]"
-                data-testid="file-books-sort"
-              >
-                <option value="shelf">{t('sortShelf')}</option>
-                <option value="changed">{t('sortStatusChanged')}</option>
-              </select>
-            </label>
-            {creditStatus && (
-              <label className="flex items-center gap-1.5 text-xs text-[var(--ds-fg-muted)]">
-                {t('creditPerson', { status: statusLabel(creditStatus.id) })}
-                <select
-                  value={person}
-                  onChange={(e) => setPerson(e.target.value)}
-                  className="rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 py-1 text-xs text-[var(--ds-fg)]"
-                  data-testid="file-books-credit-filter"
-                >
-                  <option value="">{t('creditPersonAll')}</option>
-                  {people.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {assignment && (
-              <label className="flex items-center gap-1.5 text-xs text-[var(--ds-fg-muted)]">
-                {t('assignee')}
-                <select
-                  value={assigneeFilter}
-                  onChange={(e) => setAssigneeFilter(e.target.value)}
-                  className="rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 py-1 text-xs text-[var(--ds-fg)]"
-                  data-testid="file-books-assignee-filter"
-                >
-                  <option value="">{t('assigneeFilterAll')}</option>
-                  <option value="__none">{t('assigneeFilterNone')}</option>
-                  {assignees.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <span className="ml-auto">
-              <CsvButton onClick={downloadBooksCsv} disabled={visible.length === 0} />
-            </span>
-          </div>
-          {canAssign && (
-            <div className="flex flex-wrap items-center gap-3 rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 py-2" data-testid="file-books-assign-bar">
-              <span className="text-sm" data-testid="file-books-selected-count">{t('selectedCount', { count: selectedShown })}</span>
-              <AssigneeChooser
-                collaborators={collaborators}
-                busy={assigning}
-                applyLabel={t('assignSelected', { count: selectedShown })}
-                onApply={assignSelected}
-              />
-              {selectedShown === 0 && <span className="text-xs text-[var(--ds-fg-muted)]">{t('selectBooksFirst')}</span>}
-            </div>
+        <BookListView
+          owner={owner}
+          repo={repo}
+          statuses={statuses}
+          assignment={assignment}
+          rows={rows}
+          showCredit
+          onAssign={assign}
+          onCsv={downloadBooksCsv}
+        />
+      )}
+    </>
+  )
+}
+
+// ----------------------------------------------- canvas list of one OCR book (one file per book)
+
+const isAbsoluteUrl = (url: string) => /^[a-z][a-z0-9+.-]*:/i.test(url)
+
+/** The canvases (surfaces) of one book file, with the status and assignee of each (docs/plans/workflow-status.md, Stage 5b). */
+function FileCanvasList({
+  owner,
+  repo,
+  branch,
+  file,
+  config,
+  statuses,
+  assignment = false,
+}: {
+  owner: string
+  repo: string
+  branch?: string
+  file: string
+  config: Extract<BooksConfig, { layout: 'file-per-book' }>
+  statuses: readonly WorkflowStatus[]
+  assignment?: boolean
+}) {
+  const t = useTranslations('Books')
+  const te = useTranslations('BookErrors')
+  const locale = useLocale()
+  const { data: session } = useSession()
+  const login = session?.user?.login
+  const readOnly = isReadOnly(useRepoAccess(owner, repo))
+  const canWrite = !!login && !readOnly
+  const labels = useStatusLabels(statuses)
+  const [data, setData] = useState<BookCanvases | null | undefined>(undefined)
+  const [error, setError] = useState<unknown>(null)
+  const [note, setNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const [collaborators, setCollaborators] = useState<string[]>([])
+  useEffect(() => {
+    let cancelled = false
+    if (canWrite && assignment) void listCollaborators(owner, repo).then((c) => !cancelled && setCollaborators(c))
+    return () => {
+      cancelled = true
+    }
+  }, [canWrite, assignment, owner, repo])
+
+  const load = useCallback(() => {
+    let cancelled = false
+    setError(null)
+    setData(undefined)
+    readBookCanvases(owner, repo, file, undefined, branch).then(
+      (d) => !cancelled && setData(d),
+      (e) => !cancelled && setError(e ?? new Error('Unknown error')),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [owner, repo, branch, file])
+  useEffect(load, [load])
+
+  const editorBase = editorHref(owner, repo, file, branch)
+  const rows: CanvasListRow[] = useMemo(
+    () =>
+      (data?.rows ?? []).map((r: CanvasRow) => ({
+        key: r.id ?? `#${r.index}`,
+        index: r.index,
+        label: t('canvasPageLabel', { n: r.n }),
+        ...(r.id ? { sub: r.id } : {}),
+        status: r.status ?? null,
+        loaded: true,
+        ...(r.assignee ? { assignee: r.assignee } : {}),
+        ...(r.last ? { last: r.last } : {}),
+        href: `${editorBase}&page=${r.index}`,
+        ...(r.id ? {} : { disabledReason: t('canvasNoId') }),
+        ...(r.graphic && isAbsoluteUrl(r.graphic) ? { graphic: r.graphic } : {}),
+      })),
+    [data, editorBase, t],
+  )
+  const bookmark = useMemo(() => readBookmark({ owner, repo, branch, path: file }), [owner, repo, branch, file])
+  const fileName = file.slice(file.lastIndexOf('/') + 1).replace(/\.xml$/i, '')
+
+  const apply = async (keys: string[], values: CanvasEditValues) => {
+    if (!login) return []
+    setNote(null)
+    try {
+      const changed = await ocrAdapter({ owner, repo, branch, dir: config.dir, index: config.index }).editCanvases(file, keys, values, { login, branch })
+      const at = new Date().toISOString()
+      // Show it at once: the written lines name exactly the canvases in `changed`.
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              rows: prev.rows.map((r) => {
+                if (!r.id || !changed.includes(r.id)) return r
+                const next: CanvasRow = { ...r, last: { by: login, at } }
+                if (values.status !== undefined) {
+                  if (values.status) next.status = values.status
+                  else delete next.status
+                }
+                if (values.assignee !== undefined) {
+                  const a = assigneeText(values.assignee)
+                  if (a) next.assignee = a
+                  else delete next.assignee
+                }
+                return next
+              }),
+            }
+          : prev,
+      )
+      setNote({ kind: 'ok', text: changed.length === 0 ? t('bulkUnchanged') : t('bulkSaved', { count: changed.length }) })
+      return changed
+    } catch (e) {
+      setNote({ kind: 'error', text: t('bulkFailed', { detail: errorText(e, te) }) })
+      throw e
+    }
+  }
+
+  const downloadCanvasCsv = () => {
+    const out: CanvasCsvRow[] = rows.map((r) => ({
+      book: file,
+      canvas: data?.rows[r.index - 1]?.id ?? '',
+      n: r.index,
+      status: r.status,
+      assignee: r.assignee,
+      by: r.last?.by,
+      at: r.last?.at,
+      editorUrl: `${window.location.origin}/${locale}${r.href}`,
+    }))
+    downloadCsv(canvasListCsv(out, { statusLabel: labels.plain, assignment }), `${repo}-${fileName}-canvases-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`)
+  }
+
+  return (
+    <>
+      <Breadcrumbs owner={owner} repo={repo} branch={branch} book={fileName} folder={dirOf(file)} />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold">{data?.title || fileName}</h1>
+          <p className="text-sm text-[var(--ds-fg-muted)]">{t('canvasListIntro')}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {bookmark && bookmark.page >= 2 && bookmark.page <= rows.length && (
+            <Link href={`${editorBase}&page=${bookmark.page}`} className={`${buttonClass} inline-flex items-center`} data-testid="canvas-continue" title={t('continueFromTitle', { page: bookmark.page, date: new Date(bookmark.at).toLocaleDateString() })}>
+              {t('continueFrom', { page: bookmark.page })}
+            </Link>
           )}
-          {assignNote && (
-            <p className={`text-sm ${assignNote.kind === 'error' ? 'text-red-600' : 'text-[var(--ds-fg-muted)]'}`} role="status" data-testid="file-books-assign-note">
-              {assignNote.text}
-            </p>
-          )}
-          {visible.length === 0 ? (
-            <p className="text-sm text-[var(--ds-fg-muted)]">{t('noMatchingBooks')}</p>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border border-[var(--ds-border)]">
-              <table className="w-full text-sm" data-testid="file-books-table">
-                <thead className="bg-[var(--ds-surface)] text-xs text-[var(--ds-fg-muted)] text-left">
-                  <tr>
-                    {canAssign && (
-                      <th className="px-3 py-2 w-8">
-                        <input
-                          type="checkbox"
-                          aria-label={t('selectAllShown')}
-                          checked={allShownSelected}
-                          onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...visibleNames]) : new Set([...selected].filter((n) => !visibleNames.includes(n))))}
-                          data-testid="file-books-select-all"
-                        />
-                      </th>
-                    )}
-                    <th className="px-3 py-2 font-medium whitespace-nowrap">{t('shelfNumber')}</th>
-                    <th className="px-3 py-2 font-medium">{t('bookTitle')}</th>
-                    <th className="px-3 py-2 font-medium text-right whitespace-nowrap">{t('pages')}</th>
-                    <th className="px-3 py-2 font-medium whitespace-nowrap">{t('status')}</th>
-                    <th className="px-3 py-2 font-medium whitespace-nowrap">{t('statusChanged')}</th>
-                    {assignment && <th className="px-3 py-2 font-medium whitespace-nowrap" data-testid="file-books-assignee-head">{t('assignee')}</th>}
-                    {creditStatus && <th className="px-3 py-2 font-medium whitespace-nowrap" data-testid="file-books-credit-head">{statusLabel(creditStatus.id)}</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map(([name, e]) => (
-                    <tr key={name} className="border-t border-[var(--ds-border)] hover:bg-[var(--ds-surface)]">
-                      {canAssign && (
-                        <td className="px-3 py-2">
-                          <input
-                            type="checkbox"
-                            aria-label={t('selectBook', { name })}
-                            checked={selected.has(name)}
-                            onChange={(ev) => setSelected((prev) => { const next = new Set(prev); if (ev.target.checked) next.add(name); else next.delete(name); return next })}
-                            data-testid="file-books-select"
-                          />
-                        </td>
-                      )}
-                      <td className="px-3 py-2 font-mono whitespace-nowrap">
-                        <Link href={editorHref(owner, repo, e.file, branch)} className="inline-flex items-center gap-1.5 text-[var(--ds-primary)] hover:underline">
-                          <FileText aria-hidden className="w-3.5 h-3.5" />
-                          {name}
-                        </Link>
-                        {(() => {
-                          const bm = bookmarks[bookmarkKey({ owner, repo, branch, path: e.file })]
-                          if (!bm || bm.page < 2 || (e.pages > 0 && bm.page > e.pages)) return null
-                          return (
-                            <Link
-                              href={`${editorHref(owner, repo, e.file, branch)}&page=${bm.page}`}
-                              className="ml-2 text-xs text-[var(--ds-primary)] hover:underline font-sans"
-                              title={t('continueFromTitle', { page: bm.page, date: new Date(bm.at).toLocaleDateString() })}
-                              data-testid="book-continue"
-                            >
-                              {t('continueFrom', { page: bm.page })}
-                            </Link>
-                          )
-                        })()}
-                      </td>
-                      <td className="px-3 py-2">{e.title}</td>
-                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
-                        {e.pages > 0 ? e.pages : <span className="text-xs text-[var(--ds-fg-muted)]">{t('noTextYet')}</span>}
-                      </td>
-                      <td className="px-3 py-2">
-                        <StatusBadge
-                          status={e.status ?? null}
-                          stage={statusStageOf(statuses, e.status)}
-                          middleRank={middleRankOf(statuses, e.status)}
-                          label={statusLabel(e.status)}
-                        />
-                      </td>
-                      <td className="px-3 py-2 max-w-48">
-                        {e.statusAt ? (
-                          <StatusChangeLabel by={e.statusBy} at={e.statusAt} className="flex-wrap" />
-                        ) : (
-                          <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>
-                        )}
-                      </td>
-                      {assignment && (
-                        <td className="px-3 py-2 whitespace-nowrap" data-testid="file-books-assignee">
-                          {e.assignee ?? <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
-                        </td>
-                      )}
-                      {creditStatus && (
-                        <td className="px-3 py-2 max-w-48" data-testid="file-books-credit">
-                          {e.stages?.[creditStatus.id] ? (
-                            <StatusChangeLabel by={e.stages[creditStatus.id].by || undefined} at={e.stages[creditStatus.id].at} className="flex-wrap" />
-                          ) : (
-                            <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>
-                          )}
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
+          <Link href={editorBase} className={`${subtleButton} inline-flex items-center`}>
+            {t('openEditorShort')}
+          </Link>
+        </div>
+      </div>
+      {error !== null && <ErrorBox message={errorText(error, te)} onRetry={load} />}
+      {data === undefined && error === null && <p className="text-sm text-[var(--ds-fg-muted)]">{t('loading')}</p>}
+      {data === null && <p className="text-sm text-[var(--ds-fg-muted)]">{t('canvasFileMissing', { path: file })}</p>}
+      {data && data.rows.length === 0 && <p className="text-sm text-[var(--ds-fg-muted)]">{t('noCanvases')}</p>}
+      {data && data.rows.length > 0 && (
+        <CanvasTable
+          rows={rows}
+          statuses={statuses}
+          assignment={assignment}
+          canWrite={canWrite}
+          collaborators={collaborators}
+          note={note}
+          onApply={apply}
+          toolbar={<CsvButton onClick={downloadCanvasCsv} />}
+          renderThumb={(r) =>
+            r.graphic ? <PageThumbnail owner={owner} repo={repo} branch={branch} book={file} graphic={r.graphic} alt="" className="w-10 h-14 rounded" px={80} /> : <span className="w-10 h-14 shrink-0 rounded bg-[var(--ds-surface)]" aria-hidden />
+          }
+        />
       )}
     </>
   )
@@ -1151,6 +1475,7 @@ function BookPage({
   name,
   folder,
   statuses,
+  assignment = false,
 }: {
   owner: string
   repo: string
@@ -1158,17 +1483,41 @@ function BookPage({
   name: string
   folder: string
   statuses: readonly WorkflowStatus[]
+  /** `"assignment": true`: the assignee of each page, tick boxes and the bulk "Assign N selected" bar. */
+  assignment?: boolean
 }) {
   const t = useTranslations('Books')
+  const te2 = useTranslations('BookErrors')
+  const { data: session } = useSession()
+  const login = session?.user?.login
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [assigning, setAssigning] = useState(false)
+  const [assignNote, setAssignNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const [collaborators, setCollaborators] = useState<string[]>([])
+  const [offerClosed, setOfferClosed] = useState(false)
+  const bookmark = useMemo(() => readBookmarks()[geneticBookmarkKey(owner, repo, branch, name)] ?? null, [owner, repo, branch, name])
   const text = useProgressTexts(statuses)
   const tTrial = useTranslations('Trial')
   const readOnly = isReadOnly(useRepoAccess(owner, repo))
+  const canAssign = assignment && !!login && !readOnly
+  useEffect(() => {
+    let cancelled = false
+    if (canAssign) void listCollaborators(owner, repo).then((c) => !cancelled && setCollaborators(c))
+    return () => {
+      cancelled = true
+    }
+  }, [canAssign, owner, repo])
   const te = useTranslations('BookErrors')
   const [book, setBook] = useState<BookDetail | null>(null)
   const [summaries, setSummaries] = useState<Record<string, PageSummary>>({})
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  // The canvas list (a table) is the first view of a book; the thumbnail grid stays as the other one (`view=thumbnails`).
+  const searchParams = useSearchParams()
+  const [view, setView] = useState<'table' | 'thumbnails'>(searchParams.get('view') === 'thumbnails' ? 'thumbnails' : 'table')
+  const [tableNote, setTableNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const locale = useLocale()
 
   const statusLabel = text.labels.label
 
@@ -1201,6 +1550,73 @@ function BookPage({
     [summaries],
   )
 
+  // Assign the ticked pages in ONE commit of their page files (lib/workflow/adapters.ts).
+  const assignSelected = async (assignee: Assignee | null) => {
+    if (!login || !book) return
+    const paths = book.pages.filter((p) => !p.missing && selected.has(p.path)).map((p) => p.path)
+    if (paths.length === 0) return
+    setAssigning(true)
+    setAssignNote(null)
+    try {
+      const written = await geneticAdapter({ owner, repo, branch }).assign(paths, assignee, { login, branch })
+      const done = paths.filter((p) => written[p])
+      const text = assignee?.login ?? assignee?.name
+      // Show it at once: the committed files differ only in their assignment line.
+      setSummaries((prev) => {
+        const next = { ...prev }
+        for (const p of done) {
+          const { assignee: _old, ...rest } = next[p] ?? {}
+          void _old
+          next[p] = { ...rest, ...(text ? { assignee: text } : {}) }
+        }
+        return next
+      })
+      setSelected(new Set())
+      setAssignNote({
+        kind: 'ok',
+        text: done.length === 0 ? t('assigneeUnchangedPages') : assignee ? t('assigneePagesSaved', { count: done.length, who: text ?? '' }) : t('assigneePagesClearedSaved', { count: done.length }),
+      })
+    } catch (error) {
+      setAssignNote({ kind: 'error', text: t('assigneeFailed', { detail: errorText(error, te2) }) })
+      throw error
+    } finally {
+      setAssigning(false)
+    }
+  }
+
+  // Status and/or assignee of the ticked pages (canvas list): ONE commit of the page files.
+  const applyToPages = async (paths: string[], values: CanvasEditValues) => {
+    if (!login) return []
+    setTableNote(null)
+    try {
+      const changed = await geneticAdapter({ owner, repo, branch }).editCanvases(name, paths, values, { login, branch })
+      const when = new Date().toISOString()
+      setSummaries((prev) => {
+        const next = { ...prev }
+        for (const p of changed) {
+          const s: PageSummary = { ...(next[p] ?? {}) }
+          if (values.status !== undefined) {
+            if (values.status) s.status = values.status
+            else delete s.status
+            s.statusChange = { status: values.status ?? undefined, when, by: login }
+          }
+          if (values.assignee !== undefined) {
+            const a = assigneeText(values.assignee)
+            if (a) s.assignee = a
+            else delete s.assignee
+          }
+          next[p] = s
+        }
+        return next
+      })
+      setTableNote({ kind: 'ok', text: changed.length === 0 ? t('bulkUnchanged') : t('bulkSaved', { count: changed.length }) })
+      return changed
+    } catch (e) {
+      setTableNote({ kind: 'error', text: t('bulkFailed', { detail: errorText(e, te2) }) })
+      throw e
+    }
+  }
+
   const crumbs = <Breadcrumbs owner={owner} repo={repo} branch={branch} book={book?.meta.title ?? name} folder={folder} />
   if (error) {
     return (
@@ -1232,6 +1648,39 @@ function BookPage({
       const effective = summaryStatus(s, statuses)
       return statusFilter === 'unset' ? effective === null : effective === statusFilter
     })
+
+  const tableRows: CanvasListRow[] = book.pages.map((p, i) => {
+    const s = summaries[p.path]
+    const loaded = Boolean(s) && !p.missing
+    const lastChange = s?.statusChange ? { by: s.statusChange.by ?? s.statusChange.who, at: s.statusChange.when } : undefined
+    return {
+      key: p.path,
+      index: i + 1,
+      label: pageDisplay(s?.title, book.meta.title, p.name).label,
+      sub: p.missing ? t('pageFileMissing') : p.name,
+      status: loaded ? summaryStatus(s, statuses) : null,
+      loaded,
+      ...(s?.assignee ? { assignee: s.assignee } : {}),
+      ...(lastChange ? { last: lastChange } : {}),
+      ...(p.missing ? { disabledReason: t('pageFileMissing') } : { href: editorHref(owner, repo, p.path, branch) }),
+      ...(s?.graphic ? { graphic: s.graphic } : {}),
+    }
+  })
+  const downloadCanvasCsv = () => {
+    const out: CanvasCsvRow[] = tableRows
+      .filter((r) => r.loaded)
+      .map((r) => ({
+        book: name,
+        canvas: pageNameOfPath(r.key),
+        n: r.index,
+        status: r.status,
+        assignee: r.assignee,
+        by: r.last?.by,
+        at: r.last?.at,
+        editorUrl: absoluteEditorUrl(locale, owner, repo, r.key, branch),
+      }))
+    downloadCsv(canvasListCsv(out, { statusLabel: text.labels.plain, assignment }), `${repo}-${name.slice(name.lastIndexOf('/') + 1)}-canvases-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`)
+  }
 
   const card = (p: { name: string; path: string; missing?: boolean }, n?: number) => {
     const s = summaries[p.path]
@@ -1279,10 +1728,25 @@ function BookPage({
         {s?.statusChange && !p.missing && (
           <StatusChangeLabel by={s.statusChange.by ?? s.statusChange.who} at={s.statusChange.when} />
         )}
+        {assignment && loaded && (
+          <span className="text-[11px] text-[var(--ds-fg-muted)] truncate" data-testid="book-page-assignee">
+            {t('assigneeShort', { name: s?.assignee ?? t('assigneeNone') })}
+          </span>
+        )}
       </div>
     )
     return (
-      <li key={p.path}>
+      <li key={p.path} className="relative">
+        {canAssign && !p.missing && (
+          <input
+            type="checkbox"
+            className="absolute bottom-2.5 right-2.5 z-10"
+            aria-label={t('selectPage', { name: p.name })}
+            checked={selected.has(p.path)}
+            onChange={(ev) => setSelected((prev) => { const next = new Set(prev); if (ev.target.checked) next.add(p.path); else next.delete(p.path); return next })}
+            data-testid="book-page-select"
+          />
+        )}
         {p.missing ? (
           <div className="h-full rounded-lg border border-red-300 overflow-hidden">
             {picture}
@@ -1339,7 +1803,25 @@ function BookPage({
             )}
           </p>
         </div>
-        {book.pages.length > 0 && addPagesButton}
+        {book.pages.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded border border-[var(--ds-border)] overflow-hidden text-sm" role="group" aria-label={t('viewLabel')}>
+              {(['table', 'thumbnails'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  data-testid={`view-${v}`}
+                  className={`px-3 py-1.5 cursor-pointer ${view === v ? 'bg-[var(--ds-primary)] text-white' : 'hover:bg-[var(--ds-surface)]'}`}
+                >
+                  {t(v === 'table' ? 'viewTable' : 'viewThumbnails')}
+                </button>
+              ))}
+            </div>
+            {addPagesButton}
+          </div>
+        )}
       </div>
       {book.pages.length === 0 ? (
         <EmptyState
@@ -1368,7 +1850,7 @@ function BookPage({
                 </span>
               </div>
               <ProgressBar progress={bookProgress} statuses={statuses} total={presentPages.length} />
-              <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label={t('filterAll')}>
+              {view === 'thumbnails' && <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label={t('filterAll')}>
                 {['all', ...(bookProgress.unset > 0 ? ['unset'] : []), ...statuses.map((s) => s.id)].map((f) => {
                   const count = f === 'all' ? book.pages.length : f === 'unset' ? bookProgress.unset : bookProgress.byId[f]
                   const active = statusFilter === f
@@ -1389,14 +1871,76 @@ function BookPage({
                     </button>
                   )
                 })}
-              </div>
+              </div>}
             </section>
           )}
-          <p className="text-xs text-[var(--ds-fg-muted)] -mt-2">{t('openPageHint')}</p>
-          {filteredPages.length === 0 ? (
-            <p className="text-sm text-[var(--ds-fg-muted)] py-6 text-center">{t('noMatchingPages')}</p>
-          ) : (
-            <ol className={grid}>{filteredPages.map(({ page, index }) => card(page, index))}</ol>
+          {bookmark && !offerClosed && (() => {
+            const i = geneticBookmarkIndex(bookmark, book.pages.map((p) => p.name))
+            const target = i !== null && i >= 1 && !book.pages[i].missing ? book.pages[i] : null
+            return target ? (
+              <div className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm rounded border border-[var(--ds-border)] bg-[var(--ds-surface)]" data-testid="bookmark-offer">
+                <Link
+                  href={editorHref(owner, repo, target.path, branch)}
+                  className="px-2.5 py-1 rounded bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)]"
+                  data-testid="bookmark-continue"
+                >
+                  {t('continueFromDate', { page: (i ?? 0) + 1, date: new Date(bookmark.at).toLocaleDateString() })}
+                </Link>
+                <button type="button" className="text-xs underline cursor-pointer" onClick={() => setOfferClosed(true)}>
+                  {t('continueNotNow')}
+                </button>
+                <span className="text-xs text-[var(--ds-fg-muted)]">{t('continueFromTitleShort')}</span>
+              </div>
+            ) : null
+          })()}
+          {view === 'table' && (
+            <CanvasTable
+              rows={tableRows}
+              statuses={statuses}
+              assignment={assignment}
+              canWrite={!!login && !readOnly}
+              collaborators={collaborators}
+              note={tableNote}
+              onApply={applyToPages}
+              toolbar={<CsvButton onClick={downloadCanvasCsv} />}
+              renderThumb={(r) => (
+                <PageThumbnail owner={owner} repo={repo} branch={branch} book={book.name} graphic={r.graphic} alt="" className="w-10 h-14 rounded" px={80} />
+              )}
+            />
+          )}
+          {view === 'thumbnails' && canAssign && (
+            <div className="flex flex-wrap items-center gap-3 rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 py-2" data-testid="book-assign-bar">
+              <span className="text-sm" data-testid="book-selected-count">{t('selectedCountPages', { count: selected.size })}</span>
+              <AssigneeChooser
+                collaborators={collaborators}
+                busy={assigning}
+                applyLabel={t('assignSelectedPages', { count: selected.size })}
+                onApply={assignSelected}
+              />
+              {selected.size === 0 && <span className="text-xs text-[var(--ds-fg-muted)]">{t('selectPagesFirst')}</span>}
+              <button
+                type="button"
+                className="text-xs underline cursor-pointer"
+                onClick={() => setSelected(new Set(filteredPages.filter(({ page }) => !page.missing).map(({ page }) => page.path)))}
+              >
+                {t('selectAllShownPages')}
+              </button>
+            </div>
+          )}
+          {view === 'thumbnails' && assignNote && (
+            <p className={`text-sm ${assignNote.kind === 'error' ? 'text-red-600' : 'text-[var(--ds-fg-muted)]'}`} role="status" data-testid="book-assign-note">
+              {assignNote.text}
+            </p>
+          )}
+          {view === 'thumbnails' && (
+            <>
+              <p className="text-xs text-[var(--ds-fg-muted)] -mt-2">{t('openPageHint')}</p>
+              {filteredPages.length === 0 ? (
+                <p className="text-sm text-[var(--ds-fg-muted)] py-6 text-center">{t('noMatchingPages')}</p>
+              ) : (
+                <ol className={grid}>{filteredPages.map(({ page, index }) => card(page, index))}</ol>
+              )}
+            </>
           )}
         </>
       )}

@@ -21,19 +21,21 @@ import { useSnackbar } from '@/contexts/SnackbarContext'
 import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
 import { bookmarkPageIndex, readBookmark, writeBookmark, type Bookmark } from '@/lib/bookmarks'
 import { BookAssigneeSelect } from '@/components/editor/BookAssigneeSelect'
-import { currentAssignee, type Assignee, type AssignmentChange } from '@/lib/assignment-change'
+import { canvasAssignee, type Assignee, type AssignmentChange } from '@/lib/assignment-change'
+import { canvasStatusOf } from '@/lib/canvas-workflow'
 import { BookStatusSelect } from '@/components/editor/BookStatusSelect'
 import { bookStatusTarget, type EditorBooks } from '@/lib/book-status-target'
 import { setFileBookAssignments, setFileBookStatus } from '@/lib/book-store'
 import { errorText } from '@/lib/error-text'
-import { headerBookAssignmentChanges, headerBookStatus, headerBookStatusChange, headerBookStatusChanges, withBookAssignmentChanges, withBookStatusChanges, type OcrBookStatus } from '@/lib/ocr-books'
+import { headerBookAssignmentChanges, headerBookStatus, headerBookStatusChanges, withBookAssignmentChanges, withBookStatusChanges, type OcrBookStatus } from '@/lib/ocr-books'
 import type { StatusChange } from '@/lib/status-change'
 import { type BranchTarget, branchFor } from '@/lib/branch-target'
 import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
 import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
 import { base64ToUtf8 } from '@/lib/base64'
-import { buildTileSource, type Bundle } from '@/lib/bundle'
+import { buildTileSource, resolveImageUrl, type Bundle } from '@/lib/bundle'
+import { tileFallbackSource } from '@/lib/tile-fallback'
 import {
   GitHubDocumentStore,
   MemoryStore,
@@ -153,9 +155,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const [showSaveOptionsDialog, setShowSaveOptionsDialog] = useState(false)
   // Storage backend of the current document (local folder / zip / memory / github).
   const [store, setStore] = useState<DocumentStore>(() => new MemoryStore())
-  // A book status committed from the status selector (file-per-book repositories). It is kept outside the
-  // undo history, so undo never brings back the old status, and is written into the header on every save
-  // of the same document (`docForSave`). Tied to the store: loading another document drops it.
+  // A book status committed from the status selector (file-per-book repositories). It applies to the whole book,
+  // also over pages given their own status in the page list (Stage 5b). It is kept outside the undo history, so undo
+  // never brings back the old status, and is written into the header on every save of the same document
+  // (`docForSave`). Tied to the store: loading another document drops it.
   // Assignment changes made in this session (newest first), written with the next text save like the status.
   const [assignOverride, setAssignOverride] = useState<{ store: DocumentStore; changes: AssignmentChange[] } | null>(null)
   const [statusOverride, setStatusOverride] = useState<{ store: DocumentStore; status: OcrBookStatus | null; changes: StatusChange[] } | null>(null)
@@ -577,7 +580,13 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       viewerRef.current = viewer
 
       // Add error handler
+      // A IIIF-looking URL whose server has no info.json: retry once with the picture itself.
+      let retried = false
       viewer.addHandler('open-failed', () => {
+        if (retried) return
+        retried = true
+        const fallback = tileFallbackSource(resolveImageUrl(currentPage.graphic?.url ?? '', store.imageSources), tileSource)
+        if (fallback) viewer.open(fallback)
       })
 
       // Setup Annotorious when viewer is ready
@@ -1394,7 +1403,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     }
   }
 
-  // Commit the book status at once (book file + index entry, docs/plans/ocr-books.md Stage 2).
+  // Commit the book status at once (book file + index entry, docs/plans/ocr-books.md Stage 2). It applies to the
+  // whole book: pages given their own status in the page list (Stage 5b) take it too.
   const handleBookStatus = async (status: OcrBookStatus | null) => {
     if (!currentGitHubFile || !statusTarget || !session?.user.login || readOnly) return
     const forStore = store
@@ -1415,7 +1425,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     }
   }
 
-  // Assign the book at once (book file + index entry), like the status; the change is also kept for the next text save.
+  // Assign the whole book at once (book file + index entry), like the status; the change is also kept for the next text save.
   const handleBookAssignee = async (assignee: Assignee | null) => {
     if (!currentGitHubFile || !statusTarget || !session?.user.login || readOnly) return
     const forStore = store
@@ -1433,6 +1443,17 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       throw error
     }
   }
+
+  // The whole book's status as the selector shows it: the one status of every page, or null with `mixed` when the
+  // pages differ (some were given their own status in the page list).
+  const allStatusChanges = [...(activeStatus?.changes ?? []), ...(teiDoc ? headerBookStatusChanges(teiDoc.originalHeader) : [])]
+  const fileStatus = activeStatus ? activeStatus.status : teiDoc ? headerBookStatus(teiDoc.originalHeader) : null
+  const pageStatuses = new Set((teiDoc?.pages ?? []).map((p) => canvasStatusOf(allStatusChanges, fileStatus ?? undefined, p.id).status ?? null))
+  const bookStatusMixed = pageStatuses.size > 1
+  const bookStatusShown = bookStatusMixed ? null : pageStatuses.size === 1 ? [...pageStatuses][0] : fileStatus
+  const allAssignChanges = [...(activeAssign?.changes ?? []), ...(teiDoc ? headerBookAssignmentChanges(teiDoc.originalHeader) : [])]
+  const pageAssignees = new Set((teiDoc?.pages ?? []).map((p) => (canvasAssignee(allAssignChanges, p.id).assignee ?? '').toLowerCase()))
+  const bookAssigneeMixed = pageAssignees.size > 1
 
   return (
     <div className="flex flex-col h-screen bg-[var(--ds-surface)]">
@@ -1474,10 +1495,11 @@ function HomeContent({ books }: { books?: EditorBooks }) {
               </Link>
               {teiDoc && (
                 <BookStatusSelect
-                  value={activeStatus ? activeStatus.status : headerBookStatus(teiDoc.originalHeader)}
+                  value={bookStatusShown}
+                  mixed={bookStatusMixed}
                   statuses={books?.statuses}
-                  changed={activeStatus?.changes[0] ?? headerBookStatusChange(teiDoc.originalHeader)}
-                  history={[...(activeStatus?.changes ?? []), ...headerBookStatusChanges(teiDoc.originalHeader)]}
+                  changed={allStatusChanges[0] ?? null}
+                  history={allStatusChanges}
                   onChange={handleBookStatus}
                   disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
                 />
@@ -1486,7 +1508,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                 <BookAssigneeSelect
                   owner={currentGitHubFile.owner}
                   repo={currentGitHubFile.repo}
-                  current={currentAssignee([...(activeAssign?.changes ?? []), ...headerBookAssignmentChanges(teiDoc.originalHeader)])}
+                  current={bookAssigneeMixed ? undefined : canvasAssignee(allAssignChanges, teiDoc.pages[0]?.id).assignee}
+                  several={bookAssigneeMixed}
                   onChange={handleBookAssignee}
                   disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
                 />

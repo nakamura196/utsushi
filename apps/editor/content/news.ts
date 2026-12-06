@@ -19,6 +19,48 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    id: 'canvas-list',
+    date: '2026-12-06',
+    title: {
+      ja: 'ページ一覧が使えるようになりました。状態と担当者を、ページごとに決められます',
+      en: 'A page list for each book: status and assignee can now be set page by page',
+    },
+    body: {
+      ja: [
+        '本ごとに、そのページ（画像）が 1 行ずつ並ぶページ一覧が開けます。1 ファイル 1 冊の本（翻刻）では本の一覧の題名の横の「ページ一覧」から、草稿の本では本を選ぶと開きます（函冊の番号を押すと、これまでどおり編集画面が開きます）。各ページの状態・担当者・最終変更が見え、状態や担当者で絞り込めます。行にチェックを付けて（Shift を押しながらで範囲選択）、担当者や状態をまとめて 1 回の保存で変えられます。行を押すと、そのページで編集画面が開きます。続きの位置があれば「続き」のボタンも出ます。',
+        '1 ファイル 1 冊の本（翻刻）では、ページごとの状態と担当者を、TEI のヘッダーの変更履歴に「どのページについての記録か」（change の target）を付けて残します。target の無い記録は、これまでどおり本全体のものとして読むので、今ある TEI は書き換えずにそのまま使えます。ページに xml:id が無いときは、そのページだけは 1 ページずつ変えられません（本全体の変更はできます）。',
+        '本の一覧には、全ページが同じならその状態と担当者、違うときは状態ごとの数と「複数」が出ます。一覧から担当者を割り当てるのは、これまでどおり本全体です。翻刻の編集画面のヘッダーの状態・担当者も、これまでどおり本全体のもので、選ぶと全ページがその値になります（ページごとに違うときは「ページごとに異なる」「複数」と出ます）。草稿（ページごとのファイル）の本では、本の画面に「表」と「サムネイル」の切り替えが付き、表が最初の表示です。ページ一覧の CSV も出せます。',
+        '索引（books-index.json）には、ページごとに違う本にだけ、状態ごとの数と担当者の一覧が加わります。古い索引もそのまま表示できます。',
+      ],
+      en: [
+        'Each book now has a page list: one row per page (image) of the book. For books with one file per book (transcription) it opens from "Pages" next to the title in the book list (the shelf number still opens the editor); for genetic books, from the book itself. Each row shows the page’s status, assignee and last change. Rows can be filtered by status and assignee. Tick rows (Shift-click ticks a range) and change the assignee and/or the status of all of them in one commit. A click on a row opens the editor at that page, and a "Continue" button appears when a place is remembered.',
+        'For books with one file per book (transcription), the status and assignee of a page are kept in the TEI header’s change history with a record of which pages it is about (the change element’s target). A record without a target is still read as being about the whole book, so existing TEI files are used as they are. A page without an xml:id cannot be changed one by one (the whole book still can).',
+        'The book list shows the status and assignee when every page is the same, and otherwise the number of pages per status and "several". Assigning from the book list still means the whole book. In the transcription editor, the status and assignee in the header are still those of the whole book, and choosing one sets every page ("Differs by page" / "several" appear when pages differ). For page-per-file (genetic) books, the book screen gets a "Table / Thumbnails" switch, and the table comes first. The page list can also be downloaded as CSV.',
+        'In the index (books-index.json), only books whose pages differ get the counts per status and the list of assignees. Older indexes are shown as before.',
+      ],
+    },
+  },
+  {
+    id: 'workflow-genetic',
+    date: '2026-12-06',
+    title: {
+      ja: '草稿（ページごとのファイル）の本でも、続きの位置と担当者が使えるようになりました',
+      en: 'Continue-where-you-stopped and assignees now also work for page-per-file books',
+    },
+    body: {
+      ja: [
+        'ページごとにファイルがある本（草稿の編集画面）でも、本を開くと「N ページ目から続ける」が出て、本の一覧には「続き」のリンクが付きます。続きの位置は、これまでと同じくこのブラウザの中だけに記憶します。',
+        'リポジトリの設定ファイルに "assignment": true があれば、ページごとに担当者を決められます。編集画面では今開いているページを、本の画面では複数のページにチェックを付けてまとめて（1 回のコミットで）割り当てます。担当者はそのページの TEI に履歴として記録され、book.json は変わりません。',
+        '本の一覧には、全ページが同じ担当者ならその名前、違うときは「複数」と出ます。CSV にはページごとに担当者の列が付きます。設定ファイルに書かなければ、これまでと何も変わりません。',
+      ],
+      en: [
+        'For books with one file per page (the genetic editor), opening a book now offers "Continue from page N", and the book list gets a "Continue" link. As before, the place is remembered in this browser only.',
+        'With "assignment": true in the repository settings file, each page can be assigned to someone: the page you have open in the editor, or several ticked pages on the book screen at once (one commit). The assignee is recorded as a history in that page’s TEI; book.json is not changed.',
+        'The book list shows the name when every page has the same assignee, and "several" otherwise. The CSV gets an assignee column per page. Without the setting, nothing changes.',
+      ],
+    },
+  },
+  {
     id: 'assignee',
     date: '2026-12-06',
     title: {

@@ -57,14 +57,17 @@ beforeEach(() => {
   mockIndex.mockReset()
 })
 
-it('lists books from the index in shelf-number order and links each to the OCR editor on the branch', async () => {
+it('lists books from the index in shelf-number order; the shelf number opens the OCR editor as before, and "Pages" the canvas list, both on the branch', async () => {
   mockIndex.mockResolvedValue(index)
   render(<Books />)
   const table = await screen.findByTestId('file-books-table')
   const rows = within(table).getAllByRole('row').slice(1)
   expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['001-02', '001-10', '332'])
-  const link = within(rows[0]).getByRole('link')
-  const href = new URL(link.getAttribute('href')!, 'http://x')
+  const list = new URL(within(rows[0]).getByTestId('file-books-open').getAttribute('href')!, 'http://x')
+  expect(list.pathname).toMatch(/\/books$/)
+  expect(list.searchParams.get('file')).toBe('docs/001-02.xml')
+  expect(list.searchParams.get('branch')).toBe('books')
+  const href = new URL(within(rows[0]).getByTestId('file-books-name').getAttribute('href')!, 'http://x')
   expect(href.pathname).toMatch(/\/editor$/)
   expect(href.searchParams.get('gh_path')).toBe('docs/001-02.xml')
   expect(href.searchParams.get('gh_branch')).toBe('books')

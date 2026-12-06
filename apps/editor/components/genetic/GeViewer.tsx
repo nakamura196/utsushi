@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom'
 import type OpenSeadragonNS from 'openseadragon'
 import type { GeLine, GePage, GeShape } from '@/lib/ge-profile'
 import { shapeBounds } from '@/lib/ge-profile'
+import { tileFallbackSource } from '@/lib/tile-fallback'
 import { geTileSource, hitsShape, layerColor, signAt } from '@/lib/ge-view'
 import {
   effectiveFontSize,
@@ -322,7 +323,14 @@ export function GeViewer({
       }
       const updateScale = () => setScale(imagePx(1))
 
-      v.addHandler('open-failed', () => latest.current.onImageError())
+      // A IIIF-looking URL whose server has no info.json: retry once with the picture itself, then report.
+      let retried = false
+      v.addHandler('open-failed', () => {
+        const fallback = retried ? null : tileFallbackSource(imageUrl, geTileSource(imageUrl))
+        retried = true
+        if (fallback) v.open(fallback)
+        else latest.current.onImageError()
+      })
       v.addHandler('open', () => {
         const item = v.world.getItemAt(0)
         const el = document.createElement('div')

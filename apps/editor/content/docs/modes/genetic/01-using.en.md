@@ -14,6 +14,10 @@ How to write it is in [Repository settings](/docs/repository-config).
 4. "Typeset" (T key) shows the transcription as type. Ctrl+Z / ⌘Z undoes.
 5. Choose the "Page status" and press "Save" (Ctrl+S / ⌘S) to save to GitHub. If the page changed on GitHub after you opened it, nothing is overwritten and you are told.
 
+## Continue and assignee
+
+Opening a book offers "Continue from page N", and the book list has a "Continue" link (remembered in this browser only). With `"assignment": true` in the settings file, each page can be assigned to someone from the editor header or, for several pages at once, on the book screen. See [Book list and status](/docs/modes/books).
+
 ## Adding books and pages
 
 In the book list, "Add book" creates a book and "Add pages" adds page images.

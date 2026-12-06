@@ -18,6 +18,7 @@ export function BookStatusSelect({
   history,
   onChange,
   disabledReason,
+  mixed = false,
 }: {
   /** The status in the file; can be one that is not in `statuses` (it is then shown as unknown). */
   value: OcrBookStatus | null
@@ -31,6 +32,8 @@ export function BookStatusSelect({
   onChange: (next: OcrBookStatus | null) => Promise<void>
   /** When set, the selector is disabled and this is its tooltip (trial mode: cannot write). */
   disabledReason?: string
+  /** The pages have different statuses (some were given their own in the page list); `value` is then ignored. */
+  mixed?: boolean
 }) {
   const t = useTranslations('Books')
   const te = useTranslations('Editor')
@@ -38,8 +41,9 @@ export function BookStatusSelect({
   const [saving, setSaving] = useState(false)
 
   const change = async (raw: string) => {
+    if (raw === 'mixed') return
     const next = raw === 'unset' ? null : (raw as OcrBookStatus)
-    if (next === value) return
+    if (next === value && !mixed) return
     setSaving(true)
     try {
       await onChange(next)
@@ -55,12 +59,17 @@ export function BookStatusSelect({
       <label className="flex items-center gap-1.5">
       <span className="whitespace-nowrap">{te('bookStatus')}</span>
       <select
-        value={value ?? 'unset'}
+        value={mixed ? 'mixed' : (value ?? 'unset')}
         disabled={saving || !!disabledReason}
         title={disabledReason}
         onChange={(e) => void change(e.target.value)}
         className="border border-[var(--ds-border)] rounded px-1.5 py-0.5 bg-[var(--ds-surface)] text-[var(--ds-fg)] disabled:opacity-50"
       >
+        {mixed && (
+          <option value="mixed" disabled>
+            {te('bookStatusMixed')}
+          </option>
+        )}
         <option value="unset">{t('statusUnset')}</option>
         {/* A value that is not in the list stays selectable-looking but is never written unless another is chosen. */}
         {value !== null && statusIndexOf(statuses, value) < 0 && (

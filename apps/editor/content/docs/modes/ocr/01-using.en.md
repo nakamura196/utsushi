@@ -18,6 +18,8 @@ When you move between pages, the editor remembers the page (and the selected lin
 Open the same book later without a page in the link, and a button offers "Continue from page N". It never jumps by itself, and a link that names a page is always followed as written.
 In the book list, a "Continue" link appears next to books you have worked on.
 
+The genetic edition (one file per page) has it too: the bookmark is kept per book and names the page, the book screen offers "Continue from page N" (it never jumps by itself), and the book list shows a "Continue" link.
+
 The bookmark lives in this browser only. It is not saved to GitHub, so other people do not see it and it does not follow you to another computer or browser. Clearing the site data forgets it. The latest 500 books are kept.
 
 ## Lines

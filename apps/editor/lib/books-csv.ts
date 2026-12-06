@@ -4,6 +4,7 @@
 // Header names are fixed English, so a project's own spreadsheet formulas do not depend on the screen language.
 
 import type { BooksIndexEntry } from '@/lib/ocr-books'
+import { bookAssigneeView, bookStatusView } from '@/lib/canvas-workflow'
 
 export const CSV_BOM = '﻿'
 
@@ -54,12 +55,32 @@ export const OCR_BOOKS_CSV_ASSIGNEE_HEADER = ['assignee'] as const
 
 export const GENETIC_PAGES_CSV_HEADER = ['book', 'page_file', 'status', 'status_label', 'status_changed_by', 'status_changed_at', 'editor_url'] as const
 
+/** The assignee of a book as one cell: the name, "several" when its canvases differ, empty for nobody. */
+export function assigneeCell(e: Pick<BooksIndexEntry, 'assignee' | 'assignees'>): string {
+  const v = bookAssigneeView(e)
+  return v.kind === 'one' ? v.name : v.kind === 'several' ? 'several' : ''
+}
+
+/**
+ * The status of a book as two cells (id, label). One status when every canvas has it (an index without per-canvas
+ * values: the book's own). Otherwise `mixed` and the counts as a label ("Done 2; In progress 1; Not set 1").
+ */
+export function statusCells(e: Pick<BooksIndexEntry, 'status' | 'statusCounts' | 'statusUnset'>, statusLabel: (id: string | null | undefined) => string, unsetLabel: string): [string, string] {
+  const v = bookStatusView(e)
+  if (v.kind === 'one') return [v.status ?? '', statusLabel(v.status)]
+  const parts = Object.entries(v.counts).map(([id, n]) => `${statusLabel(id) || id} ${n}`)
+  if (v.unset > 0) parts.push(`${unsetLabel} ${v.unset}`)
+  return ['mixed', parts.join('; ')]
+}
+
 /** OCR layout: one row per book, in the order given (as filtered and sorted on screen). */
 export function ocrBooksCsv(
   rows: ReadonlyArray<readonly [string, BooksIndexEntry]>,
   options: {
     statusLabel: (id: string | null | undefined) => string
     editorUrl: (file: string) => string
+    /** The label of "no status", for the counts of a book whose canvases differ. Default "not set". */
+    unsetLabel?: string
     /** The status that has `credit` in the config; its columns are added when given. */
     creditStatus?: string
     /** `"assignment": true` in the config: the assignee column is added. */
@@ -74,13 +95,12 @@ export function ocrBooksCsv(
       e.file,
       e.title,
       e.pages,
-      e.status ?? '',
-      options.statusLabel(e.status),
+      ...statusCells(e, options.statusLabel, options.unsetLabel ?? 'not set'),
       e.statusBy ?? '',
       isoUtc(e.statusAt),
       options.editorUrl(e.file),
       ...(credit ? [credit, e.stages?.[credit]?.by ?? '', isoUtc(e.stages?.[credit]?.at)] : []),
-      ...(options.assignment ? [e.assignee ?? ''] : []),
+      ...(options.assignment ? [assigneeCell(e)] : []),
     ]),
   ])
 }
@@ -93,16 +113,27 @@ export interface GeneticPageRow {
   status: string | null
   by?: string
   at?: string
+  /** The page's current assignee (login or free text); used when `assignment` is on. */
+  assignee?: string
 }
 
 /** Genetic layout: one row per page. */
 export function geneticPagesCsv(
   rows: ReadonlyArray<GeneticPageRow>,
-  options: { statusLabel: (id: string | null | undefined) => string; editorUrl: (path: string) => string },
+  options: { statusLabel: (id: string | null | undefined) => string; editorUrl: (path: string) => string; assignment?: boolean },
 ): string {
   return toCsv([
-    GENETIC_PAGES_CSV_HEADER,
-    ...rows.map((r) => [r.book, r.path, r.status ?? '', options.statusLabel(r.status), r.by ?? '', isoUtc(r.at), options.editorUrl(r.path)]),
+    [...GENETIC_PAGES_CSV_HEADER, ...(options.assignment ? OCR_BOOKS_CSV_ASSIGNEE_HEADER : [])],
+    ...rows.map((r) => [
+      r.book,
+      r.path,
+      r.status ?? '',
+      options.statusLabel(r.status),
+      r.by ?? '',
+      isoUtc(r.at),
+      options.editorUrl(r.path),
+      ...(options.assignment ? [r.assignee ?? ''] : []),
+    ]),
   ])
 }
 
@@ -116,4 +147,41 @@ export function downloadCsv(text: string, fileName: string): void {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+// ---- The canvas list (one row per canvas of one book, both layouts) ----
+
+export const CANVAS_CSV_HEADER = ['book', 'canvas', 'n', 'status', 'status_label', 'changed_by', 'changed_at', 'editor_url'] as const
+
+export interface CanvasCsvRow {
+  /** The book: the file path (OCR) or the folder (genetic). */
+  book: string
+  /** The canvas id: the surface's xml:id (OCR; empty without one) or the page file path (genetic). */
+  canvas: string
+  /** 1-based position in the book. */
+  n: number
+  /** Effective status (null = not set). */
+  status: string | null
+  assignee?: string
+  by?: string
+  at?: string
+  editorUrl: string
+}
+
+/** One row per canvas, in the order shown. `assignee` is added last when `"assignment": true` in the config. */
+export function canvasListCsv(rows: ReadonlyArray<CanvasCsvRow>, options: { statusLabel: (id: string | null | undefined) => string; assignment?: boolean }): string {
+  return toCsv([
+    [...CANVAS_CSV_HEADER, ...(options.assignment ? OCR_BOOKS_CSV_ASSIGNEE_HEADER : [])],
+    ...rows.map((r) => [
+      r.book,
+      r.canvas,
+      r.n,
+      r.status ?? '',
+      options.statusLabel(r.status),
+      r.by ?? '',
+      isoUtc(r.at),
+      r.editorUrl,
+      ...(options.assignment ? [r.assignee ?? ''] : []),
+    ]),
+  ])
 }

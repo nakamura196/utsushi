@@ -23,6 +23,11 @@ export interface StatusChange {
   by?: string
   /** `@who` as written, when it is not a GitHub account URL. */
   who?: string
+  /**
+   * `@target` as written, split at white space (`["#p0012", "#p0013"]`): the change is about those canvases only
+   * (docs/plans/workflow-status.md, Stage 5b). Absent = about the whole book.
+   */
+  target?: string[]
 }
 
 const TEI_NS = 'http://www.tei-c.org/ns/1.0'
@@ -46,12 +51,54 @@ export function changeTime(now: Date): string {
   return now.toISOString().replace(/\.\d{3}Z$/, 'Z')
 }
 
-/** The record for a status set (or, with null, cleared) by `login` at `now`. */
-export function newStatusChange(status: string | null, login: string, now: Date): StatusChange {
+/** The record for a status set (or, with null, cleared) by `login` at `now`; `target` = the canvases it is about. */
+export function newStatusChange(status: string | null, login: string, now: Date, target?: readonly string[]): StatusChange {
   githubPersonUri(login) // validates
   const c: StatusChange = { when: changeTime(now), by: login }
   if (status) c.status = status
+  if (target) c.target = [...target]
   return c
+}
+
+// ---- Per-canvas changes (`@target`, Stage 5b) ----
+
+/** What a surface's `xml:id` must look like to be written into `@target` (an XML name without a colon). */
+export const XML_ID = /^[A-Za-z_][A-Za-z0-9._-]*$/
+
+/** `@target` text to the tokens it holds; undefined when the attribute is absent. */
+export function parseTarget(raw: string | null | undefined): string[] | undefined {
+  return typeof raw === 'string' ? raw.split(/\s+/).filter(Boolean) : undefined
+}
+
+/** The `@target` tokens for canvas ids: `["p1", "p2"]` gives `["#p1", "#p2"]`. Throws when an id cannot be a reference. */
+export function targetOf(ids: readonly string[]): string[] {
+  return ids.map((id) => {
+    if (!XML_ID.test(id)) throw new StatusChangeError(`"${id}" cannot be used as a canvas reference`)
+    return `#${id}`
+  })
+}
+
+/**
+ * Does a change apply to a canvas? A change without `@target` applies to the whole book, so to every canvas
+ * (also one without an id: pass undefined). One with `@target` applies to the canvases it names.
+ */
+export function changeApplies(change: { target?: readonly string[] }, canvasId?: string): boolean {
+  if (change.target === undefined) return true
+  return canvasId !== undefined && change.target.includes(`#${canvasId}`)
+}
+
+/** The latest change that applies to the canvas = the first one that does, in a list newest first. */
+export function latestApplicable<T extends { target?: readonly string[] }>(changes: readonly T[], canvasId?: string): T | undefined {
+  return changes.find((c) => changeApplies(c, canvasId))
+}
+
+/** The ids of the surfaces of a TEI document in order; undefined for one without `xml:id` (it cannot be targeted). */
+export function surfaceIdsOf(doc: Document): (string | undefined)[] {
+  const facsimile = doc.getElementsByTagNameNS(TEI_NS, 'facsimile')[0]
+  if (!facsimile) return []
+  return Array.from(facsimile.getElementsByTagNameNS(TEI_NS, 'surface')).map(
+    (el) => el.getAttributeNS('http://www.w3.org/XML/1998/namespace', 'id') || undefined,
+  )
 }
 
 function fromAttributes(get: (name: string) => string | null | undefined): StatusChange | null {
@@ -66,6 +113,8 @@ function fromAttributes(get: (name: string) => string | null | undefined): Statu
     if (m) c.by = m[1]
     else c.who = who
   }
+  const target = parseTarget(get('target'))
+  if (target) c.target = target
   return c
 }
 
@@ -111,6 +160,7 @@ function attributes(c: StatusChange): [string, string][] {
   attrs.push(['when', c.when])
   if (c.by) attrs.push(['who', githubPersonUri(c.by)])
   else if (c.who) attrs.push(['who', c.who])
+  if (c.target) attrs.push(['target', c.target.join(' ')])
   return attrs
 }
 

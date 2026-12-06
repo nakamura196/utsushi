@@ -1,6 +1,6 @@
 # Plan: a workflow each project defines, kept in the TEI
 
-Status: design, 2026-12-05 (Stages 1–4 built). Extends `status-by.md` (who last changed a status) and `ocr-books.md` (book list for
+Status: design, 2026-12-05 (Stages 1–4 and 5a built; 5b designed, not built). Extends `status-by.md` (who last changed a status) and `ocr-books.md` (book list for
 OCR repositories). Applies to both book layouts (file-per-book and folder-per-book).
 
 ## Why
@@ -192,6 +192,100 @@ Each stage: unit tests, the existing smoke tests on real GitHub (`smoke:ocr-book
   plan, but the history makes the order visible.
 - The genetic book list reads every page; with histories the pages grow by a few lines each. Still small.
 
+## Stage 5 (design, 2026-12-05): the canvas as the unit, one workflow layer for every mode
+
+Not built. Waits for the project owner's approval.
+
+### Why
+
+Stages 3 and 4 work only for the OCR layout (one TEI file per book). The genetic layout (one TEI file per page, for
+example the Rousseau manuscripts) has a per-page status, but no bookmark and no assignee. In both layouts a book is
+an IIIF manifest and a page is a canvas, so the workflow does not depend on how the files are laid out. In the
+genetic project, several people may work on different pages of the same book. A per-book assignee cannot express
+that.
+
+Decided direction (project owner, 2026-12-05): the workflow (status, assignee, history, bookmark, lists, CSV) is one
+layer shared by every mode. Only the editing screen differs between modes.
+
+Claim candidate: a general TEI/XML editor can keep the workflow in the TEI `revisionDesc` at the level of the
+canvas (`change/@target`). Any project with TEI files then gets the same workflow, whatever its encoding or file
+layout. The records travel with the data and do not depend on this editor. (Evidence: the OCR and genetic
+repositories run on the same code after this stage.)
+
+### Model
+
+- Book = manifest. Its id is the file (OCR) or the folder (genetic).
+- Canvas = page. Its id is the `surface/@xml:id` (OCR) or the page name in `book.json` (genetic).
+- Status and assignee belong to a canvas. The values shown for a book are an aggregate of its canvases:
+  - Assignee: one name when every canvas has the same assignee. Otherwise "several" (a filter can show who).
+  - Status: the counts per status (for example "done 120 / 200"). When every canvas has the same status, that
+    status is shown.
+- "Assign the whole book" is a bulk action over all of its canvases. The Toyo Bunko practice (one corrector per
+  book, paid per book) stays as it is.
+
+### Stored in the TEI
+
+- Genetic: each page file has its own `revisionDesc`. Status changes are already there. The assignment
+  `change[@type="assignment"]` of (c) is written there too, not in `book.json`, so that everything stays in TEI.
+- OCR: one `revisionDesc` for the book. A change about some canvases names them with `@target`:
+  ```xml
+  <change type="assignment" when="…" who="https://github.com/lead" target="#p0012 #p0013"><name ref="https://github.com/b"/></change>
+  ```
+  A change without `@target` is about the whole book, so the data written by Stages 2 and 4 stays valid as is.
+  The current value of a canvas is the latest change that targets it or the whole book.
+  `change/@target` is in TEI P5 ("points to one or more elements that belong to this change", checked 2026-12-05 at
+  https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-change.html).
+- A canvas without `xml:id` cannot be targeted. The writer refuses to add a per-canvas change to it; whole-book
+  changes still work. Count how many OCR files lack it before building.
+
+### One layer, an adapter per layout
+
+The workflow code knows books and canvases only. Each layout supplies a small adapter:
+
+- list the books, list the canvases of a book;
+- read the workflow changes of a book (from the book file, or from its page files);
+- write a set of changes in one commit (through `commitFiles`, which reads at the branch head and retries).
+
+Book list, canvas list, assignee chooser, status selector, history pop-up, bookmark and CSV are then shared. The
+editing screen of each mode only shows the selector for the current canvas.
+
+### Screens
+
+- Book list (shared): the aggregate status and assignee per book. The filters work on the aggregate ("has pages
+  assigned to b", "not all done").
+- Canvas list (new, shared): opened from a book. One row per canvas, with status, assignee and last change. Rows can
+  be filtered, and a range can be selected for a bulk assignment or status change.
+  - Genetic: a list across the whole collection is also possible, since the book list already reads every page.
+  - OCR: inside one book only. A collection-wide list would be about 240,000 rows, too heavy for the index.
+    `books-index.json` keeps one summary per book (status counts, assignee or "several").
+- Bookmark (shared): key = book + canvas id, in both layouts.
+
+### Two people on the same book (checked in the code, 2026-12-05)
+
+- Workflow changes do not collide. `commitFiles` (`apps/editor/lib/github-commit.ts`) reads the file at the
+  branch head, adds the change, and retries when the branch moved. Two people changing different canvases of the
+  same book both succeed.
+- Text saves of the same OCR book file do collide. The save sends the blob SHA of the file as it was opened
+  (`apps/editor/lib/github-routes.ts`, the contents API). If someone else saved that file in the meantime, GitHub
+  refuses, and the save dialog shows the reason. Nothing is lost: the local draft is kept and is reported as stale
+  when the book is reopened (`apps/editor/lib/save-draft.ts`). But there is no automatic merge, so the second person
+  has to reload and redo the edit. Not tried on GitHub; this is from reading the code.
+- Genetic is not affected: each page is its own file.
+- So, in the OCR layout, splitting a book between people is supported for the workflow. Simultaneous text editing of
+  one book is not recommended. Today it does not happen there (one corrector per book).
+- Later, if needed: merge on refusal. The draft already keeps the text it started from (`baseText`), so edits on
+  different pages could be merged three ways. Not part of this stage.
+
+### Stages
+
+- 5a. Shared layer: the adapter interface, Stages 3 and 4 moved onto it. Genetic gets the bookmark and the assignee
+  (per page, in the page TEI). No change for OCR users.
+- 5b. Per-canvas workflow for OCR: `@target`, the canvas list, the aggregate in the book list and the index.
+  Toyo Bunko's data stays valid without rewriting.
+
+Each with unit tests, the smoke tests on real GitHub (`smoke:ocr-books-status`, `smoke:genetic`, `smoke:books`),
+documentation (ja and en) and a news item, as before.
+
 ## Stage 1 as built (2026-12-04)
 
 (a) statuses from the config and (e) CSV. Nothing written to the TEI changes except that any configured id can now
@@ -310,3 +404,85 @@ With it off no screen shows anything of it. It reaches the screens from the same
 - Not done: the genetic layout has no assignee (the plan's (c) covers books with a book list; genetic status is per page). A "history" pop-up
   for assignments (status has one; not asked for). The collaborators call needs the token's `repo` scope, which sign-in already has.
 - Docs: `content/docs/common/04-repository-config.{ja,en}.md`, `content/docs/modes/books/01-using.{ja,en}.md`; news item `assignee`.
+
+## Stage 5a as built (2026-12-06)
+
+The shared workflow layer, and the genetic layout's bookmark and assignee. Nothing is written differently for OCR (the OCR tests are
+unchanged and pass); `change/@target`, the canvas list and the aggregate in the OCR index are 5b and not built.
+
+- Layer (`lib/workflow/`): `adapter.ts` is the interface (`listBooks`, `listCanvases`, `readWorkflow`, `assign`); `adapters.ts` has
+  `geneticAdapter` (folder per book, one TEI file per page; `assign` = `setPageAssignments`) and `ocrAdapter` (file per book; `assign` =
+  `setFileBookAssignments`, so book file + index in one commit as before; `listCanvases` returns `null` until 5b). `aggregate.ts` is
+  `aggregateAssignee` (one name / "several" / none). `bookmark-target.ts` has the genetic bookmark key and helpers.
+- Moved onto it: the OCR book list's bulk assignment goes through `ocrAdapter(...).assign`. The insert-and-check core of an assignment is now one
+  function used by both layouts (`applyAssignment` in `lib/assignment-change.ts`); `setFileBookAssignments` was reduced to it and writes the same
+  bytes as before. `AssigneeChooser`, `BookAssigneeSelect` and `collaborators.ts` already knew nothing about the layout, so they stay where they
+  are and are reused as they are. Not rewritten for its own sake: `lib/bookmarks.ts` (its map and rules fit both layouts), the OCR editor's
+  in-memory overrides.
+- Genetic assignee, per page, in the page's `revisionDesc` (`setPageAssignments` in `lib/book-store.ts`: all chosen page files in ONE commit, none
+  when nothing changes, nothing when one page cannot be edited safely; `book.json` is never touched). Off unless `"assignment": true`.
+  `GePage.assignmentChanges` keeps the history so a page round-trips; `PageSummary.assignee` is the current one.
+- Screens: the genetic editor header has the assignee button (`BookAssigneeSelect`); applying commits at once as its own commit, then the editor
+  takes the file now on GitHub as its base (only when it is the opened text plus exactly that line; otherwise the next save reports the change)
+  and puts the change into the draft, the saved copy and the undo lists, so undo cannot drop it. The book screen shows each page's assignee, tick
+  boxes (signed in, write access) and one "Assign N selected" bar. The genetic book list shows on each book the one name or "several" (only when
+  all its pages were read). The CSV (one row per page) gets `assignee` last when on.
+- Genetic bookmark: key = the book folder (`owner/repo@branch:<book>`), value = the page name as `pageId` (the canvas); `page` is a placeholder (1)
+  and the number shown comes from the page's position in `book.json`, found by name (no fallback by number, since pages are added at the end and a
+  number alone would point to another page after a removal). Written whenever a page opens in the genetic editor. The book screen offers
+  "Continue from page N" (not for the first page, not when the page is gone; "Not now" closes it; never jumps by itself); the genetic book list has
+  a "Continue" link under the card.
+- Choices where the plan was silent: a page's TEI keeps status and assignment lines in one list, newest first; the writer sorts them by `when`
+  (a tie keeps the status first). Two changes in the same second made by different writers can therefore make a page fail the round-trip check
+  and open read-only; judged rare enough. The aggregate counts "some assigned, some not" as "several". The genetic editor's assignee button is
+  disabled for a read-only page (a page that does not round-trip).
+- Not done: 5b; the editor bookmark does not store the selected line for genetic; no assignment history pop-up; no filter by assignee in the
+  genetic lists; the smoke tests (`smoke:genetic`, `smoke:books`) are not extended and were not run against real GitHub; checked only by unit
+  tests, typecheck and lint, not in a browser.
+- Docs: `content/docs/modes/books/01-using`, `modes/ocr/01-using` (bookmark), `modes/genetic/01-using`, `common/04-repository-config` (ja and en);
+  news item `workflow-genetic`.
+
+## Stage 5b as built (2026-12-05)
+
+- Per-canvas records (OCR). `change[@type="status"|"assignment"]` may carry `@target="#<surface xml:id> ..."`. No `@target` = the whole book, so
+  every older file reads as before. A canvas's value is the latest change that names it or the whole book; when none applies, `revisionDesc/@status`
+  is the status (a file written before 5b). Per-canvas writes never touch `@status`. Pure code: `lib/status-change.ts` (`parseTarget`, `targetOf`,
+  `latestApplicable`, `surfaceIdsOf`), `lib/assignment-change.ts` (`canvasAssignee`; `currentAssignee` is now the whole-book value) and the new
+  `lib/canvas-workflow.ts` (rows, aggregates, `applyCanvasEdit`). A surface without `xml:id` cannot be targeted: a per-canvas write to it is refused
+  with an error before anything is committed; whole-book writes still work.
+- Writers: `setFileCanvasEdits` (book file + index entry in ONE commit through `commitFiles`, null when nothing differs; the existing insert-only
+  checks apply) and `setPageEdits` (genetic: status and assignment lines in the page files, one commit). Both layouts expose `editCanvases` on the
+  workflow adapter (OCR ids = surface ids; genetic ids = page file paths). OCR `listCanvases` now reads the book file.
+- Index: `BooksIndexEntry` gains `statusCounts`, `statusUnset`, `assignees`, written only for books that have `@target` changes; no version bump,
+  old indexes render as before. `bookIndexEntry` computes them, so `scripts/books-index.ts` is unchanged. `assignee` is the shared name, or removed.
+- Screens: one canvas list (`components/books/CanvasTable.tsx`) for both layouts: columns canvas / status / assignee / last change, status chips and
+  an assignee filter, tick boxes with Shift ranges (`lib/workflow/selection.ts`), one bar "Change N selected" (assignee and/or status, one commit),
+  a row click opens the editor at that canvas, "Continue from p. N" from the bookmark, a canvas CSV. OCR: `/books?file=...` (`FileCanvasList`); the
+  book list now links there, with an "Editor" link beside the title. Genetic: `BookPage` has a Table / Thumbnails switch, table first.
+  Book list aggregates: one name or "several"; one status or counts. "Assign" there is still ONE change without `@target`. The OCR editor header
+  ("Page status", assignee) now writes the current canvas (`@target`); the text save keeps the pending per-canvas changes.
+- CSV: OCR book list unchanged except the assignee cell ("several") and status `mixed` with a counts label; the canvas CSV is new (`canvasListCsv`).
+- Choices where the plan was silent: a cleared per-canvas value (a change with no status or name) stops the search, so it clears the canvas even if
+  an older whole-book value exists; whole-book assign skips only when every canvas already has the value; the index fields are emitted only when
+  the file has `@target` changes; thumbnails in the OCR list show only for absolute graphic URLs. Two people changing different canvases of one
+  book both succeed (each commit reads the branch head and retries on 422); two simultaneous text saves of the same file are not merged.
+- Tests: `__tests__/lib/canvas-workflow.test.ts` (read/write of `@target`, old data, no-xml:id refusal, latest wins, aggregates, index fields, one
+  commit, selection). E2E: `e2e/stage5-tour.spec.ts` on an in-memory GitHub (`e2e/support/mock-github.ts`, fixtures `e2e/support/stage5-fixtures.ts`).
+- Not done: the `smoke:*` specs were not updated or run (the editor header's wording changed; `ocr-books-status.signed-in.spec.ts` has one message
+  updated, not run); not tried against real GitHub; the genetic status bulk change goes through text edits of the page TEI, covered by unit tests.
+- Docs: `content/docs/modes/books/01-using`, `common/04-repository-config` (ja and en); news item `canvas-list`.
+
+## Stage 5c as built (2026-12-05)
+
+- One book list for both layouts: `BookListView` in `src/pages/Books.tsx` (table, tick boxes, whole-book assign bar, status and assignee filters, search,
+  sort, CSV). `FileBookList` (OCR, from `books-index.json`) and `GeneticBookList` (genetic, from the pages already read, as before) only build
+  `BookRowModel` rows and supply the assign and CSV callbacks (through the workflow adapters). Genetic extras kept: add-book form, a small cover column
+  (first page image), the page-level progress overview, unreadable books listed below. The genetic cards are gone; test ids are the `file-books-*` ones.
+  A genetic book's status is the counts over the pages read so far (one status when all alike).
+- Plain-image fallback: `lib/tile-fallback.ts` (`tileFallbackSource`). When OpenSeadragon cannot open the `info.json` made from a IIIF-looking URL,
+  both viewers (`src/pages/Editor.tsx`, `components/genetic/GeViewer.tsx`) retry once with `{ type: 'image', url: <original> }`. Plain `.jpg/.png` URLs
+  still open as simple images directly. Unit tests: `__tests__/lib/tile-fallback.test.ts`.
+- Demo images: `scripts/make-demo-images.py` (Pillow) writes 23 small JPEGs (about 0.9 MB) to `e2e/support/demo-images/`; `e2e/support/mock-github.ts`
+  serves them for `img.example.org`. OCR fixtures use IIIF-style URLs (no info.json, so the fallback runs; info.json answers 404), genetic fixtures
+  use plain `.jpg`. The tour checks that the picture loads in both editors and in the canvas-list and cover thumbnails.
+- Not done: no manifest/manifest-thumbnail fixtures exist, so none were added; the smoke specs were not run.

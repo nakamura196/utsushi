@@ -34,11 +34,13 @@ import {
   parseBooksIndex,
   serializeBooksIndex,
   setRevisionDescStatus,
+  summarizeBookTei,
   type BooksIndex,
   type OcrBookStatus,
 } from '@/lib/ocr-books'
-import { assertOnlyAssignmentEdit, currentAssignee, newAssignmentChange, readAssignmentChanges, setAssignmentChangeText, type Assignee, type AssignmentChange } from '@/lib/assignment-change'
-import { assertOnlyStatusEdit, newStatusChange, setStatusChangeText, StatusChangeError, type StatusChange } from '@/lib/status-change'
+import { applyAssignment, type Assignee, type AssignmentChange } from '@/lib/assignment-change'
+import { applyCanvasEdit, canvasRowsOfDoc, hasCanvasChanges, readCanvasRows, type CanvasEdit, type CanvasRow } from '@/lib/canvas-workflow'
+import { assertOnlyStatusEdit, newStatusChange, readStatusChanges, setStatusChangeText, StatusChangeError, type StatusChange } from '@/lib/status-change'
 
 type Fetcher = (input: string) => Promise<Response>
 
@@ -373,6 +375,14 @@ function statusOfText(xml: string): GePage['status'] {
  * The text being edited in the OCR editor is not part of this commit; it keeps the new status in memory and
  * writes it with the next text save.
  */
+/** True when some page of the book has its own status (a `change/@target`) that differs from `status`. */
+function pagesDiffer(xml: string, status: OcrBookStatus | null, parser: DOMParser): boolean {
+  const doc = parser.parseFromString(xml, 'application/xml')
+  const rev = doc.getElementsByTagNameNS('http://www.tei-c.org/ns/1.0', 'revisionDesc')[0]
+  if (!hasCanvasChanges(readStatusChanges(rev))) return false
+  return canvasRowsOfDoc(doc).some((r) => (r.status ?? null) !== status)
+}
+
 export async function setFileBookStatus(
   owner: string,
   repo: string,
@@ -409,7 +419,9 @@ export async function setFileBookStatus(
           // Who and when, only when the status really changes: one line is added to the history
           // (docs/plans/status-by.md, docs/plans/workflow-status.md (b)).
           recorded = null
-          if (edited !== xml) {
+          // Also when `@status` is already so but some pages were given another status one by one (Stage 5b): the
+          // new whole-book line is then the latest for every page.
+          if (edited !== xml || pagesDiffer(xml, status, parser)) {
             recorded = newStatusChange(status, login, now)
             edited = setStatusChangeText(edited, recorded, parser)
             assertOnlyStatusEdit(xml, edited, recorded)
@@ -496,15 +508,10 @@ export async function setFileBookAssignments(
           const xml = await head.readText(path)
           if (xml === null) throw new BookStoreError('not-found', `${path} was not found`, { key: 'notFound', values: { path } })
           try {
-            const doc = parser.parseFromString(xml, 'application/xml')
-            const rev = doc.getElementsByTagNameNS('http://www.tei-c.org/ns/1.0', 'revisionDesc')[0]
-            const now0 = currentAssignee(readAssignmentChanges(rev))
-            const want = assignee ? (assignee.login ?? assignee.name) : undefined
-            if (now0 === want) continue // already so: no new line
-            const change = newAssignmentChange(assignee, login, now)
-            const edited = setAssignmentChangeText(xml, change, parser)
-            assertOnlyAssignmentEdit(xml, edited, change)
-            recorded[path] = change
+            const applied = applyAssignment(xml, assignee, login, now, parser)
+            if (!applied) continue // already so: no new line
+            const edited = applied.text
+            recorded[path] = applied.change
             files.push({ path, content: edited })
             const entry = bookIndexEntry(path, edited, parser)
             entry.updated = revisionTime(now)
@@ -519,6 +526,244 @@ export async function setFileBookAssignments(
         if (files.length === 0) return []
         const nextIndex = serializeBooksIndex(books)
         if (nextIndex !== indexText) files.push({ path: index, content: nextIndex })
+        return files
+      },
+    })
+  } catch (error) {
+    throw asStoreError(error)
+  }
+  return recorded
+}
+
+/** What the canvas list of an OCR book needs, read from its book file. */
+export interface BookCanvases {
+  title: string
+  manifest?: string
+  rows: CanvasRow[]
+}
+
+/**
+ * The canvases of an OCR book (one TEI file per book), with the status and assignee of each
+ * (docs/plans/workflow-status.md, Stage 5b). Reads the whole book file; past 1 MB it comes as a blob.
+ */
+export async function readBookCanvases(
+  owner: string,
+  repo: string,
+  path: string,
+  fetcher: Fetcher = fetchGitHubAPI,
+  branch?: string,
+  octokit?: Octokit,
+  parser: DOMParser = new DOMParser(),
+): Promise<BookCanvases | null> {
+  const body = await getJson(fetcher, owner, repo, path, branch)
+  if (!body || body.type !== 'file') return null
+  let encoded: unknown = body.content?.content
+  if ((typeof encoded !== 'string' || encoded === '') && body.content?.encoding === 'none' && body.content?.sha) {
+    try {
+      const { data } = await (octokit ?? browserOctokit()).git.getBlob({ owner, repo, file_sha: body.content.sha })
+      encoded = data.content
+    } catch (error) {
+      throw asStoreError(error)
+    }
+  }
+  if (typeof encoded !== 'string') throw new BookStoreError('failed', `${path} came back without content`, { key: 'noContent', values: { path } })
+  const xml = base64ToUtf8(encoded)
+  try {
+    const summary = summarizeBookTei(xml, parser)
+    return { title: summary.title, ...(summary.manifest ? { manifest: summary.manifest } : {}), rows: readCanvasRows(xml, parser) }
+  } catch (error) {
+    if (error instanceof BooksIndexError || error instanceof StatusChangeError) {
+      throw new BookStoreError('failed', `${path}: ${error.message}`, { key: 'bookNotRead', values: { path, detail: error.message } })
+    }
+    throw error
+  }
+}
+
+/**
+ * Give some canvases of one OCR book a status and/or an assignee, in ONE commit: the book file (one inserted line
+ * per kind, naming the canvases that change; `@status` and everything else stay) and the book's index entry
+ * (docs/plans/workflow-status.md, Stage 5b). Refuses, before committing, a canvas that has no `xml:id`. Returns what
+ * was written, or null when every canvas already had those values (nothing is committed then).
+ */
+export async function setFileCanvasEdits(
+  owner: string,
+  repo: string,
+  path: string,
+  edit: CanvasEdit,
+  {
+    dir,
+    index,
+    now = new Date(),
+    octokit = browserOctokit(),
+    branch,
+    parser = new DOMParser(),
+    login,
+  }: { dir: string; index: string; now?: Date; octokit?: Octokit; branch?: string; parser?: DOMParser; login: string },
+): Promise<{ status?: StatusChange; assignment?: AssignmentChange } | null> {
+  const name = bookOfPath(dir, path)
+  if (!name) throw new BookStoreError('failed', `${path} is not a book file in ${dir || 'the repository root'}`, { key: 'notBookFile', values: { path } })
+  let written: { status?: StatusChange; assignment?: AssignmentChange } | null = null
+  const what = [edit.status !== undefined ? `status ${edit.status ?? 'not set'}` : '', edit.assignee !== undefined ? `assignee ${edit.assignee ? (edit.assignee.login ?? edit.assignee.name) : 'nobody'}` : ''].filter(Boolean).join(', ')
+  try {
+    await commitFiles(octokit, {
+      owner,
+      repo,
+      branch,
+      message: `Set ${what} for ${edit.ids.length} canvas${edit.ids.length === 1 ? '' : 'es'} of ${path}`,
+      prepare: async (head) => {
+        written = null
+        const [xml, indexText] = await Promise.all([head.readText(path), head.readText(index)])
+        if (xml === null) throw new BookStoreError('not-found', `${path} was not found`, { key: 'notFound', values: { path } })
+        if (indexText === null) throw new BookStoreError('not-found', `${index} was not found`, { key: 'notFound', values: { path: index } })
+        let books: BooksIndex
+        let applied: ReturnType<typeof applyCanvasEdit>
+        try {
+          books = parseBooksIndex(indexText)
+          applied = applyCanvasEdit(xml, edit, login, now, parser)
+        } catch (error) {
+          if (error instanceof BooksIndexError || error instanceof StatusChangeError) {
+            throw new BookStoreError('failed', `${path}: ${error.message}`, { key: 'canvasNotSet', values: { path, detail: error.message } })
+          }
+          throw error
+        }
+        if (!applied) return []
+        written = { ...(applied.status ? { status: applied.status } : {}), ...(applied.assignment ? { assignment: applied.assignment } : {}) }
+        const entry = bookIndexEntry(path, applied.text, parser)
+        entry.updated = revisionTime(now)
+        books.books[name] = entry
+        const files: CommitFile[] = [{ path, content: applied.text }]
+        const nextIndex = serializeBooksIndex(books)
+        if (nextIndex !== indexText) files.push({ path: index, content: nextIndex })
+        return files
+      },
+    })
+  } catch (error) {
+    throw asStoreError(error)
+  }
+  return written
+}
+
+/**
+ * Assign pages (genetic layout, one TEI file per page) to someone, in ONE commit of all changed page files
+ * (docs/plans/workflow-status.md, Stage 5a). The assignment is written into each page's own `revisionDesc`
+ * (nothing in book.json). Pages that already have that assignee are left out; if none changes nothing is
+ * committed. Throws before committing when any page cannot be edited safely. Returns the change written per path.
+ */
+export async function setPageAssignments(
+  owner: string,
+  repo: string,
+  paths: readonly string[],
+  assignee: Assignee | null,
+  {
+    now = new Date(),
+    octokit = browserOctokit(),
+    branch,
+    parser = new DOMParser(),
+    login,
+  }: { now?: Date; octokit?: Octokit; branch?: string; parser?: DOMParser; login: string },
+): Promise<Record<string, AssignmentChange>> {
+  if (paths.length === 0) return {}
+  const recorded: Record<string, AssignmentChange> = {}
+  const label = assignee ? (assignee.login ?? assignee.name ?? '') : ''
+  try {
+    await commitFiles(octokit, {
+      owner,
+      repo,
+      branch,
+      message: paths.length === 1
+        ? (assignee ? `Assign ${paths[0]} to ${label}` : `Clear the assignee of ${paths[0]}`)
+        : (assignee ? `Assign ${paths.length} pages to ${label}` : `Clear the assignee of ${paths.length} pages`),
+      prepare: async (head) => {
+        for (const k of Object.keys(recorded)) delete recorded[k]
+        const files: CommitFile[] = []
+        for (const path of paths) {
+          const xml = await head.readText(path)
+          if (xml === null) throw new BookStoreError('not-found', `${path} was not found`, { key: 'notFound', values: { path } })
+          try {
+            const applied = applyAssignment(xml, assignee, login, now, parser)
+            if (!applied) continue
+            recorded[path] = applied.change
+            files.push({ path, content: applied.text })
+          } catch (error) {
+            if (error instanceof StatusChangeError) {
+              throw new BookStoreError('failed', `${path}: ${error.message}`, { key: 'assignmentNotSet', values: { path, detail: error.message } })
+            }
+            throw error
+          }
+        }
+        return files
+      },
+    })
+  } catch (error) {
+    throw asStoreError(error)
+  }
+  return recorded
+}
+
+/**
+ * Give pages (genetic layout, one TEI file per page) a status and/or an assignee, in ONE commit of all changed page
+ * files (docs/plans/workflow-status.md, Stage 5b). `undefined` leaves a value alone, `null` clears it. A page whose
+ * value already is the wanted one is left out; if none changes nothing is committed. Throws before committing when
+ * a page cannot be edited safely. Returns, per path, the changes written.
+ */
+export async function setPageEdits(
+  owner: string,
+  repo: string,
+  paths: readonly string[],
+  edit: { status?: string | null; assignee?: Assignee | null },
+  {
+    now = new Date(),
+    octokit = browserOctokit(),
+    branch,
+    parser = new DOMParser(),
+    login,
+  }: { now?: Date; octokit?: Octokit; branch?: string; parser?: DOMParser; login: string },
+): Promise<Record<string, { status?: StatusChange; assignment?: AssignmentChange }>> {
+  if (paths.length === 0) return {}
+  const recorded: Record<string, { status?: StatusChange; assignment?: AssignmentChange }> = {}
+  const what = [edit.status !== undefined ? `status ${edit.status ?? 'not set'}` : '', edit.assignee !== undefined ? `assignee ${edit.assignee ? (edit.assignee.login ?? edit.assignee.name) : 'nobody'}` : ''].filter(Boolean).join(', ')
+  try {
+    await commitFiles(octokit, {
+      owner,
+      repo,
+      branch,
+      message: `Set ${what} for ${paths.length} page${paths.length === 1 ? '' : 's'}`,
+      prepare: async (head) => {
+        for (const k of Object.keys(recorded)) delete recorded[k]
+        const files: CommitFile[] = []
+        for (const path of paths) {
+          const xml = await head.readText(path)
+          if (xml === null) throw new BookStoreError('not-found', `${path} was not found`, { key: 'notFound', values: { path } })
+          try {
+            let text = xml
+            const done: { status?: StatusChange; assignment?: AssignmentChange } = {}
+            if (edit.status !== undefined) {
+              const edited = setRevisionDescStatus(text, edit.status, parser)
+              if (edited !== text) {
+                const change = newStatusChange(edit.status, login, now)
+                const withLine = setStatusChangeText(edited, change, parser)
+                assertOnlyStatusEdit(text, withLine, change)
+                text = withLine
+                done.status = change
+              }
+            }
+            if (edit.assignee !== undefined) {
+              const applied = applyAssignment(text, edit.assignee, login, now, parser)
+              if (applied) {
+                text = applied.text
+                done.assignment = applied.change
+              }
+            }
+            if (text === xml) continue
+            recorded[path] = done
+            files.push({ path, content: text })
+          } catch (error) {
+            if (error instanceof StatusChangeError || error instanceof BooksIndexError) {
+              throw new BookStoreError('failed', `${path}: ${error.message}`, { key: 'canvasNotSet', values: { path, detail: error.message } })
+            }
+            throw error
+          }
+        }
         return files
       },
     })
