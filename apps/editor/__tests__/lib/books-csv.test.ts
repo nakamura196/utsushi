@@ -54,7 +54,7 @@ const label = (id: string | null | undefined) => ({ todo: '準備済', done: '�
 
 describe('ocrBooksCsv', () => {
   const rows = [
-    ['001-01', { file: 'docs/001-01.xml', title: '大般若波羅蜜多經, 1', pages: 111, status: 'done', statusBy: 'aitani', statusAt: '2026-12-03T05:12:34Z' }],
+    ['001-01', { file: 'docs/001-01.xml', title: '大般若波羅蜜多經, 1', pages: 111, status: 'done', statusBy: 'editor1', statusAt: '2026-12-03T05:12:34Z' }],
     ['001-02', { file: 'docs/001-02.xml', title: 'B "quoted"', pages: 0 }],
     ['001-03', { file: 'docs/001-03.xml', title: 'C', pages: 3, status: 'proofread' }],
   ] as const
@@ -68,7 +68,7 @@ describe('ocrBooksCsv', () => {
   })
   it('fills a book with a status, quoting the title that has a comma', () => {
     expect(lines[1]).toBe(
-      '001-01,docs/001-01.xml,"大般若波羅蜜多經, 1",111,done,作業完了,aitani,2026-12-03T05:12:34Z,https://tei-editor.ldas.jp/ja/editor?gh_path=docs/001-01.xml',
+      '001-01,docs/001-01.xml,"大般若波羅蜜多經, 1",111,done,作業完了,editor1,2026-12-03T05:12:34Z,https://tei-editor.ldas.jp/ja/editor?gh_path=docs/001-01.xml',
     )
   })
   it('leaves status columns empty for a book with no status, and doubles quotes', () => {
