@@ -1,10 +1,11 @@
 'use client'
 
-// "editor1 · 2026/12/03 14:12": who last changed a status, and when (docs/plans/status-by.md).
+// "editor1 · 3 分前" (older than a week: "editor1 · 2026/12/03"): who last changed a status, and when (docs/plans/status-by.md).
 // Used by both book lists: OCR books (file-per-book, from the index) and genetic pages and books.
 // Plain text, no link: it is often shown inside a card that is itself a link.
 
 import { useLocale, useTranslations } from 'use-intl'
+import { formatWhen, useNow } from '@/lib/relative-time'
 
 export interface StatusChangeInfo {
   by?: string
@@ -24,11 +25,9 @@ export function latestStatusChange(changes: Iterable<StatusChangeInfo | null | u
 export function StatusChangeLabel({ by, at, className = '' }: StatusChangeInfo & { className?: string }) {
   const t = useTranslations('Books')
   const locale = useLocale()
+  const now = useNow()
   if (!at) return null
-  const date = new Date(at)
-  const valid = !Number.isNaN(date.getTime())
-  const short = valid ? new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(date) : at
-  const full = valid ? new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'long' }).format(date) : at
+  const { short, full } = formatWhen(at, locale, now)
   const title = by ? t('statusChangedByAt', { by, at: full }) : t('statusChangedAt', { at: full })
   return (
     <span className={`inline-flex items-center gap-1 min-w-0 text-[11px] text-[var(--ds-fg-muted)] ${className}`} title={title} data-testid="status-change">
