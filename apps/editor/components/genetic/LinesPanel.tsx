@@ -15,10 +15,11 @@ import {
   type ProposedLine,
 } from '@/lib/ge-lines'
 
+import { TOUCH_TARGET } from '@/lib/ge-touch'
 const field =
   'w-full rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 py-1 text-sm disabled:opacity-60 disabled:cursor-not-allowed'
 const smallButton =
-  'px-2 py-0.5 text-xs rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
+  `px-2 py-0.5 text-xs rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${TOUCH_TARGET}`
 
 function LineNumberInput({
   value,
@@ -104,6 +105,8 @@ export function LinesPanel({
   onSelectLine,
   onSelectSign,
   onStartBaselineTool,
+  lineToggleMode,
+  onToggleLineMode,
   onProposeLines,
   onAcceptAllProposed,
   onAcceptProposed,
@@ -127,6 +130,9 @@ export function LinesPanel({
   onSelectLine: (id: string | null) => void
   onSelectSign: (id: string) => void
   onStartBaselineTool: () => void
+  /** While on, a tap on a sign in the image adds it to / removes it from the selected line. */
+  lineToggleMode: boolean
+  onToggleLineMode: () => void
   onProposeLines: () => void
   onAcceptAllProposed: () => void
   onAcceptProposed: (index: number) => void
@@ -187,7 +193,7 @@ export function LinesPanel({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                className="px-2 py-0.5 rounded bg-amber-600 text-white hover:bg-amber-700 cursor-pointer"
+                className={`px-2 py-0.5 rounded bg-amber-600 text-white hover:bg-amber-700 cursor-pointer ${TOUCH_TARGET}`}
                 onClick={onAcceptAllProposed}
                 data-testid="ge-proposed-accept-all"
               >
@@ -246,7 +252,7 @@ export function LinesPanel({
                 <p className="text-[var(--ds-fg-muted)] text-xs">{t('noLinesHelp')}</p>
                 <button
                   type="button"
-                  className="px-3 py-1.5 text-sm rounded bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)] cursor-pointer"
+                  className={`px-3 py-1.5 text-sm rounded bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)] cursor-pointer ${TOUCH_TARGET}`}
                   onClick={onStartBaselineTool}
                   data-testid="ge-lines-start-draw"
                 >
@@ -273,7 +279,7 @@ export function LinesPanel({
                 >
                   <button
                     type="button"
-                    className="flex-1 text-left truncate cursor-pointer flex items-center gap-2"
+                    className={`flex-1 text-left truncate cursor-pointer flex items-center gap-2 ${TOUCH_TARGET}`}
                     onClick={() => onSelectLine(ln.id)}
                   >
                     <span className="inline-flex items-center justify-center min-w-[1.5rem] px-1 py-0.5 text-xs rounded bg-teal-100 text-teal-900 dark:bg-teal-900 dark:text-teal-100 tabular-nums">
@@ -371,7 +377,7 @@ export function LinesPanel({
               ) : (
                 <button
                   type="button"
-                  className="px-2.5 py-1 text-xs rounded bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)] cursor-pointer"
+                  className={`px-2.5 py-1 text-xs rounded bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)] cursor-pointer ${TOUCH_TARGET}`}
                   onClick={() => onAddWord(selectedLine.id, selectedSign.id)}
                   data-testid="ge-line-add-selected"
                 >
@@ -405,7 +411,7 @@ export function LinesPanel({
                     >
                       <button
                         type="button"
-                        className="flex-1 text-left truncate cursor-pointer flex items-center gap-1.5"
+                        className={`flex-1 text-left truncate cursor-pointer flex items-center gap-1.5 ${TOUCH_TARGET}`}
                         onClick={() => onSelectSign(w.signId)}
                       >
                         <span className="opacity-60 tabular-nums">{idx + 1}.</span>
@@ -489,7 +495,23 @@ export function LinesPanel({
             </div>
           )}
 
-          {editable && <p className="text-xs text-[var(--ds-fg-muted)]">{t('lineShiftHint')}</p>}
+          {editable && (
+            <button
+              type="button"
+              aria-pressed={lineToggleMode}
+              title={t('lineToggleModeHelp')}
+              className={`self-start px-2.5 py-1 text-xs rounded border cursor-pointer ${TOUCH_TARGET} ${
+                lineToggleMode
+                  ? 'bg-teal-700 text-white border-teal-700'
+                  : 'border-[var(--ds-border)] hover:bg-[var(--ds-surface)]'
+              }`}
+              onClick={onToggleLineMode}
+              data-testid="ge-line-toggle-mode"
+            >
+              {t('lineToggleMode')}
+            </button>
+          )}
+          {editable && <p className="text-xs text-[var(--ds-fg-muted)]">{lineToggleMode ? t('lineToggleModeHelp') : t('lineShiftHint')}</p>}
         </div>
       )}
     </div>

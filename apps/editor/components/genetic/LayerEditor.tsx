@@ -7,10 +7,11 @@ import { useTranslations } from 'use-intl'
 import type { GeLayer } from '@/lib/ge-profile'
 import type { LayerPatch } from '@/lib/ge-edit'
 
+import { TOUCH_TARGET } from '@/lib/ge-touch'
 const field =
   'w-full rounded border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 py-1 text-sm disabled:opacity-60 disabled:cursor-not-allowed'
 const smallButton =
-  'px-2 py-0.5 text-xs rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
+  `px-2 py-0.5 text-xs rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${TOUCH_TARGET}`
 
 /** `#rrggbb` for a CSS colour, for the colour picker; null if the browser cannot read it. */
 function toHex(color: string | undefined): string | null {

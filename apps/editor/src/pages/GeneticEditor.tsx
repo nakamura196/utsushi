@@ -71,6 +71,7 @@ import { LinesPanel } from '@/components/genetic/LinesPanel'
 import { SignEditor } from '@/components/genetic/SignEditor'
 import { PaneSplitter, usePaneHeight } from '@/components/genetic/PaneSplitter'
 import { isAbsoluteUrl, layerColor, layerOfSign } from '@/lib/ge-view'
+import { TOUCH_TARGET } from '@/lib/ge-touch'
 import { GeViewer, type FocusRequest, type GeTool } from '@/components/genetic/GeViewer'
 import type { GeShape } from '@/lib/ge-profile'
 import { newSignId, type Point } from '@/lib/ge-shape'
@@ -221,6 +222,12 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [focus, setFocus] = useState<FocusRequest | null>(null)
   const [tool, setTool] = useState<GeTool>('select')
+  // While on, a tap on a sign in the image toggles it in the selected line (touch alternative to Shift+click).
+  const [lineToggle, setLineToggle] = useState(false)
+  // Ends with another tool or with no selected line.
+  useEffect(() => {
+    setLineToggle(false)
+  }, [tool, selectedLineId])
   const listRef = useRef<HTMLOListElement>(null)
   // The boxes of the side panel: their heights can be changed by dragging the bars between them.
   const asideRef = useRef<HTMLElement>(null)
@@ -418,7 +425,10 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
       } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
         const t = TOOLS.find((x) => x.key === k)
         if (t) setTool(t.tool)
-        else if (k === 'escape') setTool('select')
+        else if (k === 'escape') {
+          setTool('select')
+          setLineToggle(false)
+        }
         else if ((k === 'delete' || k === 'backspace') && selectedRef.current) {
           e.preventDefault()
           removeSelected()
@@ -839,7 +849,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
         <section className="flex-1 min-w-0 min-h-[50vh] lg:min-h-0 flex flex-col">
           {(opened.editable || (p.lines && p.lines.length > 0)) && (
             <div
-              className="px-2 py-1 border-b border-[var(--ds-border)] flex flex-nowrap items-center gap-1 text-sm overflow-hidden"
+              className="px-2 py-1 border-b border-[var(--ds-border)] flex flex-nowrap [@media(pointer:coarse)]:flex-wrap items-center gap-1 text-sm overflow-hidden"
               role="toolbar"
               aria-label={t('tools')}
               data-testid="ge-toolbar"
@@ -853,7 +863,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                       aria-pressed={tool === x}
                       disabled={x !== 'select' && x !== 'pan' && x !== 'baseline' && !active}
                       title={`${t(`tool.${x}`)} (${k.toUpperCase()})`}
-                      className={`shrink-0 px-2 py-0.5 rounded border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      className={`shrink-0 px-2 py-0.5 rounded border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${TOUCH_TARGET} ${
                         tool === x
                           ? 'bg-[var(--ds-primary)] text-white border-[var(--ds-primary)]'
                           : 'border-[var(--ds-border)] hover:bg-[var(--ds-surface)]'
@@ -871,7 +881,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                 type="button"
                 aria-pressed={typeset}
                 title={t('typesetShortcut')}
-                className={`shrink-0 px-2 py-0.5 rounded border cursor-pointer ${
+                className={`shrink-0 px-2 py-0.5 rounded border cursor-pointer ${TOUCH_TARGET} ${
                   typeset
                     ? 'bg-teal-700 text-white border-teal-700'
                     : 'border-[var(--ds-border)] hover:bg-[var(--ds-surface)]'
@@ -903,7 +913,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                   <span className="mx-1 h-5 shrink-0 border-l border-[var(--ds-border)]" />
                   <button
                     type="button"
-                    className="shrink-0 px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className={`shrink-0 px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${TOUCH_TARGET}`}
                     disabled={!current?.past.length}
                     title={t('undoShortcut')}
                     onClick={undo}
@@ -913,7 +923,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                   </button>
                   <button
                     type="button"
-                    className="shrink-0 px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className={`shrink-0 px-2 py-0.5 rounded border border-[var(--ds-border)] hover:bg-[var(--ds-surface)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${TOUCH_TARGET}`}
                     disabled={!current?.future.length}
                     title={t('redoShortcut')}
                     onClick={redo}
@@ -924,7 +934,9 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                   {/* One line, cut short when narrow: a wrapping hint would resize the image under the pointer. */}
                   {(() => {
                     const hint =
-                      tool === 'pan'
+                      lineToggle && selectedLineId
+                        ? t('lineToggleModeHint')
+                        : tool === 'pan'
                         ? t('hint.pan')
                         : tool === 'baseline'
                         ? t('hint.baseline')
@@ -962,6 +974,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               tool={tool === 'baseline' || tool === 'pan' ? tool : active ? tool : 'select'}
               editable={!!opened.editable}
               typeset={typeset}
+              lineToggleMode={lineToggle && !!selectedLineId}
               overlayOpacity={overlayOpacity}
               proposedLines={proposedLines}
               overlaps={overlaps}
@@ -1034,6 +1047,8 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                 }
               }}
               onStartBaselineTool={() => setTool('baseline')}
+              lineToggleMode={lineToggle}
+              onToggleLineMode={() => setLineToggle((v) => !v)}
               onProposeLines={() => setProposedLines(proposeBaselines(p, visible))}
               onAcceptAllProposed={() => {
                 const props = proposedLines

@@ -22,6 +22,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useTranslations } from 'use-intl'
 import type OpenSeadragonNS from 'openseadragon'
 import type { GeLine, GePage, GeShape } from '@/lib/ge-profile'
 import { shapeBounds } from '@/lib/ge-profile'
@@ -50,6 +51,7 @@ import {
   type Handle,
   type Point,
 } from '@/lib/ge-shape'
+import { TOUCH_TARGET, canFinishPoints, canRemoveVertex, pointerRadii, withoutLastPoint } from '@/lib/ge-touch'
 
 type OSD = typeof OpenSeadragonNS
 type Viewer = OpenSeadragonNS.Viewer
@@ -62,12 +64,13 @@ export interface FocusRequest {
   n: number
 }
 
+/** Buttons on the bars over the image: finger-sized on a touch screen. */
+const BAR_BUTTON = `px-3 py-1 text-sm rounded border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${TOUCH_TARGET}`
 const HIGHLIGHT = '#ff5a00'
 const BASELINE_COLOR = '#0f766e'
 const BASELINE_SELECTED = '#0284c7'
-/** How near (screen pixels) a press must be to grab a handle, close a polygon or hit a line. */
-const GRAB_PX = 8
-const HIT_PX = 6
+// How near (screen pixels) a press must be to grab a handle, close a polygon or hit a line:
+// pointerRadii() gives the small radii for mouse and pen, larger ones for a finger.
 /** Within this many screen pixels of the viewer's edge, a drag scrolls the image. */
 const EDGE_PX = 40
 /** The fastest edge scroll, in screen pixels per frame. */
@@ -184,6 +187,7 @@ export function GeViewer({
   tool,
   editable,
   typeset,
+  lineToggleMode = false,
   overlayOpacity = 1,
   proposedLines = [],
   overlaps,
@@ -209,6 +213,8 @@ export function GeViewer({
   tool: GeTool
   editable: boolean
   typeset: boolean
+  /** While on, a plain click or tap on a sign toggles it in the selected line (like Shift+click). */
+  lineToggleMode?: boolean
   overlayOpacity?: number
   proposedLines?: ProposedLine[]
   overlaps: ReadonlySet<string>
@@ -223,6 +229,7 @@ export function GeViewer({
   onReshape: (id: string, shape: GeShape) => void
   onImageError: () => void
 }) {
+  const t = useTranslations('Genetic')
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<Viewer | null>(null)
   const osdRef = useRef<OSD | null>(null)
@@ -241,6 +248,8 @@ export function GeViewer({
     pendingRef.current = typeof fn === 'function' ? fn(pendingRef.current) : fn
     setPendingState(pendingRef.current)
   }
+  // The vertex last tapped on the picked polygon or line: the "delete point" button removes it.
+  const [selVertex, setSelVertex] = useState<{ id: string; index: number } | null>(null)
   const finishRef = useRef<((points: Point[], kind: 'polygon' | 'polyline') => void) | null>(null)
   const moveCleanup = useRef<(() => void) | null>(null)
   /** Image pixels per screen pixel, for drawing handles at a fixed screen size. */
@@ -274,6 +283,7 @@ export function GeViewer({
     activeTool,
     editable,
     typeset,
+    lineToggleMode,
     onSelect,
     onSelectLine,
     onToggleSignInLine,
@@ -293,6 +303,7 @@ export function GeViewer({
     activeTool,
     editable,
     typeset,
+    lineToggleMode,
     onSelect,
     onSelectLine,
     onToggleSignInLine,
@@ -308,7 +319,13 @@ export function GeViewer({
   useEffect(() => {
     pendingRef.current = null
     setPendingState(null)
+    setSelVertex(null)
   }, [activeTool])
+
+  // A marked vertex belongs to one picked sign and one shape; drop it when either changes.
+  useEffect(() => {
+    setSelVertex(null)
+  }, [selectedId])
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -391,7 +408,8 @@ export function GeViewer({
         }
         if (t !== 'select') return
         const orig = e.originalEvent as MouseEvent | undefined
-        if (orig?.shiftKey) return
+        if (orig?.shiftKey || (latest.current.lineToggleMode && selLineId)) return
+        const rad = pointerRadii(e.pointerType)
         if (ts) {
           const hitWord = typesetWordHit(p, visSigns, at[0], at[1])
           if (hitWord) {
@@ -402,7 +420,7 @@ export function GeViewer({
           }
         }
         const selLine = selLineId ? (p.lines ?? []).find((l) => l.id === selLineId) : undefined
-        const bHit = selLine ? baselineHit(selLine, at[0], at[1], imagePx(GRAB_PX), imagePx(HIT_PX)) : null
+        const bHit = selLine ? baselineHit(selLine, at[0], at[1], imagePx(rad.grab), imagePx(rad.hit)) : null
         // Priority: baseline endpoints -> selected sign handles -> baseline body -> selected sign body.
         if (selLine && (bHit === 'start' || bHit === 'end')) {
           setDrag({ kind: 'move-baseline', lineId: selLine.id, mode: bHit, start: at, from: selLine.baseline, current: selLine.baseline })
@@ -410,7 +428,7 @@ export function GeViewer({
         }
         const sign = sel ? p.layers.flatMap((l) => l.signs).find((s) => s.id === sel) : undefined
         if (sign && isReshapable(sign.shape) && !ts) {
-          const signHandle = handleAt(sign.shape, at[0], at[1], imagePx(GRAB_PX))
+          const signHandle = handleAt(sign.shape, at[0], at[1], imagePx(rad.grab))
           if (signHandle) {
             setDrag({ kind: 'reshape', id: sign.id, handle: signHandle, start: at, from: sign.shape, shape: sign.shape })
             return
@@ -420,7 +438,7 @@ export function GeViewer({
           setDrag({ kind: 'move-baseline', lineId: selLine.id, mode: 'body', start: at, from: selLine.baseline, current: selLine.baseline })
           return
         }
-        if (sign && isReshapable(sign.shape) && !ts && hitsShape(sign.shape, at[0], at[1], imagePx(HIT_PX))) {
+        if (sign && isReshapable(sign.shape) && !ts && hitsShape(sign.shape, at[0], at[1], imagePx(rad.hit))) {
           setDrag({ kind: 'reshape', id: sign.id, handle: { kind: 'body' }, start: at, from: sign.shape, shape: sign.shape })
         }
       })
@@ -546,15 +564,17 @@ export function GeViewer({
           selectedLineId: selLineId,
           editable: ed,
           typeset: ts,
+          lineToggleMode: toggleMode,
         } = latest.current
         const pend = pendingRef.current
+        const rad = pointerRadii((e.originalEvent as PointerEvent | undefined)?.pointerType)
         const at = toImage(e.position)
         if (!at) return
         if (t === 'polygon' || t === 'polyline') {
           const pts = pend?.points ?? []
           // Clicking the first point again closes a polygon.
           const first = pts[0]
-          if (t === 'polygon' && pts.length >= 3 && first && Math.hypot(first[0] - at[0], first[1] - at[1]) <= imagePx(GRAB_PX)) {
+          if (t === 'polygon' && pts.length >= 3 && first && Math.hypot(first[0] - at[0], first[1] - at[1]) <= imagePx(rad.grab)) {
             finishPending(pts, t)
             return
           }
@@ -563,9 +583,9 @@ export function GeViewer({
         }
         if (t !== 'select') return
         const orig = e.originalEvent as MouseEvent | undefined
-        // Shift-click on a sign toggles its membership in the selected line.
-        if (ed && orig?.shiftKey && selLineId) {
-          const hitSign = signAt(p.layers, vis, at[0], at[1], imagePx(HIT_PX))
+        // Shift-click (or any click while the line-toggle mode is on) on a sign toggles its membership in the selected line.
+        if (ed && (orig?.shiftKey || toggleMode) && selLineId) {
+          const hitSign = signAt(p.layers, vis, at[0], at[1], imagePx(rad.hit))
           if (hitSign) {
             latest.current.onToggleSignInLine(hitSign.id)
             return
@@ -574,10 +594,19 @@ export function GeViewer({
         // Alt/Option-click on a point of the picked polygon or line removes that point.
         if (ed && orig?.altKey && sel) {
           const sign = p.layers.flatMap((l) => l.signs).find((s) => s.id === sel)
-          const h = sign && handleAt(sign.shape, at[0], at[1], imagePx(GRAB_PX))
+          const h = sign && handleAt(sign.shape, at[0], at[1], imagePx(rad.grab))
           if (sign && h?.kind === 'vertex') {
             const next = removeVertex(sign.shape, h.index)
             if (next !== sign.shape) latest.current.onReshape(sign.id, next)
+            return
+          }
+        }
+        // A tap on a vertex of the picked polygon or line marks it, for the "delete point" button.
+        if (ed && sel && !ts) {
+          const sign = p.layers.flatMap((l) => l.signs).find((s) => s.id === sel)
+          const h = sign && isReshapable(sign.shape) ? handleAt(sign.shape, at[0], at[1], imagePx(rad.grab)) : null
+          if (sign && h?.kind === 'vertex') {
+            setSelVertex({ id: sign.id, index: h.index })
             return
           }
         }
@@ -589,12 +618,12 @@ export function GeViewer({
             return
           }
         }
-        const hitSign = signAt(p.layers, vis, at[0], at[1], imagePx(HIT_PX))
+        const hitSign = signAt(p.layers, vis, at[0], at[1], imagePx(rad.hit))
         if (hitSign) {
           latest.current.onSelect(hitSign.id)
           return
         }
-        const hitLine = (p.lines ?? []).find((ln) => baselineHit(ln, at[0], at[1], imagePx(GRAB_PX), imagePx(HIT_PX)) !== null)
+        const hitLine = (p.lines ?? []).find((ln) => baselineHit(ln, at[0], at[1], imagePx(rad.grab), imagePx(rad.hit)) !== null)
         if (hitLine) {
           latest.current.onSelectLine(hitLine.id)
           return
@@ -716,7 +745,7 @@ export function GeViewer({
       } else if (e.key === 'Backspace' || e.key === 'Delete') {
         e.preventDefault()
         e.stopImmediatePropagation() // not "delete the sign"
-        setPending((pd) => (pd && pd.points.length > 1 ? { ...pd, points: pd.points.slice(0, -1) } : null))
+        setPending((pd) => (pd ? withoutLastPoint(pd) : null))
       }
     }
     window.addEventListener('keydown', onKey, true)
@@ -772,7 +801,14 @@ export function GeViewer({
     editable && activeTool === 'select' && !typeset && selectedTop && isReshapable(selectedTop.shape)
       ? handlePoints(selectedTop.shape)
       : []
-  const hs = 7 * scale // handle size in image pixels (7 screen pixels)
+  // Handles are drawn larger on a touch screen, where they are also grabbed from further away.
+  const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
+  const hs = (coarse ? 12 : 7) * scale // handle size in image pixels (screen pixels times the scale)
+  const markedVertex =
+    selVertex && handles.length > 0 && selectedTop?.s.id === selVertex.id && 'points' in selectedTop.shape && selVertex.index < selectedTop.shape.points.length
+      ? selVertex.index
+      : null
+  const canDeleteVertex = markedVertex !== null && canRemoveVertex(selectedTop!.shape, markedVertex)
   const pendingShape: GeShape | null =
     pending && (activeTool === 'polygon' || activeTool === 'polyline')
       ? { kind: 'polyline', points: pending.hover ? [...pending.points, pending.hover] : pending.points }
@@ -790,6 +826,59 @@ export function GeViewer({
         data-tool={activeTool}
         data-typeset={typeset ? 'true' : 'false'}
       />
+      {pending && (activeTool === 'polygon' || activeTool === 'polyline') && (
+        <div
+          className="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 flex items-center gap-2 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-bg)]/95 p-1.5 shadow-lg"
+          role="toolbar"
+          aria-label={t('pointsBar')}
+          data-testid="ge-pending-bar"
+        >
+          <button
+            type="button"
+            className={`${BAR_BUTTON} bg-[var(--ds-primary)] text-white border-[var(--ds-primary)]`}
+            disabled={!canFinishPoints(activeTool, pending.points)}
+            onClick={() => finishRef.current?.(pending.points, activeTool)}
+            data-testid="ge-pending-finish"
+          >
+            {t('pointsFinish')}
+          </button>
+          <button
+            type="button"
+            className={`${BAR_BUTTON} border-[var(--ds-border)] hover:bg-[var(--ds-surface)]`}
+            onClick={() => setPending((pd) => (pd ? withoutLastPoint(pd) : null))}
+            data-testid="ge-pending-undo"
+          >
+            {t('pointsUndo')}
+          </button>
+          <button
+            type="button"
+            className={`${BAR_BUTTON} border-[var(--ds-border)] hover:bg-[var(--ds-surface)]`}
+            onClick={() => setPending(null)}
+            data-testid="ge-pending-cancel"
+          >
+            {t('pointsCancel')}
+          </button>
+        </div>
+      )}
+      {!pending && canDeleteVertex && selectedTop && (
+        <div
+          className="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-bg)]/95 p-1.5 shadow-lg"
+          data-testid="ge-vertex-bar"
+        >
+          <button
+            type="button"
+            className={`${BAR_BUTTON} border-red-600 text-red-700 dark:text-red-400 hover:bg-[var(--ds-surface)]`}
+            onClick={() => {
+              const next = removeVertex(selectedTop.shape, markedVertex!)
+              setSelVertex(null)
+              if (next !== selectedTop.shape) onReshape(selectedTop.s.id, next)
+            }}
+            data-testid="ge-vertex-delete"
+          >
+            {t('deletePoint')}
+          </button>
+        </div>
+      )}
       {overlay &&
         createPortal(
           <svg
@@ -971,7 +1060,7 @@ export function GeViewer({
                 height={hs}
                 fill={handle.kind === 'edge' ? '#ffffff' : HIGHLIGHT}
                 stroke={handle.kind === 'edge' ? HIGHLIGHT : '#ffffff'}
-                strokeWidth={1}
+                strokeWidth={handle.kind === 'vertex' && handle.index === markedVertex ? 3 : 1}
                 vectorEffect="non-scaling-stroke"
               />
             ))}
@@ -980,7 +1069,7 @@ export function GeViewer({
               <g data-testid="ge-pending">
                 <ShapeEl shape={pendingShape} color={HIGHLIGHT} strong={1} dashed />
                 {pending!.points.map(([x, y], i) => (
-                  <circle key={i} cx={x} cy={y} r={hs / 2} fill={i === 0 ? '#ffffff' : HIGHLIGHT} stroke={HIGHLIGHT} vectorEffect="non-scaling-stroke" />
+                  <circle key={i} cx={x} cy={y} r={(i === 0 && coarse ? hs * 1.4 : hs) / 2} fill={i === 0 ? '#ffffff' : HIGHLIGHT} stroke={HIGHLIGHT} vectorEffect="non-scaling-stroke" />
                 ))}
               </g>
             )}
