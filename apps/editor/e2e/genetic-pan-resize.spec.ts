@@ -113,7 +113,7 @@ async function openEditor(page: Page) {
   return overlay
 }
 
-test('Space + drag and the arrow keys move the image with the baseline tool on', async ({ page }) => {
+test('Space + drag and the Move tool move the image; a plain drag still draws', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const overlay = await openEditor(page)
@@ -144,11 +144,16 @@ test('Space + drag and the arrow keys move the image with the baseline tool on',
   await page.mouse.up()
   await expect(page.getByTestId('ge-line-row')).toHaveCount(1)
 
-  // An arrow key moves the image (focus is not in a text field).
-  const beforeArrow = (await overlay.boundingBox())!
-  await page.keyboard.press('ArrowRight')
-  // OpenSeadragon keeps part of the image on screen, so the move can be shorter than the 80 px asked for.
-  await expect.poll(async () => beforeArrow.x - (await overlay.boundingBox())!.x).toBeGreaterThan(20)
+  // The Move tool (H): a drag moves the image.
+  await page.keyboard.press('h')
+  await expect(page.getByTestId('ge-viewer')).toHaveAttribute('data-tool', 'pan')
+  const beforeMove = (await overlay.boundingBox())!
+  await page.mouse.move(cx, cy)
+  await page.mouse.down()
+  await page.mouse.move(cx - 120, cy, { steps: 10 })
+  await page.mouse.up()
+  await expect.poll(async () => beforeMove.x - (await overlay.boundingBox())!.x).toBeGreaterThan(80)
+  await expect(page.getByTestId('ge-line-row')).toHaveCount(1)
 
   expect(errors).toEqual([])
 })
@@ -207,4 +212,69 @@ test('the boxes of the side panel can be resized, and the size is remembered', a
   // Double-click the bar: back to the default size.
   await page.getByTestId('ge-split-layers').dblclick()
   expect(Math.abs((await layersBox.boundingBox())!.height - h0)).toBeLessThan(2)
+})
+
+test.describe('tablet: pen and fingers', () => {
+  test.use({ hasTouch: true })
+
+  type TouchPoint = { x: number; y: number; id: number }
+
+  test('after a pen is used, the pen draws and a finger moves the image', async ({ page }) => {
+    const overlay = await openEditor(page)
+    await page.getByTestId('ge-tool-baseline').click()
+    await page.getByTestId('ge-tab-lines').click()
+    const cdp = await page.context().newCDPSession(page)
+    const viewer = (await page.getByTestId('ge-viewer').boundingBox())!
+    const cx = viewer.x + viewer.width / 2
+    const cy = viewer.y + viewer.height / 2
+
+    // Pen: draws a baseline.
+    const pen = (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', x: number, y: number) =>
+      cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen' })
+    await pen('mouseMoved', cx - 120, cy)
+    await pen('mousePressed', cx - 120, cy)
+    for (let i = 1; i <= 10; i++) await pen('mouseMoved', cx - 120 + i * 20, cy)
+    await pen('mouseReleased', cx + 80, cy)
+    await expect(page.getByTestId('ge-line-row')).toHaveCount(1)
+
+    // Finger: moves the image and draws nothing.
+    const before = (await overlay.boundingBox())!
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', pts: TouchPoint[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p) => ({ x: p.x, y: p.y, id: p.id })) })
+    await touch('touchStart', [{ x: cx, y: cy, id: 1 }])
+    for (let i = 1; i <= 10; i++) await touch('touchMove', [{ x: cx + i * 15, y: cy + i * 5, id: 1 }])
+    await touch('touchEnd', [])
+    await expect.poll(async () => (await overlay.boundingBox())!.x - before.x).toBeGreaterThan(80)
+    await expect(page.getByTestId('ge-line-row')).toHaveCount(1)
+  })
+
+  test('two fingers drop the line the first finger began, and zoom or move the image', async ({ page }) => {
+    const overlay = await openEditor(page)
+    await page.getByTestId('ge-tool-baseline').click()
+    await page.getByTestId('ge-tab-lines').click()
+    const cdp = await page.context().newCDPSession(page)
+    const viewer = (await page.getByTestId('ge-viewer').boundingBox())!
+    const cx = viewer.x + viewer.width / 2
+    const cy = viewer.y + viewer.height / 2
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', pts: TouchPoint[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p) => ({ x: p.x, y: p.y, id: p.id })) })
+
+    // Without a pen, one finger draws.
+    await touch('touchStart', [{ x: cx - 100, y: cy, id: 1 }])
+    for (let i = 1; i <= 8; i++) await touch('touchMove', [{ x: cx - 100 + i * 20, y: cy, id: 1 }])
+    await touch('touchEnd', [])
+    await expect(page.getByTestId('ge-line-row')).toHaveCount(1)
+
+    // A second finger joins: no line is added, and the fingers spread to zoom in.
+    const before = (await overlay.boundingBox())!
+    await touch('touchStart', [{ x: cx - 20, y: cy, id: 1 }])
+    await touch('touchMove', [{ x: cx - 10, y: cy, id: 1 }])
+    await touch('touchStart', [{ x: cx - 10, y: cy, id: 1 }, { x: cx + 20, y: cy, id: 2 }])
+    for (let i = 1; i <= 10; i++) {
+      await touch('touchMove', [{ x: cx - 10 - i * 12, y: cy, id: 1 }, { x: cx + 20 + i * 12, y: cy, id: 2 }])
+    }
+    await touch('touchEnd', [])
+    await expect.poll(async () => (await overlay.boundingBox())!.width - before.width).toBeGreaterThan(50)
+    await expect(page.getByTestId('ge-line-row')).toHaveCount(1)
+  })
 })

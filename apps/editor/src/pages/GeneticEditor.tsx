@@ -117,6 +117,7 @@ interface Edit {
 const HISTORY = 200
 const TOOLS: { tool: GeTool; key: string }[] = [
   { tool: 'select', key: 'v' },
+  { tool: 'pan', key: 'h' },
   { tool: 'rect', key: 'r' },
   { tool: 'polygon', key: 'p' },
   { tool: 'polyline', key: 'l' },
@@ -850,7 +851,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                       key={x}
                       type="button"
                       aria-pressed={tool === x}
-                      disabled={x !== 'select' && x !== 'baseline' && !active}
+                      disabled={x !== 'select' && x !== 'pan' && x !== 'baseline' && !active}
                       title={`${t(`tool.${x}`)} (${k.toUpperCase()})`}
                       className={`shrink-0 px-2 py-0.5 rounded border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                         tool === x
@@ -923,7 +924,9 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
                   {/* One line, cut short when narrow: a wrapping hint would resize the image under the pointer. */}
                   {(() => {
                     const hint =
-                      tool === 'baseline'
+                      tool === 'pan'
+                        ? t('hint.pan')
+                        : tool === 'baseline'
                         ? t('hint.baseline')
                         : !active
                           ? t('hint.noLayer')
@@ -956,7 +959,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               selectedLineId={selectedLineId}
               hoverId={hoverId}
               focus={focus}
-              tool={tool === 'baseline' ? 'baseline' : active ? tool : 'select'}
+              tool={tool === 'baseline' || tool === 'pan' ? tool : active ? tool : 'select'}
               editable={!!opened.editable}
               typeset={typeset}
               overlayOpacity={overlayOpacity}

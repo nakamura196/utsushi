@@ -13,9 +13,12 @@
 // it. While a drag lasts the shape is drawn from local state only; the page is
 // changed once, on release.
 //
-// The image can be moved with any tool: hold Space and drag, use the arrow
-// keys, or, while drawing or reshaping, bring the pointer near the edge of the
-// viewer and the image scrolls on its own.
+// Moving the image follows common drawing apps (Photoshop, Figma, Procreate):
+// - the "pan" tool (H), or Space + drag with any tool;
+// - while drawing or reshaping, the pointer near the edge of the viewer scrolls the image;
+// - on a tablet, once a pen (Apple Pencil) has been used, the pen draws and a
+//   finger moves the image; two fingers always pinch and move the image, and
+//   drop a drag that the first finger had begun.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -51,7 +54,7 @@ import {
 type OSD = typeof OpenSeadragonNS
 type Viewer = OpenSeadragonNS.Viewer
 
-export type GeTool = 'select' | 'rect' | 'polygon' | 'polyline' | 'baseline'
+export type GeTool = 'select' | 'pan' | 'rect' | 'polygon' | 'polyline' | 'baseline'
 
 export interface FocusRequest {
   id: string
@@ -69,10 +72,7 @@ const HIT_PX = 6
 const EDGE_PX = 40
 /** The fastest edge scroll, in screen pixels per frame. */
 const EDGE_SPEED = 16
-/** How far one press of an arrow key moves the image (screen pixels); with Shift, three times as far. */
-const ARROW_PX = 80
-
-/** Keys typed into a field, or meant for a control that has its own arrow keys, are not for the image. */
+/** Keys typed into a field are not for the image. */
 function isTypingTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null
   if (!el || !el.tagName) return false
@@ -249,6 +249,11 @@ export function GeViewer({
   // While Space is held, a drag moves the image whatever the tool.
   const spaceRef = useRef(false)
   const [spaceDown, setSpaceDown] = useState(false)
+  // A pen has been used on this page: from then on, a finger moves the image instead of drawing.
+  const penSeenRef = useRef(false)
+  // Fingers on the image now; with two or more the gesture belongs to OpenSeadragon (pinch, move).
+  const touchesRef = useRef(new Set<number>())
+  const multiTouchRef = useRef(false)
 
   const visibleSignIds = useMemo(() => {
     const ids = new Set<string>()
@@ -363,8 +368,15 @@ export function GeViewer({
       v.addHandler('zoom', updateScale)
       v.addHandler('resize', updateScale)
 
+      /** True when this press or click should move the image rather than draw or edit. */
+      const navigates = (pointerType: string | undefined) => {
+        if (pointerType === 'pen') penSeenRef.current = true
+        if (spaceRef.current || multiTouchRef.current || latest.current.activeTool === 'pan') return true
+        return pointerType === 'touch' && penSeenRef.current
+      }
+
       v.addHandler('canvas-press', (e) => {
-        if (spaceRef.current) return // Space + drag: let OpenSeadragon move the image
+        if (navigates(e.pointerType)) return // OpenSeadragon moves the image
         const { page: p, visibleSignIds: visSigns, selectedId: sel, selectedLineId: selLineId, activeTool: t, editable: ed, typeset: ts } =
           latest.current
         const at = toImage(e.position)
@@ -437,7 +449,7 @@ export function GeViewer({
       }
 
       v.addHandler('canvas-drag', (e) => {
-        if (!dragRef.current) return
+        if (!dragRef.current || multiTouchRef.current) return
         e.preventDefaultAction = true // no panning while drawing or reshaping
         dragPos = e.position
         updateDrag(e.position)
@@ -524,7 +536,7 @@ export function GeViewer({
       })
 
       v.addHandler('canvas-click', (e) => {
-        if (!e.quick || spaceRef.current) return
+        if (!e.quick || navigates((e.originalEvent as PointerEvent | undefined)?.pointerType)) return
         const {
           page: p,
           visible: vis,
@@ -623,9 +635,30 @@ export function GeViewer({
         if (at) setPending((pd) => (pd ? { ...pd, hover: at } : pd))
       }
       containerRef.current.addEventListener('pointermove', onMove)
+
+      // Count fingers. A second finger hands the gesture to OpenSeadragon: drop the drag the first one began.
+      const onTouchDown = (ev: PointerEvent) => {
+        if (ev.pointerType !== 'touch') return
+        touchesRef.current.add(ev.pointerId)
+        if (touchesRef.current.size >= 2 && !multiTouchRef.current) {
+          multiTouchRef.current = true
+          stopEdgeScroll()
+          setDrag(null)
+        }
+      }
+      const onTouchUp = (ev: PointerEvent) => {
+        if (ev.pointerType !== 'touch') return
+        touchesRef.current.delete(ev.pointerId)
+        if (touchesRef.current.size === 0) multiTouchRef.current = false
+      }
+      const el = containerRef.current
+      el.addEventListener('pointerdown', onTouchDown, true)
+      for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, onTouchUp, true)
       moveCleanup.current = () => {
         stopEdgeScroll()
-        containerRef.current?.removeEventListener('pointermove', onMove)
+        el.removeEventListener('pointermove', onMove)
+        el.removeEventListener('pointerdown', onTouchDown, true)
+        for (const type of ['pointerup', 'pointercancel'] as const) window.removeEventListener(type, onTouchUp, true)
       }
     })
     return () => {
@@ -639,7 +672,7 @@ export function GeViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imageUrl])
 
-  // Space held: drag moves the image. Arrow keys: move the image. Both work with every tool.
+  // Space held: a drag moves the image, with every tool.
   useEffect(() => {
     const setSpace = (down: boolean) => {
       spaceRef.current = down
@@ -650,20 +683,7 @@ export function GeViewer({
       if (e.key === ' ' || e.code === 'Space') {
         e.preventDefault() // not "scroll the page" or "press the focused button"
         if (!spaceRef.current) setSpace(true)
-        return
       }
-      if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return
-      const target = e.target as HTMLElement | null
-      // OpenSeadragon moves the image itself when it has the focus; a bar between the side boxes uses the arrows too.
-      if (target && (containerRef.current?.contains(target) || target.getAttribute?.('role') === 'separator')) return
-      const viewer = viewerRef.current
-      const OpenSeadragon = osdRef.current
-      if (!viewer || !OpenSeadragon) return
-      e.preventDefault()
-      const step = e.shiftKey ? ARROW_PX * 3 : ARROW_PX
-      const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
-      const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
-      viewer.viewport.panBy(viewer.viewport.deltaPointsFromPixels(new OpenSeadragon.Point(dx, dy)))
     }
     const onUp = (e: KeyboardEvent) => {
       if (e.key !== ' ' && e.code !== 'Space') return
@@ -765,7 +785,7 @@ export function GeViewer({
       <div
         ref={containerRef}
         className="w-full h-full"
-        style={{ cursor: spaceDown ? 'grab' : activeTool === 'select' ? undefined : 'crosshair' }}
+        style={{ cursor: spaceDown || activeTool === 'pan' ? 'grab' : activeTool === 'select' ? undefined : 'crosshair' }}
         data-testid="ge-viewer"
         data-tool={activeTool}
         data-typeset={typeset ? 'true' : 'false'}

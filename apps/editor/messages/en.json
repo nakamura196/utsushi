@@ -645,6 +645,7 @@
     "tools": "Drawing tools",
     "tool": {
       "select": "Select",
+      "pan": "Move",
       "rect": "Rectangle",
       "polygon": "Polygon",
       "polyline": "Line",
@@ -659,12 +660,13 @@
     "deleteSign": "Delete",
     "deleteSignShortcut": "Delete this sign (Delete key). Undo brings it back.",
     "hint": {
+      "pan": "Drag to move the image.",
       "select": "Click to pick. Drag handles to reshape, inside to move.",
       "selectTypeset": "Drag word sideways to move. Shift-click to add/remove.",
       "rect": "Drag to draw a rectangle in \"{name}\". Space+drag moves the image.",
       "polygon": "Click points in \"{name}\". First point or Enter finishes; Esc cancels.",
       "polyline": "Click line points in \"{name}\". Double-click or Enter finishes.",
-      "baseline": "Drag horizontally along the letters to draw a baseline. Space+drag or arrow keys move the image.",
+      "baseline": "Drag horizontally along the letters to draw a baseline. Space+drag moves the image.",
       "noLayer": "Add a layer, or pick one, to draw into."
     },
     "addLayer": "Add a layer",

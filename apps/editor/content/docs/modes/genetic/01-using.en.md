@@ -16,9 +16,11 @@ How to write it is in [Repository settings](/docs/repository-config).
 
 ## Moving the image, and the height of the side boxes
 
-The image can be moved with any tool selected.
-Hold Space and drag, or press the arrow keys (add Shift to move further).
-While drawing a rectangle or a baseline, bring the pointer to the edge of the image area and the image scrolls that way.
+Moving the image works as in common drawing apps.
+
+- Choose the "Move" tool (H key) and drag. With another tool selected, hold Space and drag.
+- While drawing a rectangle or a baseline, bring the pointer to the edge of the image area and the image scrolls that way.
+- On an iPad or other tablet, two fingers zoom and move the image. Once you have drawn with a pen (such as Apple Pencil), the pen draws and a finger moves the image.
 
 Drag the bar between the "Layers", "Signs in (layer)" and "Sign N" boxes on the right up or down to change their height.
 The heights are remembered in this browser. Double-click a bar to go back to the default height.
