@@ -565,3 +565,11 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   sessionStorage; a reload asked 0 times; scrolling the whole list top to bottom in 5.6 s (112 steps, 50 ms apart)
   then waiting 3 s asked 12 times, only for the rows left on screen at the bottom. Before #125 the same scroll could
   queue a call for every row passed (up to 2,389).
+
+## 2026-12-07
+
+- Deployed from origin/main a1905da in a clean worktree: version a894546f-b581-41d9-9ef6-e87972301b8d; previous
+  version 70e0699f (rollback target). New for users: #129 (genetic editor: a Move tool, Space+drag and edge
+  auto-scroll while drawing, pen draws / finger pans on tablets; drag bars to resize the side boxes).
+- Checked on production: the served JS contains the new `resizePane` and `hint.pan` messages
+  ("上下にドラッグして高さを変えます", "ドラッグで画像を動かします"). Not yet tried on a real iPad.
