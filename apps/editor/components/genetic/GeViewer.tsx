@@ -344,6 +344,9 @@ export function GeViewer({
         minZoomLevel: 0.3,
         maxZoomLevel: 20,
         gestureSettingsMouse: { clickToZoom: false, dblClickToZoom: false },
+        // OpenSeadragon zooms on a pen click by default, so every Apple Pencil tap
+        // (placing a point, selecting a vertex) would also zoom the image.
+        gestureSettingsPen: { clickToZoom: false, dblClickToZoom: false },
       })
       viewerRef.current = viewer
       const v = viewer
