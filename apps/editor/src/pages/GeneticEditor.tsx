@@ -333,7 +333,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               draft:
                 e.draft === current.draft
                   ? result.page
-                  : { ...e.draft, updated: result.page.updated, statusChanges: result.page.statusChanges },
+                  : { ...e.draft, updated: result.page.updated, updatedBy: result.page.updatedBy, statusChanges: result.page.statusChanges },
             }
           : e,
       )

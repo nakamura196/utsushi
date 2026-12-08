@@ -1728,6 +1728,7 @@ function BookPage({
       loaded,
       ...(s?.assignee ? { assignee: s.assignee } : {}),
       ...(lastChange ? { last: lastChange } : {}),
+      ...(s?.lastSave ? { saved: s.lastSave } : {}),
       ...(p.missing ? { disabledReason: t('pageFileMissing') } : { href: editorHref(owner, repo, p.path, branch) }),
       ...(s?.graphic ? { graphic: s.graphic } : {}),
     }
@@ -1743,6 +1744,8 @@ function BookPage({
         assignee: r.assignee,
         by: r.last?.by,
         at: r.last?.at,
+        savedBy: r.saved?.by,
+        savedAt: r.saved?.at,
         editorUrl: absoluteEditorUrl(locale, owner, repo, r.key, branch),
       }))
     downloadCsv(canvasListCsv(out, { statusLabel: text.labels.plain, assignment }), `${repo}-${name.slice(name.lastIndexOf('/') + 1)}-canvases-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`)
@@ -1793,6 +1796,12 @@ function BookPage({
         )}
         {s?.statusChange && !p.missing && (
           <StatusChangeLabel by={s.statusChange.by ?? s.statusChange.who} at={s.statusChange.when} />
+        )}
+        {s?.lastSave && !p.missing && (
+          <span className="inline-flex items-center gap-1 min-w-0 text-[11px] text-[var(--ds-fg-muted)]" data-testid="book-page-last-save">
+            <span className="shrink-0">{t('canvasLastSave')}</span>
+            <StatusChangeLabel by={s.lastSave.by} at={s.lastSave.at} />
+          </span>
         )}
         {assignment && loaded && (
           <span className="text-[11px] text-[var(--ds-fg-muted)] truncate" data-testid="book-page-assignee">
@@ -1964,6 +1973,7 @@ function BookPage({
               rows={tableRows}
               statuses={statuses}
               assignment={assignment}
+              lastSave
               canWrite={!!login && !readOnly}
               collaborators={collaborators}
               note={tableNote}

@@ -14,7 +14,7 @@
 // one line). Anything the model cannot hold — a comment, an extra element, an
 // unexpected attribute — makes the page read-only, so saving can never drop it silently.
 
-import { readStatusChanges, statusChangeXml, type StatusChange } from '@/lib/status-change'
+import { GITHUB_PERSON, githubPersonUri, readStatusChanges, statusChangeXml, type StatusChange } from '@/lib/status-change'
 import { assignmentChangeXml, readAssignmentChanges, type AssignmentChange } from '@/lib/assignment-change'
 import { DEFAULT_STATUSES, isDefaultStatuses, statusValue, type WorkflowStatus } from '@/lib/workflow-statuses'
 
@@ -124,6 +124,8 @@ export interface GePage {
   msDesc?: GeMsDesc
   created?: string
   updated?: string
+  /** GitHub login of who saved the page last (`change[@type="modified"]/@who`); absent when unknown (not signed in, older files). */
+  updatedBy?: string
   /** Editorial workflow status from `revisionDesc/@status` (an id of the status list). */
   status?: GePageStatus
   /** The history of status changes, newest first (`revisionDesc/change[@type="status"]`, lib/status-change.ts). */
@@ -357,6 +359,8 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
   const sourceDescEl = first(fileDesc, 'sourceDesc')
   const msDesc = readMsDesc(first(sourceDescEl, 'msDesc'))
 
+  const updatedBy = GITHUB_PERSON.exec(revisions.find((c) => c.getAttribute('type') === 'modified')?.getAttribute('who') ?? '')?.[1]
+
   return {
     profileVersion: version,
     title: first(first(fileDesc, 'titleStmt'), 'title')?.textContent ?? '',
@@ -366,6 +370,7 @@ export function parseGePage(xml: string, parser: DOMParser = new DOMParser()): G
     ...(msDesc ? { msDesc } : {}),
     created: revisions.find((c) => c.getAttribute('type') === 'created')?.getAttribute('when') ?? undefined,
     updated: revisions.find((c) => c.getAttribute('type') === 'modified')?.getAttribute('when') ?? undefined,
+    ...(updatedBy ? { updatedBy } : {}),
     ...(status ? { status } : {}),
     ...(statusChanges.length ? { statusChanges } : {}),
     ...(assignmentChanges.length ? { assignmentChanges } : {}),
@@ -464,7 +469,7 @@ export function serializeGePage(p: GePage): string {
   if (p.assignmentChanges?.length) workflow.sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0))
   for (const c of workflow) rev.push(`      ${c.xml}`)
   if (p.created) rev.push(`      <change type="created" when="${esc(p.created)}"/>`)
-  if (p.updated) rev.push(`      <change type="modified" when="${esc(p.updated)}"/>`)
+  if (p.updated) rev.push(`      <change type="modified" when="${esc(p.updated)}"${p.updatedBy ? ` who="${esc(githubPersonUri(p.updatedBy))}"` : ''}/>`)
   const revStatusAttr = p.status ? ` status="${esc(p.status)}"` : ''
   const revisionDesc = rev.length
     ? `\n    <revisionDesc${revStatusAttr}>\n${rev.join('\n')}\n    </revisionDesc>`
