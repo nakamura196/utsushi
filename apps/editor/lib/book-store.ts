@@ -332,7 +332,10 @@ export async function savePage(
     login,
   }: { expected: string; page: GePage; now?: Date; octokit?: Octokit; branch?: string; login?: string },
 ): Promise<{ text: string; page: GePage }> {
-  const saved: GePage = { ...page, updated: revisionTime(now) }
+  // The saver is recorded on the modified change (`who`); without a login the previous saver must not stay.
+  const { updatedBy: _previous, ...rest } = page
+  void _previous
+  const saved: GePage = { ...rest, updated: revisionTime(now), ...(login ? { updatedBy: login } : {}) }
   // A status that differs from the opened file's is added to the history with who and when (docs/plans/workflow-status.md (b)).
   if (login && page.status !== statusOfText(expected)) saved.statusChanges = [newStatusChange(page.status ?? null, login, now), ...(page.statusChanges ?? [])]
   const text = serializeGePage(saved)

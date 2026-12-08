@@ -22,13 +22,21 @@ export function latestStatusChange(changes: Iterable<StatusChangeInfo | null | u
   return best
 }
 
-export function StatusChangeLabel({ by, at, className = '' }: StatusChangeInfo & { className?: string }) {
+/** `kind`: what the date is of, for the tooltip — a status change (default) or a save of the page. */
+export function StatusChangeLabel({ by, at, className = '', kind = 'status' }: StatusChangeInfo & { className?: string; kind?: 'status' | 'save' }) {
   const t = useTranslations('Books')
   const locale = useLocale()
   const now = useNow()
   if (!at) return null
   const { short, full } = formatWhen(at, locale, now)
-  const title = by ? t('statusChangedByAt', { by, at: full }) : t('statusChangedAt', { at: full })
+  const title =
+    kind === 'save'
+      ? by
+        ? t('savedByAt', { by, at: full })
+        : t('savedAt', { at: full })
+      : by
+        ? t('statusChangedByAt', { by, at: full })
+        : t('statusChangedAt', { at: full })
   return (
     <span className={`inline-flex items-center gap-1 min-w-0 text-[11px] text-[var(--ds-fg-muted)] ${className}`} title={title} data-testid="status-change">
       {by && <span className="truncate font-medium">{by}</span>}

@@ -30,6 +30,8 @@ export interface CanvasListRow {
   loaded: boolean
   assignee?: string
   last?: { by?: string; at: string }
+  /** When the page was last saved, and by whom (genetic pages only). */
+  saved?: { by?: string; at: string }
   /** Where a click opens the editor; absent = not openable. */
   href?: string
   /** Why this row cannot be ticked (no xml:id, file missing). */
@@ -46,6 +48,7 @@ export function CanvasTable({
   rows,
   statuses,
   assignment,
+  lastSave = false,
   canWrite,
   collaborators,
   renderThumb,
@@ -57,6 +60,8 @@ export function CanvasTable({
   statuses: readonly WorkflowStatus[]
   /** `"assignment": true`: the assignee column, the filter and the assignee choice in the bar. */
   assignment: boolean
+  /** Show the "last saved" column (genetic pages, which record saves). */
+  lastSave?: boolean
   /** Signed in with write access: tick boxes and the bar are shown. */
   canWrite: boolean
   collaborators: readonly string[]
@@ -259,6 +264,7 @@ export function CanvasTable({
                 <th className="px-3 py-2 font-medium whitespace-nowrap">{t('status')}</th>
                 {assignment && <th className="px-3 py-2 font-medium whitespace-nowrap">{t('assignee')}</th>}
                 <th className="px-3 py-2 font-medium whitespace-nowrap">{t('canvasLastChange')}</th>
+                {lastSave && <th className="px-3 py-2 font-medium whitespace-nowrap" data-testid="canvas-last-save-head">{t('canvasLastSave')}</th>}
               </tr>
             </thead>
             <tbody>
@@ -318,6 +324,11 @@ export function CanvasTable({
                   <td className="px-3 py-2 max-w-48">
                     {r.last ? <StatusChangeLabel by={r.last.by} at={r.last.at} className="flex-wrap" /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
                   </td>
+                  {lastSave && (
+                    <td className="px-3 py-2 max-w-48" data-testid="canvas-last-save">
+                      {r.saved ? <StatusChangeLabel by={r.saved.by} at={r.saved.at} className="flex-wrap" kind="save" /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

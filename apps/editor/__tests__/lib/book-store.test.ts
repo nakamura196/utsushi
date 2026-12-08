@@ -221,6 +221,20 @@ describe('savePage', () => {
   const ORIGINAL = serializeGePage(PAGE)
   const edited: GePage = { ...PAGE, layers: [{ ...PAGE.layers[0], signs: [{ ...PAGE.layers[0].signs[0], text: 'y' }] }] }
 
+  it('records who saved the page on the modified change, and nobody without a login', async () => {
+    const now = new Date('2026-12-03T05:12:34.567Z')
+    const repo = fakeRepo({ 'b/p.xml': ORIGINAL })
+    const saved = await savePage('o', 'r', 'b/p.xml', { expected: ORIGINAL, page: edited, octokit: repo.asOctokit, now, login: 'editor1' })
+    expect(saved.page.updatedBy).toBe('editor1')
+    expect(contentOf(repo.trees[0], 'b/p.xml')!.content).toContain('<change type="modified" when="2026-12-03T05:12:34Z" who="https://github.com/editor1"/>')
+
+    // Saved again without a login: the earlier saver is not carried over.
+    const anon = fakeRepo({ 'b/p.xml': saved.text })
+    const again = await savePage('o', 'r', 'b/p.xml', { expected: saved.text, page: saved.page, octokit: anon.asOctokit, now })
+    expect(again.page.updatedBy).toBeUndefined()
+    expect(contentOf(anon.trees[0], 'b/p.xml')!.content).toContain('<change type="modified" when="2026-12-03T05:12:34Z"/>')
+  })
+
   it('records who changed the status and when, only when the status changes (docs/plans/status-by.md)', async () => {
     const now = new Date('2026-12-03T05:12:34.567Z')
     const repo = fakeRepo({ 'b/p.xml': ORIGINAL })

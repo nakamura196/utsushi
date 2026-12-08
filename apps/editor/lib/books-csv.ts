@@ -153,6 +153,9 @@ export function downloadCsv(text: string, fileName: string): void {
 
 export const CANVAS_CSV_HEADER = ['book', 'canvas', 'n', 'status', 'status_label', 'changed_by', 'changed_at', 'editor_url'] as const
 
+/** Appended after the assignee column when the rows carry saves (genetic pages). */
+const CANVAS_CSV_SAVE_HEADER = ['saved_by', 'saved_at']
+
 export interface CanvasCsvRow {
   /** The book: the file path (OCR) or the folder (genetic). */
   book: string
@@ -165,13 +168,17 @@ export interface CanvasCsvRow {
   assignee?: string
   by?: string
   at?: string
+  /** Who last saved the page, and when (genetic pages). */
+  savedBy?: string
+  savedAt?: string
   editorUrl: string
 }
 
 /** One row per canvas, in the order shown. `assignee` is added last when `"assignment": true` in the config. */
 export function canvasListCsv(rows: ReadonlyArray<CanvasCsvRow>, options: { statusLabel: (id: string | null | undefined) => string; assignment?: boolean }): string {
+  const saves = rows.some((r) => r.savedAt !== undefined)
   return toCsv([
-    [...CANVAS_CSV_HEADER, ...(options.assignment ? OCR_BOOKS_CSV_ASSIGNEE_HEADER : [])],
+    [...CANVAS_CSV_HEADER, ...(options.assignment ? OCR_BOOKS_CSV_ASSIGNEE_HEADER : []), ...(saves ? CANVAS_CSV_SAVE_HEADER : [])],
     ...rows.map((r) => [
       r.book,
       r.canvas,
@@ -182,6 +189,7 @@ export function canvasListCsv(rows: ReadonlyArray<CanvasCsvRow>, options: { stat
       isoUtc(r.at),
       r.editorUrl,
       ...(options.assignment ? [r.assignee ?? ''] : []),
+      ...(saves ? [r.savedBy ?? '', isoUtc(r.savedAt)] : []),
     ]),
   ])
 }

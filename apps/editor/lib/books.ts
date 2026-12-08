@@ -11,7 +11,7 @@
 import type { ErrorText } from '@/lib/error-text'
 import { effectivePageStatus, type GePageStatus } from '@/lib/ge-profile'
 import { DEFAULT_STATUSES, finishedCount, finishedPercent, statusValue, tallyStatuses, type StatusTally, type WorkflowStatus } from '@/lib/workflow-statuses'
-import { readStatusChanges, type StatusChange } from '@/lib/status-change'
+import { GITHUB_PERSON, readStatusChanges, type StatusChange } from '@/lib/status-change'
 import { currentAssignee, readAssignmentChanges } from '@/lib/assignment-change'
 
 export const BOOK_FILE = 'book.json'
@@ -408,6 +408,8 @@ export interface PageSummary {
   statusChange?: StatusChange
   /** All status changes, newest first. */
   statusChanges?: StatusChange[]
+  /** When the page was last saved in the editor, and by whom (`change[@type="modified"]`; `by` absent when unrecorded). */
+  lastSave?: { at: string; by?: string }
   /** The current assignee of the page (login or free text), when there is one (Stage 5a). */
   assignee?: string
   /** Non-label sign zones (words) in listed layers. */
@@ -438,6 +440,21 @@ export function summaryStatus(summary: PageSummary | undefined, list: readonly W
   return effectivePageStatus(summary?.status, summary?.signCount ?? 0, list)
 }
 
+/** The latest `change[@type="modified"]` of a revisionDesc: when, and the GitHub login in `@who` when there is one. */
+function readLastSave(revDesc: Element | undefined): { at: string; by?: string } | undefined {
+  if (!revDesc) return undefined
+  let best: { at: string; by?: string } | undefined
+  for (const el of Array.from(revDesc.getElementsByTagNameNS('*', 'change'))) {
+    if (el.getAttribute('type') !== 'modified') continue
+    const at = el.getAttribute('when')
+    if (!at) continue
+    if (best && Date.parse(at) <= Date.parse(best.at)) continue
+    const by = GITHUB_PERSON.exec(el.getAttribute('who') ?? '')?.[1]
+    best = { at, ...(by ? { by } : {}) }
+  }
+  return best
+}
+
 /** Read graphic/@url, surface/@sameAs, title, status, and sign/line counts with a DOM parser. */
 export function summarizePageTei(xml: string, parser: DOMParser = new DOMParser()): PageSummary {
   const doc = parser.parseFromString(xml, 'application/xml')
@@ -453,6 +470,7 @@ export function summarizePageTei(xml: string, parser: DOMParser = new DOMParser(
   const statusChanges = readStatusChanges(revDesc)
   const statusChange = statusChanges[0]
   const assignee = currentAssignee(readAssignmentChanges(revDesc))
+  const lastSave = readLastSave(revDesc)
 
   let layerCount = 0
   let signCount = 0
@@ -485,6 +503,7 @@ export function summarizePageTei(xml: string, parser: DOMParser = new DOMParser(
     ...(status ? { status } : {}),
     ...(statusChange ? { statusChange, statusChanges } : {}),
     ...(assignee ? { assignee } : {}),
+    ...(lastSave ? { lastSave } : {}),
     wordCount,
     signCount,
     lineCount,

@@ -325,6 +325,7 @@ describe('page TEI', () => {
       canvas: undefined,
       title: 'f. 1r',
       status: 'done',
+      lastSave: { at: '2026-12-01T00:00:00Z' },
       wordCount: 1,
       signCount: 2,
       lineCount: 1,
