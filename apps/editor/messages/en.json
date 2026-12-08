@@ -604,6 +604,7 @@
     "differenceWritten": "As the editor would write it",
     "imageFailed": "The image could not be loaded: {url}",
     "layers": "Layers",
+    "resizePane": "Drag up or down to resize (double-click to reset)",
     "noLayers": "This page has no layers yet.",
     "noLayersHelp": "A layer groups what was written at one stage (the first draft, later additions, and so on). Add a layer, then draw areas on the image and type their text.",
     "showLayer": "Show layer {name}",
@@ -660,10 +661,10 @@
     "hint": {
       "select": "Click to pick. Drag handles to reshape, inside to move.",
       "selectTypeset": "Drag word sideways to move. Shift-click to add/remove.",
-      "rect": "Drag to draw a rectangle in \"{name}\".",
+      "rect": "Drag to draw a rectangle in \"{name}\". Space+drag moves the image.",
       "polygon": "Click points in \"{name}\". First point or Enter finishes; Esc cancels.",
       "polyline": "Click line points in \"{name}\". Double-click or Enter finishes.",
-      "baseline": "Drag horizontally along the letters to draw a baseline.",
+      "baseline": "Drag horizontally along the letters to draw a baseline. Space+drag or arrow keys move the image.",
       "noLayer": "Add a layer, or pick one, to draw into."
     },
     "addLayer": "Add a layer",

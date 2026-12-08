@@ -69,6 +69,7 @@ import {
 import { LayerEditor } from '@/components/genetic/LayerEditor'
 import { LinesPanel } from '@/components/genetic/LinesPanel'
 import { SignEditor } from '@/components/genetic/SignEditor'
+import { PaneSplitter, usePaneHeight } from '@/components/genetic/PaneSplitter'
 import { isAbsoluteUrl, layerColor, layerOfSign } from '@/lib/ge-view'
 import { GeViewer, type FocusRequest, type GeTool } from '@/components/genetic/GeViewer'
 import type { GeShape } from '@/lib/ge-profile'
@@ -220,6 +221,12 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
   const [focus, setFocus] = useState<FocusRequest | null>(null)
   const [tool, setTool] = useState<GeTool>('select')
   const listRef = useRef<HTMLOListElement>(null)
+  // The boxes of the side panel: their heights can be changed by dragging the bars between them.
+  const asideRef = useRef<HTMLElement>(null)
+  const layersBoxRef = useRef<HTMLDivElement>(null)
+  const signEditorRef = useRef<HTMLFormElement>(null)
+  const [layersBoxHeight, setLayersBoxHeight] = usePaneHeight('layers')
+  const [signEditorHeight, setSignEditorHeight] = usePaneHeight('sign-editor')
 
   useEffect(() => {
     // Signed out, public repositories are read straight from GitHub (docs/plans/public-trial.md, B).
@@ -973,7 +980,7 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
           </div>
         </section>
 
-        <aside className="lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--ds-border)] flex flex-col min-h-0 max-h-[50vh] lg:max-h-none">
+        <aside ref={asideRef} className="lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--ds-border)] flex flex-col min-h-0 max-h-[50vh] lg:max-h-none">
           <div className="flex border-b border-[var(--ds-border)] text-sm shrink-0" role="tablist">
             <button
               type="button"
@@ -1056,7 +1063,12 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
             />
           ) : (
             <>
-              <div className="p-2 border-b border-[var(--ds-border)] shrink-0 max-h-[36%] overflow-y-auto">
+              <div
+                ref={layersBoxRef}
+                className={`p-2 border-b border-[var(--ds-border)] shrink-0 overflow-y-auto ${layersBoxHeight == null ? 'max-h-[36%]' : ''}`}
+                style={layersBoxHeight == null ? undefined : { height: layersBoxHeight }}
+                data-testid="ge-layers-box"
+              >
             <div className="flex items-center gap-2 px-2 pb-1">
               <h2 className="text-sm font-bold flex-1">{t('layers')}</h2>
               {opened.editable && p.layers.length > 0 && (
@@ -1128,6 +1140,17 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
               />
             )}
           </div>
+
+          {active && (
+            <PaneSplitter
+              target={layersBoxRef}
+              container={asideRef}
+              edge="above"
+              label={t('resizePane')}
+              onResize={setLayersBoxHeight}
+              testId="ge-split-layers"
+            />
+          )}
 
           {active && (
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -1418,8 +1441,20 @@ export default function GeneticEditor({ config }: { config: EditorModeConfig }) 
           )}
 
           {selected && selectedLayer && selectedLayer.id === activeLayer && checkedIds.size === 0 && (
+            <PaneSplitter
+              target={signEditorRef}
+              container={asideRef}
+              edge="below"
+              label={t('resizePane')}
+              onResize={setSignEditorHeight}
+              testId="ge-split-sign-editor"
+            />
+          )}
+          {selected && selectedLayer && selectedLayer.id === activeLayer && checkedIds.size === 0 && (
             <SignEditor
               key={selected.id}
+              rootRef={signEditorRef}
+              height={signEditorHeight}
               sign={selected}
               index={selectedIndex}
               count={selectedLayer.signs.length}

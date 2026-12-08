@@ -3,7 +3,7 @@
 // The parent gives it `key={sign.id}`, so the tag field's typed text starts
 // afresh for each sign.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import { useTranslations } from 'use-intl'
 import { Crosshair } from 'lucide-react'
 import type { GeLayer, GeSign } from '@/lib/ge-profile'
@@ -27,6 +27,8 @@ export function SignEditor({
   layers,
   layerId,
   onMoveToLayer,
+  height,
+  rootRef,
 }: {
   sign: GeSign
   /** 0-based place in its layer. */
@@ -46,6 +48,9 @@ export function SignEditor({
   layerId: string
   /** Move the sign to the end of another layer. */
   onMoveToLayer: (layerId: string) => void
+  /** A height the user chose by dragging the bar above (CSS pixels); null keeps the default. */
+  height?: number | null
+  rootRef?: RefObject<HTMLFormElement | null>
 }) {
   const t = useTranslations('Genetic')
   // Kept as typed (with its spaces); the sign gets the parsed list.
@@ -71,7 +76,9 @@ export function SignEditor({
 
   return (
     <form
-      className="p-3 border-t border-[var(--ds-border)] flex flex-col gap-2 text-sm shrink-0 max-h-[44%] overflow-y-auto"
+      ref={rootRef}
+      className={`p-3 border-t border-[var(--ds-border)] flex flex-col gap-2 text-sm shrink-0 overflow-y-auto ${height == null ? 'max-h-[44%]' : ''}`}
+      style={height == null ? undefined : { height }}
       data-testid="ge-sign-editor"
       onSubmit={(e) => e.preventDefault()}
     >
