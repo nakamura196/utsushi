@@ -12,6 +12,13 @@
 // handles: drag a corner, edge or point to reshape it, or drag inside it to move
 // it. While a drag lasts the shape is drawn from local state only; the page is
 // changed once, on release.
+//
+// Moving the image follows common drawing apps (Photoshop, Figma, Procreate):
+// - the "pan" tool (H), or Space + drag with any tool;
+// - while drawing or reshaping, the pointer near the edge of the viewer scrolls the image;
+// - on a tablet, once a pen (Apple Pencil) has been used, the pen draws and a
+//   finger moves the image; two fingers always pinch and move the image, and
+//   drop a drag that the first finger had begun.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -47,7 +54,7 @@ import {
 type OSD = typeof OpenSeadragonNS
 type Viewer = OpenSeadragonNS.Viewer
 
-export type GeTool = 'select' | 'rect' | 'polygon' | 'polyline' | 'baseline'
+export type GeTool = 'select' | 'pan' | 'rect' | 'polygon' | 'polyline' | 'baseline'
 
 export interface FocusRequest {
   id: string
@@ -61,6 +68,16 @@ const BASELINE_SELECTED = '#0284c7'
 /** How near (screen pixels) a press must be to grab a handle, close a polygon or hit a line. */
 const GRAB_PX = 8
 const HIT_PX = 6
+/** Within this many screen pixels of the viewer's edge, a drag scrolls the image. */
+const EDGE_PX = 40
+/** The fastest edge scroll, in screen pixels per frame. */
+const EDGE_SPEED = 16
+/** Keys typed into a field are not for the image. */
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  if (!el || !el.tagName) return false
+  return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable
+}
 
 function distToSegment(x: number, y: number, [x1, y1]: Point, [x2, y2]: Point): number {
   const dx = x2 - x1
@@ -229,6 +246,14 @@ export function GeViewer({
   /** Image pixels per screen pixel, for drawing handles at a fixed screen size. */
   const [scale, setScale] = useState(1)
   const activeTool: GeTool = editable ? tool : 'select'
+  // While Space is held, a drag moves the image whatever the tool.
+  const spaceRef = useRef(false)
+  const [spaceDown, setSpaceDown] = useState(false)
+  // A pen has been used on this page: from then on, a finger moves the image instead of drawing.
+  const penSeenRef = useRef(false)
+  // Fingers on the image now; with two or more the gesture belongs to OpenSeadragon (pinch, move).
+  const touchesRef = useRef(new Set<number>())
+  const multiTouchRef = useRef(false)
 
   const visibleSignIds = useMemo(() => {
     const ids = new Set<string>()
@@ -343,7 +368,15 @@ export function GeViewer({
       v.addHandler('zoom', updateScale)
       v.addHandler('resize', updateScale)
 
+      /** True when this press or click should move the image rather than draw or edit. */
+      const navigates = (pointerType: string | undefined) => {
+        if (pointerType === 'pen') penSeenRef.current = true
+        if (spaceRef.current || multiTouchRef.current || latest.current.activeTool === 'pan') return true
+        return pointerType === 'touch' && penSeenRef.current
+      }
+
       v.addHandler('canvas-press', (e) => {
+        if (navigates(e.pointerType)) return // OpenSeadragon moves the image
         const { page: p, visibleSignIds: visSigns, selectedId: sel, selectedLineId: selLineId, activeTool: t, editable: ed, typeset: ts } =
           latest.current
         const at = toImage(e.position)
@@ -392,11 +425,41 @@ export function GeViewer({
         }
       })
 
+      // Where the pointer is during a drag (viewer pixels), for scrolling at the edge.
+      let dragPos: OpenSeadragonNS.Point | null = null
+      let edgeFrame = 0
+      const edgeSpeed = (dist: number) => (dist < EDGE_PX ? Math.ceil(((EDGE_PX - Math.max(0, dist)) / EDGE_PX) * EDGE_SPEED) : 0)
+      const stopEdgeScroll = () => {
+        if (edgeFrame) cancelAnimationFrame(edgeFrame)
+        edgeFrame = 0
+        dragPos = null
+      }
+      // Near the edge, scroll a little every frame and redraw the drag at the same screen spot,
+      // so a line can be drawn past what was on screen when it began.
+      const edgeScroll = () => {
+        edgeFrame = 0
+        const el = containerRef.current
+        if (!dragRef.current || !dragPos || !el) return
+        const dx = edgeSpeed(el.clientWidth - dragPos.x) - edgeSpeed(dragPos.x)
+        const dy = edgeSpeed(el.clientHeight - dragPos.y) - edgeSpeed(dragPos.y)
+        if (dx === 0 && dy === 0) return
+        v.viewport.panBy(v.viewport.deltaPointsFromPixels(new OpenSeadragon.Point(dx, dy)), true)
+        updateDrag(dragPos)
+        edgeFrame = requestAnimationFrame(edgeScroll)
+      }
+
       v.addHandler('canvas-drag', (e) => {
+        if (!dragRef.current || multiTouchRef.current) return
+        e.preventDefaultAction = true // no panning while drawing or reshaping
+        dragPos = e.position
+        updateDrag(e.position)
+        if (!edgeFrame) edgeFrame = requestAnimationFrame(edgeScroll)
+      })
+
+      function updateDrag(pos: OpenSeadragonNS.Point) {
         const d = dragRef.current
         if (!d) return
-        e.preventDefaultAction = true // no panning while drawing or reshaping
-        const at = toImage(e.position)
+        const at = toImage(pos)
         if (!at) return
         const { page: p } = latest.current
         if (d.kind === 'baseline') {
@@ -430,9 +493,10 @@ export function GeViewer({
           if (d.handle.kind === 'body') shape = keepInside(shape, p.width, p.height)
         }
         setDrag({ ...d, shape })
-      })
+      }
 
       v.addHandler('canvas-release', () => {
+        stopEdgeScroll()
         const d = dragRef.current
         if (!d) return
         setDrag(null)
@@ -472,7 +536,7 @@ export function GeViewer({
       })
 
       v.addHandler('canvas-click', (e) => {
-        if (!e.quick) return
+        if (!e.quick || navigates((e.originalEvent as PointerEvent | undefined)?.pointerType)) return
         const {
           page: p,
           visible: vis,
@@ -571,7 +635,31 @@ export function GeViewer({
         if (at) setPending((pd) => (pd ? { ...pd, hover: at } : pd))
       }
       containerRef.current.addEventListener('pointermove', onMove)
-      moveCleanup.current = () => containerRef.current?.removeEventListener('pointermove', onMove)
+
+      // Count fingers. A second finger hands the gesture to OpenSeadragon: drop the drag the first one began.
+      const onTouchDown = (ev: PointerEvent) => {
+        if (ev.pointerType !== 'touch') return
+        touchesRef.current.add(ev.pointerId)
+        if (touchesRef.current.size >= 2 && !multiTouchRef.current) {
+          multiTouchRef.current = true
+          stopEdgeScroll()
+          setDrag(null)
+        }
+      }
+      const onTouchUp = (ev: PointerEvent) => {
+        if (ev.pointerType !== 'touch') return
+        touchesRef.current.delete(ev.pointerId)
+        if (touchesRef.current.size === 0) multiTouchRef.current = false
+      }
+      const el = containerRef.current
+      el.addEventListener('pointerdown', onTouchDown, true)
+      for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, onTouchUp, true)
+      moveCleanup.current = () => {
+        stopEdgeScroll()
+        el.removeEventListener('pointermove', onMove)
+        el.removeEventListener('pointerdown', onTouchDown, true)
+        for (const type of ['pointerup', 'pointercancel'] as const) window.removeEventListener(type, onTouchUp, true)
+      }
     })
     return () => {
       cancelled = true
@@ -583,6 +671,35 @@ export function GeViewer({
     // setDrag/setPending only touch refs and state setters, which stay the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imageUrl])
+
+  // Space held: a drag moves the image, with every tool.
+  useEffect(() => {
+    const setSpace = (down: boolean) => {
+      spaceRef.current = down
+      setSpaceDown(down)
+    }
+    const onDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) return
+      if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault() // not "scroll the page" or "press the focused button"
+        if (!spaceRef.current) setSpace(true)
+      }
+    }
+    const onUp = (e: KeyboardEvent) => {
+      if (e.key !== ' ' && e.code !== 'Space') return
+      if (!isTypingTarget(e.target)) e.preventDefault()
+      setSpace(false)
+    }
+    const onBlur = () => setSpace(false)
+    window.addEventListener('keydown', onDown, true)
+    window.addEventListener('keyup', onUp, true)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onDown, true)
+      window.removeEventListener('keyup', onUp, true)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [])
 
   // Keys while placing points: Enter finishes, Backspace takes back the last point, Escape cancels.
   useEffect(() => {
@@ -668,7 +785,7 @@ export function GeViewer({
       <div
         ref={containerRef}
         className="w-full h-full"
-        style={{ cursor: activeTool === 'select' ? undefined : 'crosshair' }}
+        style={{ cursor: spaceDown || activeTool === 'pan' ? 'grab' : activeTool === 'select' ? undefined : 'crosshair' }}
         data-testid="ge-viewer"
         data-tool={activeTool}
         data-typeset={typeset ? 'true' : 'false'}

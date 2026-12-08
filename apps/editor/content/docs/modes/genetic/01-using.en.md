@@ -14,6 +14,17 @@ How to write it is in [Repository settings](/docs/repository-config).
 4. "Typeset" (T key) shows the transcription as type. Ctrl+Z / ⌘Z undoes.
 5. Choose the "Page status" and press "Save" (Ctrl+S / ⌘S) to save to GitHub. If the page changed on GitHub after you opened it, nothing is overwritten and you are told.
 
+## Moving the image, and the height of the side boxes
+
+Moving the image works as in common drawing apps.
+
+- Choose the "Move" tool (H key) and drag. With another tool selected, hold Space and drag.
+- While drawing a rectangle or a baseline, bring the pointer to the edge of the image area and the image scrolls that way.
+- On an iPad or other tablet, two fingers zoom and move the image. Once you have drawn with a pen (such as Apple Pencil), the pen draws and a finger moves the image.
+
+Drag the bar between the "Layers", "Signs in (layer)" and "Sign N" boxes on the right up or down to change their height.
+The heights are remembered in this browser. Double-click a bar to go back to the default height.
+
 ## Continue and assignee
 
 Opening a book offers "Continue from page N", and the book list has a "Continue" link (remembered in this browser only). With `"assignment": true` in the settings file, each page can be assigned to someone from the editor header or, for several pages at once, on the book screen. See [Book list and status](/docs/modes/books).
