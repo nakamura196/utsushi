@@ -565,3 +565,20 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   sessionStorage; a reload asked 0 times; scrolling the whole list top to bottom in 5.6 s (112 steps, 50 ms apart)
   then waiting 3 s asked 12 times, only for the rows left on screen at the bottom. Before #125 the same scroll could
   queue a call for every row passed (up to 2,389).
+
+## 2026-12-07
+
+- Deployed from origin/main a1905da in a clean worktree: version a894546f-b581-41d9-9ef6-e87972301b8d; previous
+  version 70e0699f (rollback target). New for users: #129 (genetic editor: a Move tool, Space+drag and edge
+  auto-scroll while drawing, pen draws / finger pans on tablets; drag bars to resize the side boxes).
+- Checked on production: the served JS contains the new `resizePane` and `hint.pan` messages
+  ("上下にドラッグして高さを変えます", "ドラッグで画像を動かします"). Not yet tried on a real iPad.
+- Second deploy the same day, from origin/main 9fb68db in a clean worktree: version
+  becffda9-ec93-43d2-b4a8-100dbbbd1053; previous version a894546f (rollback target). New for users: #131 (book
+  page: a "last saved" column with who and when; genetic saves now write `who` on the modified change) and #132
+  (genetic editor on iPad: an add/remove-signs mode instead of Shift+click, a delete-point button instead of
+  Alt+click, Done / Undo point / Cancel buttons while placing points, 44 px buttons and wider grab radius on
+  touch, and pen taps no longer zoom the image).
+- Checked on production: the served JS contains `1 点戻す`, `最後の保存`, `savedByAt` and `gestureSettingsPen`;
+  the ms. fr. 225 book page shows the new "最後の保存" column (dates only for the older saves, which have no
+  `who`). Not yet tried on a real iPad.
