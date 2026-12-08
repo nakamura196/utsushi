@@ -1800,7 +1800,7 @@ function BookPage({
         {s?.lastSave && !p.missing && (
           <span className="inline-flex items-center gap-1 min-w-0 text-[11px] text-[var(--ds-fg-muted)]" data-testid="book-page-last-save">
             <span className="shrink-0">{t('canvasLastSave')}</span>
-            <StatusChangeLabel by={s.lastSave.by} at={s.lastSave.at} />
+            <StatusChangeLabel by={s.lastSave.by} at={s.lastSave.at} kind="save" />
           </span>
         )}
         {assignment && loaded && (

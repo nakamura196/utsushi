@@ -326,7 +326,7 @@ export function CanvasTable({
                   </td>
                   {lastSave && (
                     <td className="px-3 py-2 max-w-48" data-testid="canvas-last-save">
-                      {r.saved ? <StatusChangeLabel by={r.saved.by} at={r.saved.at} className="flex-wrap" /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
+                      {r.saved ? <StatusChangeLabel by={r.saved.by} at={r.saved.at} className="flex-wrap" kind="save" /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
                     </td>
                   )}
                 </tr>

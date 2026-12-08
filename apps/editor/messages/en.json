@@ -555,6 +555,8 @@
     "lastCommitPaused": "Not asked: GitHub's hourly limit is being kept for saving. Reopen the list later.",
     "statusChangedByAt": "Status changed by {by} on {at}",
     "statusChangedAt": "Status changed on {at}",
+    "savedByAt": "Saved by {by} on {at}",
+    "savedAt": "Saved on {at}",
     "statusHistory": "History",
     "statusHistoryTitle": "Status history",
     "statusHistoryEmpty": "No changes recorded",
