@@ -39,6 +39,9 @@ export interface OcrResult {
   detections: OcrDetection[]
   /** Only from engines that check their own reading (PaddleOCR-VL via Local OCR). */
   check?: OcrCheck
+  /** Lines a second reading of the same image has and this one does not: possibly
+   *  text the engine skipped (TongGuOCR now and then leaves out whole columns). */
+  missed?: string[]
   raw?: unknown
 }
 

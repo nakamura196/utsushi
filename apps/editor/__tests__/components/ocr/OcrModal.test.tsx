@@ -185,6 +185,12 @@ describe('checkNotes', () => {
     ])
   })
 
+  it('names the lines that may have been skipped', () => {
+    expect(
+      checkNotes({ text: '', detections: [{ box, text: 'a' }], missed: ['輔頰', '撓'] }),
+    ).toEqual([{ key: 'missed', values: { count: 2, lines: '輔頰 / 撓' } }])
+  })
+
   it('does not repeat the unplaced note after a runaway', () => {
     const notes = checkNotes({
       text: '',

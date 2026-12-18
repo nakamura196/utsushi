@@ -66,6 +66,7 @@ describe('engine registration', () => {
       'ndl-koten',
       'paddle-local',
       'tesseract',
+      'tonggu-local',
     ])
   })
 })

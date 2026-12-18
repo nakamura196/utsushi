@@ -277,7 +277,7 @@ describe('PaddleLocalOcrEngine', () => {
 })
 
 describe('error messages', () => {
-  // The engine only carries a key; the wording lives in the message files. A
+  // The local engines only carry a key; the wording lives in the message files. A
   // key with no entry would reach the proofreader as a raw key name.
   const thrown = [
     'paddleLoading',
@@ -288,6 +288,10 @@ describe('error messages', () => {
     'paddleFullPageNeedsApp',
     'paddleNotFetched',
     'paddleRunaway',
+    'tongguUnreachable',
+    'tongguNeedsApp',
+    'tongguNotFetched',
+    'tongguHttp',
   ]
 
   it.each([

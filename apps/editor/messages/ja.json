@@ -358,7 +358,8 @@
       "ndlKoten": "NDL古典籍OCR（古典籍・くずし字）",
       "ndlLite": "NDLOCR Lite（近代資料・活字）",
       "tesseract": "Tesseract（汎用・多言語）",
-      "paddleLocal": "PaddleOCR-VL（このパソコンで実行）"
+      "paddleLocal": "PaddleOCR-VL（このパソコンで実行）",
+      "tongguLocal": "TongGuOCR（漢籍・写本、このパソコンで実行）"
     },
     "modelLoad": {
       "public-assets": "ブラウザ内で実行します。初回利用時にモデルファイルをダウンロードします。",
@@ -374,7 +375,11 @@
       "paddleHttp": "OCR が読み取りに失敗しました（{status} {statusText}）。Local OCR の設定画面（起動用ファイルの場合は黒い画面）の表示をご確認ください。",
       "paddleFullPageNeedsApp": "PaddleOCR-VL でページ全体を読むには、新しい版の Local OCR が要ります。Local OCR を最新版にしてから、もう一度お試しください。起動用ファイルでは、枠ごとの OCR だけが使えます。（接続先: {endpoint}）",
       "paddleNotFetched": "Local OCR で PaddleOCR-VL がまだ取得されていません。Local OCR の画面で PaddleOCR-VL を取得してから、もう一度お試しください。",
-      "paddleRunaway": "読み取りの途中で崩れたため、止めました（定規や余白の模様を文字として読み続けていました）。「領域を追加」で本文だけを囲み、その枠を選んでからページ OCR を開き、「選んだ枠の中だけ」で読んでください。"
+      "paddleRunaway": "読み取りの途中で崩れたため、止めました（定規や余白の模様を文字として読み続けていました）。「領域を追加」で本文だけを囲み、その枠を選んでからページ OCR を開き、「選んだ枠の中だけ」で読んでください。",
+      "tongguUnreachable": "Local OCR につながりません。Local OCR を開き、設定の「ほかの道具から使えるようにする」で「窓口を開ける」をオンにしてください。オンになっている場合は、同じ画面の「許可する相手」に {origin} が入っているかをご確認ください。（接続先: {endpoint}）",
+      "tongguNeedsApp": "TongGuOCR を使うには、Local OCR の 0.1.14 以降が要ります。Local OCR を最新版にしてから、もう一度お試しください。（接続先: {endpoint}）",
+      "tongguNotFetched": "Local OCR で TongGuOCR がまだ取得されていません。Local OCR の設定画面で TongGuOCR を取得してから、もう一度お試しください。",
+      "tongguHttp": "TongGuOCR が読み取りに失敗しました（{status} {statusText}）。もう一度お試しいただくか、範囲を変えて読み直してください。"
     },
     "run": "OCR を実行",
     "running": "実行中…",
@@ -395,6 +400,7 @@
     "rangeSelectedNote": "選んだ枠の中だけを読みます。読めた行が新しい領域として並び、囲んだ枠は消えます。",
     "rangeReplaceNote": "枠の中にある今の領域 {count} 件は、読んだ結果に置き換わります（「元に戻す」で戻せます）。",
     "check": {
+      "missed": "枠を付けるための別の読みにだけある行が {count} 行あります。読み飛ばした行かもしれません。画像と見比べてください: {lines}",
       "unplaced": "位置の付かなかった行が {count} 行あります。枠の無い行として、読んだ順の場所に入ります。",
       "fewerLines": "位置を付けずに読むと {plain} 行、位置を付けて読むと {got} 行でした。抜けている行があるかもしれません。",
       "runaway": "位置を付けて読む途中で崩れたため、位置を付けない読みに切り替えました。行はすべて枠の無い行になります。範囲を狭めて読み直すと、位置が付くことがあります。",

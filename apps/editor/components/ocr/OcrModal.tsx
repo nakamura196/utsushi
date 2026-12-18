@@ -272,8 +272,8 @@ export function OcrModal({
  *  Exported for tests. */
 export function checkNotes(
   result: OcrResult,
-): { key: string; values?: Record<string, number> }[] {
-  const notes: { key: string; values?: Record<string, number> }[] = []
+): { key: string; values?: Record<string, string | number> }[] {
+  const notes: { key: string; values?: Record<string, string | number> }[] = []
   const problems = result.check?.problems ?? []
   for (const p of ['runaway', 'repeat', 'stopped_early']) {
     if (problems.includes(p)) notes.push({ key: p })
@@ -286,5 +286,9 @@ export function checkNotes(
   const got = result.detections.length
   const plain = result.check?.plainLines ?? 0
   if (plain > got) notes.push({ key: 'fewerLines', values: { plain, got } })
+  const missed = result.missed ?? []
+  if (missed.length > 0) {
+    notes.push({ key: 'missed', values: { count: missed.length, lines: missed.join(' / ') } })
+  }
   return notes
 }
