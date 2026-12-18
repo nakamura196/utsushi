@@ -360,6 +360,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           //   ocr-empty — zones present but lines empty (per-zone OCR demo)
           //   ocr-blank — page image only, no zones (full-page OCR demo)
           'ocr-empty': { path: '/samples/ocr-sample/tei-empty.xml', name: 'ocr-sample-empty.xml' },
+          //   tonggu    — one region on page 1, none on page 2 (docs/modes/ocr/tonggu-ocr)
+          tonggu: { path: '/samples/tonggu-ocr/tei.xml', name: 'tonggu-sample.xml' },
           'ocr-blank': { path: '/samples/ocr-sample/tei-blank.xml', name: 'ocr-sample-blank.xml' },
         }
         const sample = samples[sampleParam]

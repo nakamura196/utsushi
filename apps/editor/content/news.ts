@@ -30,11 +30,13 @@ export const NEWS: NewsEntry[] = [
         '漢籍や写本向けの TongGuOCR で、枠ごとにも、ページ全体や選んだ範囲でも読めるようになりました。PaddleOCR-VL とは別系統の道具なので、読みを見比べるときに役立ちます。読み取りはお使いのパソコンの中で行われ、画像は外に出ません。',
         '使い方: (1) Local OCR（https://lo.ldas.jp）を 0.1.14 以降にして、設定画面で TongGuOCR を取得します。(2) 設定の「ほかの道具から使えるようにする」をオンにします。「許可する相手」に https://utsushi.ldas.jp が無ければ足してください。(3) このエディタの OCR エンジンで「TongGuOCR」を選びます。',
         'TongGuOCR は文字だけを返し、行の位置を返しません。そのため、ページ全体や範囲を読むときは、PaddleOCR-VL（取得していなければ NDL古典籍OCR）でも同じ画像を読み、似た行の枠を付けています。枠を付けられなかった行と、読み飛ばしたかもしれない行は、反映する前の画面でお知らせします。画像と見比べてお使いください。',
+        '画面と動画で見る手順と、すぐに試せる見本があります: https://utsushi.ldas.jp/ja/docs/modes/ocr/tonggu-ocr',
       ],
       en: [
         'You can now read a region, a whole page or a selected range with TongGuOCR, an engine for classical Chinese books and manuscripts. It is unrelated to PaddleOCR-VL, which makes it useful as a second opinion. It runs on your own computer and the image never leaves it.',
         'How: (1) Update Local OCR (https://lo.ldas.jp) to 0.1.14 or later and download TongGuOCR in its settings. (2) Turn on "Let other tools use this", and add https://utsushi.ldas.jp to the allowed origins if it is not there. (3) Choose "TongGuOCR" as the OCR engine in this editor.',
         'TongGuOCR returns text without positions. For a page or a range, the same image is therefore also read with PaddleOCR-VL (or NDL Koten OCR if you have not downloaded it), and each line takes the region of the line that reads most alike. Lines left without a region, and lines that may have been skipped, are listed before you apply the result. Please compare them with the image.',
+        'Steps with screenshots, a video and a sample to try: https://utsushi.ldas.jp/en/docs/modes/ocr/tonggu-ocr',
       ],
     },
   },

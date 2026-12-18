@@ -1,0 +1,74 @@
+# Reading with TongGuOCR
+
+TongGuOCR is an OCR engine for classical Chinese books and manuscripts. Use it on one region, on a range you select, or on a whole page.
+It runs on your own computer, in an app called [Local OCR](https://lo.ldas.jp). The image is not sent to any other OCR service.
+
+The video and the screenshots show the Japanese screens. The buttons are in the same places in English.
+
+![The whole procedure (54 seconds, no sound, Japanese captions)](/guide/tonggu-ocr/demo.ja.mp4)
+
+## Before you start
+
+1. Update [Local OCR](https://lo.ldas.jp) to 0.1.14 or later.
+2. Download TongGuOCR in the settings of Local OCR. With PaddleOCR-VL downloaded too, more lines get a region on pages with interlinear notes.
+3. In the settings of Local OCR, turn on "Let other tools use this". Add `https://utsushi.ldas.jp` to "Pages allowed to connect" if it is not there.
+
+## Try it on the sample
+
+[Open the sample](/en/editor?sample=tonggu) and follow the steps below. You do not need to sign in, and nothing on GitHub changes.
+
+## Choose the engine
+
+Press the button to the right of "OCR" and choose "TongGuOCR". The editor remembers your choice.
+
+![Choosing TongGuOCR in the list of engines](/guide/tonggu-ocr/engine.webp)
+
+## Read one region
+
+Press the OCR button on the right of the line.
+The first time, the browser may ask for permission to access other apps and services on this device. Allow it.
+
+![The OCR button of a line](/guide/tonggu-ocr/region-button.webp)
+
+The text goes into that line.
+
+![The region read as 顰蹙](/guide/tonggu-ocr/region-result.webp)
+
+## Read a range
+
+1. Press "Add region" and click two opposite corners on the image, around everything you want to read. Then stop drawing with the same button.
+2. With that region still selected, press "OCR".
+3. Check that only the selected region will be read, and run OCR.
+4. Check the lines, then add them as regions.
+
+![A region drawn around the range](/guide/tonggu-ocr/range-drawn.webp)
+
+![Running OCR on the selected region only](/guide/tonggu-ocr/range-dialog.webp)
+
+![The five lines that were read](/guide/tonggu-ocr/range-result.webp)
+
+The region you drew is replaced by one region per line.
+
+![One region per line](/guide/tonggu-ocr/range-applied.webp)
+
+## Read a whole page
+
+On a page without regions, press "OCR" and run it on the whole page. Page 2 of the sample is ready for this.
+
+TongGuOCR sometimes skips lines. Lines that may have been skipped are listed before you add the result.
+
+![The list of lines that may have been skipped](/guide/tonggu-ocr/page-notes.webp)
+
+Compare the result with the image and correct it. Lines that could not be placed are marked as having no zone.
+
+![The lines of the whole page](/guide/tonggu-ocr/page-applied.webp)
+
+## If it does not work
+
+- **The browser is asking for permission**: allow it in the prompt at the top left of the window, then run OCR again.
+- **Local OCR cannot be reached**: check that Local OCR is open, that "Let other tools use this" is on, and that `https://utsushi.ldas.jp` is among the pages allowed to connect.
+- **Some lines are missing**: draw a region around them and read only that region.
+
+## Source of the images
+
+The images on this page and in the sample are from the Yūren-ja Jiaxing Canon Project (酉蓮社蔵嘉興版大藏經プロジェクト).
