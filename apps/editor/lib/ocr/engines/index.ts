@@ -6,6 +6,7 @@ import { registerEngine } from '../registry'
 import { NDL_KOTEN_META, NdlKotenOcrEngine } from './ndl-koten'
 import { PADDLE_LOCAL_META, PaddleLocalOcrEngine } from './paddle-local'
 import { TESSERACT_META, TesseractEngine } from './tesseract'
+import { TONGGU_LOCAL_META, TongguLocalOcrEngine } from './tonggu-local'
 
 let registered = false
 
@@ -16,6 +17,7 @@ export function registerBuiltinEngines(): void {
   registerEngine(NDL_KOTEN_META, () => new NdlKotenOcrEngine())
   registerEngine(TESSERACT_META, () => new TesseractEngine())
   registerEngine(PADDLE_LOCAL_META, () => new PaddleLocalOcrEngine())
+  registerEngine(TONGGU_LOCAL_META, () => new TongguLocalOcrEngine())
 }
 
 registerBuiltinEngines()

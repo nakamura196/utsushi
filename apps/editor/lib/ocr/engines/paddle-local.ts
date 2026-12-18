@@ -75,7 +75,7 @@ const HEALTH_TIMEOUT_MS = 8000
 
 /** The user's own cancellation, with our deadline folded in. Older engines and
  *  the jsdom test environment may lack either static, so both are optional. */
-function healthSignal(userSignal?: AbortSignal): AbortSignal | undefined {
+export function healthSignal(userSignal?: AbortSignal): AbortSignal | undefined {
   if (typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') {
     return userSignal
   }
@@ -99,6 +99,28 @@ async function localNetworkPermission(): Promise<PermissionState | undefined> {
     return status.state
   } catch {
     return undefined
+  }
+}
+
+/** Throw the error that fits when the browser, not the app, is what kept a
+ *  request to `endpoint` from being answered. Returns when it was not. */
+export async function throwIfPermissionMissing(endpoint: string): Promise<void> {
+  const permission = await localNetworkPermission()
+  if (permission === 'denied') {
+    throw new OcrError(
+      'paddlePermissionBlocked',
+      `The browser is blocking this page from reaching ${endpoint} ` +
+        '(Local Network Access is set to Block).',
+      { endpoint },
+    )
+  }
+  if (permission === 'prompt') {
+    throw new OcrError(
+      'paddlePermissionPrompt',
+      `The browser is asking whether this page may reach ${endpoint}. ` +
+        'Answer Allow and try again.',
+      { endpoint },
+    )
   }
 }
 
@@ -129,7 +151,7 @@ export function resolveEndpoint(): string {
 
 /** Pixel budget for a whole page sent to `/v1/ocr`. The app downsamples again
  *  for the model; this only keeps the request small. */
-const PAGE_MAX_PIXELS = 2400 * 2400
+export const PAGE_MAX_PIXELS = 2400 * 2400
 
 /** Draw the input into a canvas, shrinking it to `maxPixels`, and return a JPEG
  *  data URL. Exported for tests. */
@@ -193,23 +215,7 @@ export class PaddleLocalOcrEngine implements OcrEngine {
       )
     }
 
-    const permission = await localNetworkPermission()
-    if (permission === 'denied') {
-      throw new OcrError(
-        'paddlePermissionBlocked',
-        `The browser is blocking this page from reaching ${endpoint} ` +
-          '(Local Network Access is set to Block).',
-        { endpoint },
-      )
-    }
-    if (permission === 'prompt') {
-      throw new OcrError(
-        'paddlePermissionPrompt',
-        `The browser is asking whether this page may reach ${endpoint}. ` +
-          'Answer Allow and try again.',
-        { endpoint },
-      )
-    }
+    await throwIfPermissionMissing(endpoint)
     throw new OcrError(
       'paddleUnreachable',
       `PaddleOCR-VL is not reachable at ${endpoint}. ` +
