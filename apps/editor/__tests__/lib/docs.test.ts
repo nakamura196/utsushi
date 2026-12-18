@@ -1,7 +1,17 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { DOC_FILES, UNPARSED_PATHS, commonTopics, documentedModes, modeTopics, parseDocPath, routeOf, titleOf } from '@/lib/docs'
 import { MODE_CATALOG } from '@/lib/editor-modes-catalog'
 
 describe('documentation files', () => {
+  it('every picture and video shown in a page exists under public/', () => {
+    for (const f of DOC_FILES) {
+      for (const m of f.content.matchAll(/!\[[^\]]*\]\((\/[^)\s]+)\)/g)) {
+        expect(existsSync(join(process.cwd(), 'public', m[1])), `${f.group}/${f.slug}.${f.locale}: ${m[1]}`).toBe(true)
+      }
+    }
+  })
+
   it('every file name follows the pattern', () => {
     expect(UNPARSED_PATHS).toEqual([])
   })
@@ -33,7 +43,7 @@ describe('documentation files', () => {
 
   it('lists topics in file order, in the requested language', () => {
     expect(commonTopics('en').map((t) => t.slug)).toEqual(['getting-started', 'github', 'image-viewer', 'repository-config'])
-    expect(modeTopics('ocr', 'ja').map((t) => t.slug)).toEqual(['using', 'data-format'])
+    expect(modeTopics('ocr', 'ja').map((t) => t.slug)).toEqual(['using', 'data-format', 'tonggu-ocr'])
     expect(modeTopics('ocr', 'ja')[0].locale).toBe('ja')
     expect(documentedModes()).toEqual(MODE_CATALOG.map((m) => m.id))
   })

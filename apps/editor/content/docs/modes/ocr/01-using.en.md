@@ -10,7 +10,7 @@ No setting is needed. Repositories without the settings file, and local files, o
 1. Open a TEI file from the GitHub file list. Load a local file with "Load XML" in the editor.
 2. Compare the image on the left with the list of lines on the right. Double-click a line to correct its text (Enter to confirm, Esc to cancel).
 3. Press "Add region" and click two opposite corners on the image. A new region and an empty line are inserted right after the selected line.
-4. Run OCR on a single region or on the whole page. When done, save to GitHub or download the XML.
+4. Run OCR on a single region or on the whole page. When done, save to GitHub or download the XML. For classical Chinese books you can also use [TongGuOCR](/docs/modes/ocr/tonggu-ocr).
 
 ## Continue where you stopped
 

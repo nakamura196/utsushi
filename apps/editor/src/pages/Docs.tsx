@@ -2,7 +2,7 @@
 // The text is Markdown under content/docs/ (lib/docs.ts); the menu, the frame and the right-hand
 // "On this page" column are the same as on Kasane and Awase (components/layout/PageContainer.tsx).
 
-import { useEffect, type MouseEvent } from 'react'
+import { Fragment, useEffect, type MouseEvent } from 'react'
 import { useLocation, useParams } from 'react-router'
 import { useLocale, useTranslations } from 'use-intl'
 import { MarkdownContent, PageTitle, Prose } from '@nakamura196/react-ui'
@@ -40,6 +40,31 @@ const docClass = [
 const cardClass = 'rounded-lg border border-[var(--ds-border)] bg-[var(--ds-bg)] p-5'
 const linkClass = 'text-[var(--ds-primary)] hover:underline'
 
+/** A line `![caption](/guide/x.mp4)` becomes a video: Markdown has no syntax for one. */
+const VIDEO_LINE = /^!\[([^\]]*)\]\((\/guide\/[^)\s]+\.mp4)\)$/m
+
+function TopicBody({ content }: { content: string }) {
+  // Split on the capture groups: text, caption, src, text, …
+  const parts = content.split(new RegExp(VIDEO_LINE, 'gm'))
+  return parts.map((part, i) => {
+    if (i % 3 === 1) {
+      return (
+        <video
+          key={i}
+          controls
+          playsInline
+          preload="metadata"
+          src={parts[i + 1]}
+          aria-label={part}
+          className="my-6 w-full rounded-lg border border-[var(--ds-border)]"
+        />
+      )
+    }
+    if (i % 3 === 2) return <Fragment key={i} />
+    return part.trim() ? <MarkdownContent key={i} content={part} className={docClass} /> : <Fragment key={i} />
+  })
+}
+
 function Topic({ topic }: { topic: DocTopic }) {
   const router = useRouter()
   // Links to other documentation pages are written without the language (`/docs/github`): go there inside the app.
@@ -53,7 +78,7 @@ function Topic({ topic }: { topic: DocTopic }) {
   }
   return (
     <div onClick={onClick} lang={topic.locale}>
-      <MarkdownContent content={topic.content} className={docClass} />
+      <TopicBody content={topic.content} />
     </div>
   )
 }

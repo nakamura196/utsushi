@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt><title>TongGuOCR の練習用（酉蓮社蔵嘉興版大藏經 001-01、26 コマ目） / Practice file for TongGuOCR</title></titleStmt>
+      <publicationStmt><p>Utsushi の使い方ページ用の見本。 / Sample for the Utsushi documentation.</p></publicationStmt>
+      <sourceDesc><p>出典: 酉蓮社蔵嘉興版大藏經プロジェクト。1 ページ目は領域 1 つ、2 ページ目は領域なしで、どちらも同じ画像です。</p></sourceDesc>
+    </fileDesc>
+  </teiHeader>
+  <facsimile>
+    <surface xml:id="f1" ulx="0" uly="0" lrx="10328" lry="7760">
+      <graphic url="https://img.toyobunko-lab.jp/iiif/kaken/21H04345/u-renja/001_01/001_01_0026.tif/full/full/0/default.jpg" width="10328px" height="7760px"/>
+      <zone xml:id="small" ulx="8004" uly="6033" lrx="8322" lry="6704"/>
+    </surface>
+    <surface xml:id="f2" ulx="0" uly="0" lrx="10328" lry="7760">
+      <graphic url="https://img.toyobunko-lab.jp/iiif/kaken/21H04345/u-renja/001_01/001_01_0026.tif/full/full/0/default.jpg" width="10328px" height="7760px"/>
+    </surface>
+  </facsimile>
+  <text><body><p>
+    <pb n="1" facs="#f1"/><lb corresp="#small" n="1" type="line"/>
+    <pb n="2" facs="#f2"/>
+  </p></body></text>
+</TEI>
