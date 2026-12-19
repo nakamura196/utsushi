@@ -3,7 +3,7 @@
 漢籍や写本向けの OCR「TongGuOCR」を、領域 1 つ、選んだ範囲、ページ全体のどれにも使えます。
 読み取りはお使いのパソコンの中で、[Local OCR](https://lo.ldas.jp) というアプリが行います。画像がほかの OCR サービスに送られることはありません。
 
-![操作の流れ（54 秒、音声なし）](/guide/tonggu-ocr/demo.ja.mp4)
+![操作の流れ（62 秒、音声なし）](/guide/tonggu-ocr/demo.ja.mp4)
 
 ## 準備
 

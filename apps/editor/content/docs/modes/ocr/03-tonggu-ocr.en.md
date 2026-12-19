@@ -5,7 +5,7 @@ It runs on your own computer, in an app called [Local OCR](https://lo.ldas.jp). 
 
 The video and the screenshots show the Japanese screens. The buttons are in the same places in English.
 
-![The whole procedure (54 seconds, no sound, Japanese captions)](/guide/tonggu-ocr/demo.ja.mp4)
+![The whole procedure (62 seconds, no sound, Japanese captions)](/guide/tonggu-ocr/demo.ja.mp4)
 
 ## Before you start
 
