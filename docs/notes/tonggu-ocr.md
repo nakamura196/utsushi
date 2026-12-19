@@ -113,3 +113,34 @@ but was not used: a line on the fold would be cut. When the second try fails too
 
 **Not done.** Recording in the TEI header which engine read which page. The repository this was made for rebuilds its
 headers with a script, which would drop such a record.
+
+## 2026-12-18 (evening): a whole book in one run, and what it should have left out
+
+**The run.** 039-03, all 67 pages, TongGuOCR, on the production site, not signed in, through a script that drives the
+panel. 20 min 53 s; a page took 16.7 s (median), 47.7 s at most. All 134 calls answered 200. 51 pages were to be replaced,
+16 were held back (15 for a missing long line, one for its length). After the replacement: no duplicate ids, no dangling
+references, no change on the pages held back, and one undo gave back the file byte for byte.
+
+**Two kinds of page were replaced that should not have been.**
+- Blank leaves. On pp. 2 and 66 (endpapers; the print of the other side shows through on p. 2) TongGuOCR returned 三
+  4,096 times, its output limit. P. 67 holds only the holder's label, read as five lines of one character. The check on
+  the amount of text did not see them because it needs 20 characters to compare with.
+- Pages that lost their regions: p. 36 (20 of 20 lines without a position) and p. 34 (12 of 23). On every other page that
+  had regions the share was under 10 %.
+
+**Why p. 36 had no positions.** PaddleOCR-VL ran away as well, but the app answered 200 with 通志卷三三三… as one
+line, so the second try, made only after a 422, never came.
+
+**Changes.**
+- One letter 20 times in a row is a loop, not text. Such a reading is not used, and when it comes from PaddleOCR-VL it is
+  handled like a 422: once more at 11/12 of the size, then NDL Koten OCR.
+- A page is left out at first when more than 20 % of its lines came without a position and it has regions now.
+- A page without text is left out at first, if no more than 20 % of the pages of the book are without text. Without that
+  condition a book that has never been read would be left out as a whole.
+
+**The same pages again with the changes** (a local build): 2 and 66 "broke down", 34 and 67 left out. P. 36: PaddleOCR-VL
+ran away at the smaller size too, NDL Koten OCR then placed all 20 lines, and the page is replaced.
+
+**Limits.** One book. The two 20 % are guesses that fit it. A loop of two or more characters is not recognized. The glosses
+on the right half of p. 34 were not in PaddleOCR-VL's reading at all, so that page still has to be done by hand. Whether
+the changed glyphs (念 to 𫝹 47 times, 會 to 㑹 21 times, and so on) agree with the print has not been counted.

@@ -2,6 +2,7 @@
 // user about each reading. Pure, so it can be tested without the dialog.
 
 import type { TEILine, TEIPage } from '@tei-iiif-editor/shared-types'
+import { isLoop } from './loop'
 import type { OcrResult } from './types'
 
 /** Page numbers (from 1) out of "1-10, 15", in order and without repeats. Null
@@ -39,10 +40,10 @@ export function pagesWithText(pages: TEIPage[], needle: string): number[] {
 }
 
 export type PageNote =
-  | { key: 'empty' | 'broken' | 'stoppedEarly' }
+  | { key: 'empty' | 'broken' | 'stoppedEarly' | 'blank' }
   | { key: 'missed'; lines: string[] }
   | { key: 'lost'; lines: string[]; zoneIds: string[] }
-  | { key: 'unplaced'; count: number }
+  | { key: 'unplaced' | 'unframed'; count: number }
   | { key: 'length'; before: number; after: number }
 
 const chars = (texts: string[]) => texts.join('').replace(/\s/g, '').length
@@ -201,17 +202,29 @@ const range = (from: number, to: number) => Array.from({ length: to - from }, (_
 const sameLine = (a: string, b: string) =>
   align([...a], [...b]).filter((p) => p >= 0).length >= Math.max([...a].length, [...b].length) / 2
 
-/** Judge a reading against what the page had. `usable` is false when the old
+/** Above this share of lines without a position, replacing the page would throw away
+ *  its regions. In a book of 67 pages two had 52 % and 100 %, all others under 10 %. */
+const UNPLACED_SHARE = 0.2
+
+/** A page without text is a blank leaf (a cover, an endpaper) only where such pages are
+ *  the exception. In a book that has not been transcribed yet it is simply still to do. */
+const BLANK_SHARE = 0.2
+
+const hasText = (page: TEIPage) => page.lines.some((l) => l.text.trim())
+const isBlankLeaf = (page: TEIPage, book: TEIPage[]) =>
+  !hasText(page) && book.filter((p) => !hasText(p)).length <= book.length * BLANK_SHARE
+
+/** Judge a reading against what the page had and, given the `book`, its other pages. `usable` is false when the old
  *  text should stay: nothing was read, or the engine says it broke down. A `lost`
  *  note means that replacing the page would delete text; the user has to ask for it. */
-export function judgeReading(page: TEIPage, result: OcrResult): { usable: boolean; notes: PageNote[] } {
+export function judgeReading(page: TEIPage, result: OcrResult, book: TEIPage[] = [page]): { usable: boolean; notes: PageNote[] } {
   const texts = result.detections.map((d) => d.text.trim()).filter(Boolean)
   if (!texts.length) return { usable: false, notes: [{ key: 'empty' }] }
   const problems = result.check?.problems ?? []
-  if (problems.includes('runaway') || problems.includes('repeat')) {
+  if (problems.includes('runaway') || problems.includes('repeat') || isLoop(texts.join(''))) {
     return { usable: false, notes: [{ key: 'broken' }] }
   }
-  const notes: PageNote[] = []
+  const notes: PageNote[] = isBlankLeaf(page, book) ? [{ key: 'blank' }] : []
   const lost = lostLines(page, texts)
   if (lost.length) {
     notes.push({
@@ -224,7 +237,10 @@ export function judgeReading(page: TEIPage, result: OcrResult): { usable: boolea
   const missed = (result.missed ?? []).filter((m) => !lost.some((l) => sameLine(squeeze(l.text), squeeze(m))))
   if (missed.length) notes.push({ key: 'missed', lines: missed })
   const unplaced = result.detections.filter((d) => !d.box).length
-  if (unplaced) notes.push({ key: 'unplaced', count: unplaced })
+  if (unplaced) {
+    const losesFrames = page.lines.some((l) => l.corresp) && unplaced > result.detections.length * UNPLACED_SHARE
+    notes.push({ key: losesFrames ? 'unframed' : 'unplaced', count: unplaced })
+  }
   // Characters, not lines: engines cut interlinear notes into lines differently.
   const before = chars(page.lines.map((l) => l.text))
   const after = chars(texts)
@@ -234,10 +250,14 @@ export function judgeReading(page: TEIPage, result: OcrResult): { usable: boolea
   return { usable: true, notes }
 }
 
-/** Whether replacing the page would probably delete text, so that the user has to ask
- *  for it: long lines are gone, the engine gave up part-way, or much less was read. */
-export const losesText = (notes: PageNote[]) =>
-  notes.some((n) => n.key === 'lost' || n.key === 'stoppedEarly' || (n.key === 'length' && n.after < n.before))
+/** Whether replacing the page would probably do harm, so that the user has to ask for
+ *  it: long lines are gone, the engine gave up part-way, much less was read, the regions
+ *  would go, or the page is a blank leaf, where whatever was read is mostly noise. */
+export const needsConsent = (notes: PageNote[]) =>
+  notes.some(
+    (n) =>
+      ['lost', 'stoppedEarly', 'unframed', 'blank'].includes(n.key) || (n.key === 'length' && n.after < n.before),
+  )
 
 /** A line "skipped" on this many pages of a run is not text of the page but the
  *  holder's label or the like, which is in every photograph. */

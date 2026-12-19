@@ -463,6 +463,8 @@
       "notes": {
         "empty": "no text was read",
         "broken": "the reading broke down",
+        "blank": "the page has no text at present; it may be a blank leaf",
+        "unframed": "{count, plural, one {# line has} other {# lines have}} no position; replacing the page would remove its regions",
         "missed": "{count, plural, one {# line} other {# lines}} may have been skipped ({lines})",
         "unplaced": "{count, plural, one {# line has} other {# lines have}} no position",
         "length": "the amount of text changed a lot ({before} to {after} characters)",
@@ -472,7 +474,7 @@
       },
       "resume": "{count, plural, one {Go on (# page left)} other {Go on (# pages left)}}",
       "timeLeft": "About {minutes} min left",
-      "leftOut": "{count, plural, one {# page is} other {# pages are}} left out of the replacement, because text would probably be lost. Open a page to compare it with the image, and tick it to replace it anyway.",
+      "leftOut": "{count, plural, one {# page is} other {# pages are}} left out of the replacement, because text or regions would probably be lost, or because there is no text at present. Open a page to compare it with the image, and tick it to replace it anyway.",
       "include": "Replace page {page}",
       "settings": "OCR engine and pages",
       "now": "Present text",

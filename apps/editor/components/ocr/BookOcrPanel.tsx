@@ -13,7 +13,7 @@ import {
   compareLines,
   formatPages,
   judgeReading,
-  losesText,
+  needsConsent,
   pagesWithText,
   parsePages,
   withoutFurniture,
@@ -111,16 +111,16 @@ export function BookOcrPanel({
   const isEdited = (o: Outcome) => pages[o.page - 1] !== o.source
   // An applied page leaves the list, and comes back when the replacement is undone.
   const listed = withoutFurniture(outcomes.filter((o) => !(o.applied && isEdited(o)))).sort((a, b) => a.page - b.page)
-  const isLossy = (o: Outcome) => losesText(o.notes)
-  // Left out until the user ticks it: a page that would lose text or later edits.
+  const isHeld = (o: Outcome) => needsConsent(o.notes)
+  // Left out until the user ticks it: a page that would lose text, regions or later edits, or a blank leaf.
   const isIncluded = (o: Outcome) => {
     if (!o.reading) return false
     const tick = ticks.get(o.page)
-    return tick && tick.source === pages[o.page - 1] ? tick.include : !isLossy(o) && !isEdited(o)
+    return tick && tick.source === pages[o.page - 1] ? tick.include : !isHeld(o) && !isEdited(o)
   }
   const readable = listed.filter((o) => o.reading)
   const included = readable.filter(isIncluded)
-  const lossyOut = readable.filter((o) => isLossy(o) && !isIncluded(o)).length
+  const heldOut = readable.filter((o) => isHeld(o) && !isIncluded(o)).length
   const toCheck = listed.filter((o) => o.error || o.notes.length > 0 || isEdited(o)).length
   const busy = running !== null
   // The page panel or a single line is using the engine.
@@ -198,7 +198,7 @@ export function BookOcrPanel({
         try {
           const result = await ocr.recognizePage(ctx)
           if (cancelled.current) break
-          const { usable, notes } = judgeReading(source, result)
+          const { usable, notes } = judgeReading(source, result, pagesRef.current)
           outcome = {
             ...base,
             notes,
@@ -252,7 +252,7 @@ export function BookOcrPanel({
   const noteText = (n: PageNote) => {
     if (n.key === 'missed') return tb('notes.missed', { count: n.lines.length, lines: n.lines.join(' / ') })
     if (n.key === 'lost') return tb('notes.lost', { count: n.lines.length })
-    if (n.key === 'unplaced') return tb('notes.unplaced', { count: n.count })
+    if (n.key === 'unplaced' || n.key === 'unframed') return tb(`notes.${n.key}`, { count: n.count })
     if (n.key === 'length') return tb('notes.length', { before: n.before, after: n.after })
     return tb(`notes.${n.key}`)
   }
@@ -357,9 +357,9 @@ export function BookOcrPanel({
           <div className="flex flex-col gap-2" data-testid="book-ocr-results">
             {stopped && <p className="text-sm text-red-600 dark:text-red-400">{tb('stopped')}</p>}
             <p className="text-sm text-[var(--ds-fg)]">{tb('summary', { read: readable.length, check: toCheck })}</p>
-            {lossyOut > 0 && (
+            {heldOut > 0 && (
               <p className="text-sm text-[var(--ds-fg)]" data-testid="book-ocr-left-out">
-                {tb('leftOut', { count: lossyOut })}
+                {tb('leftOut', { count: heldOut })}
               </p>
             )}
             <ul className="flex flex-col border border-[var(--ds-border)] rounded divide-y divide-[var(--ds-border)]">

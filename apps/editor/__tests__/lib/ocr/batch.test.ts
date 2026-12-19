@@ -1,4 +1,4 @@
-import { compareLines, formatPages, judgeReading, losesText, lostLines, pagesWithText, parsePages, withoutFurniture } from '@/lib/ocr/batch'
+import { compareLines, formatPages, judgeReading, needsConsent, lostLines, pagesWithText, parsePages, withoutFurniture } from '@/lib/ocr/batch'
 import { replacePageWithOcr } from '@/lib/ocr/apply'
 import type { TEIDocument, TEILine, TEIPage, TEIZone } from '@tei-iiif-editor/shared-types'
 
@@ -40,12 +40,39 @@ describe('judgeReading', () => {
       notes: [
         { key: 'lost', lines: ['一二三四五六七八九十一二三四五六七八九十'], zoneIds: ['z-a'] },
         { key: 'missed', lines: ['版心'] },
-        { key: 'unplaced', count: 1 }, { key: 'length', before: 20, after: 3 }],
+        { key: 'unframed', count: 1 }, { key: 'length', before: 20, after: 3 }],
     })
   })
 })
 
-describe('losesText', () => {
+describe('a page that should stay as it is', () => {
+  const full = (id: string) => page([line(id, '如是我聞一時佛在舍衛國')])
+  const blank = page([])
+  const read = (p: TEIPage, texts: (string | null)[], book?: TEIPage[]) =>
+    judgeReading(p, { text: '', detections: texts.map((x) => (x === null ? det('如是我聞', null) : det(x))) }, book)
+  const book = [full('a'), full('b'), full('c'), full('d'), blank]
+
+  it('does not use a reading that is one character over and over', () => {
+    expect(read(blank, ['三'.repeat(4096)])).toEqual({ usable: false, notes: [{ key: 'broken' }] })
+    expect(read(blank, Array(20).fill('三')).usable).toBe(false)
+    expect(read(full('a'), ['如是我聞' + '…'.repeat(40)]).usable).toBe(true) // leaders, not letters
+  })
+  it('holds back a blank leaf, but not the pages of a book still to be read', () => {
+    expect(needsConsent(read(blank, ['酉'], book).notes)).toBe(true)
+    expect(needsConsent(read(blank, ['酉'], [full('a'), blank, blank]).notes)).toBe(false)
+    expect(needsConsent(read(blank, ['酉']).notes)).toBe(false)
+  })
+  it('holds back a page that would lose many regions, not one or two', () => {
+    const p = page(Array.from({ length: 10 }, (_, i) => line(`${i}`, '如是我聞')))
+    const texts = (unplaced: number) => Array.from({ length: 10 }, (_, i) => (i < unplaced ? null : '如是我聞'))
+    expect(needsConsent(read(p, texts(2)).notes)).toBe(false)
+    expect(needsConsent(read(p, texts(3)).notes)).toBe(true)
+    const free = page(p.lines.map((l) => ({ ...l, corresp: '' })))
+    expect(needsConsent(read(free, texts(10)).notes)).toBe(false) // no regions to lose
+  })
+})
+
+describe('needsConsent', () => {
   const read = (old: string[], texts: string[], problems: string[] = []) =>
     judgeReading(page(old.map((x, i) => line(`${i}`, x))), {
       text: '', detections: texts.map((x) => det(x)),
@@ -54,17 +81,17 @@ describe('losesText', () => {
   const kana = ['いろはにほへとちりぬるを', 'わかよたれそつねならむ', 'うゐのおくやまけふこえて', 'あさきゆめみしゑひもせす', 'むかしをとこありけりと']
   const latin = ['The text is encoded in TEI,', 'with one surface per page image', 'and one zone per recognized line.']
   it('holds for a line lost in any script', () => {
-    expect(losesText(read(kana, kana.toSpliced(2, 1)))).toBe(true)
-    expect(losesText(read(latin, latin.toSpliced(1, 1)))).toBe(true)
-    expect(losesText(read(latin, latin))).toBe(false)
+    expect(needsConsent(read(kana, kana.toSpliced(2, 1)))).toBe(true)
+    expect(needsConsent(read(latin, latin.toSpliced(1, 1)))).toBe(true)
+    expect(needsConsent(read(latin, latin))).toBe(false)
   })
   it('holds when many short lines are gone, but not when more was read', () => {
     const short = ['卷第一終', '音釋附後', '如是我聞', '一時佛在', '舍衛國中', '祇樹給孤']
-    expect(losesText(read(short, short.slice(0, 1)))).toBe(true)
-    expect(losesText(read(short, [...short, '獨園與大比丘衆']))).toBe(false)
+    expect(needsConsent(read(short, short.slice(0, 1)))).toBe(true)
+    expect(needsConsent(read(short, [...short, '獨園與大比丘衆']))).toBe(false)
   })
   it('holds when the engine says that it stopped part-way', () => {
-    expect(losesText(read(kana, kana, ['stopped_early']))).toBe(true)
+    expect(needsConsent(read(kana, kana, ['stopped_early']))).toBe(true)
   })
 })
 
