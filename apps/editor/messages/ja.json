@@ -156,12 +156,8 @@
   },
   "Editor": {
     "backToBookList": "本の一覧",
-    "loadXML": "XMLを読み込む",
-    "openFromGitHub": "GitHubから開く",
-    "closeGitHub": "GitHubを閉じる",
     "downloadXML": "XMLをダウンロード",
     "saveToGitHub": "名前を付けて保存…",
-    "moreActions": "その他",
     "saving": "保存中...",
     "teiText": "翻刻テキスト",
     "pageImage": "ページ画像",
@@ -174,10 +170,6 @@
     "addLine": "最後に追加",
     "undo": "元に戻す (Ctrl/⌘+Z)",
     "redo": "やり直す (Ctrl/⌘+Shift+Z)",
-    "textSmaller": "文字を小さくする",
-    "textLarger": "文字を大きくする",
-    "lineSpacingCompact": "行間を狭める（一画面に多くの行を表示）",
-    "lineSpacingNormal": "行間を元に戻す",
     "previousPage": "前",
     "nextPage": "次",
     "pageNavReverse": "ページ送りの左右を入れ替える（縦書きの本のように、次のページを左にする）",
@@ -202,13 +194,17 @@
     "ocr": {
       "page": "OCR",
       "pageTitle": "ページ全体に OCR を実行",
-      "engineTitle": "OCR エンジンを選択",
       "zoneTitle": "この領域に OCR を実行",
       "noImage": "このページには OCR 対象の画像がありません",
       "zoneDone": "OCR が完了しました",
       "failed": "OCR に失敗しました: {error}",
-      "pageDone": "{count, plural, other {OCR から # 件の領域を追加しました}}",
-      "pageDoneWithUnplaced": "OCR から {count} 件の領域を追加しました。位置の付かなかった {unplaced} 行は、枠の無い行として入れました。画像と見比べて確かめてください。"
+      "pageDone": "{count, plural, other {読んだ結果を # 件の領域に入れました}}",
+      "pageDoneWithUnplaced": "読んだ結果を {count} 件の領域に入れました。位置の付かなかった {unplaced} 行は、枠の無い行として入れました。画像と見比べて確かめてください。",
+      "bookDone": "{count} ページを差し替えました。まだ保存していません。",
+      "bookDoneLostTypes": "{count} ページを差し替えました。まだ保存していません。{pages} ページでは、行に付いていた種類を引き継げない所がありました。",
+      "busy": "OCR を実行しています。終わるか止めてから、もう一度お試しください。",
+      "zoneGone": "読んでいる間に領域が無くなったため、結果を入れませんでした。",
+      "lostTypes": "行に付いていた種類を引き継げない所が {count} 行ありました。"
     },
     "type": "タイプ",
     "subtype": "サブタイプ",
@@ -245,8 +241,49 @@
     "bookAssigneeSaved": "担当者を GitHub に保存しました",
     "bookAssigneeFailed": "担当者を保存できませんでした: {detail}",
     "bookStatusFailed": "本の状態を保存できませんでした: {detail}",
-    "darkMode": "ダークモード",
-    "language": "言語"
+    "language": "言語",
+    "leftPanel": {
+      "label": "左側の表示",
+      "text": "本文",
+      "ocr": "OCR",
+      "bookOcr": "まとめて読み直す",
+      "file": "ファイル",
+      "settings": "設定",
+      "signIn": "サインイン",
+      "account": "アカウント"
+    },
+    "confirmReplaceDocument": "いま開いている文書を閉じて、選んだファイルを開きますか？保存していない編集と、まとめて読み直した結果は消えます。",
+    "filePanel": {
+      "current": "いまの文書",
+      "open": "文書を開く",
+      "openAnother": "別の文書を開く",
+      "viewOnGitHub": "GitHub で見る"
+    },
+    "settings": {
+      "textSize": "文字の大きさ",
+      "sizeSmall": "小",
+      "sizeNormal": "中",
+      "sizeLarge": "大",
+      "sizeLargest": "特大",
+      "lineSpacing": "行間",
+      "spacingNormal": "ふつう",
+      "spacingCompact": "狭い",
+      "sampleText": "本文はこの大きさで表示されます",
+      "theme": "画面の色",
+      "themeLight": "明るい",
+      "themeDark": "暗い",
+      "help": "使い方を読む"
+    },
+    "save": "保存",
+    "unsaved": "未保存",
+    "account": {
+      "title": "GitHub アカウント",
+      "why": "サインインすると、GitHub のリポジトリにあるファイルを開いて、そこに保存できます。手元のファイルは、サインインしなくても使えます。",
+      "losesEdits": "サインインすると、いまの文書が閉じます。先に保存してください。",
+      "signIn": "GitHub でサインイン",
+      "signOut": "サインアウト"
+    },
+    "confirmLeave": "この画面を離れますか？保存していない編集と、まとめて読み直した結果は消えます。"
   },
   "Common": {
     "loading": "読み込み中...",
@@ -306,10 +343,7 @@
     "emptyDirectory": "このディレクトリは空です"
   },
   "LoadXML": {
-    "title": "TEI/XMLファイルを読み込む",
-    "clickToUpload": "クリックしてTEI/XMLファイルをアップロード",
-    "uploadDescription": "またはXMLファイルをここにドラッグ＆ドロップ",
-    "or": "または",
+    "uploadDescription": "またはファイルを画面にドラッグ＆ドロップ",
     "loadSample": "サンプルファイルを読み込む",
     "japaneseSample": "日本語サンプル",
     "japaneseSampleDesc": "日本の古文書テキスト",
@@ -317,10 +351,6 @@
     "englishSampleDesc": "OCR 翻刻サンプル（英語）",
     "pasteXML": "TEI/XMLコンテンツを貼り付け",
     "xmlPlaceholder": "TEI/XMLコンテンツをここに貼り付けてください...",
-    "cancel": "キャンセル",
-    "load": "読み込む",
-    "loading": "読み込み中...",
-    "noContentError": "ファイルをアップロード、サンプルを選択、またはXMLコンテンツを貼り付けてください",
     "invalidXML": "無効なXML形式です。コンテンツを確認してください。",
     "notTEIDocument": "このファイルはTEI文書ではないようです。",
     "errorLoading": "ファイルの読み込み中にエラーが発生しました。",
@@ -331,7 +361,13 @@
     "folderNotSupported": "Chrome または Edge が必要",
     "openZip": ".zip を開く",
     "openZipDesc": "すべてのブラウザで利用可",
-    "noTEIInBundle": "バンドル内に tei.xml が見つかりません。"
+    "noTEIInBundle": "バンドル内に tei.xml が見つかりません。",
+    "dropHere": "ここで離すと開きます",
+    "dropKinds": "TEI/XML ファイル、.zip、フォルダ（tei.xml + images/）",
+    "dropOneFile": "一度に開けるのは 1 つです。ファイルかフォルダを 1 つだけ落としてください。",
+    "dropUnsupported": "開けるのは .xml、.zip、フォルダです。",
+    "chooseFile": "TEI/XML ファイルを選ぶ",
+    "openPasted": "貼り付けた内容を開く"
   },
   "LoadOptions": {
     "title": "読み込みオプション",
@@ -345,13 +381,13 @@
       "title": "新規ファイルとして読み込み",
       "description": "現在のファイル情報をクリアして、新しくファイルを開きます"
     },
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "losesWork": "いまの文書の、保存していない編集と、まとめて読み直した結果は消えます。残すときは、取りやめて先に保存してください。"
   },
   "Ocr": {
     "pageTitle": "ページ OCR",
-    "pageDescription": "ページ画像の文字を認識し、結果を新しい領域・行として追加します。",
+    "pageDescription": "ページ画像の文字を認識し、結果を領域と行に入れます。",
     "engineLabel": "OCR エンジン",
-    "engineDialogDescription": "領域ごと／ページ全体の OCR で使うエンジンを選びます。",
     "localAppLink": "Local OCR（このパソコンで動く OCR アプリ）を入手する",
     "launcherDownload": "起動用ファイル（zip）をダウンロード（以前の方法）",
     "engines": {
@@ -396,7 +432,7 @@
     "rangeLabel": "読む範囲",
     "rangeWhole": "ページ全体",
     "rangeSelected": "選んだ枠の中だけ",
-    "rangeHint": "範囲を指定するには、先に「領域を追加」で読みたい範囲を大きく囲み、その枠を選んでから、この画面を開いてください。読めた行が新しい領域として並び、囲んだ枠は消えます。",
+    "rangeHint": "範囲を指定するには、先に「領域を追加」で読みたい範囲を大きく囲み、その枠を選んでください。読めた行が新しい領域として並び、囲んだ枠は消えます。",
     "rangeSelectedNote": "選んだ枠の中だけを読みます。読めた行が新しい領域として並び、囲んだ枠は消えます。",
     "rangeReplaceNote": "枠の中にある今の領域 {count} 件は、読んだ結果に置き換わります（「元に戻す」で戻せます）。",
     "check": {
@@ -406,7 +442,53 @@
       "runaway": "位置を付けて読む途中で崩れたため、位置を付けない読みに切り替えました。行はすべて枠の無い行になります。範囲を狭めて読み直すと、位置が付くことがあります。",
       "repeat": "同じ字や同じ行が繰り返されています。読みが崩れているかもしれません。範囲を狭めて読み直してください。",
       "stopped_early": "位置を付けて読んだ字数が、位置を付けずに読んだときよりかなり少なく、途中で読むのをやめたようです。範囲を狭めて読み直してください。"
-    }
+    },
+    "book": {
+      "title": "複数のページをまとめて読み直す",
+      "description": "選んだページを順に読み、いまの領域と行を、読んだ結果に差し替えます。「差し替える」を押すまで本文は変わりません。読んでいる間も「本文」に切り替えて作業できます。",
+      "pages": "読むページ（全 {total} ページ。例: 1-10, 15）",
+      "find": "この文字があるページを探す（例: 音釋）",
+      "findApply": "{count} ページを選ぶ",
+      "includeWorked": "状態の付いたページと、行に種類の付いたページも読み直す",
+      "targets": "{count} ページを読みます。作業済みとみられる {skipped} ページは飛ばします。",
+      "badPages": "ページの指定を読み取れません。「1-10, 15」のように入れてください。",
+      "run": "{count} ページを読む",
+      "stop": "止める",
+      "progress": "{page} ページ目を読んでいます（{done} / {total} 済み）",
+      "stopped": "続けて失敗したため、止めました。OCR の状態を確かめてから、残りのページを読んでください。",
+      "summary": "{read} ページを読めました。確かめていただきたいページは {check} ページです。ページを押すと、画像がそのページに移り、本文を見比べられます。",
+      "page": "{page} ページ",
+      "kept": "（いまの本文のまま残します）",
+      "apply": "{count} ページを差し替える",
+      "notes": {
+        "empty": "文字を読めませんでした",
+        "broken": "読み取りが途中で崩れました",
+        "missed": "読み飛ばしたかもしれない行が {count} 行あります（{lines}）",
+        "unplaced": "位置の付かなかった行が {count} 行あります",
+        "length": "文字数が大きく変わりました（{before} → {after} 字）",
+        "lost": "いまの本文にある長い行のうち、読んだ結果に無いものが {count} 行あります",
+        "edited": "読んだ後に、本文が直されています",
+        "stoppedEarly": "途中で読むのをやめたようです"
+      },
+      "resume": "続きを読む（残り {count} ページ）",
+      "timeLeft": "残り約 {minutes} 分",
+      "leftOut": "本文が消えてしまいそうな {count} ページは、差し替えから外しています。ページを押して画像と見比べ、差し替えてよければチェックを入れてください。",
+      "include": "{page} ページを差し替える",
+      "settings": "OCR の道具と読むページ",
+      "now": "いまの本文",
+      "reading": "読んだ結果",
+      "none": "（なし）",
+      "clear": "結果を消す",
+      "busy": "ほかのページを読んでいます。終わるか止めてから実行できます。",
+      "rereadOpen": "もう一度読む…",
+      "reread": "もう一度読む",
+      "no": "やめる",
+      "rereadAsk": "{count} ページは、すべて読み終わっています。もう一度読みますか？新しい結果が届くまで、いまの結果は残ります。",
+      "rereadAskTime": "{count} ページは、すべて読み終わっています。もう一度読むと、約 {minutes} 分かかります。新しい結果が届くまで、いまの結果は残ります。",
+      "clearAsk": "読んだ {count} ページの結果を消しますか？もう一度使うには、読み直しが要ります。"
+    },
+    "pageReplaceNote": "このページの今の領域 {count} 件と、すべての行は、読んだ結果に置き換わります（「元に戻す」で戻せます）。",
+    "applyReplace": "読んだ結果に差し替える"
   },
   "NewsPage": {
     "title": "お知らせ",

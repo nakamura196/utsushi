@@ -65,12 +65,12 @@ test('OCR demo: fill a zone, then OCR the whole page', async ({ page }) => {
   // --- Full-page OCR ------------------------------------------------------
   await clearCaption(page)
   await scene(page, 'ページ全体に OCR をかける', 2000)
-  await moveTo(page, '[data-testid="page-ocr-button"]')
-  await page.getByTestId('page-ocr-button').click()
+  await moveTo(page, '[data-testid="left-tab-ocr"]')
+  await page.getByTestId('left-tab-ocr').click()
 
-  // Modal: engine is Tesseract; run, then apply.
-  await expect(page.locator('#ocr-engine')).toBeVisible()
-  await page.locator('#ocr-engine').selectOption('tesseract').catch(() => {})
+  // Panel: engine is Tesseract; run, then apply.
+  await expect(page.getByTestId('ocr-panel').getByTestId('ocr-engine')).toBeVisible()
+  await page.getByTestId('ocr-panel').getByTestId('ocr-engine').selectOption('tesseract').catch(() => {})
   await scene(page, 'エンジンを選んで実行', 1800)
   await page.getByTestId('ocr-run-button').click()
 
@@ -80,11 +80,11 @@ test('OCR demo: fill a zone, then OCR the whole page', async ({ page }) => {
   await moveTo(page, '[data-testid="ocr-apply-button"]')
   await applyButton.click()
 
-  // Applying full-page OCR creates additional zone+line pairs beyond the
-  // original 8 (zones are folded into the text column, so count lines).
-  await expect
-    .poll(async () => page.locator('[data-line-key]').count(), { timeout: 30_000 })
-    .toBeGreaterThan(8)
+  // The reading takes the place of the 8 (empty) lines, so there is text now and
+  // the panel with the text is back.
+  await expect(page.getByTestId('left-tab-text')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-line-key]').first()).toBeVisible()
+  await expect(textPanel).toContainText(/TEI/)
   await scene(page, 'ページ全体から領域と行が生成された', 3000)
   await clearCaption(page)
 })

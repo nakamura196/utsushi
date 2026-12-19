@@ -105,7 +105,7 @@ In `apps/editor`:
   the insert-only logic of `lib/status-change.ts`), index `assignee`, `setFileBookAssignments` (`lib/book-store.ts`) writes any number of books + the index in one commit;
   `AssigneeChooser` (collaborators from `lib/collaborators.ts` + free text) on the OCR book screen and in the OCR book list (bulk). OCR layout only.
 - Per-canvas workflow (Stage 5b): `change/@target="#<surface xml:id>"` on status/assignment changes (none = whole book; `lib/canvas-workflow.ts`, `setFileCanvasEdits`/`setPageEdits` in `lib/book-store.ts`);
-  one canvas list for both layouts (`components/books/CanvasTable.tsx`, `/books?file=` for OCR). The editor header writes to the file it has open: in the OCR editor that is
+  one canvas list for both layouts (`components/books/CanvasTable.tsx`, `/books?file=` for OCR). The status control in the editor (file panel in the OCR editor, header in the genetic one) writes to the file it has open: in the OCR editor that is
   the whole book (`setFileBookStatus` also overrides per-page statuses), in the genetic editor one page; the OCR shelf number still opens the editor ("Pages" opens the canvas list).
   E2E tour: `e2e/stage5-tour.spec.ts` with `e2e/support/mock-github.ts`.
 - Genetic editor (Stages 3a–3d: view; edit text, tags, notes, order; draw, reshape, delete; undo; save; layers): `src/pages/GeneticEditor.tsx`,

@@ -156,12 +156,8 @@
   },
   "Editor": {
     "backToBookList": "Book list",
-    "loadXML": "Load XML",
-    "openFromGitHub": "Open from GitHub",
-    "closeGitHub": "Close GitHub",
     "downloadXML": "Download XML",
     "saveToGitHub": "Save As…",
-    "moreActions": "More",
     "saving": "Saving...",
     "teiText": "Transcribed Text",
     "pageImage": "Page Image",
@@ -174,10 +170,6 @@
     "addLine": "Add to End",
     "undo": "Undo (Ctrl/⌘+Z)",
     "redo": "Redo (Ctrl/⌘+Shift+Z)",
-    "textSmaller": "Smaller text",
-    "textLarger": "Larger text",
-    "lineSpacingCompact": "Narrow line spacing (more lines per screen)",
-    "lineSpacingNormal": "Normal line spacing",
     "previousPage": "Previous",
     "nextPage": "Next",
     "pageNavReverse": "Swap the page buttons (next page on the left, as in books written vertically)",
@@ -202,13 +194,17 @@
     "ocr": {
       "page": "OCR",
       "pageTitle": "Run OCR on the whole page",
-      "engineTitle": "Select OCR engine",
       "zoneTitle": "Run OCR on this region",
       "noImage": "No image is available for OCR on this page",
       "zoneDone": "OCR complete",
       "failed": "OCR failed: {error}",
-      "pageDone": "{count, plural, =1 {Added 1 region from OCR} other {Added # regions from OCR}}",
-      "pageDoneWithUnplaced": "Added {count} regions from OCR. The {unplaced} lines that came without a position were added as lines without a region; check them against the image."
+      "pageDone": "{count, plural, =1 {Put the reading in 1 region} other {Put the reading in # regions}}",
+      "pageDoneWithUnplaced": "Put the reading in {count} regions. The {unplaced} lines that came without a position were put in as lines without a region; check them against the image.",
+      "bookDone": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet.",
+      "bookDoneLostTypes": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet. Some line types could not be carried over on pages {pages}.",
+      "busy": "OCR is running. Try again when it has finished or been stopped.",
+      "zoneGone": "The region was removed during the reading, so the result was not used.",
+      "lostTypes": "{count, plural, one {The type of # line} other {The types of # lines}} could not be carried over."
     },
     "type": "Type",
     "subtype": "Subtype",
@@ -245,8 +241,49 @@
     "bookAssigneeSaved": "Assignee committed to GitHub",
     "bookAssigneeFailed": "The assignee was not saved: {detail}",
     "bookStatusFailed": "The book status was not saved: {detail}",
-    "darkMode": "Dark mode",
-    "language": "Language"
+    "language": "Language",
+    "leftPanel": {
+      "label": "Left panel",
+      "text": "Text",
+      "ocr": "OCR",
+      "bookOcr": "Re-read pages",
+      "file": "File",
+      "settings": "Settings",
+      "signIn": "Sign in",
+      "account": "Account"
+    },
+    "confirmReplaceDocument": "Close the present document and open the chosen file? Unsaved edits and pages re-read together will be lost.",
+    "filePanel": {
+      "current": "This document",
+      "open": "Open a document",
+      "openAnother": "Open another document",
+      "viewOnGitHub": "View on GitHub"
+    },
+    "settings": {
+      "textSize": "Text size",
+      "sizeSmall": "Small",
+      "sizeNormal": "Medium",
+      "sizeLarge": "Large",
+      "sizeLargest": "Largest",
+      "lineSpacing": "Line spacing",
+      "spacingNormal": "Normal",
+      "spacingCompact": "Narrow",
+      "sampleText": "The text is shown at this size",
+      "theme": "Colors",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "help": "Read the documentation"
+    },
+    "save": "Save",
+    "unsaved": "Unsaved",
+    "account": {
+      "title": "GitHub account",
+      "why": "Sign in to open files in your GitHub repositories and save them there. Local files work without it.",
+      "losesEdits": "Signing in closes this document. Save it first.",
+      "signIn": "Sign in with GitHub",
+      "signOut": "Sign out"
+    },
+    "confirmLeave": "Leave this page? Unsaved edits and pages re-read together will be lost."
   },
   "Common": {
     "loading": "Loading...",
@@ -306,10 +343,7 @@
     "emptyDirectory": "This directory is empty"
   },
   "LoadXML": {
-    "title": "Load TEI/XML File",
-    "clickToUpload": "Click to upload TEI/XML file",
-    "uploadDescription": "or drag and drop an XML file here",
-    "or": "OR",
+    "uploadDescription": "or drop a file anywhere on the page",
     "loadSample": "Load Sample File",
     "japaneseSample": "Japanese Sample",
     "japaneseSampleDesc": "Historical Japanese text",
@@ -317,10 +351,6 @@
     "englishSampleDesc": "OCR transcription sample (English)",
     "pasteXML": "Paste TEI/XML content",
     "xmlPlaceholder": "Paste your TEI/XML content here...",
-    "cancel": "Cancel",
-    "load": "Load",
-    "loading": "Loading...",
-    "noContentError": "Please upload a file, select a sample, or paste XML content",
     "invalidXML": "Invalid XML format. Please check your content.",
     "notTEIDocument": "The file does not appear to be a TEI document.",
     "errorLoading": "An error occurred while loading the file.",
@@ -331,7 +361,13 @@
     "folderNotSupported": "Requires Chrome or Edge",
     "openZip": "Open .zip",
     "openZipDesc": "Works in any browser",
-    "noTEIInBundle": "No tei.xml found in the bundle."
+    "noTEIInBundle": "No tei.xml found in the bundle.",
+    "dropHere": "Drop to open",
+    "dropKinds": "A TEI/XML file, a .zip or a folder (tei.xml + images/)",
+    "dropOneFile": "Only one can be opened at a time. Drop a single file or folder.",
+    "dropUnsupported": "Only .xml, .zip and folders can be opened.",
+    "chooseFile": "Choose a TEI/XML file",
+    "openPasted": "Open the pasted text"
   },
   "LoadOptions": {
     "title": "Load Options",
@@ -345,13 +381,13 @@
       "title": "Load as new file",
       "description": "Clear the current file reference and start fresh"
     },
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "losesWork": "Unsaved edits of the present document and pages re-read together will be lost. To keep them, cancel and save first."
   },
   "Ocr": {
     "pageTitle": "Page OCR",
-    "pageDescription": "Recognise text on the page image and add the results as new regions and lines.",
+    "pageDescription": "Recognise text on the page image and put the results in as regions and lines.",
     "engineLabel": "OCR engine",
-    "engineDialogDescription": "Choose the engine used for both per-zone and full-page OCR.",
     "localAppLink": "Get Local OCR (an OCR app that runs on this computer)",
     "launcherDownload": "Download the launcher (zip) — the older way",
     "engines": {
@@ -396,7 +432,7 @@
     "rangeLabel": "What to read",
     "rangeWhole": "The whole page",
     "rangeSelected": "Only inside the selected region",
-    "rangeHint": "To read only part of the page, first draw a large region around the text with \"Add region\", select it, then open this dialog. The lines found become new regions and the box you drew is removed.",
+    "rangeHint": "To read only part of the page, first draw a large region around the text with \"Add region\", then select it. The lines found become new regions and the box you drew is removed.",
     "rangeSelectedNote": "Only the selected region is read. The lines found become new regions and the box you drew is removed.",
     "rangeReplaceNote": "The {count} regions already inside the box will be replaced by what is read (Undo brings them back).",
     "check": {
@@ -406,7 +442,53 @@
       "runaway": "The reading with positions broke down, so the reading without positions is used instead. Every line comes without a region. Reading a smaller range may give them positions.",
       "repeat": "The same character or line repeats over and over; the reading may have broken down. Try again with a smaller range.",
       "stopped_early": "The reading with positions has far fewer characters than the one without, so it seems to have stopped part-way. Try again with a smaller range."
-    }
+    },
+    "book": {
+      "title": "Re-read several pages",
+      "description": "Reads the chosen pages one after another and puts the result in place of their present regions and lines. The text does not change until you press Replace. You can go back to the text and work while it reads.",
+      "pages": "Pages to read ({total} in all; e.g. 1-10, 15)",
+      "find": "Find pages that contain this text",
+      "findApply": "{count, plural, one {Choose # page} other {Choose # pages}}",
+      "includeWorked": "Also re-read pages that have a status or typed lines",
+      "targets": "{count, plural, one {# page} other {# pages}} will be read. Skipping {skipped} that someone seems to have worked on.",
+      "badPages": "Cannot read the page numbers. Write them like \"1-10, 15\".",
+      "run": "{count, plural, one {Read # page} other {Read # pages}}",
+      "stop": "Stop",
+      "progress": "Reading page {page} ({done} of {total} done)",
+      "stopped": "Stopped after several failures in a row. Check the OCR app, then read the remaining pages.",
+      "summary": "{read, plural, one {# page} other {# pages}} read. Pages to check: {check}. Open a page to show its image and compare the texts.",
+      "page": "Page {page}",
+      "kept": "(its present text stays)",
+      "apply": "{count, plural, one {Replace # page} other {Replace # pages}}",
+      "notes": {
+        "empty": "no text was read",
+        "broken": "the reading broke down",
+        "missed": "{count, plural, one {# line} other {# lines}} may have been skipped ({lines})",
+        "unplaced": "{count, plural, one {# line has} other {# lines have}} no position",
+        "length": "the amount of text changed a lot ({before} to {after} characters)",
+        "lost": "{count, plural, one {# long line} other {# long lines}} of the present text not in the reading",
+        "edited": "the text was edited after the reading",
+        "stoppedEarly": "the engine seems to have stopped part-way"
+      },
+      "resume": "{count, plural, one {Go on (# page left)} other {Go on (# pages left)}}",
+      "timeLeft": "About {minutes} min left",
+      "leftOut": "{count, plural, one {# page is} other {# pages are}} left out of the replacement, because text would probably be lost. Open a page to compare it with the image, and tick it to replace it anyway.",
+      "include": "Replace page {page}",
+      "settings": "OCR engine and pages",
+      "now": "Present text",
+      "reading": "New reading",
+      "none": "(none)",
+      "clear": "Clear results",
+      "busy": "Other pages are being read. You can run this when that has finished or been stopped.",
+      "rereadOpen": "Read again…",
+      "reread": "Read again",
+      "no": "Cancel",
+      "rereadAsk": "All {count} pages have been read. Read them again? The present readings stay until new ones arrive.",
+      "rereadAskTime": "All {count} pages have been read. Reading them again takes about {minutes} min. The present readings stay until new ones arrive.",
+      "clearAsk": "Clear the readings of {count} pages? You would have to read the pages again to use them."
+    },
+    "pageReplaceNote": "The {count} regions and all lines now on this page will be replaced by what is read (Undo brings them back).",
+    "applyReplace": "Replace with this reading"
   },
   "NewsPage": {
     "title": "News",

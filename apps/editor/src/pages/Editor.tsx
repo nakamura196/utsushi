@@ -9,9 +9,8 @@ import { TrialBanner } from '@/components/TrialBanner'
 import { TrialSaveDialog, trialSaveTitle } from '@/components/TrialSaveDialog'
 import { DraftNotice } from '@/components/DraftNotice'
 import { draftKey, removeDraft, storeDraft, takeDraft, type DraftLookup, type SaveDraft } from '@/lib/save-draft'
-import { Header } from '@/components/layout/Header'
 import { Link } from '@/src/i18n/navigation'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, FileText, Files, FolderOpen, Save, ScanText, Settings, UserRound } from 'lucide-react'
 import { folderOf } from '@/lib/editor-mode'
 import { EditorIntro } from '@/components/EditorIntro'
 import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
@@ -31,7 +30,13 @@ import { errorText } from '@/lib/error-text'
 import { headerBookAssignmentChanges, headerBookStatus, headerBookStatusChanges, withBookAssignmentChanges, withBookStatusChanges, type OcrBookStatus } from '@/lib/ocr-books'
 import type { StatusChange } from '@/lib/status-change'
 import { type BranchTarget, branchFor } from '@/lib/branch-target'
-import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
+import { FilePanel } from '@/components/editor/FilePanel'
+import { AccountPanel } from '@/components/editor/AccountPanel'
+import { SettingsPanel } from '@/components/editor/SettingsPanel'
+import { TEXT_SIZE_CLASSES, useTextView } from '@/lib/use-text-view'
+import { DropError, openDropped, type Dropped } from '@/lib/open-dropped'
+import { useFileDrop } from '@/lib/use-file-drop'
+import { useLeaveGuard } from '@/lib/use-leave-guard'
 import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
 import { base64ToUtf8 } from '@/lib/base64'
@@ -45,17 +50,21 @@ import {
   type DocumentStore,
 } from '@/lib/document-store'
 import { useOcr } from '@/lib/ocr/useOcr'
+import type { TEIPage } from '@tei-iiif-editor/shared-types'
 import type { CropContext } from '@/lib/ocr/crop'
 import type { OcrDetection } from '@/lib/ocr/types'
 import {
   upsertLineForZone,
   detectionsToZonesAndLines,
-  appendZonesAndLines,
+  replacePageWithOcr,
   replaceRangeWithOcr,
   materializeLinesForZones,
   type OcrLineAttrs,
 } from '@/lib/ocr/apply'
-import { OcrModal } from '@/components/ocr/OcrModal'
+import { formatPages } from '@/lib/ocr/batch'
+import { OcrPanel } from '@/components/ocr/OcrPanel'
+import { EditorRail, railItemClass, railLabelClass, type RailItem } from '@/components/EditorRail'
+import { BookOcrPanel, type PageReading } from '@/components/ocr/BookOcrPanel'
 import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
 import { useHistory } from '@/lib/useHistory'
 
@@ -74,6 +83,13 @@ function booksListHref(owner: string, repo: string, branch: string | undefined, 
   return `/books?${q.toString()}`
 }
 
+/** The page of a file on GitHub. */
+function gitHubUrl({ owner, repo, path, branch }: { owner: string; repo: string; path: string; branch?: string }): string {
+  return `https://github.com/${owner}/${repo}/blob/${(branch || 'main').split('/').map(encodeURIComponent).join('/')}/${path}`
+}
+
+type LeftPanel = 'text' | 'ocr' | 'bookOcr' | 'file' | 'settings' | 'account'
+
 function HomeContent({ books }: { books?: EditorBooks }) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -81,6 +97,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const t = useTranslations('Editor')
   const tBookErrors = useTranslations('BookErrors')
   const tTrial = useTranslations('Trial')
+  const tLoad = useTranslations('LoadXML')
   const { showSnackbar } = useSnackbar()
   // Document state with undo/redo (#236). `setTeiDoc` records each edit;
   // `loadTeiDoc` replaces the document and clears history (a fresh load must
@@ -152,7 +169,9 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const draftLookupRef = useRef<{ key: string; taken: DraftLookup; announced?: boolean } | null>(null)
   const [staleDraft, setStaleDraft] = useState<{ draft: SaveDraft; path: string; owner: string; repo: string; branch?: string } | null>(null)
   const [localFileName, setLocalFileName] = useState<string>('')
-  const [showLoadXMLDialog, setShowLoadXMLDialog] = useState(false)
+  // The document as it was opened or last saved; null when what is open is saved nowhere.
+  const [savedDoc, setSavedDoc] = useState<TEIDocument | null>(null)
+  const textView = useTextView()
   const [showSaveOptionsDialog, setShowSaveOptionsDialog] = useState(false)
   // Storage backend of the current document (local folder / zip / memory / github).
   const [store, setStore] = useState<DocumentStore>(() => new MemoryStore())
@@ -167,8 +186,39 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const [hoveredZoneId, setHoveredZoneId] = useState<string | null>(null)
   // Client-side OCR (engine selection + run state).
   const ocr = useOcr()
+  const cancelOcr = ocr.cancel
   const [ocrBusyZoneId, setOcrBusyZoneId] = useState<string | null>(null)
-  const [showOcrModal, setShowOcrModal] = useState(false)
+  // The panels that take turns beside the image. The OCR panels stay mounted behind
+  // the others, so a run goes on and its readings are kept.
+  const [leftPanel, setLeftPanel] = useState<LeftPanel>('text')
+  const [bookOcrProgress, setBookOcrProgress] = useState<string | null>(null)
+  // Readings belong to the document they were made from: a new one gets new panels.
+  const [documentSerial, setDocumentSerial] = useState(0)
+  // The document of now, for a reading that arrives after it was changed or replaced.
+  const documentSerialRef = useRef(documentSerial)
+  documentSerialRef.current = documentSerial
+  const teiDocRef = useRef(teiDoc)
+  teiDocRef.current = teiDoc
+  // Every way of opening a document ends here. `saved` is false for text that its
+  // store does not have yet: a restored draft, or a file opened over the GitHub one.
+  const openDocument = (doc: TEIDocument, saved = true) => {
+    const opened = materializeLinesForZones(doc)
+    cancelOcr()
+    loadTeiDoc(opened)
+    setSavedDoc(saved ? opened : null)
+    // The viewer is rebuilt only for another image, and this may be the same one.
+    setCanvasResyncToken((n) => n + 1)
+    setDocumentSerial((n) => n + 1)
+    setLeftPanel('text')
+  }
+  const unsaved = !!teiDoc && teiDoc !== savedDoc
+  // Readings take minutes to make, so leaving asks for them as it does for edits.
+  const [hasReadings, setHasReadings] = useState(false)
+  const losesWork = unsaved || hasReadings
+  const { letGo, quietly } = useLeaveGuard(losesWork, t('confirmLeave'))
+  const [pageLostZoneIds, setPageLostZoneIds] = useState<string[]>([])
+  const [bookLostZoneIds, setBookLostZoneIds] = useState<string[]>([])
+  const lostZoneIdsRef = useRef<ReadonlySet<string>>(new Set())
   const hoveredZoneIdRef = useRef<string | null>(null)
   useEffect(() => {
     hoveredZoneIdRef.current = hoveredZoneId
@@ -201,6 +251,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     if (state?.hovered || linkHovered) {
       return { fill: 'rgba(234, 179, 8, 0.55)', stroke: '#ca8a04', strokeWidth: 3 }
     }
+    // A line that re-reading the page would lose.
+    if (annotation?.id && lostZoneIdsRef.current.has(annotation.id)) {
+      return { fill: 'rgba(239, 68, 68, 0.35)', stroke: '#dc2626', strokeWidth: 5 }
+    }
     // Untranscribed (linked line is empty) → red, so the operator can spot
     // regions still needing text directly on the image.
     if (annotation?.id && !transcribedZoneIdsRef.current.has(annotation.id)) {
@@ -218,8 +272,9 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     }
     transcribedZoneIdsRef.current = transcribed
     pageZoneIdsRef.current = new Set((currentPage?.zones ?? []).map(zone => zone.id))
+    lostZoneIdsRef.current = new Set(leftPanel === 'bookOcr' ? bookLostZoneIds : leftPanel === 'ocr' ? pageLostZoneIds : [])
     annotatorRef.current?.setStyle(styleAnnotation)
-  }, [hoveredZoneId, currentPage, styleAnnotation])
+  }, [hoveredZoneId, currentPage, styleAnnotation, leftPanel, pageLostZoneIds, bookLostZoneIds])
 
   const handleLineHover = (corresp: string | null) =>
     setHoveredZoneId(corresp ? corresp.replace('#', '') : null)
@@ -337,10 +392,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       
       // Only update URL if something actually changed
       if (shouldUpdate) {
-        router.push(`?${params.toString()}`, { scroll: false })
+        quietly(() => router.push(`?${params.toString()}`, { scroll: false }))
       }
     }
-  }, [currentPageIndex, teiDoc, currentGitHubFile, router, isInitialLoadComplete])
+  }, [currentPageIndex, teiDoc, currentGitHubFile, router, isInitialLoadComplete, quietly])
 
   // Load file on mount and handle URL params
   useEffect(() => {
@@ -372,7 +427,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
               const content = await response.text()
               const doc = await parseTEIXML(content)
               setStore(new MemoryStore(sample.name))
-              loadTeiDoc(materializeLinesForZones(doc))
+              openDocument(doc)
               setLocalFileName(sample.name)
               setIsInitialLoadComplete(true)
               return
@@ -437,7 +492,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                 { owner: ghOwner, repo: ghRepo, path: ghPath, ...(ghBranch ? { branch: ghBranch } : {}) },
                 t('updateFileCommitMessage', { path: ghPath }),
               ))
-              loadTeiDoc(materializeLinesForZones(doc))
+              openDocument(doc, !restored)
               if (restored && draftLookupRef.current && !draftLookupRef.current.announced) {
                 draftLookupRef.current.announced = true
                 showSnackbar(tTrial('draftRestored'), 'info', 10000)
@@ -474,15 +529,14 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, session])
 
-  const handleLoadXML = async (content: string, fileName?: string) => {
+  const handleLoadXML = async (content: string, fileName?: string, asNew = false) => {
     try {
       const doc = await parseTEIXML(content)
       // An "overwrite" load keeps the GitHub association so the new content can
       // be committed back; otherwise this is a fresh in-memory document.
-      if (store.kind !== 'github') {
-        setStore(new MemoryStore(fileName ?? 'document.xml'))
-      }
-      loadTeiDoc(materializeLinesForZones(doc))
+      const fresh = asNew || store.kind !== 'github'
+      if (fresh) setStore(new MemoryStore(fileName ?? 'document.xml'))
+      openDocument(doc, fresh)
       // Keep current page if within bounds, otherwise reset to 0
       if (currentPageIndex >= doc.pages.length) {
         setCurrentPageIndex(0)
@@ -491,7 +545,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       setSelectedLineId(null)
       // Keep GitHub file info if exists (for overwrite)
       // Only store filename if no GitHub file is loaded
-      if (!currentGitHubFile && fileName) {
+      if ((asNew || !currentGitHubFile) && fileName) {
         setLocalFileName(fileName)
       }
     } catch {
@@ -504,7 +558,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     try {
       const doc = await parseTEIXML(bundle.content)
       setStore(createStoreFromBundle(bundle))
-      loadTeiDoc(materializeLinesForZones(doc))
+      openDocument(doc)
       setCurrentPageIndex(0)
       setSelectedZoneId(null)
       setSelectedLineId(null)
@@ -519,28 +573,41 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     return () => store.dispose()
   }, [store])
 
-  const handleOpenLoadDialog = () => {
-    // If GitHub file is loaded, show options dialog instead
+  // A file or folder opens the same way whether it is dropped on the window or chosen
+  // in the file panel. With a GitHub file open it waits while the user says what it is for.
+  const pendingDropRef = useRef<Dropped | null>(null)
+  const openDrop = (dropped: Dropped, asNew = false) => {
+    pendingDropRef.current = null
+    setShowSaveOptionsDialog(false)
+    if (dropped.kind === 'bundle') void handleLoadBundle(dropped.bundle)
+    else void handleLoadXML(dropped.content, dropped.fileName, asNew)
+  }
+  const offerFile = (file: Dropped) => {
     if (currentGitHubFile) {
+      pendingDropRef.current = file
       setShowSaveOptionsDialog(true)
-    } else {
-      setShowLoadXMLDialog(true)
+    } else if (!losesWork || confirm(t('confirmReplaceDocument'))) {
+      openDrop(file)
     }
   }
+  const dragging = useFileDrop(async (data) => {
+    // Another dialog is in the middle of something with the present document.
+    if (showSaveToGitHubDialog || showTrialSaveDialog || isSaving) return
+    try {
+      const dropped = await openDropped(data)
+      offerFile(dropped)
+    } catch (e) {
+      showSnackbar(tLoad(e instanceof DropError ? e.code : 'errorLoading'), 'error')
+    }
+  })
 
   const handleOverwriteLoad = () => {
-    setShowSaveOptionsDialog(false)
-    setShowLoadXMLDialog(true)
+    if (pendingDropRef.current) openDrop(pendingDropRef.current)
   }
 
   const handleLoadAsNew = () => {
-    // Drop the GitHub association so the next load is treated as a new file.
-    setStore(new MemoryStore())
-    setLocalFileName('')
-    setShowSaveOptionsDialog(false)
-    setShowLoadXMLDialog(true)
+    if (pendingDropRef.current) openDrop(pendingDropRef.current, true)
   }
-
 
   // Initialize OpenSeadragon viewer when page changes
   useEffect(() => {
@@ -1041,13 +1108,13 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     if (annotatorRef.current) {
       // Toggle drawing mode
       const newMode = !isDrawingEnabled
+      // A click with a region still selected only deselects it, so the first corner would be lost.
+      if (newMode) annotatorRef.current.setSelected(null)
       annotatorRef.current.setDrawingEnabled(newMode)
       setIsDrawingEnabled(newMode)
-      
-      // When disabling drawing mode, also disable selection to prevent accidental edits
-      if (!newMode) {
-        annotatorRef.current.setSelected(null)
-      }
+      // The region just drawn stays selected, so the OCR panel offers "the selected
+      // region only". Dropping it made the panel fall back to the whole page, and a
+      // whole-page reading replaces every line.
     }
   }
 
@@ -1232,15 +1299,16 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   // --- OCR -----------------------------------------------------------------
 
   // Build the crop context for the current page from its <graphic>.
-  const buildCropContext = useCallback((): CropContext | null => {
-    if (!currentPage?.graphic?.url) return null
+  const cropContextOf = useCallback((page?: TEIPage): CropContext | null => {
+    if (!page?.graphic?.url) return null
     return {
-      graphicUrl: currentPage.graphic.url,
+      graphicUrl: page.graphic.url,
       imageSources: store.imageSources,
-      graphicWidth: currentPage.graphic.width,
-      graphicHeight: currentPage.graphic.height,
+      graphicWidth: page.graphic.width,
+      graphicHeight: page.graphic.height,
     }
-  }, [currentPage, store])
+  }, [store])
+  const buildCropContext = useCallback(() => cropContextOf(currentPage), [cropContextOf, currentPage])
 
   // Set OCR'd text on the line linked to a zone, creating the line if absent.
   const handleUpsertLineForZone = useCallback((zoneId: string, text: string) => {
@@ -1251,6 +1319,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
   // Per-zone OCR: crop the selected zone, recognise it, fill its line.
   const handleRunZoneOcr = useCallback(async (zoneId: string) => {
+    if (bookOcrProgress || ocr.status === 'initializing' || ocr.status === 'running') {
+      showSnackbar(t('ocr.busy'), 'info')
+      return
+    }
     const ctx = buildCropContext()
     const zone = currentPage?.zones.find(z => z.id === zoneId)
     if (!ctx || !zone) {
@@ -1258,47 +1330,78 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       return
     }
     setOcrBusyZoneId(zoneId)
+    const serial = documentSerialRef.current
     try {
       const result = await ocr.recognizeZone(zone, ctx)
+      if (serial !== documentSerialRef.current) return
+      if (!teiDocRef.current?.pages[currentPageIndex]?.zones.some((z) => z.id === zoneId)) {
+        showSnackbar(t('ocr.zoneGone'), 'warning')
+        return
+      }
       handleUpsertLineForZone(zoneId, result.text.trim())
       showSnackbar(t('ocr.zoneDone'), 'success')
     } catch (e) {
+      if (serial !== documentSerialRef.current) return
       showSnackbar(t('ocr.failed', { error: ocr.describeError(e) }), 'error')
     } finally {
       setOcrBusyZoneId(null)
     }
-  }, [buildCropContext, currentPage, ocr, handleUpsertLineForZone, showSnackbar, t])
+  }, [bookOcrProgress, buildCropContext, currentPage, currentPageIndex, ocr, handleUpsertLineForZone, showSnackbar, t])
 
-  // Full-page OCR: create a zone + line for each detection (in declared px).
+  // Full-page OCR: a zone + line for each detection (in declared px), in place of
+  // what the page had.
   // When only a range was read, what was read replaces what the page had
   // inside that range, in its place in the reading order (replaceRangeWithOcr);
   // the zone drawn to mark the range goes too. Lines the engine could not
   // place come in as lines without a zone.
   const handleApplyPageOcr = useCallback((detections: OcrDetection[], rangeZoneId?: string, attrs?: OcrLineAttrs) => {
-    if (!detections.length) return
+    const doc = teiDocRef.current
+    if (!doc || !detections.length) return
     const created = detectionsToZonesAndLines(detections, undefined, attrs)
     if (!created.length) return
 
-    if (rangeZoneId) setSelectedZoneId(null)
-    setTeiDoc(prevDoc => {
-      if (!prevDoc) return prevDoc
-      return rangeZoneId
-        ? replaceRangeWithOcr(prevDoc, currentPageIndex, rangeZoneId, created)
-        : appendZonesAndLines(prevDoc, currentPageIndex, created)
-    })
+    setLeftPanel('text')
+    setSelectedZoneId(null)
+    const { doc: next, lostTypes } = rangeZoneId
+      ? { doc: replaceRangeWithOcr(doc, currentPageIndex, rangeZoneId, created), lostTypes: 0 }
+      : replacePageWithOcr(doc, currentPageIndex, created)
+    setTeiDoc(next)
     // Zones may have been removed and inserted mid-list (their numbers shift),
     // so redraw the rectangles from the document rather than patching them.
     setCanvasResyncToken(n => n + 1)
 
     const placed = created.filter(c => c.zone).length
     const unplaced = created.length - placed
+    const done = unplaced
+      ? t('ocr.pageDoneWithUnplaced', { count: placed, unplaced })
+      : t('ocr.pageDone', { count: placed })
     showSnackbar(
-      unplaced
-        ? t('ocr.pageDoneWithUnplaced', { count: placed, unplaced })
-        : t('ocr.pageDone', { count: placed }),
-      unplaced ? 'warning' : 'success',
+      lostTypes ? `${done} ${t('ocr.lostTypes', { count: lostTypes })}` : done,
+      unplaced || lostTypes ? 'warning' : 'success',
     )
   }, [currentPageIndex, showSnackbar, t, setTeiDoc])
+
+  // Many pages re-read at once: each reading replaces its page, all in one edit
+  // so a single undo brings the book back.
+  const handleApplyBookOcr = (readings: PageReading[]) => {
+    if (!teiDoc) return
+    let next = teiDoc
+    const lost: number[] = []
+    for (const { pageIndex, detections } of readings) {
+      const replaced = replacePageWithOcr(next, pageIndex, detectionsToZonesAndLines(detections))
+      next = replaced.doc
+      if (replaced.lostTypes) lost.push(pageIndex + 1)
+    }
+    setSelectedZoneId(null)
+    setTeiDoc(next)
+    setCanvasResyncToken(n => n + 1)
+    showSnackbar(
+      lost.length
+        ? t('ocr.bookDoneLostTypes', { count: readings.length, pages: formatPages(lost) })
+        : t('ocr.bookDone', { count: readings.length }),
+      lost.length ? 'warning' : 'success',
+    )
+  }
 
   // Save through the active store: a GitHub file is committed, a local folder
   // is overwritten in place, a zip / pasted document is downloaded.
@@ -1311,6 +1414,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     setIsSaving(true)
     try {
       await store.save(generateTEIXML(docForSave(teiDoc)))
+      setSavedDoc(teiDoc)
       if (store.savesInPlace) {
         showSnackbar(
           store.kind === 'github' ? t('successfullySavedToGitHub') : t('savedToFolder'),
@@ -1341,16 +1445,19 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       currentGitHubFile?.path.split('/').pop() ||
       'document.xml'
     downloadXML(generateTEIXML(docForSave(teiDoc)), name)
+    if (!store.savesInPlace) setSavedDoc(teiDoc)
   }
 
-  // Trial mode, signed out: keep the edits across the sign-in round trip, then go to GitHub's sign-in.
+  // Keep the edits of a GitHub file across the sign-in round trip, then go to GitHub's sign-in.
   const handleTrialSignIn = () => {
     const opened = openedFileRef.current
     if (teiDoc && currentGitHubFile && opened) {
-      storeDraft(
+      const stored = storeDraft(
         { owner: currentGitHubFile.owner, repo: currentGitHubFile.repo, branch: currentGitHubFile.branch, path: currentGitHubFile.path },
         { xml: generateTEIXML(docForSave(teiDoc)), baseText: opened.text, baseSha: opened.sha, editor: 'ocr' },
       )
+      // Anything not kept (a full storage, readings) is asked about as usual.
+      if (stored && !hasReadings) letGo()
     }
     signIn('github')
   }
@@ -1396,6 +1503,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         t('updateFileCommitMessage', { path }),
       )
       setStore(next)
+      setSavedDoc(teiDoc)
       // The file just written carries the committed status; keep writing it.
       if (activeStatus) setStatusOverride({ store: next, status: activeStatus.status, changes: activeStatus.changes })
       if (activeAssign) setAssignOverride({ store: next, changes: activeAssign.changes })
@@ -1452,76 +1560,112 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const allStatusChanges = [...(activeStatus?.changes ?? []), ...(teiDoc ? headerBookStatusChanges(teiDoc.originalHeader) : [])]
   const fileStatus = activeStatus ? activeStatus.status : teiDoc ? headerBookStatus(teiDoc.originalHeader) : null
   const pageStatuses = new Set((teiDoc?.pages ?? []).map((p) => canvasStatusOf(allStatusChanges, fileStatus ?? undefined, p.id).status ?? null))
+  const statusPages = new Set((teiDoc?.pages ?? []).flatMap((p, i) =>
+    canvasStatusOf(allStatusChanges, fileStatus ?? undefined, p.id).status ? [i] : []))
   const bookStatusMixed = pageStatuses.size > 1
   const bookStatusShown = bookStatusMixed ? null : pageStatuses.size === 1 ? [...pageStatuses][0] : fileStatus
   const allAssignChanges = [...(activeAssign?.changes ?? []), ...(teiDoc ? headerBookAssignmentChanges(teiDoc.originalHeader) : [])]
   const pageAssignees = new Set((teiDoc?.pages ?? []).map((p) => (canvasAssignee(allAssignChanges, p.id).assignee ?? '').toLowerCase()))
   const bookAssigneeMixed = pageAssignees.size > 1
 
-  return (
-    <div className="flex flex-col h-screen bg-[var(--ds-surface)]">
-      {/* Header */}
-      <Header
-        currentFile={currentGitHubFile || undefined}
-        onFileUpload={handleOpenLoadDialog}
-        onSave={handleSave}
-        onGitHubSave={handleGitHubSave}
-        hasDocument={!!teiDoc}
-        isSaving={isSaving}
-        saveTitle={readOnly ? trialSaveTitle(tTrial, !!session) : undefined}
-        saveLabel={
-          store.kind === 'github'
-            ? t('commitToGitHub')
-            : store.savesInPlace
-              ? t('saveToFolder')
-              : t('downloadXML')
-        }
-        // Offer an explicit local download only when the primary save isn't
-        // already a download (i.e. for GitHub / local-folder documents).
-        onDownload={
-          store.kind === 'github' || store.savesInPlace ? handleDownloadXML : undefined
-        }
-        downloadLabel={t('downloadXML')}
-        layout={layout}
-        onLayoutChange={changeLayout}
-        extraActions={
-          statusTarget && currentGitHubFile ? (
-            <div className="flex items-center gap-3">
-              {/* Back to the book list this file belongs to; /books finds the list's
-                  `.tei-editor.json` by looking up from the file's folder. */}
-              <Link
-                href={booksListHref(currentGitHubFile.owner, currentGitHubFile.repo, currentGitHubFile.branch, folderOf(currentGitHubFile.path))}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded text-sm text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] hover:bg-[var(--ds-surface)] whitespace-nowrap"
-              >
-                <ArrowLeft aria-hidden className="w-4 h-4" />
-                {t('backToBookList')}
-              </Link>
-              {teiDoc && (
-                <BookStatusSelect
-                  value={bookStatusShown}
-                  mixed={bookStatusMixed}
-                  statuses={books?.statuses}
-                  changed={allStatusChanges[0] ?? null}
-                  history={allStatusChanges}
-                  onChange={handleBookStatus}
-                  disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
-                />
-              )}
-              {teiDoc && books?.assignment && (
-                <BookAssigneeSelect
-                  owner={currentGitHubFile.owner}
-                  repo={currentGitHubFile.repo}
-                  current={bookAssigneeMixed ? undefined : canvasAssignee(allAssignChanges, teiDoc.pages[0]?.id).assignee}
-                  several={bookAssigneeMixed}
-                  onChange={handleBookAssignee}
-                  disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
-                />
-              )}
-            </div>
-          ) : undefined
-        }
-      />
+  // Without a document only the file and the settings are there to show.
+  const panel: LeftPanel =
+    teiDoc || leftPanel === 'settings' || leftPanel === 'account' ? leftPanel : isInitialLoadComplete ? 'file' : 'text'
+  const saveLabel =
+    store.kind === 'github' ? t('commitToGitHub') : store.savesInPlace ? t('saveToFolder') : t('downloadXML')
 
+  const openFile = currentGitHubFile ? (
+    <>
+      <span className="truncate" title={`${currentGitHubFile.repo} / ${currentGitHubFile.path}`}>{currentGitHubFile.path}</span>
+      {currentGitHubFile.branch && (
+        <span
+          data-testid="branch-badge"
+          className="px-1.5 py-0.5 text-xs font-mono rounded-full border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300 flex-shrink-0"
+        >
+          {currentGitHubFile.branch}
+        </span>
+      )}
+    </>
+  ) : (
+    <span className="truncate" title={localFileName}>{localFileName || 'document.xml'}</span>
+  )
+
+  const railItems: RailItem<LeftPanel>[] = [
+    ...(teiDoc
+      ? [
+          { id: 'text' as const, label: t('leftPanel.text'), icon: FileText },
+          { id: 'ocr' as const, label: t('leftPanel.ocr'), icon: ScanText },
+        ]
+      : []),
+    ...((teiDoc?.pages.length ?? 0) > 1
+      ? [{ id: 'bookOcr' as const, label: t('leftPanel.bookOcr'), icon: Files, badge: bookOcrProgress }]
+      : []),
+    { id: 'file', label: t('leftPanel.file'), icon: FolderOpen },
+    { id: 'settings', label: t('leftPanel.settings'), icon: Settings },
+    { id: 'account', label: session ? t('leftPanel.account') : t('leftPanel.signIn'), icon: UserRound },
+  ]
+
+  const bookControls =
+    statusTarget && currentGitHubFile ? (
+      <div className="flex flex-wrap items-center gap-3">
+        {teiDoc && (
+          <BookStatusSelect
+            value={bookStatusShown}
+            mixed={bookStatusMixed}
+            statuses={books?.statuses}
+            changed={allStatusChanges[0] ?? null}
+            history={allStatusChanges}
+            onChange={handleBookStatus}
+            disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
+          />
+        )}
+        {teiDoc && books?.assignment && (
+          <BookAssigneeSelect
+            owner={currentGitHubFile.owner}
+            repo={currentGitHubFile.repo}
+            current={bookAssigneeMixed ? undefined : canvasAssignee(allAssignChanges, teiDoc.pages[0]?.id).assignee}
+            several={bookAssigneeMixed}
+            onChange={handleBookAssignee}
+            disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
+          />
+        )}
+      </div>
+    ) : undefined
+
+  return (
+    <div className="flex h-screen bg-[var(--ds-surface)]">
+      <EditorRail label={t('leftPanel.label')} items={railItems} active={panel} onSelect={setLeftPanel}>
+        <Link href="/" title="Utsushi" className={railItemClass}>
+          <img src="/favicon.svg" alt="Utsushi" className="w-8 h-8" />
+        </Link>
+        {teiDoc && (
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving}
+            aria-label={`${saveLabel.includes(t('save')) ? saveLabel : `${t('save')}: ${saveLabel}`}${unsaved ? ` (${t('unsaved')})` : ''}`}
+            title={readOnly ? trialSaveTitle(tTrial, !!session) : saveLabel}
+            data-testid="save-button"
+            className={`${railItemClass} bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed`}
+          >
+            <Save aria-hidden className="w-5 h-5" />
+            <span className={railLabelClass}>{isSaving ? t('saving') : t('save')}</span>
+            {unsaved && <span className="text-[11px] leading-tight text-center">{t('unsaved')}</span>}
+          </button>
+        )}
+        {/* Back to the book list this file belongs to; /books finds the list's
+            `.tei-editor.json` by looking up from the file's folder. */}
+        {statusTarget && currentGitHubFile && (
+          <Link
+            href={booksListHref(currentGitHubFile.owner, currentGitHubFile.repo, currentGitHubFile.branch, folderOf(currentGitHubFile.path))}
+            className={`${railItemClass} text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)]`}
+          >
+            <ArrowLeft aria-hidden className="w-5 h-5" />
+            <span className={railLabelClass}>{t('backToBookList')}</span>
+          </Link>
+        )}
+      </EditorRail>
+      <div className="flex flex-col flex-1 min-w-0">
       {currentGitHubFile && (
         <TrialBanner owner={currentGitHubFile.owner} repo={currentGitHubFile.repo} access={repoAccess} />
       )}
@@ -1572,35 +1716,95 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       <div className={`flex ${LAYOUT_CLASSES[layout].main} flex-1 overflow-hidden`}>
         {/* Left side - Text content (zones folded in: per-line OCR + an
             "untranscribed regions" list replace the old middle column) */}
-        <div data-testid="text-panel" className={`${LAYOUT_CLASSES[layout].text} flex flex-col overflow-hidden`}>
-          <TEITextSectionDnD
-            currentPage={currentPage}
-            currentPageIndex={currentPageIndex}
-            totalPages={teiDoc?.pages.length || 0}
-            selectedLineId={selectedLineId}
-            expandedLineId={expandedLineId}
-            availableTypes={availableTypes}
-            availableSubtypes={availableSubtypes}
-            onUndo={handleUndo}
-            onRedo={handleRedo}
-            canUndo={canUndo}
-            canRedo={canRedo}
-            onAddNewLine={handleAddNewLine}
-            onAddNewLineAt={handleAddNewLineAt}
-            onLineClick={handleLineClick}
-            onUpdateLineField={handleUpdateLineField}
-            onDeleteLine={handleDeleteLine}
-            onReorderLines={handleReorderLines}
-            setExpandedLineId={setExpandedLineId}
-            onLoadFile={handleOpenLoadDialog}
-            onLineHover={handleLineHover}
-            onRunZoneOcr={handleRunZoneOcr}
-            onOpenPageOcr={() => setShowOcrModal(true)}
-            ocrBusyZoneId={ocrBusyZoneId}
-            ocrEngines={ocr.engines}
-            ocrEngineId={ocr.engineId}
-            onOcrEngineChange={ocr.setEngineId}
-          />
+        <div data-testid="text-panel" className={`${LAYOUT_CLASSES[layout].text} flex overflow-hidden`}>
+          {panel === 'file' && (
+            <div className="flex-1 min-w-0">
+              <FilePanel
+                fileName={teiDoc ? currentGitHubFile?.path ?? (localFileName || 'document.xml') : null}
+                gitHubUrl={currentGitHubFile ? gitHubUrl(currentGitHubFile) : undefined}
+                onDownload={handleDownloadXML}
+                onSaveAs={session ? handleGitHubSave : undefined}
+                onOpen={offerFile}
+                bookControls={bookControls}
+              />
+            </div>
+          )}
+          {panel === 'settings' && (
+            <div className="flex-1 min-w-0">
+              <SettingsPanel layout={layout} onLayoutChange={changeLayout} textView={textView} />
+            </div>
+          )}
+          {panel === 'account' && (
+            <div className="flex-1 min-w-0">
+              {/* Edits to a GitHub file are kept across the sign-in; those to a local one are not. */}
+              <AccountPanel losesEdits={unsaved && !currentGitHubFile} onSignIn={handleTrialSignIn} />
+            </div>
+          )}
+          {teiDoc && currentPage && (
+            <>
+              <div className={panel === 'ocr' ? 'flex-1 min-w-0' : 'hidden'}>
+                <OcrPanel
+                  key={documentSerial}
+                  ocr={ocr}
+                  page={currentPage}
+                  pageIndex={currentPageIndex}
+                  cropContext={buildCropContext()}
+                  selectedZone={currentPage.zones.find(z => z.id === selectedZoneId) ?? null}
+                  availableTypes={availableTypes}
+                  availableSubtypes={availableSubtypes}
+                  blocked={!!bookOcrProgress}
+                  onApply={handleApplyPageOcr}
+                  onHighlight={setPageLostZoneIds}
+                  onLineHover={handleLineHover}
+                />
+              </div>
+              {teiDoc.pages.length > 1 && (
+                <div className={panel === 'bookOcr' ? 'flex-1 min-w-0' : 'hidden'}>
+                  <BookOcrPanel
+                    key={documentSerial}
+                    ocr={ocr}
+                    pages={teiDoc.pages}
+                    currentPageIndex={currentPageIndex}
+                    onPageChange={handlePageChange}
+                    statusPages={statusPages}
+                    cropContextOf={cropContextOf}
+                    onApply={handleApplyBookOcr}
+                    onProgress={setBookOcrProgress}
+                    onHasReadings={setHasReadings}
+                    onHighlight={setBookLostZoneIds}
+                    onLineHover={handleLineHover}
+                  />
+                </div>
+              )}
+            </>
+          )}
+          <div className={panel === 'text' ? 'flex-1 min-w-0' : 'hidden'}>
+            <TEITextSectionDnD
+              textSizeClass={TEXT_SIZE_CLASSES[textView.size]}
+              compact={textView.compact}
+              currentPage={currentPage}
+              currentPageIndex={currentPageIndex}
+              totalPages={teiDoc?.pages.length || 0}
+              selectedLineId={selectedLineId}
+              expandedLineId={expandedLineId}
+              availableTypes={availableTypes}
+              availableSubtypes={availableSubtypes}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
+              canUndo={canUndo}
+              canRedo={canRedo}
+              onAddNewLine={handleAddNewLine}
+              onAddNewLineAt={handleAddNewLineAt}
+              onLineClick={handleLineClick}
+              onUpdateLineField={handleUpdateLineField}
+              onDeleteLine={handleDeleteLine}
+              onReorderLines={handleReorderLines}
+              setExpandedLineId={setExpandedLineId}
+              onLineHover={handleLineHover}
+              onRunZoneOcr={handleRunZoneOcr}
+              ocrBusyZoneId={ocrBusyZoneId}
+            />
+          </div>
         </div>
 
         {/* Right side - Image viewer. Adding regions is a spatial action, so the
@@ -1608,6 +1812,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         <div className={`flex-1 ${LAYOUT_CLASSES[layout].image} flex`}>
           <ImageViewer
             ref={containerRef}
+            title={teiDoc ? openFile : null}
             isDrawingEnabled={isDrawingEnabled}
             hasImage={!!currentPage?.graphic?.url}
             onToggleDrawing={teiDoc ? handleToggleDrawing : undefined}
@@ -1625,6 +1830,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           />
         </div>
       </div>
+      </div>
 
       {/* Save to GitHub Dialog */}
       <SaveToGitHubDialog
@@ -1635,34 +1841,30 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         branchTarget={currentBranchTarget}
       />
 
-      {/* Load XML Dialog */}
-      <LoadXMLDialog
-        open={showLoadXMLDialog}
-        onClose={() => setShowLoadXMLDialog(false)}
-        onLoad={handleLoadXML}
-        onLoadBundle={handleLoadBundle}
-      />
+      {/* Lets the drag through, so the window keeps getting its events */}
+      {dragging && (
+        <div
+          data-testid="drop-overlay"
+          className="fixed inset-0 z-[100] pointer-events-none flex items-center justify-center p-6 bg-blue-600/20"
+        >
+          <div className="rounded-lg border-2 border-dashed border-[var(--ds-primary)] bg-[var(--ds-bg)] px-8 py-6 text-center shadow-lg">
+            <p className="text-lg font-medium text-[var(--ds-fg)]">{tLoad('dropHere')}</p>
+            <p className="mt-1 text-sm text-[var(--ds-fg-muted)]">{tLoad('dropKinds')}</p>
+          </div>
+        </div>
+      )}
 
       {/* Load Options Dialog */}
       <LoadOptionsDialog
         open={showSaveOptionsDialog}
-        onClose={() => setShowSaveOptionsDialog(false)}
+        onClose={() => {
+          pendingDropRef.current = null
+          setShowSaveOptionsDialog(false)
+        }}
         onOverwrite={handleOverwriteLoad}
         onLoadAsNew={handleLoadAsNew}
+        losesWork={losesWork}
         currentFilePath={currentGitHubFile ? `${currentGitHubFile.repo}/${currentGitHubFile.path}` : undefined}
-      />
-
-      {/* Full-page OCR Dialog */}
-      <OcrModal
-        open={showOcrModal}
-        onClose={() => setShowOcrModal(false)}
-        ocr={ocr}
-        cropContext={buildCropContext()}
-        selectedZone={currentPage?.zones.find(z => z.id === selectedZoneId) ?? null}
-        pageZones={currentPage?.zones ?? []}
-        availableTypes={availableTypes}
-        availableSubtypes={availableSubtypes}
-        onApply={handleApplyPageOcr}
       />
     </div>
   )

@@ -121,6 +121,7 @@ test('OCR（1 冊 = 1 ファイル）', async ({ page }) => {
 
   await c(3).getByRole('link').first().click()
   await expect(page).toHaveURL(/\/ja\/editor\?.*page=3/)
+  await page.getByTestId('left-tab-file').click()
   await page.getByTestId('book-status').waitFor()
   await waitImage(page)
   await caption(page, 'o13')

@@ -7,10 +7,36 @@ No setting is needed. Repositories without the settings file, and local files, o
 
 ## How to proofread
 
-1. Open a TEI file from the GitHub file list. Load a local file with "Load XML" in the editor.
-2. Compare the image on the left with the list of lines on the right. Double-click a line to correct its text (Enter to confirm, Esc to cancel).
+1. Open a TEI file from the GitHub file list. Open a local file with "File" at the left edge, or drop it on the page.
+2. Compare the list of lines on the left with the image on the right. Double-click a line to correct its text (Enter to confirm, Esc to cancel).
 3. Press "Add region" and click two opposite corners on the image. A new region and an empty line are inserted right after the selected line.
-4. Run OCR on a single region or on the whole page. When done, save to GitHub or download the XML. For classical Chinese books you can also use [TongGuOCR](/docs/modes/ocr/tonggu-ocr).
+4. Run OCR on a single region or on the whole page. When done, press "Save" at the left edge. For classical Chinese books you can also use [TongGuOCR](/docs/modes/ocr/tonggu-ocr).
+
+## The screen
+
+The icons at the left edge choose what is shown beside the image. The image stays in view.
+
+- **Save**: always at hand. It says "Unsaved" while there are edits you have not saved.
+- **Text**: the list of lines.
+- **OCR**: reads the page you have open. Choose the OCR engine here; OCR of a single line uses the same one.
+- **Re-read pages**: reads several pages one after another.
+- **File**: open another document, download the XML, or save to another place on GitHub. The status and the assignee of the book are here too.
+- **Settings**: text size, line spacing, layout, colors and language.
+
+## Re-read several pages
+
+Read pages of one file again, one after another, with the OCR engine you choose, and replace their present regions and lines.
+
+1. Press "Re-read pages" at the left edge. The image stays in view, and you can go back to "Text" and work while it reads.
+2. Choose the engine and enter the pages, for example "1-10, 15". You can also pick only the pages that contain a given text.
+3. Press "Read". If you stop half-way, the pages already read can still be used, and "Go on" reads the rest.
+4. Press a page in the list: its image is shown, with the present text and the new reading side by side. Long lines that would be lost have a red frame on the image too. Tick the pages to replace and press "Replace". The text does not change before that.
+5. Save. One "Undo" takes the whole replacement back.
+
+- Pages with a status, and pages whose lines have a type (such as a gloss headword), are skipped unless you tick the box. Types are carried over to the lines at the same place.
+- A page is left out of the replacement at first if a long line of its present text (8 characters or more) is not in the reading. Compare it with the image and tick the page to replace it anyway. Missing lines shorter than that are not detected here.
+- Every line of a page is replaced. To read only a part again, draw a range and run OCR on it.
+- Keep the tab open while it reads.
 
 ## Continue where you stopped
 

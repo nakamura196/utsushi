@@ -116,6 +116,7 @@ export function useOcr(): UseOcr {
     setError(undefined)
     setStatus('initializing')
     const onProgress = (p: OcrProgress) => {
+      if (abortRef.current !== controller) return
       setProgress(p)
       setStatus(p.phase === 'init' ? 'initializing' : 'running')
       opts?.onProgress?.(p)
@@ -139,8 +140,11 @@ export function useOcr(): UseOcr {
         setProgress(undefined)
         return result
       } catch (e) {
-        setStatus('error')
-        setError(describeError(e))
+        // A cancelled run may settle after the next one has started.
+        if (abortRef.current === controller) {
+          setStatus('error')
+          setError(describeError(e))
+        }
         throw e
       }
     },
@@ -201,8 +205,11 @@ export function useOcr(): UseOcr {
         setProgress(undefined)
         return { ...result, detections }
       } catch (e) {
-        setStatus('error')
-        setError(describeError(e))
+        // A cancelled run may settle after the next one has started.
+        if (abortRef.current === controller) {
+          setStatus('error')
+          setError(describeError(e))
+        }
         throw e
       }
     },

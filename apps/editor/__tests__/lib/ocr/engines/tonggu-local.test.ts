@@ -159,6 +159,17 @@ describe('recognizeImage', () => {
     expect(result.detections.map((d) => d.box)).toEqual([[1, 2, 3, 4], null])
   })
 
+  it('asks once more, smaller, when PaddleOCR-VL runs away', async () => {
+    const fn = mockFetch(
+      engines(), text,
+      { ok: false, status: 422 },
+      ok({ width: 500, height: 400, lines: [line('甲乙丙丁', 20), line('戊巳庚辛', 10)] }),
+    )
+    const result = await new TongguLocalOcrEngine().recognizeImage(page)
+    expect(fn).toHaveBeenCalledTimes(4)
+    expect(result.detections.every((d) => d.box)).toBe(true)
+  })
+
   it('still returns the text when nothing gives positions', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     mockFetch(engines(), text, new TypeError('Failed to fetch'))

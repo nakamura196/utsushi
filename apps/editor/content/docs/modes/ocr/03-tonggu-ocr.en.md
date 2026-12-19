@@ -5,7 +5,7 @@ It runs on your own computer, in an app called [Local OCR](https://lo.ldas.jp). 
 
 The video and the screenshots show the Japanese screens. The buttons are in the same places in English.
 
-![The whole procedure (54 seconds, no sound, Japanese captions)](/guide/tonggu-ocr/demo.ja.mp4)
+![The whole procedure (62 seconds, no sound, Japanese captions)](/guide/tonggu-ocr/demo.ja.mp4)
 
 ## Before you start
 
@@ -19,13 +19,13 @@ The video and the screenshots show the Japanese screens. The buttons are in the 
 
 ## Choose the engine
 
-Press the button to the right of "OCR" and choose "TongGuOCR". The editor remembers your choice.
+Press "OCR" at the left edge and choose "TongGuOCR" under "OCR engine". The editor remembers your choice.
 
 ![Choosing TongGuOCR in the list of engines](/guide/tonggu-ocr/engine.webp)
 
 ## Read one region
 
-Press the OCR button on the right of the line.
+Go back to "Text" at the left edge and press the OCR button on the right of the line.
 The first time, the browser may ask for permission to access other apps and services on this device. Allow it.
 
 ![The OCR button of a line](/guide/tonggu-ocr/region-button.webp)
@@ -37,7 +37,7 @@ The text goes into that line.
 ## Read a range
 
 1. Press "Add region" and click two opposite corners on the image, around everything you want to read. Then stop drawing with the same button.
-2. With that region still selected, press "OCR".
+2. With that region still selected, press "OCR" at the left edge.
 3. Check that only the selected region will be read, and run OCR.
 4. Check the lines, then add them as regions.
 
@@ -53,7 +53,7 @@ The region you drew is replaced by one region per line.
 
 ## Read a whole page
 
-On a page without regions, press "OCR" and run it on the whole page. Page 2 of the sample is ready for this.
+Press "OCR" at the left edge and run it on the whole page. The present text and the reading are shown side by side, to compare with the image before you decide. If the page already has regions or lines, the reading replaces them ("Undo" brings them back). Page 2 of the sample is ready for this.
 
 TongGuOCR sometimes skips lines. Lines that may have been skipped are listed before you add the result.
 

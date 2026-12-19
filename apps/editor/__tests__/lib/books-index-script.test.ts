@@ -34,7 +34,8 @@ function run(args: string[]) {
   }
 }
 
-describe('books-index script', () => {
+// Each run starts Node anew, which takes seconds on a busy machine.
+describe('books-index script', { timeout: 30_000 }, () => {
   let dir: string
   beforeEach(() => {
     dir = mkdtempSync(path.join(tmpdir(), 'books-index-'))

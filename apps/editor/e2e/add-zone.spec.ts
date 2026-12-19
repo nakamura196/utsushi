@@ -99,3 +99,22 @@ test('add-zone demo: the new line is inserted after the selected line', async ({
   await scene(page, '2つ目の行も1つ目のすぐ後ろに。あとはそのまま翻刻を入力するだけ', 3000)
   await clearCaption(page)
 })
+
+test('the region just drawn stays selected after drawing is stopped', async ({ page }) => {
+  await page.goto('/ja/editor?sample=english&page=1')
+  await expect(page.locator('[data-line-key]')).toHaveCount(8)
+  const toggle = page.getByTestId('add-region-button')
+  const range = page.getByTestId('ocr-scope-range')
+  // The rectangles are up, so the annotator takes clicks.
+  await expect(page.locator('.a9s-annotationlayer').first()).toBeAttached()
+
+  await toggle.click()
+  await drawRectangle(page, -120, 90, 90, 130, 9)
+  await toggle.click()
+  await page.getByTestId('left-tab-ocr').click()
+  await expect(range).toBeChecked()
+
+  // Drawing again starts from no selection, so the first click is a corner.
+  await toggle.click()
+  await expect(range).toBeDisabled()
+})

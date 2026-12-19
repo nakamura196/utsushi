@@ -24,9 +24,14 @@ test('2-column layout: zone column removed, controls relocated', async ({ page }
   // Zones are folded into the text column: 8 lines, no separate zone list.
   await expect(page.locator('[data-line-key]')).toHaveCount(8)
 
-  // Page-level OCR controls live in the text-panel header now.
-  await expect(textPanel.getByTestId('page-ocr-button')).toBeVisible()
-  await expect(textPanel.getByTestId('ocr-engine-button')).toBeVisible()
+  // No header bar: everything that is not always needed is a panel chosen at the left edge.
+  await expect(page.locator('header')).toHaveCount(0)
+  for (const id of ['text', 'ocr', 'file', 'settings', 'account']) {
+    await expect(page.getByTestId(`left-tab-${id}`)).toBeVisible()
+  }
+  await page.getByTestId('left-tab-ocr').click()
+  await expect(page.getByTestId('ocr-panel').getByTestId('ocr-engine')).toBeVisible()
+  await page.getByTestId('left-tab-text').click()
 
   // Per-line OCR button shows on lines linked to a zone.
   await expect(page.getByTestId('line-ocr-button').first()).toBeVisible()
@@ -35,4 +40,51 @@ test('2-column layout: zone column removed, controls relocated', async ({ page }
   await expect(page.getByRole('button', { name: /\+ 領域を追加|描画を停止/ })).toBeVisible()
 
   await page.screenshot({ path: 'e2e/.artifacts/layout-2col.png' })
+})
+
+test('settings apply to the text; the file panel downloads and opens', async ({ page }) => {
+  await page.goto('/ja/editor?sample=english&page=1')
+  const line = page.locator('[data-line-key]').first()
+  await expect(line).toBeVisible()
+  const size = () => line.locator('p').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize))
+  const before = await size()
+  await page.getByTestId('left-tab-settings').click()
+  await page.getByRole('button', { name: '特大' }).click()
+  await page.getByTestId('left-tab-text').click()
+  expect(await size()).toBeGreaterThan(before)
+
+  // An edit is marked on the save button until the document is saved or downloaded.
+  const save = page.getByTestId('save-button')
+  await expect(save).not.toContainText('未保存')
+  await line.locator('p').first().dblclick()
+  await line.locator('textarea').fill('edited')
+  await line.locator('textarea').press('Enter')
+  await expect(save).toContainText('未保存')
+  // The way home is next to Save: with edits it asks first.
+  page.once('dialog', (d) => d.dismiss())
+  await page.getByRole('link', { name: 'Utsushi' }).click()
+  await expect(save).toContainText('未保存')
+  // Another language keeps the document and its edits.
+  await page.getByTestId('left-tab-settings').click()
+  await page.getByRole('button', { name: 'English' }).click()
+  await expect(page).toHaveURL(/\/en\/editor/)
+  await expect(save).toContainText('Unsaved')
+  await page.getByRole('button', { name: '日本語' }).click()
+  await expect(save).toContainText('未保存')
+  await page.getByTestId('left-tab-file').click()
+  const download = page.waitForEvent('download')
+  await page.getByTestId('download-xml').click()
+  await download
+  await expect(save).not.toContainText('未保存')
+
+  // Nothing is left to lose, so the next document opens without a question.
+  await page.getByTestId('file-panel').getByRole('button', { name: /日本語サンプル/ }).click()
+  await expect(page.getByTestId('left-tab-text')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('sample-tei.xml')).toBeVisible()
+})
+
+test('without a document the file panel is open', async ({ page }) => {
+  await page.goto('/ja/editor')
+  await expect(page.getByTestId('file-panel')).toBeVisible()
+  await expect(page.getByTestId('save-button')).toHaveCount(0)
 })

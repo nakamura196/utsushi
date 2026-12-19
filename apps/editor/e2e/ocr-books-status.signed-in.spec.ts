@@ -55,6 +55,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 test('sets the book status in one small commit, keeps it through a text save, and lists it', async ({ page }) => {
   await page.goto(`/ja/editor?${new URLSearchParams({ gh_owner: OWNER, gh_repo: REPO, gh_path: FILE, gh_branch: BRANCH })}`)
+  await page.getByTestId('left-tab-file').click({ timeout: 60_000 })
   const select = page.getByTestId('book-status').locator('select')
   await expect(select).toBeVisible({ timeout: 60_000 })
   await expect(select).toHaveValue('unset')
@@ -127,7 +128,7 @@ test('remembers the page in this browser, offers it, and never overrides a link 
   const q = (extra: Record<string, string> = {}) => `/ja/editor?${new URLSearchParams({ gh_owner: OWNER, gh_repo: REPO, gh_path: FILE, gh_branch: BRANCH, ...extra })}`
   // A link with a page opens that page and saves it as the bookmark; nothing is offered.
   await page.goto(q({ page: '3' }))
-  await expect(page.getByTestId('book-status')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('save-button')).toBeVisible({ timeout: 60_000 })
   await expect(page.getByTestId('bookmark-offer')).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => localStorage.getItem('utsushi-bookmarks') ?? '')).toContain('"page":3')
 
@@ -142,10 +143,10 @@ test('remembers the page in this browser, offers it, and never overrides a link 
 
   // Another link with a page is followed as written, and does not offer anything.
   await page.goto(q({ page: '2' }))
-  await expect(page.getByTestId('book-status')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('save-button')).toBeVisible({ timeout: 60_000 })
   await expect(page.getByTestId('bookmark-offer')).toHaveCount(0)
   await page.goto(q({ page: '3' }))
-  await expect(page.getByTestId('book-status')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('save-button')).toBeVisible({ timeout: 60_000 })
 
   // The book list shows "continue" for it.
   await page.goto(`/ja/books?${new URLSearchParams({ owner: OWNER, repo: REPO, branch: BRANCH })}`)
@@ -170,6 +171,7 @@ test('assigns one book from its screen and several from the list, each as one co
 
   // The book screen: free text. One commit, one inserted line in the book file, the index entry gains "assignee".
   await page.goto(`/ja/editor?${new URLSearchParams({ gh_owner: OWNER, gh_repo: REPO, gh_path: FILE, gh_branch: BRANCH })}`)
+  await page.getByTestId('left-tab-file').click({ timeout: 60_000 })
   const box = page.getByTestId('book-assignee')
   await expect(box).toBeVisible({ timeout: 60_000 })
   const before = (await gh(`/git/ref/heads/${BRANCH}`)).object.sha
