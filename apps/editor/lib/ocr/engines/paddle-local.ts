@@ -313,15 +313,19 @@ export class PaddleLocalOcrEngine implements OcrEngine {
   }
 }
 
-/** The `/v1/ocr` body. The image is shrunk to `PAGE_MAX_PIXELS`, so a range's
+/** The `/v1/ocr` body. The image is shrunk to `maxPixels`, so a range's
  *  `region` is given in the pixels of that JPEG, i.e. the whole of it.
  *  `lines: true` is what 0.1.5 reads; 0.1.6 reads `mode` instead. Exported for
  *  tests. */
-export function pageRequest(input: OcrInput, range: boolean): Record<string, unknown> {
-  const image = toJpegDataUrl(input, PAGE_MAX_PIXELS)
+export function pageRequest(
+  input: OcrInput,
+  range: boolean,
+  maxPixels = PAGE_MAX_PIXELS,
+): Record<string, unknown> {
+  const image = toJpegDataUrl(input, maxPixels)
   const body: Record<string, unknown> = { engine: 'paddle-vl', image, lines: true, mode: 'lines' }
   if (range) {
-    const { width, height } = shrunkSize(input, PAGE_MAX_PIXELS)
+    const { width, height } = shrunkSize(input, maxPixels)
     body.region = { x: 0, y: 0, w: width, h: height }
   }
   return body

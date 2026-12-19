@@ -49,6 +49,11 @@ const ENGINE = 'tonggu-ocr'
 const REGION_MAX_PIXELS = 120_000
 const RANGE_MAX_PIXELS = 500_000
 
+/** Side length of the second try at positions. Smaller is not safer: of four
+ *  pages at two JPEG qualities, all eight images 2200 px wide were read, while
+ *  one page ran away at 2000 and 1600 whatever the quality. */
+const RETRY_SCALE = 2200 / 2400
+
 export const TONGGU_LOCAL_META: OcrEngineMeta = {
   id: 'tonggu-local',
   labelKey: 'engines.tongguLocal',
@@ -104,6 +109,13 @@ function withMargin(input: OcrInput): OcrInput {
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   ctx.drawImage(input as CanvasImageSource, margin, margin, width, height)
   return canvas
+}
+
+/** Pixels the input is sent with at most (it is never enlarged). */
+function pixelsOf(input: OcrInput): number {
+  const width = 'naturalWidth' in input ? input.naturalWidth || input.width : input.width
+  const height = 'naturalHeight' in input ? input.naturalHeight || input.height : input.height
+  return Math.min(width * height, PAGE_MAX_PIXELS)
 }
 
 function isAbort(e: unknown): boolean {
@@ -194,23 +206,28 @@ export class TongguLocalOcrEngine implements OcrEngine {
   /** A reading of the same image that has positions. Failing to get one is not
    *  an error: the text is still good, its lines just come without a region. */
   private async positions(input: OcrInput, opts?: RecognizeOptions): Promise<OcrDetection[]> {
-    try {
-      // Without `mode` the app skips its second, position-less reading, which
-      // is only there to check the text we are not going to use.
-      const body = pageRequest(input, opts?.range === true)
-      delete body.mode
-      const res = await fetch(`${resolveEndpoint()}/v1/ocr`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: opts?.signal,
-        body: JSON.stringify(body),
-      })
-      if (res.ok) {
-        const { detections } = toPageResult(input, await res.json())
-        if (detections.some((d) => d.box)) return detections
+    // Whether PaddleOCR-VL runs away (422) on a page hangs on tiny differences in
+    // the JPEG, so a page that fails is read once more, a little smaller.
+    for (const scale of [1, RETRY_SCALE]) {
+      try {
+        // Without `mode` the app skips its second, position-less reading, which
+        // is only there to check the text we are not going to use.
+        const body = pageRequest(input, opts?.range === true, pixelsOf(input) * scale ** 2)
+        delete body.mode
+        const res = await fetch(`${resolveEndpoint()}/v1/ocr`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: opts?.signal,
+          body: JSON.stringify(body),
+        })
+        if (res.ok) {
+          const { detections } = toPageResult(input, await res.json())
+          if (detections.some((d) => d.box)) return detections
+        } else if (res.status !== 422) break
+      } catch (e) {
+        if (isAbort(e)) throw e
+        break
       }
-    } catch (e) {
-      if (isAbort(e)) throw e
     }
     try {
       return (await getEngine('ndl-koten').recognizeImage(input, opts)).detections

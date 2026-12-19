@@ -35,6 +35,8 @@ interface OcrModalProps {
    *  it with the detected lines. `attrs` are the type and subtype to give every
    *  line read. */
   onApply: (detections: OcrDetection[], rangeZoneId?: string, attrs?: OcrLineAttrs) => void
+  /** Switch to re-reading many pages; absent for one-page documents. */
+  onOpenBook?: () => void
 }
 
 /** Full-page OCR: pick an engine, run it on the whole page image — or only
@@ -50,6 +52,7 @@ export function OcrModal({
   availableTypes = [],
   availableSubtypes = [],
   onApply,
+  onOpenBook,
 }: OcrModalProps) {
   const t = useTranslations('Ocr')
   const [result, setResult] = useState<OcrResult | null>(null)
@@ -197,7 +200,7 @@ export function OcrModal({
             <p className="text-sm text-[var(--ds-fg-muted)]">{t('noImage')}</p>
           )}
 
-          <div>
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={handleRun}
@@ -212,6 +215,20 @@ export function OcrModal({
               )}
               {busy ? t('running') : t('run')}
             </button>
+            {onOpenBook && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleClose()
+                  onOpenBook()
+                }}
+                disabled={busy}
+                data-testid="ocr-open-book"
+                className={buttonClass('secondary', 'md')}
+              >
+                {t('book.open')}
+              </button>
+            )}
           </div>
 
           {busy && ocr.progress?.message && (

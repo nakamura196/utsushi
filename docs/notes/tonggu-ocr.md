@@ -43,3 +43,35 @@ nothing are what was skipped, plus the holder's label and the fore-edge title; t
 in the text (`顰<left>毗`). The editor strips both. Its default allowed origins do not include https://utsushi.ldas.jp.
 
 **Not checked.** Manuscripts, other holders' images, Windows, time with both models on a small-memory machine.
+
+## 2026-12-18 (later): re-reading many pages at once
+
+Asked for by the same user, who wants to re-read whole books that nobody has proofread. The dialog works with every
+engine, so a new engine needs no new work here.
+
+**Tried on** a machine-read book of 67 pages, pages 49-50 and 64-65 (onshaku), TongGuOCR through Local OCR's gateway:
+66 s for four pages including the image downloads. Only those pages changed in the saved file, ids stayed unique, and
+one undo restored text and regions. By eye the glosses came out far better than the text they replaced; not counted.
+
+**The body text of the same pages changes too**, and not only for the better: TongGuOCR writes variant glyphs as printed
+(變 became 𠮓 or 变, 會 became 㑹) and read 日 as 曰 once.
+
+**Decisions.**
+- Replace, not append. The one-page dialog appends, which would double the text of a page that has some.
+- Nothing changes until the user applies, all pages go in as one edit, and nothing is saved automatically.
+- Pages with a status or typed lines are skipped by default.
+- Lines "skipped" in the same words on three or more pages are not reported: that is the holder's label.
+
+**Positions.** When PaddleOCR-VL runs away (422), it is asked once more with the image at 11/12
+of the size. Four pages (001-01 p. 26; 039-03 pp. 50, 64, 65) at JPEG quality 92 and 85, runaways out of 8 per width:
+
+| 2400 | 2300 | 2200 | 2000 | 1800 | 1600 | 1400 |
+|---|---|---|---|---|---|---|
+| 1 | 1 | 0 | 2 | 1 | 2 | 1 |
+
+All but one of them are the same page (001-01 p. 26), so this shows that 2200 rescues it, not that 2200 never fails.
+The first idea, 2000, failed on it at both qualities. Reading the two halves of the opening separately worked every time
+but was not used: a line on the fold would be cut. When the second try fails too, NDL Koten OCR gives the positions.
+
+**Not done.** Recording in the TEI header which engine read which page. The repository this was made for rebuilds its
+headers with a script, which would drop such a record.

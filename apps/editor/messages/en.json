@@ -208,7 +208,9 @@
       "zoneDone": "OCR complete",
       "failed": "OCR failed: {error}",
       "pageDone": "{count, plural, =1 {Added 1 region from OCR} other {Added # regions from OCR}}",
-      "pageDoneWithUnplaced": "Added {count} regions from OCR. The {unplaced} lines that came without a position were added as lines without a region; check them against the image."
+      "pageDoneWithUnplaced": "Added {count} regions from OCR. The {unplaced} lines that came without a position were added as lines without a region; check them against the image.",
+      "bookDone": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet.",
+      "bookDoneLostTypes": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet. Some line types could not be carried over on pages {pages}."
     },
     "type": "Type",
     "subtype": "Subtype",
@@ -406,6 +408,32 @@
       "runaway": "The reading with positions broke down, so the reading without positions is used instead. Every line comes without a region. Reading a smaller range may give them positions.",
       "repeat": "The same character or line repeats over and over; the reading may have broken down. Try again with a smaller range.",
       "stopped_early": "The reading with positions has far fewer characters than the one without, so it seems to have stopped part-way. Try again with a smaller range."
+    },
+    "book": {
+      "open": "Re-read several pages",
+      "title": "Re-read several pages",
+      "description": "Reads the chosen pages one after another and puts the result in place of their present regions and lines. The text does not change until you press Replace. Nothing is saved to GitHub until you save it yourself.",
+      "pages": "Pages to read ({total} in all; e.g. 1-10, 15)",
+      "find": "Find pages that contain this text",
+      "findApply": "{count, plural, one {Choose # page} other {Choose # pages}}",
+      "includeWorked": "Also re-read pages that have a status or typed lines",
+      "targets": "{count, plural, one {# page} other {# pages}} will be read. Skipping {skipped} that someone seems to have worked on.",
+      "badPages": "Cannot read the page numbers. Write them like \"1-10, 15\".",
+      "run": "{count, plural, one {Read # page} other {Read # pages}}",
+      "stop": "Stop",
+      "progress": "Reading page {page} ({done} of {total} done)",
+      "stopped": "Stopped after several failures in a row. Check the OCR app, then read the remaining pages.",
+      "summary": "{read, plural, one {# page} other {# pages}} read. Pages to check: {check}.",
+      "page": "Page {page}",
+      "kept": "(its present text stays)",
+      "apply": "{count, plural, one {Replace # page} other {Replace # pages}}",
+      "notes": {
+        "empty": "no text was read",
+        "broken": "the reading broke down",
+        "missed": "{count, plural, one {# line} other {# lines}} may have been skipped ({lines})",
+        "unplaced": "{count, plural, one {# line has} other {# lines have}} no position",
+        "length": "the amount of text changed a lot ({before} to {after} characters)"
+      }
     }
   },
   "NewsPage": {

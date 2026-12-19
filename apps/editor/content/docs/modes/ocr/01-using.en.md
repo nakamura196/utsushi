@@ -12,6 +12,20 @@ No setting is needed. Repositories without the settings file, and local files, o
 3. Press "Add region" and click two opposite corners on the image. A new region and an empty line are inserted right after the selected line.
 4. Run OCR on a single region or on the whole page. When done, save to GitHub or download the XML. For classical Chinese books you can also use [TongGuOCR](/docs/modes/ocr/tonggu-ocr).
 
+## Re-read several pages
+
+Read pages of one file again, one after another, with the OCR engine you choose, and replace their present regions and lines.
+
+1. Press "OCR" and open "Re-read several pages".
+2. Choose the engine and enter the pages, for example "1-10, 15". You can also pick only the pages that contain a given text.
+3. Press "Read". If you stop half-way, the pages already read can still be used.
+4. Look through the list of pages to check and press "Replace". The text does not change before that.
+5. Compare with the images, then save. One "Undo" takes the whole replacement back.
+
+- Pages with a status, and pages whose lines have a type (such as a gloss headword), are skipped unless you tick the box. Types are carried over to the lines at the same place.
+- Every line of a page is replaced. To read only a part again, draw a range and run OCR on it.
+- Keep the tab open while it reads.
+
 ## Continue where you stopped
 
 When you move between pages, the editor remembers the page (and the selected line) in this browser.

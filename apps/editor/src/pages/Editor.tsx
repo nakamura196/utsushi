@@ -45,17 +45,21 @@ import {
   type DocumentStore,
 } from '@/lib/document-store'
 import { useOcr } from '@/lib/ocr/useOcr'
+import type { TEIPage } from '@tei-iiif-editor/shared-types'
 import type { CropContext } from '@/lib/ocr/crop'
 import type { OcrDetection } from '@/lib/ocr/types'
 import {
   upsertLineForZone,
   detectionsToZonesAndLines,
   appendZonesAndLines,
+  replacePageWithOcr,
   replaceRangeWithOcr,
   materializeLinesForZones,
   type OcrLineAttrs,
 } from '@/lib/ocr/apply'
+import { formatPages } from '@/lib/ocr/batch'
 import { OcrModal } from '@/components/ocr/OcrModal'
+import { BookOcrModal, type PageReading } from '@/components/ocr/BookOcrModal'
 import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
 import { useHistory } from '@/lib/useHistory'
 
@@ -169,6 +173,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const ocr = useOcr()
   const [ocrBusyZoneId, setOcrBusyZoneId] = useState<string | null>(null)
   const [showOcrModal, setShowOcrModal] = useState(false)
+  const [showBookOcr, setShowBookOcr] = useState(false)
   const hoveredZoneIdRef = useRef<string | null>(null)
   useEffect(() => {
     hoveredZoneIdRef.current = hoveredZoneId
@@ -1232,15 +1237,16 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   // --- OCR -----------------------------------------------------------------
 
   // Build the crop context for the current page from its <graphic>.
-  const buildCropContext = useCallback((): CropContext | null => {
-    if (!currentPage?.graphic?.url) return null
+  const cropContextOf = useCallback((page?: TEIPage): CropContext | null => {
+    if (!page?.graphic?.url) return null
     return {
-      graphicUrl: currentPage.graphic.url,
+      graphicUrl: page.graphic.url,
       imageSources: store.imageSources,
-      graphicWidth: currentPage.graphic.width,
-      graphicHeight: currentPage.graphic.height,
+      graphicWidth: page.graphic.width,
+      graphicHeight: page.graphic.height,
     }
-  }, [currentPage, store])
+  }, [store])
+  const buildCropContext = useCallback(() => cropContextOf(currentPage), [cropContextOf, currentPage])
 
   // Set OCR'd text on the line linked to a zone, creating the line if absent.
   const handleUpsertLineForZone = useCallback((zoneId: string, text: string) => {
@@ -1299,6 +1305,28 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       unplaced ? 'warning' : 'success',
     )
   }, [currentPageIndex, showSnackbar, t, setTeiDoc])
+
+  // Many pages re-read at once: each reading replaces its page, all in one edit
+  // so a single undo brings the book back.
+  const handleApplyBookOcr = (readings: PageReading[]) => {
+    if (!teiDoc) return
+    let next = teiDoc
+    const lost: number[] = []
+    for (const { pageIndex, detections } of readings) {
+      const replaced = replacePageWithOcr(next, pageIndex, detectionsToZonesAndLines(detections))
+      next = replaced.doc
+      if (replaced.lostTypes) lost.push(pageIndex + 1)
+    }
+    setSelectedZoneId(null)
+    setTeiDoc(next)
+    setCanvasResyncToken(n => n + 1)
+    showSnackbar(
+      lost.length
+        ? t('ocr.bookDoneLostTypes', { count: readings.length, pages: formatPages(lost) })
+        : t('ocr.bookDone', { count: readings.length }),
+      lost.length ? 'warning' : 'success',
+    )
+  }
 
   // Save through the active store: a GitHub file is committed, a local folder
   // is overwritten in place, a zip / pasted document is downloaded.
@@ -1452,6 +1480,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const allStatusChanges = [...(activeStatus?.changes ?? []), ...(teiDoc ? headerBookStatusChanges(teiDoc.originalHeader) : [])]
   const fileStatus = activeStatus ? activeStatus.status : teiDoc ? headerBookStatus(teiDoc.originalHeader) : null
   const pageStatuses = new Set((teiDoc?.pages ?? []).map((p) => canvasStatusOf(allStatusChanges, fileStatus ?? undefined, p.id).status ?? null))
+  const statusPages = new Set((teiDoc?.pages ?? []).flatMap((p, i) =>
+    canvasStatusOf(allStatusChanges, fileStatus ?? undefined, p.id).status ? [i] : []))
   const bookStatusMixed = pageStatuses.size > 1
   const bookStatusShown = bookStatusMixed ? null : pageStatuses.size === 1 ? [...pageStatuses][0] : fileStatus
   const allAssignChanges = [...(activeAssign?.changes ?? []), ...(teiDoc ? headerBookAssignmentChanges(teiDoc.originalHeader) : [])]
@@ -1663,6 +1693,18 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         availableTypes={availableTypes}
         availableSubtypes={availableSubtypes}
         onApply={handleApplyPageOcr}
+        onOpenBook={(teiDoc?.pages.length ?? 0) > 1 ? () => setShowBookOcr(true) : undefined}
+      />
+
+      {/* Re-reading many pages */}
+      <BookOcrModal
+        open={showBookOcr}
+        onClose={() => setShowBookOcr(false)}
+        ocr={ocr}
+        pages={teiDoc?.pages ?? []}
+        statusPages={statusPages}
+        cropContextOf={cropContextOf}
+        onApply={handleApplyBookOcr}
       />
     </div>
   )

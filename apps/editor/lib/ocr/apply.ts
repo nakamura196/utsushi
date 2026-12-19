@@ -222,3 +222,60 @@ export function replaceRangeWithOcr(
     }),
   }
 }
+
+const isPlain = (line: TEILine) => (!line.type || line.type === 'line') && !line.subtype
+
+/** Put a fresh reading of a whole page in place of everything the page had.
+ *
+ *  Types a person gave to lines (headword, colophon, ...) are carried over: a new
+ *  line takes the type and subtype of the old line whose zone it overlaps most,
+ *  if they share at least half of the smaller one. `lostTypes` counts the typed
+ *  lines that no new line took over from, so the user can be told.
+ *
+ *  Returns the document unchanged when nothing was read. */
+export function replacePageWithOcr(
+  doc: TEIDocument,
+  pageIndex: number,
+  created: CreatedZoneLine[],
+): { doc: TEIDocument; lostTypes: number } {
+  const page = doc.pages[pageIndex]
+  if (!page || created.length === 0) return { doc, lostTypes: 0 }
+
+  const zoneById = new Map(page.zones.map((z) => [z.id, z]))
+  const old = page.lines.map((line) => ({ line, zone: zoneById.get(line.corresp.replace(/^#/, '')) }))
+  const area = (z: TEIZone) => Math.max(0, z.lrx - z.ulx) * Math.max(0, z.lry - z.uly)
+  const shared = (a: TEIZone, b: TEIZone) =>
+    Math.max(0, Math.min(a.lrx, b.lrx) - Math.max(a.ulx, b.ulx)) *
+    Math.max(0, Math.min(a.lry, b.lry) - Math.max(a.uly, b.uly))
+
+  const takenOver = new Set<TEILine>()
+  const lines = created.map(({ zone, line }) => {
+    if (!zone) return line
+    let best: TEILine | null = null
+    let most = 0
+    for (const o of old) {
+      if (!o.zone) continue
+      const s = shared(zone, o.zone)
+      if (s > most && s >= Math.min(area(zone), area(o.zone)) / 2) {
+        best = o.line
+        most = s
+      }
+    }
+    if (!best || isPlain(best)) return line
+    takenOver.add(best)
+    return { ...line, type: best.type, subtype: best.subtype }
+  })
+
+  return {
+    doc: {
+      ...doc,
+      pages: doc.pages.map((p, i) => (i === pageIndex ? { ...p, zones: zonesOf(created), lines } : p)),
+    },
+    lostTypes: page.lines.filter((l) => !isPlain(l) && !takenOver.has(l)).length,
+  }
+}
+
+/** Whether someone has marked up the lines of a page (any type but `line`). */
+export function hasTypedLines(page: { lines: TEILine[] }): boolean {
+  return page.lines.some((l) => !isPlain(l))
+}
