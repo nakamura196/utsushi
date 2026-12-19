@@ -56,12 +56,13 @@ import type { OcrDetection } from '@/lib/ocr/types'
 import {
   upsertLineForZone,
   detectionsToZonesAndLines,
+  pickedZonesAndLines,
   replacePageWithOcr,
   replaceRangeWithOcr,
   materializeLinesForZones,
   type OcrLineAttrs,
 } from '@/lib/ocr/apply'
-import { formatPages } from '@/lib/ocr/batch'
+import { formatPages, type PickedLine } from '@/lib/ocr/batch'
 import { OcrPanel } from '@/components/ocr/OcrPanel'
 import { EditorRail, railItemClass, railLabelClass, type RailItem } from '@/components/EditorRail'
 import { BookOcrPanel, type PageReading } from '@/components/ocr/BookOcrPanel'
@@ -1354,10 +1355,13 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   // inside that range, in its place in the reading order (replaceRangeWithOcr);
   // the zone drawn to mark the range goes too. Lines the engine could not
   // place come in as lines without a zone.
-  const handleApplyPageOcr = useCallback((detections: OcrDetection[], rangeZoneId?: string, attrs?: OcrLineAttrs) => {
+  const handleApplyPageOcr = useCallback((detections: OcrDetection[], rangeZoneId?: string, attrs?: OcrLineAttrs, picked?: PickedLine[]) => {
     const doc = teiDocRef.current
     if (!doc || !detections.length) return
-    const created = detectionsToZonesAndLines(detections, undefined, attrs)
+    const page = doc.pages[currentPageIndex]
+    const created = picked
+      ? pickedZonesAndLines(page, detections, picked, undefined, attrs)
+      : detectionsToZonesAndLines(detections, undefined, attrs)
     if (!created.length) return
 
     setLeftPanel('text')
@@ -1370,8 +1374,9 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     // so redraw the rectangles from the document rather than patching them.
     setCanvasResyncToken(n => n + 1)
 
-    const placed = created.filter(c => c.zone).length
-    const unplaced = created.length - placed
+    const added = picked ? created.filter(c => !page.lines.includes(c.line)) : created
+    const placed = added.filter(c => c.zone).length
+    const unplaced = added.length - placed
     const done = unplaced
       ? t('ocr.pageDoneWithUnplaced', { count: placed, unplaced })
       : t('ocr.pageDone', { count: placed })
@@ -1387,8 +1392,11 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     if (!teiDoc) return
     let next = teiDoc
     const lost: number[] = []
-    for (const { pageIndex, detections } of readings) {
-      const replaced = replacePageWithOcr(next, pageIndex, detectionsToZonesAndLines(detections))
+    for (const { pageIndex, detections, picked } of readings) {
+      const created = picked
+        ? pickedZonesAndLines(next.pages[pageIndex], detections, picked)
+        : detectionsToZonesAndLines(detections)
+      const replaced = replacePageWithOcr(next, pageIndex, created)
       next = replaced.doc
       if (replaced.lostTypes) lost.push(pageIndex + 1)
     }

@@ -2,6 +2,8 @@ import {
   upsertLineForZone,
   detectionsToZonesAndLines,
   materializeLinesForZones,
+  pickedZonesAndLines,
+  replacePageWithOcr,
   replaceRangeWithOcr,
   zonesInRange,
 } from '@/lib/ocr/apply'
@@ -241,5 +243,35 @@ describe('replaceRangeWithOcr', () => {
     const page = replaceRangeWithOcr(doc, 0, 'r', read()).pages[0]
     expect(page.lines.map((l) => l.text).slice(-3)).toEqual(['right-small', 'unplaced', 'left-small'])
     expect(page.zones.map((z) => z.id)).toEqual(['z1', 'z2', 'z3', 'z4', 'zone-id-1', 'zone-id-4'])
+  })
+})
+
+describe('pickedZonesAndLines', () => {
+  const at = (x: number, text: string) => ({ box: [x, 0, 50, 400] as [number, number, number, number], text })
+  it('leaves the lines that stay as they are, with their zones, in the chosen order', () => {
+    const doc = rangeDoc()
+    const page = doc.pages[0]
+    page.lines[1].type = 'onshaku'
+    const created = pickedZonesAndLines(page, [at(800, 'new right'), at(500, 'new small')], [
+      { from: 'reading', index: 0 },
+      { from: 'page', index: 1 },
+      { from: 'page', index: 3 },
+    ])
+    const { doc: next, lostTypes } = replacePageWithOcr(doc, 0, created)
+    const after = next.pages[0]
+    expect(after.lines.map((l) => l.text)).toEqual(['new right', 'left-small', 'floating'])
+    expect(after.lines[1]).toBe(page.lines[1])
+    expect(after.lines[2]).toBe(page.lines[3])
+    expect(after.zones).toHaveLength(2)
+    expect(after.zones[1]).toBe(page.zones[1])
+    expect(lostTypes).toBe(0)
+  })
+
+  it('does not give the type of a line that stays to the line read there', () => {
+    const doc = rangeDoc()
+    const page = doc.pages[0]
+    page.lines[1].type = 'onshaku'
+    const created = pickedZonesAndLines(page, [at(500, 'again')], [{ from: 'page', index: 1 }, { from: 'reading', index: 0 }])
+    expect(replacePageWithOcr(doc, 0, created).doc.pages[0].lines.map((l) => l.type)).toEqual(['onshaku', 'line'])
   })
 })

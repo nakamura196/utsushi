@@ -1,4 +1,4 @@
-import { compareLines, formatPages, judgeReading, needsConsent, lostLines, pagesWithText, parsePages, withoutFurniture } from '@/lib/ocr/batch'
+import { compareLines, formatPages, judgeReading, needsConsent, lostLines, pagesWithText, parsePages, pickLines, withoutFurniture } from '@/lib/ocr/batch'
 import { replacePageWithOcr } from '@/lib/ocr/apply'
 import type { TEIDocument, TEILine, TEIPage, TEIZone } from '@tei-iiif-editor/shared-types'
 
@@ -136,6 +136,24 @@ describe('compareLines', () => {
       [['音釋紺古暗切'], ['音釋', '紺古暗切'], false],
       [['含也謂'], ['含也', '謂'], false],
     ])
+  })
+})
+
+describe('pickLines', () => {
+  // Lines 1 and 4 of the page have no text yet; the comparison does not show them.
+  const now = page([line('a', '如是我聞'), line('b', ''), line('c', '時魔恐怖而大驚怪自念言'), line('d', '一時佛在'), line('e', '')])
+  const read = ['如是我間', '一時佛在', '', '舍衞國']
+  const rows = compareLines(now, read)
+  const pick = (...kept: number[]) =>
+    pickLines(rows, new Set(kept), now.lines.length, read.length).map((p) => `${p.from} ${p.index}`)
+
+  it('is the whole reading, or the whole page, when one side is chosen throughout', () => {
+    expect(pick()).toEqual(['reading 0', 'reading 1', 'reading 2', 'reading 3'])
+    expect(pick(0, 1, 2, 3)).toEqual(['page 0', 'page 1', 'page 2', 'page 3', 'page 4'])
+  })
+  it('keeps chosen lines in place, and a line without text with the one before it', () => {
+    expect(pick(1)).toEqual(['reading 0', 'page 2', 'reading 1', 'reading 2', 'reading 3'])
+    expect(pick(0, 3)).toEqual(['page 0', 'page 1', 'reading 1', 'reading 2'])
   })
 })
 

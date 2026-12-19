@@ -101,6 +101,8 @@ export function lostLines(page: TEIPage, texts: string[]): TEILine[] {
 }
 
 export interface ComparedLine {
+  /** Its place among the lines of the page, or among the lines read. */
+  index: number
   /** The text cut where it starts or stops being the same as the other side. */
   parts: { text: string; same: boolean }[]
   corresp?: string
@@ -124,8 +126,11 @@ const cut = (chars: string[], same: boolean[]) => {
 }
 
 export function compareLines(page: TEIPage, texts: string[]): ComparedRow[] {
-  const now = page.lines.map((l) => ({ chars: [...squeeze(l.text)], corresp: l.corresp })).filter((l) => l.chars.length)
-  const reading = texts.map((x) => [...squeeze(x)]).filter((c) => c.length)
+  const now = page.lines
+    .map((l, index) => ({ index, chars: [...squeeze(l.text)], corresp: l.corresp }))
+    .filter((l) => l.chars.length)
+  const readAt = texts.flatMap((x, index) => (squeeze(x) ? [index] : []))
+  const reading = readAt.map((index) => [...squeeze(texts[index])])
   const places = align(now.flatMap((l) => l.chars), reading.flat())
   const lineAt = reading.flatMap((c, n) => c.map(() => n))
   const sameInReading = lineAt.map(() => false)
@@ -133,7 +138,7 @@ export function compareLines(page: TEIPage, texts: string[]): ComparedRow[] {
   // How many characters each pair of lines shares.
   const shared = now.map(() => new Map<number, number>())
   let at = 0
-  const nowLines = now.map(({ chars, corresp }, o) => {
+  const nowLines = now.map(({ index, chars, corresp }, o) => {
     const own = places.slice(at, (at += chars.length))
     for (const p of own) {
       if (p < 0) continue
@@ -141,10 +146,10 @@ export function compareLines(page: TEIPage, texts: string[]): ComparedRow[] {
       shared[o].set(lineAt[p], (shared[o].get(lineAt[p]) ?? 0) + 1)
     }
     const found = own.filter((p) => p >= 0).length
-    return { line: { parts: cut(chars, own.map((p) => p >= 0)), corresp }, lost: isLost(chars.join(''), found) }
+    return { line: { index, parts: cut(chars, own.map((p) => p >= 0)), corresp }, lost: isLost(chars.join(''), found) }
   })
   at = 0
-  const readLines = reading.map((c) => ({ parts: cut(c, sameInReading.slice(at, (at += c.length))) }))
+  const readLines = reading.map((c, n) => ({ index: readAt[n], parts: cut(c, sameInReading.slice(at, (at += c.length))) }))
 
   // A line belongs with the one it shares most with. A lost line belongs with none.
   const enough = (o: number, n: number, count: number) =>
@@ -194,6 +199,37 @@ export function compareLines(page: TEIPage, texts: string[]): ComparedRow[] {
     }
   }
   return rows
+}
+
+/** A line of the page as it will be: one it has now, or one that was read. */
+export interface PickedLine {
+  from: 'page' | 'reading'
+  index: number
+}
+
+/** The lines of the page when the present text stays in the `kept` rows and the
+ *  reading takes its place in the others. The comparison leaves out lines without
+ *  text (a region not transcribed yet); they go with the line before them. */
+export function pickLines(
+  rows: ComparedRow[],
+  kept: ReadonlySet<number>,
+  lineCount: number,
+  readCount: number,
+): PickedLine[] {
+  const end = (side: 'now' | 'reading', row: number, count: number) =>
+    rows.slice(row + 1).find((r) => r[side].length)?.[side][0].index ?? count
+  let nowAt = 0
+  let readAt = 0
+  return rows.flatMap((row, i) => {
+    const nowEnd = row.now.length ? end('now', i, lineCount) : nowAt
+    const readEnd = row.reading.length ? end('reading', i, readCount) : readAt
+    const picked: PickedLine[] = kept.has(i)
+      ? range(nowAt, nowEnd).map((index) => ({ from: 'page', index }))
+      : range(readAt, readEnd).map((index) => ({ from: 'reading', index }))
+    nowAt = nowEnd
+    readAt = readEnd
+    return picked
+  })
 }
 
 const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i)

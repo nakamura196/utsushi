@@ -36,7 +36,9 @@ Read pages of one file again, one after another, with the OCR engine you choose,
 - Pages with a status, and pages whose lines have a type (such as a gloss headword), are skipped unless you tick the box. Types are carried over to the lines at the same place.
 - A page is left out of the replacement at first if a long line of its present text (8 characters or more) is not in the reading. Compare it with the image and tick the page to replace it anyway. Missing lines shorter than that are not detected here.
 - Two other kinds of page are left out at first: those where many lines came without a position, so that replacing them would remove the present regions, and those without text in a book that otherwise has it (endpapers and the like).
-- Every line of a page is replaced. To read only a part again, draw a range and run OCR on it.
+- At first every line of a page is replaced. To keep a line of the present text, choose its left side in the comparison: its text and its region stay as they are. "Use all" in the heading chooses one side for every line. The same works when you read a single page as a whole.
+- If the lines are in a different order, the same line can appear in two separate rows. Keep it in only one of them, or it will be there twice.
+- To read only a part again, draw a range and run OCR on it.
 - Keep the tab open while it reads.
 
 ## Continue where you stopped

@@ -64,6 +64,22 @@ describe('OcrPanel', () => {
     expect(onHighlight).toHaveBeenLastCalledWith([])
   })
 
+  it('keeps the present text where the user asks for it', async () => {
+    const lost = '時魔恐怖而大驚怪自念言'
+    const onApply = vi.fn()
+    const zones = [{ ...zone, id: 'z1' }, { ...zone, id: 'z2' }]
+    render(panel({ page: page(zones, [line('z1', 'a'), line('z2', lost)]), onApply }))
+    run()
+    await screen.findByText(lost)
+    expect(screen.getAllByLabelText('useReading').every((r) => (r as HTMLInputElement).checked)).toBe(true)
+    fireEvent.click(screen.getByLabelText('now: useAll'))
+    expect(screen.getByTestId('ocr-apply-button')).toBeDisabled() // nothing to replace
+    fireEvent.click(screen.getAllByLabelText('useReading')[0])
+    expect(screen.queryByTestId('ocr-lost-note')).toBeNull()
+    fireEvent.click(screen.getByTestId('ocr-apply-button'))
+    expect(onApply.mock.calls[0][3]).toEqual([{ from: 'reading', index: 0 }, { from: 'page', index: 1 }])
+  })
+
   it('drops the reading, or stops the run, when another page is shown', async () => {
     const ocr = makeOcr()
     const { rerender } = render(panel({ ocr }))
