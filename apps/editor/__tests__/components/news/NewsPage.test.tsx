@@ -71,7 +71,7 @@ describe('NEWS content invariants', () => {
   it('references images by app-served absolute paths (under public/)', () => {
     for (const entry of NEWS) {
       if (entry.image) {
-        expect(entry.image.src).toMatch(/^\/changelog\//)
+        expect(entry.image.src).toMatch(/^\/(changelog|guide)\//)
       }
     }
   })

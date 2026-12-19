@@ -18,6 +18,7 @@ import {
   documentedModes,
   modeTopics,
   routeOf,
+  splitTables,
   type DocLocale,
   type DocTopic,
 } from '@/lib/docs'
@@ -43,6 +44,36 @@ const linkClass = 'text-[var(--ds-primary)] hover:underline'
 /** A line `![caption](/guide/x.mp4)` becomes a video: Markdown has no syntax for one. */
 const VIDEO_LINE = /^!\[([^\]]*)\]\((\/guide\/[^)\s]+\.mp4)\)$/m
 
+/** The text of a table cell; `code` is the only markup used in cells. */
+const cellText = (cell: string) => cell.split(/`([^`]+)`/).map((s, i) => (i % 2 ? <code key={i}>{s}</code> : s))
+
+function DocTable({ head, rows }: { head: string[]; rows: string[][] }) {
+  return (
+    <Prose className={`${docClass} my-6 overflow-x-auto`}>
+      <table>
+        <thead>
+          <tr>
+            {head.map((c, i) => (
+              <th key={i} scope="col">
+                {cellText(c)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>
+              {r.map((c, j) => (
+                <td key={j}>{cellText(c)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Prose>
+  )
+}
+
 function TopicBody({ content }: { content: string }) {
   // Split on the capture groups: text, caption, src, text, …
   const parts = content.split(new RegExp(VIDEO_LINE, 'gm'))
@@ -61,7 +92,17 @@ function TopicBody({ content }: { content: string }) {
       )
     }
     if (i % 3 === 2) return <Fragment key={i} />
-    return part.trim() ? <MarkdownContent key={i} content={part} className={docClass} /> : <Fragment key={i} />
+    return (
+      <Fragment key={i}>
+        {splitTables(part).map((b, j) =>
+          b.kind === 'text' ? (
+            <MarkdownContent key={j} content={b.text} className={docClass} />
+          ) : (
+            <DocTable key={j} head={b.head} rows={b.rows} />
+          ),
+        )}
+      </Fragment>
+    )
   })
 }
 
