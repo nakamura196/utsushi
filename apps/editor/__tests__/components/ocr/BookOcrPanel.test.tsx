@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { BookOcrPanel, type PageReading } from '@/components/ocr/BookOcrPanel'
 import type { UseOcr } from '@/lib/ocr/useOcr'
 import type { TEIPage } from '@tei-iiif-editor/shared-types'
@@ -32,7 +32,7 @@ function setup(recognizePage: UseOcr['recognizePage'], initial: TEIPage[], statu
       <BookOcrPanel ocr={ocr} pages={pages} statusPages={statusPages} currentPageIndex={current} onPageChange={setCurrent}
         cropContextOf={(p) => ({ graphicUrl: p.graphic!.url, imageSources: new Map() })}
         onApply={(readings: PageReading[]) => {
-          onApply(readings.map((r) => r.pageIndex))
+          onApply(readings.map((r) => r.pageIndex), readings.map((r) => r.picked))
           setPages(pages.map((p, i) => (readings.some((r) => r.pageIndex === i) ? edit(p) : p)))
         }}
         onHighlight={onHighlight} onProgress={onProgress} onHasReadings={() => {}} onLineHover={() => {}} />
@@ -56,7 +56,7 @@ describe('BookOcrPanel', () => {
     expect(recognize.mock.calls.map((c) => (c as unknown as [{ graphicUrl: string }])[0].graphicUrl)).toEqual(['1.png', '4.png'])
     expect(onApply).not.toHaveBeenCalled()
     fireEvent.click(applyButton())
-    expect(onApply).toHaveBeenCalledWith([0, 3])
+    expect(onApply).toHaveBeenCalledWith([0, 3], expect.anything())
   })
 
   it('stops after three failures in a row and keeps what was read', async () => {
@@ -88,7 +88,7 @@ describe('BookOcrPanel', () => {
     await waitFor(() => expect(recognize).toHaveBeenCalledTimes(4)) // pages 2 and 3, not 1 again
     await ready()
     fireEvent.click(applyButton())
-    expect(onApply).toHaveBeenCalledWith([0, 1, 2])
+    expect(onApply).toHaveBeenCalledWith([0, 1, 2], expect.anything())
   })
 
   it('asks before reading everything again, and keeps the readings until new ones come', async () => {
@@ -114,7 +114,7 @@ describe('BookOcrPanel', () => {
     await ready()
     expect(tick(2)).not.toBeChecked()
     fireEvent.click(applyButton())
-    expect(onApply).toHaveBeenCalledWith([0, 2])
+    expect(onApply).toHaveBeenCalledWith([0, 2], expect.anything())
   })
 
   it('keeps an earlier reading when reading the page again fails', async () => {
@@ -155,10 +155,32 @@ describe('BookOcrPanel', () => {
     expect(tick(2)).toBeChecked()
     fireEvent.click(tick(2))
     fireEvent.click(applyButton())
-    expect(onApply).toHaveBeenCalledWith([0])
+    expect(onApply).toHaveBeenCalledWith([0], expect.anything())
     // The page left out stays, to be looked at later; the replaced one is gone.
     expect(screen.queryByTestId('book-ocr-page-1')).toBeNull()
     expect(screen.getByTestId('book-ocr-page-2')).toBeInTheDocument()
+  })
+
+  it('replaces a page whose long lines are kept, and forgets the choice when the page is edited', async () => {
+    const { onApply, onHighlight, doc } = setup(vi.fn(async () => reading), [page(1), page(2, 'line', LONG)])
+    run()
+    await ready()
+    const item = () => within(screen.getByTestId('book-ocr-page-2'))
+    fireEvent.click(item().getByRole('button'))
+    const keepLong = () => fireEvent.click(item().getAllByLabelText('useNow')[0])
+    keepLong()
+    expect(onHighlight).toHaveBeenLastCalledWith([])
+    expect(tick(2)).toBeChecked()
+
+    act(() => doc.set([doc.pages[0], edit(doc.pages[1])]))
+    expect(item().getAllByLabelText('useNow')[0]).not.toBeChecked()
+    expect(tick(2)).not.toBeChecked()
+
+    keepLong()
+    fireEvent.click(tick(2)) // edited since, so the user has to ask for it
+    fireEvent.click(applyButton())
+    expect(onApply.mock.calls[0][0]).toEqual([0, 1])
+    expect(onApply.mock.calls[0][1]).toEqual([undefined, [{ from: 'page', index: 0 }, { from: 'reading', index: 0 }]])
   })
 
   it('leaves out a blank leaf until it is ticked', async () => {
@@ -168,7 +190,7 @@ describe('BookOcrPanel', () => {
     expect(tick(2)).not.toBeChecked()
     expect(screen.getByTestId('book-ocr-left-out')).toBeInTheDocument()
     fireEvent.click(applyButton())
-    expect(onApply).toHaveBeenCalledWith([0, 2, 3, 4])
+    expect(onApply).toHaveBeenCalledWith([0, 2, 3, 4], expect.anything())
   })
 
   it('brings a replaced page back when the replacement is undone', async () => {
@@ -191,7 +213,7 @@ describe('BookOcrPanel', () => {
     await waitFor(() => expect(tick(1)).not.toBeChecked())
     expect(tick(3)).not.toBeChecked()
     fireEvent.click(applyButton())
-    expect(onApply).toHaveBeenCalledWith([1])
+    expect(onApply).toHaveBeenCalledWith([1], expect.anything())
   })
 
   it('stops the run when it goes away', async () => {

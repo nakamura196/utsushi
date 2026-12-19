@@ -480,6 +480,10 @@
       "now": "Present text",
       "reading": "New reading",
       "none": "(none)",
+      "pickNote": "Choose for each line whether to use the present text or the new reading. A line of the present text keeps its region. If the two are in a different order, the same line can appear in two separate rows; then keep it in only one of them.",
+      "useAll": "Use all",
+      "useNow": "Use the present text for this line",
+      "useReading": "Use the new reading for this line",
       "clear": "Clear results",
       "busy": "Other pages are being read. You can run this when that has finished or been stopped.",
       "rereadOpen": "Read again…",
@@ -489,7 +493,7 @@
       "rereadAskTime": "All {count} pages have been read. Reading them again takes about {minutes} min. The present readings stay until new ones arrive.",
       "clearAsk": "Clear the readings of {count} pages? You would have to read the pages again to use them."
     },
-    "pageReplaceNote": "The {count} regions and all lines now on this page will be replaced by what is read (Undo brings them back).",
+    "pageReplaceNote": "The {count} regions and all lines now on this page will be replaced by what is read (Undo brings them back). Once it has been read, you can choose lines to keep.",
     "applyReplace": "Replace with this reading"
   },
   "NewsPage": {

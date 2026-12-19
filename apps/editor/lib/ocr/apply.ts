@@ -2,7 +2,8 @@
 // the editor page so the mutations are unit-testable without rendering the
 // OpenSeadragon/Annotorious viewer.
 
-import type { TEIDocument, TEIZone, TEILine } from '@tei-iiif-editor/shared-types'
+import type { TEIDocument, TEIPage, TEIZone, TEILine } from '@tei-iiif-editor/shared-types'
+import type { PickedLine } from './batch'
 import type { OcrDetection } from './types'
 
 type IdGen = () => string
@@ -123,8 +124,26 @@ export function detectionsToZonesAndLines(
   return created
 }
 
+/** The same for a page of which some lines stay: those are the page's own line and
+ *  zone, by which `replacePageWithOcr` knows them. */
+export function pickedZonesAndLines(
+  page: TEIPage,
+  detections: OcrDetection[],
+  picked: PickedLine[],
+  makeId: IdGen = defaultIdGen,
+  attrs?: OcrLineAttrs,
+): CreatedZoneLine[] {
+  const zoneById = new Map(page.zones.map((z) => [z.id, z]))
+  return picked.flatMap(({ from, index }) => {
+    if (from === 'reading') return detectionsToZonesAndLines([detections[index]], makeId, attrs)
+    const line = page.lines[index]
+    return [{ zone: zoneById.get(line.corresp.replace(/^#/, '')) ?? null, line }]
+  })
+}
+
+/** Each zone once: two lines that stay may share one. */
 function zonesOf(created: CreatedZoneLine[]): TEIZone[] {
-  return created.flatMap((c) => (c.zone ? [c.zone] : []))
+  return [...new Set(created.flatMap((c) => (c.zone ? [c.zone] : [])))]
 }
 
 /** The zones already on the page that a range covers: those whose centre lies
@@ -205,7 +224,8 @@ export function replaceRangeWithOcr(
 
 const isPlain = (line: TEILine) => (!line.type || line.type === 'line') && !line.subtype
 
-/** Put a fresh reading of a whole page in place of everything the page had.
+/** Put a fresh reading of a whole page in place of everything the page had, except
+ *  the page's own lines that are among `created` (`pickedZonesAndLines`).
  *
  *  Types a person gave to lines (headword, colophon, ...) are carried over: a new
  *  line takes the type and subtype of the old line whose zone it overlaps most,
@@ -223,15 +243,18 @@ export function replacePageWithOcr(
   if (!page || created.length === 0) return { doc, lostTypes: 0 }
 
   const zoneById = new Map(page.zones.map((z) => [z.id, z]))
-  const old = page.lines.map((line) => ({ line, zone: zoneById.get(line.corresp.replace(/^#/, '')) }))
+  const stays = new Set(created.map((c) => c.line))
+  const goes = page.lines.filter((l) => !stays.has(l))
+  const old = goes.map((line) => ({ line, zone: zoneById.get(line.corresp.replace(/^#/, '')) }))
   const area = (z: TEIZone) => Math.max(0, z.lrx - z.ulx) * Math.max(0, z.lry - z.uly)
   const shared = (a: TEIZone, b: TEIZone) =>
     Math.max(0, Math.min(a.lrx, b.lrx) - Math.max(a.ulx, b.ulx)) *
     Math.max(0, Math.min(a.lry, b.lry) - Math.max(a.uly, b.uly))
 
+  const present = new Set(page.lines)
   const takenOver = new Set<TEILine>()
   const lines = created.map(({ zone, line }) => {
-    if (!zone || !isPlain(line)) return line
+    if (!zone || present.has(line) || !isPlain(line)) return line
     let best: TEILine | null = null
     let most = 0
     for (const o of old) {
@@ -252,7 +275,7 @@ export function replacePageWithOcr(
       ...doc,
       pages: doc.pages.map((p, i) => (i === pageIndex ? { ...p, zones: zonesOf(created), lines } : p)),
     },
-    lostTypes: page.lines.filter((l) => !isPlain(l) && !takenOver.has(l)).length,
+    lostTypes: goes.filter((l) => !isPlain(l) && !takenOver.has(l)).length,
   }
 }
 

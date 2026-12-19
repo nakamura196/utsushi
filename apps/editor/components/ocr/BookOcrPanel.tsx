@@ -16,8 +16,10 @@ import {
   needsConsent,
   pagesWithText,
   parsePages,
+  pickLines,
   withoutFurniture,
   type PageNote,
+  type PickedLine,
 } from '@/lib/ocr/batch'
 import type { TEIPage } from '@tei-iiif-editor/shared-types'
 
@@ -27,6 +29,8 @@ const MAX_FAILURES = 3
 export interface PageReading {
   pageIndex: number
   detections: OcrDetection[]
+  /** Set when some lines of the page are to stay. */
+  picked?: PickedLine[]
 }
 
 interface Outcome {
@@ -39,6 +43,17 @@ interface Outcome {
   notes: PageNote[]
   error?: string
   applied?: boolean
+}
+
+/** What the user chose line by line on a page. */
+interface Choice {
+  reading: PageReading
+  source: TEIPage
+  /** The rows of the comparison where the present text stays. */
+  kept: ReadonlySet<number>
+  picked: PickedLine[]
+  /** The long lines that would still be lost. */
+  lost: { lines: string[]; zoneIds: string[] }
 }
 
 interface BookOcrPanelProps {
@@ -62,6 +77,7 @@ interface BookOcrPanelProps {
 }
 
 const NO_ZONES: string[] = []
+const NO_ROWS: ReadonlySet<number> = new Set()
 
 /** Re-read many pages with the chosen engine, beside the page image. Nothing
  *  changes until the user applies the readings, and nothing is saved by it.
@@ -93,6 +109,7 @@ export function BookOcrPanel({
   const [pace, setPace] = useState<number | null>(null)
   /** The user's own ticks. One holds only for the page as it was at the time. */
   const [ticks, setTicks] = useState<ReadonlyMap<number, { include: boolean; source: TEIPage }>>(new Map())
+  const [choices, setChoices] = useState<ReadonlyMap<number, Choice>>(new Map())
   const cancelled = useRef(false)
   // The text can be edited during a run, so the run looks at the pages of now.
   const pagesRef = useRef(pages)
@@ -111,7 +128,17 @@ export function BookOcrPanel({
   const isEdited = (o: Outcome) => pages[o.page - 1] !== o.source
   // An applied page leaves the list, and comes back when the replacement is undone.
   const listed = withoutFurniture(outcomes.filter((o) => !(o.applied && isEdited(o)))).sort((a, b) => a.page - b.page)
-  const isHeld = (o: Outcome) => needsConsent(o.notes)
+  // Like a tick, a choice holds only for the page and the reading it was made on.
+  const choiceOf = (o: Outcome) => {
+    const c = choices.get(o.page)
+    return c && c.reading === o.reading && c.source === pages[o.page - 1] ? c : undefined
+  }
+  const notesOf = (o: Outcome) => {
+    const lost = choiceOf(o)?.lost
+    if (!lost) return o.notes
+    return o.notes.flatMap((n): PageNote[] => (n.key !== 'lost' ? [n] : lost.lines.length ? [{ ...n, ...lost }] : []))
+  }
+  const isHeld = (o: Outcome) => needsConsent(notesOf(o))
   // Left out until the user ticks it: a page that would lose text, regions or later edits, or a blank leaf.
   const isIncluded = (o: Outcome) => {
     if (!o.reading) return false
@@ -121,7 +148,7 @@ export function BookOcrPanel({
   const readable = listed.filter((o) => o.reading)
   const included = readable.filter(isIncluded)
   const heldOut = readable.filter((o) => isHeld(o) && !isIncluded(o)).length
-  const toCheck = listed.filter((o) => o.error || o.notes.length > 0 || isEdited(o)).length
+  const toCheck = listed.filter((o) => o.error || notesOf(o).length > 0 || isEdited(o)).length
   const busy = running !== null
   // The page panel or a single line is using the engine.
   const otherBusy = !busy && (ocr.status === 'initializing' || ocr.status === 'running')
@@ -140,8 +167,24 @@ export function BookOcrPanel({
     () => (currentReading && currentPage ? compareLines(currentPage, currentReading.detections.map((d) => d.text)) : []),
     [currentReading, currentPage],
   )
-  const lostNote = current?.notes.find((n) => n.key === 'lost')
+  const lostNote = current && notesOf(current).find((n) => n.key === 'lost')
   const lostZones = lostNote && 'zoneIds' in lostNote ? lostNote.zoneIds : NO_ZONES
+
+  const handleKept = (page: number, reading: PageReading, kept: ReadonlySet<number>) => {
+    const source = pages[page - 1]
+    const lost = rows.flatMap((r, i) => (r.lost && !kept.has(i) ? r.now : []))
+    const choice: Choice = {
+      reading,
+      source,
+      kept,
+      picked: pickLines(rows, kept, source.lines.length, reading.detections.length),
+      lost: {
+        lines: lost.map((l) => l.parts.map((p) => p.text).join('')),
+        zoneIds: lost.flatMap((l) => (l.corresp ? [l.corresp.replace(/^#/, '')] : [])),
+      },
+    }
+    setChoices((prev) => new Map(prev).set(page, choice))
+  }
 
   useEffect(() => {
     onHighlight(lostZones)
@@ -236,6 +279,7 @@ export function BookOcrPanel({
   const handleClear = () => {
     setOutcomes([])
     setTicks(new Map())
+    setChoices(new Map())
     setStopped(false)
     setSettingsOpen(true)
   }
@@ -246,7 +290,13 @@ export function BookOcrPanel({
     setOutcomes((prev) =>
       prev.map((o) => (applied.has(o.page) ? { ...o, applied: true, source: pages[o.page - 1] } : o)),
     )
-    onApply(included.flatMap((o) => (o.reading ? [o.reading] : [])))
+    onApply(
+      included.flatMap((o) => {
+        if (!o.reading) return []
+        const choice = choiceOf(o)
+        return [choice?.kept.size ? { ...o.reading, picked: choice.picked } : o.reading]
+      }),
+    )
   }
 
   const noteText = (n: PageNote) => {
@@ -366,7 +416,7 @@ export function BookOcrPanel({
               {listed.map((o) => {
                 const isCurrent = o === current
                 const notes = [
-                  ...(o.error ? [o.error] : o.notes.map(noteText)),
+                  ...(o.error ? [o.error] : notesOf(o).map(noteText)),
                   ...(isEdited(o) ? [tb('notes.edited')] : []),
                 ]
                 return (
@@ -405,7 +455,12 @@ export function BookOcrPanel({
                     </div>
                     {isCurrent && o.reading && (
                       <div className="px-3 pb-3" data-testid="book-ocr-compare">
-                        <ReadingCompare rows={rows} onLineHover={onLineHover} />
+                        <ReadingCompare
+                          rows={rows}
+                          kept={choiceOf(o)?.kept ?? NO_ROWS}
+                          onKeptChange={(kept) => o.reading && handleKept(o.page, o.reading, kept)}
+                          onLineHover={onLineHover}
+                        />
                       </div>
                     )}
                   </li>

@@ -10,7 +10,7 @@ import type { UseOcr } from '@/lib/ocr/useOcr'
 import type { CropContext } from '@/lib/ocr/crop'
 import type { OcrDetection, OcrResult } from '@/lib/ocr/types'
 import { zonesInRange, type OcrLineAttrs } from '@/lib/ocr/apply'
-import { compareLines, lostLines } from '@/lib/ocr/batch'
+import { compareLines, pickLines, type PickedLine } from '@/lib/ocr/batch'
 import { ComboboxInput } from '@/components/ui/ComboboxInput'
 import type { TEIPage, TEIZone } from '@tei-iiif-editor/shared-types'
 
@@ -29,14 +29,15 @@ interface OcrPanelProps {
   blocked?: boolean
   /** `rangeZoneId` is set when only that zone was read; the caller replaces
    *  it with the detected lines. `attrs` are the type and subtype to give every
-   *  line read. */
-  onApply: (detections: OcrDetection[], rangeZoneId?: string, attrs?: OcrLineAttrs) => void
+   *  line read. `picked` is set when some lines of the page are to stay. */
+  onApply: (detections: OcrDetection[], rangeZoneId?: string, attrs?: OcrLineAttrs, picked?: PickedLine[]) => void
   /** Zones whose lines the reading would lose. */
   onHighlight: (zoneIds: string[]) => void
   onLineHover: (corresp: string | null) => void
 }
 
 const NO_ZONES: string[] = []
+const NO_ROWS: ReadonlySet<number> = new Set()
 
 /** OCR of the page shown: pick an engine, run it on the whole page image — or only
  *  inside the selected zone, for pages the engine cannot read whole — compare
@@ -106,7 +107,11 @@ export function OcrPanel({
     [result, readZone, page],
   )
   const rows = useMemo(() => (texts ? compareLines(page, texts) : null), [page, texts])
-  const lost = useMemo(() => (texts ? lostLines(page, texts) : []), [page, texts])
+  // The rows where the present text stays. They hold only for the rows they were
+  // chosen on: an edit of the page or a new reading makes others.
+  const [choice, setChoice] = useState<{ rows: typeof rows; kept: ReadonlySet<number> } | null>(null)
+  const kept = rows && choice?.rows === rows ? choice.kept : NO_ROWS
+  const lost = useMemo(() => (rows ?? []).flatMap((r, i) => (r.lost && !kept.has(i) ? r.now : [])), [rows, kept])
   useEffect(() => {
     onHighlight(lost.flatMap((l) => (l.corresp ? [l.corresp.replace(/^#/, '')] : [])))
     return () => onHighlight(NO_ZONES)
@@ -138,7 +143,12 @@ export function OcrPanel({
 
   const handleApply = () => {
     if (!result) return
-    onApply(result.detections, read?.rangeId, { type: lineType, subtype: lineSubtype })
+    const attrs = { type: lineType, subtype: lineSubtype }
+    if (rows && kept.size) {
+      onApply(result.detections, undefined, attrs, pickLines(rows, kept, page.lines.length, result.detections.length))
+    } else {
+      onApply(result.detections, read?.rangeId, attrs)
+    }
     setRead(null)
   }
 
@@ -282,7 +292,7 @@ export function OcrPanel({
               </p>
             )}
             {rows ? (
-              <ReadingCompare rows={rows} onLineHover={onLineHover} />
+              <ReadingCompare rows={rows} kept={kept} onKeptChange={(next) => setChoice({ rows, kept: next })} onLineHover={onLineHover} />
             ) : (
               <pre className="text-sm text-[var(--ds-fg)] font-mono bg-[var(--ds-surface-2)] p-3 rounded whitespace-pre-wrap">
                 {result.text || t('noResult')}
@@ -300,7 +310,7 @@ export function OcrPanel({
           <button
             type="button"
             onClick={handleApply}
-            disabled={result.detections.length === 0}
+            disabled={result.detections.length === 0 || (rows !== null && kept.size === rows.length)}
             data-testid="ocr-apply-button"
             className={buttonClass('primary', 'md')}
           >
