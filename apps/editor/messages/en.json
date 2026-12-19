@@ -210,7 +210,8 @@
       "pageDone": "{count, plural, =1 {Put the reading in 1 region} other {Put the reading in # regions}}",
       "pageDoneWithUnplaced": "Put the reading in {count} regions. The {unplaced} lines that came without a position were put in as lines without a region; check them against the image.",
       "bookDone": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet.",
-      "bookDoneLostTypes": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet. Some line types could not be carried over on pages {pages}."
+      "bookDoneLostTypes": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet. Some line types could not be carried over on pages {pages}.",
+      "bookBusy": "Several pages are being read. Try again when that has finished or been stopped."
     },
     "type": "Type",
     "subtype": "Subtype",
@@ -248,7 +249,11 @@
     "bookAssigneeFailed": "The assignee was not saved: {detail}",
     "bookStatusFailed": "The book status was not saved: {detail}",
     "darkMode": "Dark mode",
-    "language": "Language"
+    "language": "Language",
+    "leftPanel": {
+      "text": "Text",
+      "bookOcr": "Re-read pages"
+    }
   },
   "Common": {
     "loading": "Loading...",
@@ -412,7 +417,7 @@
     "book": {
       "open": "Re-read several pages",
       "title": "Re-read several pages",
-      "description": "Reads the chosen pages one after another and puts the result in place of their present regions and lines. The text does not change until you press Replace. Nothing is saved to GitHub until you save it yourself.",
+      "description": "Reads the chosen pages one after another and puts the result in place of their present regions and lines. The text does not change until you press Replace. You can go back to the text and work while it reads.",
       "pages": "Pages to read ({total} in all; e.g. 1-10, 15)",
       "find": "Find pages that contain this text",
       "findApply": "{count, plural, one {Choose # page} other {Choose # pages}}",
@@ -423,7 +428,7 @@
       "stop": "Stop",
       "progress": "Reading page {page} ({done} of {total} done)",
       "stopped": "Stopped after several failures in a row. Check the OCR app, then read the remaining pages.",
-      "summary": "{read, plural, one {# page} other {# pages}} read. Pages to check: {check}.",
+      "summary": "{read, plural, one {# page} other {# pages}} read. Pages to check: {check}. Open a page to show its image and compare the texts.",
       "page": "Page {page}",
       "kept": "(its present text stays)",
       "apply": "{count, plural, one {Replace # page} other {Replace # pages}}",
@@ -433,12 +438,18 @@
         "missed": "{count, plural, one {# line} other {# lines}} may have been skipped ({lines})",
         "unplaced": "{count, plural, one {# line has} other {# lines have}} no position",
         "length": "the amount of text changed a lot ({before} to {after} characters)",
-        "lost": "{count, plural, one {# long line} other {# long lines}} of the present text not in the reading ({lines})"
+        "lost": "{count, plural, one {# long line} other {# long lines}} of the present text not in the reading",
+        "edited": "the text was edited after the reading"
       },
       "resume": "{count, plural, one {Go on (# page left)} other {Go on (# pages left)}}",
       "timeLeft": "About {minutes} min left",
-      "leftOut": "{count, plural, one {# page is} other {# pages are}} left out of the replacement, because long lines would be lost. Tick a page to replace it anyway.",
-      "include": "Replace page {page}"
+      "leftOut": "{count, plural, one {# page is} other {# pages are}} left out of the replacement, because long lines would be lost. Open a page to compare it with the image, and tick it to replace it anyway.",
+      "include": "Replace page {page}",
+      "settings": "OCR engine and pages",
+      "now": "Present text",
+      "reading": "New reading",
+      "none": "(none)",
+      "clear": "Clear results"
     },
     "pageReplaceNote": "The {count} regions and all lines now on this page will be replaced by what is read (Undo brings them back).",
     "applyReplace": "Replace with this reading"

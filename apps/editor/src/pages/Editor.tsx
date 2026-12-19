@@ -58,7 +58,7 @@ import {
 } from '@/lib/ocr/apply'
 import { formatPages } from '@/lib/ocr/batch'
 import { OcrModal } from '@/components/ocr/OcrModal'
-import { BookOcrModal, type PageReading } from '@/components/ocr/BookOcrModal'
+import { BookOcrPanel, type PageReading } from '@/components/ocr/BookOcrPanel'
 import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
 import { useHistory } from '@/lib/useHistory'
 
@@ -172,7 +172,22 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const ocr = useOcr()
   const [ocrBusyZoneId, setOcrBusyZoneId] = useState<string | null>(null)
   const [showOcrModal, setShowOcrModal] = useState(false)
-  const [showBookOcr, setShowBookOcr] = useState(false)
+  // Re-reading many pages takes the text's place beside the image. Once opened it
+  // stays mounted behind the text, so its run goes on and its readings are kept.
+  const [leftPanel, setLeftPanel] = useState<'text' | 'bookOcr'>('text')
+  const [bookOcrMounted, setBookOcrMounted] = useState(false)
+  const [bookOcrProgress, setBookOcrProgress] = useState<string | null>(null)
+  const openBookOcr = () => {
+    setBookOcrMounted(true)
+    setLeftPanel('bookOcr')
+  }
+  // Its readings belong to the document they were made from.
+  const closeBookOcr = () => {
+    setBookOcrMounted(false)
+    setLeftPanel('text')
+  }
+  const [lostZoneIds, setLostZoneIds] = useState<string[]>([])
+  const lostZoneIdsRef = useRef<ReadonlySet<string>>(new Set())
   const hoveredZoneIdRef = useRef<string | null>(null)
   useEffect(() => {
     hoveredZoneIdRef.current = hoveredZoneId
@@ -205,6 +220,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     if (state?.hovered || linkHovered) {
       return { fill: 'rgba(234, 179, 8, 0.55)', stroke: '#ca8a04', strokeWidth: 3 }
     }
+    // A line that re-reading the page would lose.
+    if (annotation?.id && lostZoneIdsRef.current.has(annotation.id)) {
+      return { fill: 'rgba(239, 68, 68, 0.35)', stroke: '#dc2626', strokeWidth: 5 }
+    }
     // Untranscribed (linked line is empty) → red, so the operator can spot
     // regions still needing text directly on the image.
     if (annotation?.id && !transcribedZoneIdsRef.current.has(annotation.id)) {
@@ -222,8 +241,9 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     }
     transcribedZoneIdsRef.current = transcribed
     pageZoneIdsRef.current = new Set((currentPage?.zones ?? []).map(zone => zone.id))
+    lostZoneIdsRef.current = new Set(leftPanel === 'bookOcr' ? lostZoneIds : [])
     annotatorRef.current?.setStyle(styleAnnotation)
-  }, [hoveredZoneId, currentPage, styleAnnotation])
+  }, [hoveredZoneId, currentPage, styleAnnotation, leftPanel, lostZoneIds])
 
   const handleLineHover = (corresp: string | null) =>
     setHoveredZoneId(corresp ? corresp.replace('#', '') : null)
@@ -377,6 +397,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
               const doc = await parseTEIXML(content)
               setStore(new MemoryStore(sample.name))
               loadTeiDoc(materializeLinesForZones(doc))
+              closeBookOcr()
               setLocalFileName(sample.name)
               setIsInitialLoadComplete(true)
               return
@@ -442,6 +463,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                 t('updateFileCommitMessage', { path: ghPath }),
               ))
               loadTeiDoc(materializeLinesForZones(doc))
+              closeBookOcr()
               if (restored && draftLookupRef.current && !draftLookupRef.current.announced) {
                 draftLookupRef.current.announced = true
                 showSnackbar(tTrial('draftRestored'), 'info', 10000)
@@ -487,6 +509,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         setStore(new MemoryStore(fileName ?? 'document.xml'))
       }
       loadTeiDoc(materializeLinesForZones(doc))
+      closeBookOcr()
       // Keep current page if within bounds, otherwise reset to 0
       if (currentPageIndex >= doc.pages.length) {
         setCurrentPageIndex(0)
@@ -509,6 +532,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       const doc = await parseTEIXML(bundle.content)
       setStore(createStoreFromBundle(bundle))
       loadTeiDoc(materializeLinesForZones(doc))
+      closeBookOcr()
       setCurrentPageIndex(0)
       setSelectedZoneId(null)
       setSelectedLineId(null)
@@ -1256,6 +1280,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
   // Per-zone OCR: crop the selected zone, recognise it, fill its line.
   const handleRunZoneOcr = useCallback(async (zoneId: string) => {
+    if (bookOcrProgress) {
+      showSnackbar(t('ocr.bookBusy'), 'info')
+      return
+    }
     const ctx = buildCropContext()
     const zone = currentPage?.zones.find(z => z.id === zoneId)
     if (!ctx || !zone) {
@@ -1272,7 +1300,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     } finally {
       setOcrBusyZoneId(null)
     }
-  }, [buildCropContext, currentPage, ocr, handleUpsertLineForZone, showSnackbar, t])
+  }, [bookOcrProgress, buildCropContext, currentPage, ocr, handleUpsertLineForZone, showSnackbar, t])
 
   // Full-page OCR: a zone + line for each detection (in declared px), in place of
   // what the page had.
@@ -1603,34 +1631,74 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         {/* Left side - Text content (zones folded in: per-line OCR + an
             "untranscribed regions" list replace the old middle column) */}
         <div data-testid="text-panel" className={`${LAYOUT_CLASSES[layout].text} flex flex-col overflow-hidden`}>
-          <TEITextSectionDnD
-            currentPage={currentPage}
-            currentPageIndex={currentPageIndex}
-            totalPages={teiDoc?.pages.length || 0}
-            selectedLineId={selectedLineId}
-            expandedLineId={expandedLineId}
-            availableTypes={availableTypes}
-            availableSubtypes={availableSubtypes}
-            onUndo={handleUndo}
-            onRedo={handleRedo}
-            canUndo={canUndo}
-            canRedo={canRedo}
-            onAddNewLine={handleAddNewLine}
-            onAddNewLineAt={handleAddNewLineAt}
-            onLineClick={handleLineClick}
-            onUpdateLineField={handleUpdateLineField}
-            onDeleteLine={handleDeleteLine}
-            onReorderLines={handleReorderLines}
-            setExpandedLineId={setExpandedLineId}
-            onLoadFile={handleOpenLoadDialog}
-            onLineHover={handleLineHover}
-            onRunZoneOcr={handleRunZoneOcr}
-            onOpenPageOcr={() => setShowOcrModal(true)}
-            ocrBusyZoneId={ocrBusyZoneId}
-            ocrEngines={ocr.engines}
-            ocrEngineId={ocr.engineId}
-            onOcrEngineChange={ocr.setEngineId}
-          />
+          {(teiDoc?.pages.length ?? 0) > 1 && (
+            <div role="tablist" className="flex shrink-0 border-b border-[var(--ds-border)] bg-[var(--ds-bg)] text-sm">
+              {(['text', 'bookOcr'] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={leftPanel === id}
+                  data-testid={`left-tab-${id}`}
+                  onClick={id === 'text' ? () => setLeftPanel('text') : openBookOcr}
+                  className={`px-4 py-2 border-b-2 cursor-pointer ${
+                    leftPanel === id
+                      ? 'border-[var(--ds-primary)] text-[var(--ds-fg)] font-medium'
+                      : 'border-transparent text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)]'
+                  }`}
+                >
+                  {t(`leftPanel.${id}`)}
+                  {id === 'bookOcr' && bookOcrProgress && ` (${bookOcrProgress})`}
+                </button>
+              ))}
+            </div>
+          )}
+          {bookOcrMounted && (
+            <div className={leftPanel === 'bookOcr' ? 'flex-1 min-h-0' : 'hidden'}>
+              <BookOcrPanel
+                ocr={ocr}
+                pages={teiDoc?.pages ?? []}
+                currentPageIndex={currentPageIndex}
+                onPageChange={handlePageChange}
+                statusPages={statusPages}
+                cropContextOf={cropContextOf}
+                onApply={handleApplyBookOcr}
+                onProgress={setBookOcrProgress}
+                onHighlight={setLostZoneIds}
+                onLineHover={handleLineHover}
+              />
+            </div>
+          )}
+          <div className={leftPanel === 'text' ? 'flex-1 min-h-0' : 'hidden'}>
+            <TEITextSectionDnD
+              currentPage={currentPage}
+              currentPageIndex={currentPageIndex}
+              totalPages={teiDoc?.pages.length || 0}
+              selectedLineId={selectedLineId}
+              expandedLineId={expandedLineId}
+              availableTypes={availableTypes}
+              availableSubtypes={availableSubtypes}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
+              canUndo={canUndo}
+              canRedo={canRedo}
+              onAddNewLine={handleAddNewLine}
+              onAddNewLineAt={handleAddNewLineAt}
+              onLineClick={handleLineClick}
+              onUpdateLineField={handleUpdateLineField}
+              onDeleteLine={handleDeleteLine}
+              onReorderLines={handleReorderLines}
+              setExpandedLineId={setExpandedLineId}
+              onLoadFile={handleOpenLoadDialog}
+              onLineHover={handleLineHover}
+              onRunZoneOcr={handleRunZoneOcr}
+              onOpenPageOcr={() => (bookOcrProgress ? showSnackbar(t('ocr.bookBusy'), 'info') : setShowOcrModal(true))}
+              ocrBusyZoneId={ocrBusyZoneId}
+              ocrEngines={ocr.engines}
+              ocrEngineId={ocr.engineId}
+              onOcrEngineChange={ocr.setEngineId}
+            />
+          </div>
         </div>
 
         {/* Right side - Image viewer. Adding regions is a spatial action, so the
@@ -1693,18 +1761,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         availableTypes={availableTypes}
         availableSubtypes={availableSubtypes}
         onApply={handleApplyPageOcr}
-        onOpenBook={(teiDoc?.pages.length ?? 0) > 1 ? () => setShowBookOcr(true) : undefined}
-      />
-
-      {/* Re-reading many pages */}
-      <BookOcrModal
-        open={showBookOcr}
-        onClose={() => setShowBookOcr(false)}
-        ocr={ocr}
-        pages={teiDoc?.pages ?? []}
-        statusPages={statusPages}
-        cropContextOf={cropContextOf}
-        onApply={handleApplyBookOcr}
+        onOpenBook={(teiDoc?.pages.length ?? 0) > 1 ? openBookOcr : undefined}
       />
     </div>
   )

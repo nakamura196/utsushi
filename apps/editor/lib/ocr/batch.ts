@@ -1,7 +1,7 @@
 // Re-reading many pages of a book in one go: which pages, and what to tell the
 // user about each reading. Pure, so it can be tested without the dialog.
 
-import type { TEIPage } from '@tei-iiif-editor/shared-types'
+import type { TEILine, TEIPage } from '@tei-iiif-editor/shared-types'
 import type { OcrResult } from './types'
 
 /** Page numbers (from 1) out of "1-10, 15", in order and without repeats. Null
@@ -40,7 +40,8 @@ export function pagesWithText(pages: TEIPage[], needle: string): number[] {
 
 export type PageNote =
   | { key: 'empty' | 'broken' }
-  | { key: 'lost' | 'missed'; lines: string[] }
+  | { key: 'missed'; lines: string[] }
+  | { key: 'lost'; lines: string[]; zoneIds: string[] }
   | { key: 'unplaced'; count: number }
   | { key: 'length'; before: number; after: number }
 
@@ -55,8 +56,9 @@ const FOUND_SHARE = 0.3
 
 const squeeze = (text: string) => text.replace(/\s/g, '')
 
-/** Which characters of `a` a longest common subsequence with `b` uses. */
-function matched(a: string[], b: string[]): boolean[] {
+/** For each character of `a`, the place in `b` that a longest common subsequence
+ *  matches it with, or -1. */
+function align(a: string[], b: string[]): number[] {
   const w = b.length + 1
   const best = new Uint16Array((a.length + 1) * w)
   for (let i = a.length - 1; i >= 0; i--) {
@@ -65,34 +67,131 @@ function matched(a: string[], b: string[]): boolean[] {
         a[i] === b[j] ? best[(i + 1) * w + j + 1] + 1 : Math.max(best[(i + 1) * w + j], best[i * w + j + 1])
     }
   }
-  const hits = a.map(() => false)
+  const places = a.map(() => -1)
   for (let i = 0, j = 0; i < a.length && j < b.length; ) {
-    if (a[i] === b[j]) {
-      hits[i++] = true
-      j++
-    } else if (best[(i + 1) * w + j] >= best[i * w + j + 1]) i++
+    if (a[i] === b[j]) places[i++] = j++
+    else if (best[(i + 1) * w + j] >= best[i * w + j + 1]) i++
     else j++
   }
-  return hits
+  return places
 }
+
+const isLost = (text: string, found: number) =>
+  (text.match(/\p{Script=Han}/gu) ?? []).length >= LONG_LINE && found < [...text].length * FOUND_SHARE
 
 /** The page's long lines that the reading does not have: replacing the page would
  *  delete them. Compared with the present text, so it works for every engine, and in
  *  reading order, because a sutra repeats its phrases within a page. */
-export function lostLines(page: TEIPage, texts: string[]): string[] {
-  const lines = page.lines.map((l) => squeeze(l.text))
-  const hits = matched([...lines.join('')], [...squeeze(texts.join(''))])
+export function lostLines(page: TEIPage, texts: string[]): TEILine[] {
+  const places = align([...squeeze(page.lines.map((l) => l.text).join(''))], [...squeeze(texts.join(''))])
   let at = 0
-  return lines.filter((l) => {
-    const length = [...l].length
-    const found = hits.slice(at, (at += length)).filter(Boolean).length
-    return (l.match(/\p{Script=Han}/gu) ?? []).length >= LONG_LINE && found < length * FOUND_SHARE
+  return page.lines.filter((l) => {
+    const text = squeeze(l.text)
+    return isLost(text, places.slice(at, (at += [...text].length)).filter((p) => p >= 0).length)
   })
 }
 
+export interface ComparedLine {
+  /** The text cut where it starts or stops being the same as the other side. */
+  parts: { text: string; same: boolean }[]
+  corresp?: string
+}
+/** Lines of the page beside the lines read in their place. Either side can be empty,
+ *  or hold several lines where the engine cut them differently. */
+export interface ComparedRow {
+  now: ComparedLine[]
+  reading: ComparedLine[]
+  lost: boolean
+}
+
+const cut = (chars: string[], same: boolean[]) => {
+  const parts: ComparedLine['parts'] = []
+  chars.forEach((c, i) => {
+    const last = parts[parts.length - 1]
+    if (last && last.same === same[i]) last.text += c
+    else parts.push({ text: c, same: same[i] })
+  })
+  return parts
+}
+
+export function compareLines(page: TEIPage, texts: string[]): ComparedRow[] {
+  const now = page.lines.map((l) => ({ chars: [...squeeze(l.text)], corresp: l.corresp })).filter((l) => l.chars.length)
+  const reading = texts.map((x) => [...squeeze(x)]).filter((c) => c.length)
+  const places = align(now.flatMap((l) => l.chars), reading.flat())
+  const lineAt = reading.flatMap((c, n) => c.map(() => n))
+  const sameInReading = lineAt.map(() => false)
+
+  // How many characters each pair of lines shares.
+  const shared = now.map(() => new Map<number, number>())
+  let at = 0
+  const nowLines = now.map(({ chars, corresp }, o) => {
+    const own = places.slice(at, (at += chars.length))
+    for (const p of own) {
+      if (p < 0) continue
+      sameInReading[p] = true
+      shared[o].set(lineAt[p], (shared[o].get(lineAt[p]) ?? 0) + 1)
+    }
+    const found = own.filter((p) => p >= 0).length
+    return { line: { parts: cut(chars, own.map((p) => p >= 0)), corresp }, lost: isLost(chars.join(''), found) }
+  })
+  at = 0
+  const readLines = reading.map((c) => ({ parts: cut(c, sameInReading.slice(at, (at += c.length))) }))
+
+  // A line belongs with the one it shares most with. A lost line belongs with none.
+  const enough = (o: number, n: number, count: number) =>
+    !nowLines[o].lost && count * 3 >= Math.min(now[o].chars.length, reading[n].length)
+  const linked = new Set<string>()
+  const bestNow = reading.map(() => ({ o: -1, count: 0 }))
+  shared.forEach((m, o) => {
+    let best = { n: -1, count: 0 }
+    for (const [n, count] of m) {
+      if (count > best.count) best = { n, count }
+      if (count > bestNow[n].count) bestNow[n] = { o, count }
+    }
+    if (best.n >= 0 && enough(o, best.n, best.count)) linked.add(`${o} ${best.n}`)
+  })
+  bestNow.forEach(({ o, count }, n) => {
+    if (o >= 0 && enough(o, n, count)) linked.add(`${o} ${n}`)
+  })
+
+  // Both sides are in reading order, so the links never cross: walk down them together.
+  const rows: ComparedRow[] = []
+  const hasLink = (o: number) => reading.some((_, n) => linked.has(`${o} ${n}`))
+  const firstLink = (n: number) => now.findIndex((_, o) => linked.has(`${o} ${n}`))
+  let o = 0
+  let n = 0
+  while (o < now.length || n < reading.length) {
+    if (o < now.length && !hasLink(o)) {
+      rows.push({ now: [nowLines[o].line], reading: [], lost: nowLines[o].lost })
+      o++
+    } else if (n < reading.length && firstLink(n) < 0) {
+      rows.push({ now: [], reading: [readLines[n]], lost: false })
+      n++
+    } else {
+      const row: ComparedRow = { now: [], reading: [], lost: false }
+      const [o0, n0] = [o, n]
+      for (let grew = true; grew; ) {
+        grew = false
+        while (o < now.length && (o === o0 || range(n0, n).some((k) => linked.has(`${o} ${k}`)))) {
+          row.now.push(nowLines[o++].line)
+          grew = true
+        }
+        while (n < reading.length && range(o0, o).some((k) => linked.has(`${k} ${n}`))) {
+          row.reading.push(readLines[n++])
+          grew = true
+        }
+      }
+      rows.push(row)
+    }
+  }
+  return rows
+}
+
+const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i)
+
 /** Whether two readings are of the same line. */
 const sameLine = (a: string, b: string) =>
-  matched([...a], [...b]).filter(Boolean).length >= Math.max([...a].length, [...b].length) / 2
+  align([...a], [...b]).filter((p) => p >= 0).length >= Math.max([...a].length, [...b].length) / 2
 
 /** Judge a reading against what the page had. `usable` is false when the old
  *  text should stay: nothing was read, or the engine says it broke down. A `lost`
@@ -106,8 +205,14 @@ export function judgeReading(page: TEIPage, result: OcrResult): { usable: boolea
   }
   const notes: PageNote[] = []
   const lost = lostLines(page, texts)
-  if (lost.length) notes.push({ key: 'lost', lines: lost })
-  const missed = (result.missed ?? []).filter((m) => !lost.some((l) => sameLine(l, squeeze(m))))
+  if (lost.length) {
+    notes.push({
+      key: 'lost',
+      lines: lost.map((l) => squeeze(l.text)),
+      zoneIds: lost.flatMap((l) => (l.corresp ? [l.corresp.replace(/^#/, '')] : [])),
+    })
+  }
+  const missed = (result.missed ?? []).filter((m) => !lost.some((l) => sameLine(squeeze(l.text), squeeze(m))))
   if (missed.length) notes.push({ key: 'missed', lines: missed })
   const unplaced = result.detections.filter((d) => !d.box).length
   if (unplaced) notes.push({ key: 'unplaced', count: unplaced })
