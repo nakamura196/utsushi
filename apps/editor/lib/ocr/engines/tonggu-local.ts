@@ -3,8 +3,8 @@
 // (`paddle-local.ts`) and is always called through `POST /v1/ocr`; the older
 // launcher scripts do not have it.
 //
-// Versions after 0.1.15 can find the lines itself (mode "lines", a detector made
-// for this model) and returns text and boxes together. A whole page is read that
+// Versions after 0.1.15 can find the lines themselves (mode "lines", a detector made
+// for this model) and return text and boxes together. A whole page is read that
 // way when the app says the mode is ready. Otherwise the rest of this applies.
 //
 // The model returns text only, so where the lines are has to come from
