@@ -609,3 +609,12 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   comparison lets the user keep the present text line by line.
 - Checked on production: the served JS holds the new messages, and the two files that hold them are identical to the
   build. Not checked: running the OCR on production.
+
+## 2026-12-19 deploy (#147)
+
+- Deployed 2026-12-19 16:16 UTC (2026-12-20 01:16 JST) from origin/main 3c30e25 in a clean worktree: version
+  9361b0a4-1520-45ac-989d-ccd57048e9ef; previous version 87476d37-7f74-4f76-9a13-3b77aff20f33 (rollback target).
+  Nothing changes for users yet: the line boxes are used only when Local OCR reports the `lines` mode, which is in
+  its main branch but not in the released 0.1.15.
+- Checked on production: the served editor JS holds the mode check and is identical to the build. Not checked: running
+  the OCR on production.
