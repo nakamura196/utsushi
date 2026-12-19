@@ -584,3 +584,10 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   d33448ee-b9bf-465f-a19f-73dc75a45652; previous version 693c9ebc-e90f-40d0-a361-25a574ff432e (rollback target).
   New for users: the page about the new screen, its announcement, and tables drawn as tables in the documentation.
 - Checked on production in both languages: the page, the announcement, the pictures and the tables.
+
+## 2026-12-19 deploy (#140)
+
+- Deployed 2026-12-19 04:48 UTC (13:48 JST) from origin/main 5300157 in a clean worktree: version
+  0b63fb7e-c859-4ff2-9582-c85cd27db717; previous version d33448ee-b9bf-465f-a19f-73dc75a45652 (rollback target).
+  New for users: a four-minute video (Japanese voice and captions) in the page about the new screen.
+- Checked on production in Chrome, in both languages: the page shows the player and the video plays.
