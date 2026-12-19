@@ -41,8 +41,29 @@ const docClass = [
 const cardClass = 'rounded-lg border border-[var(--ds-border)] bg-[var(--ds-bg)] p-5'
 const linkClass = 'text-[var(--ds-primary)] hover:underline'
 
-/** A line `![caption](/guide/x.mp4)` becomes a video: Markdown has no syntax for one. */
-const VIDEO_LINE = /^!\[([^\]]*)\]\((\/guide\/[^)\s]+\.mp4)\)$/m
+/** A line `![caption](/guide/x.mp4)` or `![caption](https://youtu.be/<id>)` becomes a video:
+ *  Markdown has no syntax for one. */
+const VIDEO_LINE = /^!\[([^\]]*)\]\((\/guide\/[^)\s]+\.mp4|https:\/\/youtu\.be\/[\w-]{11})\)$/m
+const YOUTUBE = 'https://youtu.be/'
+const videoClass = 'my-6 w-full rounded-lg border border-[var(--ds-border)]'
+
+function Video({ src, caption }: { src: string; caption: string }) {
+  if (!src.startsWith(YOUTUBE)) {
+    return <video controls playsInline preload="metadata" src={src} aria-label={caption} className={videoClass} />
+  }
+  // YouTube refuses to play (error 153) unless it is told which site embeds it, hence the referrer policy.
+  return (
+    <iframe
+      src={`https://www.youtube-nocookie.com/embed/${src.slice(YOUTUBE.length)}`}
+      title={caption}
+      loading="lazy"
+      referrerPolicy="strict-origin-when-cross-origin"
+      allow="encrypted-media; fullscreen; picture-in-picture"
+      allowFullScreen
+      className={`${videoClass} aspect-video`}
+    />
+  )
+}
 
 /** The text of a table cell; `code` is the only markup used in cells. */
 const cellText = (cell: string) => cell.split(/`([^`]+)`/).map((s, i) => (i % 2 ? <code key={i}>{s}</code> : s))
@@ -74,23 +95,11 @@ function DocTable({ head, rows }: { head: string[]; rows: string[][] }) {
   )
 }
 
-function TopicBody({ content }: { content: string }) {
+export function TopicBody({ content }: { content: string }) {
   // Split on the capture groups: text, caption, src, text, …
   const parts = content.split(new RegExp(VIDEO_LINE, 'gm'))
   return parts.map((part, i) => {
-    if (i % 3 === 1) {
-      return (
-        <video
-          key={i}
-          controls
-          playsInline
-          preload="metadata"
-          src={parts[i + 1]}
-          aria-label={part}
-          className="my-6 w-full rounded-lg border border-[var(--ds-border)]"
-        />
-      )
-    }
+    if (i % 3 === 1) return <Video key={i} src={parts[i + 1]} caption={part} />
     if (i % 3 === 2) return <Fragment key={i} />
     return (
       <Fragment key={i}>

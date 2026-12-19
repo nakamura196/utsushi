@@ -3,6 +3,10 @@
 The OCR correction screen changed on 19 December 2026. This page shows where each button went and what is new.
 The data format has not changed. Your existing files open as before.
 
+There is also a video (4 minutes, Japanese voice and captions). Waiting for OCR is shown sped up.
+
+![The new screen, and reading several pages again (4 minutes, in Japanese)](https://youtu.be/SpBoGT0EmfE)
+
 ## What changed
 
 - The buttons at the top of the screen are now in a column at the left edge.
