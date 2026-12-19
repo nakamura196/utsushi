@@ -35,7 +35,7 @@ function setup(recognizePage: UseOcr['recognizePage'], initial: TEIPage[], statu
           onApply(readings.map((r) => r.pageIndex))
           setPages(pages.map((p, i) => (readings.some((r) => r.pageIndex === i) ? edit(p) : p)))
         }}
-        onHighlight={onHighlight} onProgress={onProgress} onLineHover={() => {}} />
+        onHighlight={onHighlight} onProgress={onProgress} onHasReadings={() => {}} onLineHover={() => {}} />
     )
   }
   const view = render(<Host />)

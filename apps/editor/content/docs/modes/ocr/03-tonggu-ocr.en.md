@@ -19,7 +19,7 @@ The video and the screenshots show the Japanese screens. The buttons are in the 
 
 ## Choose the engine
 
-Press the button to the right of "OCR" and choose "TongGuOCR". The editor remembers your choice.
+Press the button with the sliders above the text and choose "TongGuOCR". The editor remembers your choice.
 
 ![Choosing TongGuOCR in the list of engines](/guide/tonggu-ocr/engine.webp)
 
@@ -37,7 +37,7 @@ The text goes into that line.
 ## Read a range
 
 1. Press "Add region" and click two opposite corners on the image, around everything you want to read. Then stop drawing with the same button.
-2. With that region still selected, press "OCR".
+2. With that region still selected, press "OCR" at the left edge.
 3. Check that only the selected region will be read, and run OCR.
 4. Check the lines, then add them as regions.
 
@@ -53,7 +53,7 @@ The region you drew is replaced by one region per line.
 
 ## Read a whole page
 
-Press "OCR" and run it on the whole page. If the page already has regions or lines, the reading replaces them ("Undo" brings them back). Page 2 of the sample is ready for this.
+Press "OCR" at the left edge and run it on the whole page. The present text and the reading are shown side by side, to compare with the image before you decide. If the page already has regions or lines, the reading replaces them ("Undo" brings them back). Page 2 of the sample is ready for this.
 
 TongGuOCR sometimes skips lines. Lines that may have been skipped are listed before you add the result.
 

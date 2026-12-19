@@ -11,6 +11,7 @@ import {
   openZipBundle,
   type Bundle,
 } from '@/lib/bundle'
+import { teiProblem } from '@/lib/open-dropped'
 
 interface LoadXMLDialogProps {
   open: boolean
@@ -138,20 +139,9 @@ export function LoadXMLDialog({ open, onClose, onLoad, onLoadBundle }: LoadXMLDi
         return
       }
 
-      // Basic XML validation
-      const parser = new DOMParser()
-      const doc = parser.parseFromString(content, 'text/xml')
-      const parserError = doc.querySelector('parsererror')
-      
-      if (parserError) {
-        setError(t('invalidXML') || 'Invalid XML format. Please check your content.')
-        setIsLoading(false)
-        return
-      }
-
-      // Check if it's a TEI document
-      if (!doc.querySelector('TEI')) {
-        setError(t('notTEIDocument') || 'The file does not appear to be a TEI document.')
+      const problem = teiProblem(content)
+      if (problem) {
+        setError(t(problem))
         setIsLoading(false)
         return
       }

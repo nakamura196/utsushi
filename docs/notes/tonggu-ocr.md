@@ -76,6 +76,12 @@ another order can be held back without need.
 - Pages with a status or typed lines are skipped by default.
 - Lines "skipped" in the same words on three or more pages are not reported: that is the holder's label.
 
+**Panels, not dialogs.** The first version of both the one-page and the many-page OCR was a modal dialog. It asked the
+user to compare the reading with the image while covering the image, and closing it threw the readings away. Both are now
+panels beside the image, chosen from an icon rail at the left edge (as in Mirador and Kasane), with the present text and
+the reading side by side and the lines that would be lost framed in red on the image. They stay mounted while another
+panel is shown, so a run goes on. A page edited after it was read is left out until it is ticked again.
+
 **Positions.** When PaddleOCR-VL runs away (422), it is asked once more with the image at 11/12
 of the size. Four pages (001-01 p. 26; 039-03 pp. 50, 64, 65) at JPEG quality 92 and 85, runaways out of 8 per width:
 

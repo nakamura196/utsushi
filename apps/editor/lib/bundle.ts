@@ -107,8 +107,11 @@ export async function openFolderBundle(): Promise<Bundle> {
   const picker = (
     window as unknown as { showDirectoryPicker: () => Promise<FSDirHandle> }
   ).showDirectoryPicker
-  const dir = await picker()
+  return readFolderBundle(await picker())
+}
 
+/** Read a folder bundle from its handle (picked, or dropped on the page). */
+export async function readFolderBundle(dir: FSDirHandle): Promise<Bundle> {
   const xmlPaths: string[] = []
   const imageHandles: { path: string; handle: FSFileHandle }[] = []
   for await (const { path, handle } of walk(dir, '')) {

@@ -1,7 +1,8 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { OcrModal, checkNotes } from '@/components/ocr/OcrModal'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { OcrPanel, checkNotes } from '@/components/ocr/OcrPanel'
 import type { UseOcr } from '@/lib/ocr/useOcr'
 import type { CropContext } from '@/lib/ocr/crop'
+import type { TEILine, TEIPage, TEIZone } from '@tei-iiif-editor/shared-types'
 
 function makeOcr(overrides: Partial<UseOcr> = {}): UseOcr {
   return {
@@ -24,131 +25,133 @@ function makeOcr(overrides: Partial<UseOcr> = {}): UseOcr {
 
 const ctx: CropContext = { graphicUrl: 'images/f1.png', imageSources: new Map() }
 
-describe('OcrModal', () => {
+const line = (id: string, text: string): TEILine => ({ id: `l-${id}`, corresp: `#${id}`, n: '', type: 'line', text })
+const page = (zones: TEIZone[] = [], lines: TEILine[] = []): TEIPage => ({ id: 'p1', n: '1', ulx: 0, uly: 0, lrx: 999, lry: 999, zones, lines })
+const zone = { id: 'z9', ulx: 10, uly: 20, lrx: 300, lry: 400 }
+
+type Props = Partial<Parameters<typeof OcrPanel>[0]>
+const panel = (props: Props) => (
+  <OcrPanel ocr={makeOcr()} page={page()} pageIndex={0} cropContext={ctx} onApply={() => {}} onHighlight={() => {}} onLineHover={() => {}} {...props} />
+)
+const run = () => fireEvent.click(screen.getByTestId('ocr-run-button'))
+
+describe('OcrPanel', () => {
   it('runs OCR and shows the result, then applies detections', async () => {
     const ocr = makeOcr()
     const onApply = vi.fn()
-    const onClose = vi.fn()
-    render(
-      <OcrModal open onClose={onClose} ocr={ocr} cropContext={ctx} onApply={onApply} />,
-    )
-
-    fireEvent.click(screen.getByText('run'))
+    render(panel({ ocr, onApply }))
+    expect(screen.queryByTestId('ocr-apply-button')).toBeNull()
+    run()
     await waitFor(() => expect(ocr.recognizePage).toHaveBeenCalledWith(ctx, undefined, null))
     await screen.findByText('recognised')
-
     fireEvent.click(screen.getByText('apply'))
     expect(onApply).toHaveBeenCalledWith([{ box: [0, 0, 10, 10], text: 'a' }], undefined, { type: 'line', subtype: '' })
-    expect(onClose).toHaveBeenCalled()
+    expect(screen.queryByText('recognised')).toBeNull()
   })
 
-  it('says that a page with regions will be replaced', () => {
-    const pageZones = [{ id: 'z1', ulx: 0, uly: 0, lrx: 9, lry: 9 }]
-    render(<OcrModal open onClose={() => {}} ocr={makeOcr()} cropContext={ctx} pageZones={pageZones} onApply={vi.fn()} />)
+  it('sets a page reading beside the present text, and points out the lines it would lose', async () => {
+    const lost = '時魔恐怖而大驚怪自念言'
+    const onHighlight = vi.fn()
+    const zones = [{ ...zone, id: 'z1' }, { ...zone, id: 'z2' }]
+    render(panel({ page: page(zones, [line('z1', 'a'), line('z2', lost)]), onHighlight }))
     expect(screen.getByText('pageReplaceNote')).toBeInTheDocument()
+    run()
+    expect(await screen.findByText(lost)).toBeInTheDocument()
+    expect(screen.getByTestId('ocr-lost-note')).toBeInTheDocument()
+    expect(onHighlight).toHaveBeenLastCalledWith(['z2'])
     expect(screen.getByText('applyReplace')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('clear'))
+    expect(onHighlight).toHaveBeenLastCalledWith([])
+  })
+
+  it('drops the reading, or stops the run, when another page is shown', async () => {
+    const ocr = makeOcr()
+    const { rerender } = render(panel({ ocr }))
+    run()
+    await screen.findByText('recognised')
+    rerender(panel({ ocr, pageIndex: 1 }))
+    expect(screen.queryByText('recognised')).toBeNull()
+
+    let finish: (r: unknown) => void = () => {}
+    const slow = makeOcr({ recognizePage: vi.fn(() => new Promise((resolve) => { finish = resolve })) as unknown as UseOcr['recognizePage'] })
+    rerender(panel({ ocr: slow, pageIndex: 1 }))
+    run()
+    await screen.findByText('stop')
+    rerender(panel({ ocr: slow, pageIndex: 2 }))
+    expect(slow.cancel).toHaveBeenCalled()
+    await act(async () => finish({ text: 'late', detections: [] }))
+    expect(screen.queryByText('late')).toBeNull()
+  })
+
+  it('waits while many pages are being read', () => {
+    render(panel({ blocked: true }))
+    expect(screen.getByTestId('ocr-run-button')).toBeDisabled()
+    expect(screen.getByText('busy')).toBeInTheDocument()
   })
 
   it('gives the chosen type and subtype to the lines on apply', async () => {
-    const ocr = makeOcr()
     const onApply = vi.fn()
-    render(
-      <OcrModal
-        open
-        onClose={() => {}}
-        ocr={ocr}
-        cropContext={ctx}
-        availableTypes={['line', 'onshaku']}
-        availableSubtypes={['head']}
-        onApply={onApply}
-      />,
-    )
+    render(panel({ onApply, availableTypes: ['line', 'onshaku'], availableSubtypes: ['head'] }))
     fireEvent.change(screen.getByLabelText('lineType'), { target: { value: 'onshaku' } })
     fireEvent.change(screen.getByLabelText('lineSubtype'), { target: { value: 'head' } })
-
-    fireEvent.click(screen.getByText('run'))
+    run()
     await screen.findByText('recognised')
     fireEvent.click(screen.getByText('apply'))
-    expect(onApply).toHaveBeenCalledWith(
-      [{ box: [0, 0, 10, 10], text: 'a' }],
-      undefined,
-      { type: 'onshaku', subtype: 'head' },
-    )
+    expect(onApply).toHaveBeenCalledWith([{ box: [0, 0, 10, 10], text: 'a' }], undefined, { type: 'onshaku', subtype: 'head' })
   })
 
-  it('reads only the selected zone and names it on apply', async () => {
+  it('reads only the selected zone, and replaces that one though the selection moves', async () => {
     const ocr = makeOcr()
     const onApply = vi.fn()
-    const zone = { id: 'z9', ulx: 10, uly: 20, lrx: 300, lry: 400 }
-    render(
-      <OcrModal open onClose={() => {}} ocr={ocr} cropContext={ctx} selectedZone={zone} onApply={onApply} />,
-    )
-    // With a zone selected, the range is the default.
+    const props = { ocr, onApply, page: page([zone], [line('z9', '文')]) }
+    const { rerender } = render(panel({ ...props, selectedZone: zone }))
     expect(screen.getByTestId('ocr-scope-range')).toBeChecked()
-    fireEvent.click(screen.getByText('run'))
+    run()
     await waitFor(() => expect(ocr.recognizePage).toHaveBeenCalledWith(ctx, undefined, zone))
     await screen.findByText('recognised')
-    fireEvent.click(screen.getByText('apply'))
+    rerender(panel({ ...props, selectedZone: null }))
+    fireEvent.click(screen.getByTestId('ocr-apply-button'))
     expect(onApply).toHaveBeenCalledWith([{ box: [0, 0, 10, 10], text: 'a' }], 'z9', { type: 'line', subtype: '' })
+  })
+
+  it('has no result to apply once the zone it was read from is gone', async () => {
+    const { rerender } = render(panel({ page: page([zone]), selectedZone: zone }))
+    run()
+    await screen.findByText('recognised')
+    rerender(panel({ page: page() }))
+    expect(screen.queryByTestId('ocr-apply-button')).toBeNull()
   })
 
   it('reads the whole page when the user switches back from the range', async () => {
     const ocr = makeOcr()
-    const zone = { id: 'z9', ulx: 10, uly: 20, lrx: 300, lry: 400 }
-    render(
-      <OcrModal open onClose={() => {}} ocr={ocr} cropContext={ctx} selectedZone={zone} onApply={() => {}} />,
-    )
+    render(panel({ ocr, page: page([zone]), selectedZone: zone }))
     fireEvent.click(screen.getByTestId('ocr-scope-page'))
-    fireEvent.click(screen.getByText('run'))
+    run()
     await waitFor(() => expect(ocr.recognizePage).toHaveBeenCalledWith(ctx, undefined, null))
   })
 
   it('explains how to pick a range when no zone is selected', () => {
-    render(
-      <OcrModal open onClose={() => {}} ocr={makeOcr()} cropContext={ctx} onApply={() => {}} />,
-    )
+    render(panel({}))
     expect(screen.getByTestId('ocr-scope-range')).toBeDisabled()
     expect(screen.getByText('rangeHint')).toBeInTheDocument()
   })
 
-  it('disables Apply until there is a result', () => {
-    render(
-      <OcrModal open onClose={() => {}} ocr={makeOcr()} cropContext={ctx} onApply={() => {}} />,
-    )
-    expect(screen.getByText('apply').closest('button')).toBeDisabled()
-  })
-
   it('shows the no-image notice and disables Run when there is no image', () => {
-    render(
-      <OcrModal open onClose={() => {}} ocr={makeOcr()} cropContext={null} onApply={() => {}} />,
-    )
+    render(panel({ cropContext: null }))
     expect(screen.getByText('noImage')).toBeInTheDocument()
-    expect(screen.getByText('run').closest('button')).toBeDisabled()
+    expect(screen.getByTestId('ocr-run-button')).toBeDisabled()
   })
 
-  it('surfaces an engine error', () => {
-    render(
-      <OcrModal
-        open
-        onClose={() => {}}
-        ocr={makeOcr({ status: 'error', error: 'boom' })}
-        cropContext={ctx}
-        onApply={() => {}}
-      />,
-    )
-    expect(screen.getByText('boom')).toBeInTheDocument()
+  it('surfaces an engine error', async () => {
+    render(panel({ ocr: makeOcr({ recognizePage: vi.fn(async () => { throw new Error('boom') }) }) }))
+    run()
+    expect(await screen.findByText('Error: boom')).toBeInTheDocument()
   })
 
   it('says how many regions a range or a page read will replace', () => {
-    const zone = { id: 'r', ulx: 0, uly: 0, lrx: 100, lry: 100 }
-    const pageZones = [
-      zone,
-      { id: 'a', ulx: 10, uly: 10, lrx: 20, lry: 90 },
-      { id: 'b', ulx: 500, uly: 10, lrx: 520, lry: 90 },
-    ]
-    render(
-      <OcrModal open onClose={() => {}} ocr={makeOcr()} cropContext={ctx} selectedZone={zone} pageZones={pageZones} onApply={() => {}} />,
-    )
+    const big = { id: 'r', ulx: 0, uly: 0, lrx: 100, lry: 100 }
+    const zones = [big, { id: 'a', ulx: 10, uly: 10, lrx: 20, lry: 90 }, { id: 'b', ulx: 500, uly: 10, lrx: 520, lry: 90 }]
+    render(panel({ page: page(zones), selectedZone: big }))
     expect(screen.getByTestId('ocr-replace-note')).toHaveTextContent('rangeReplaceNote')
     fireEvent.click(screen.getByTestId('ocr-scope-page'))
     expect(screen.getByTestId('ocr-replace-note')).toHaveTextContent('pageReplaceNote')
@@ -165,8 +168,8 @@ describe('OcrModal', () => {
         check: { placed: 1, unplaced: 1, plainLines: 2, plainChars: 2, problems: [] },
       })),
     })
-    render(<OcrModal open onClose={() => {}} ocr={ocr} cropContext={ctx} onApply={() => {}} />)
-    fireEvent.click(screen.getByText('run'))
+    render(panel({ ocr }))
+    run()
     const notes = await screen.findByTestId('ocr-check-notes')
     expect(notes.querySelectorAll('li')).toHaveLength(1)
   })

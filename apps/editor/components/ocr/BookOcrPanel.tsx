@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl'
 import { buttonClass } from '@nakamura196/react-ui'
 import { Loader2, ScanText } from 'lucide-react'
 import { OcrEngineSelect } from './OcrEngineSelect'
+import { ReadingCompare } from './ReadingCompare'
 import type { UseOcr } from '@/lib/ocr/useOcr'
 import type { CropContext } from '@/lib/ocr/crop'
 import type { OcrDetection } from '@/lib/ocr/types'
@@ -14,7 +15,6 @@ import {
   pagesWithText,
   parsePages,
   withoutFurniture,
-  type ComparedLine,
   type PageNote,
 } from '@/lib/ocr/batch'
 import type { TEIPage } from '@tei-iiif-editor/shared-types'
@@ -52,6 +52,8 @@ interface BookOcrPanelProps {
   onApply: (readings: PageReading[]) => void
   /** "2 / 5" while reading, null otherwise. */
   onProgress: (progress: string | null) => void
+  /** Whether there are readings that closing the document would throw away. */
+  onHasReadings: (has: boolean) => void
   /** Zones of the current page whose lines the reading would lose. */
   onHighlight: (zoneIds: string[]) => void
   onLineHover: (corresp: string | null) => void
@@ -72,6 +74,7 @@ export function BookOcrPanel({
   cropContextOf,
   onApply,
   onProgress,
+  onHasReadings,
   onHighlight,
   onLineHover,
 }: BookOcrPanelProps) {
@@ -116,6 +119,8 @@ export function BookOcrPanel({
   const lossyOut = readable.filter((o) => isLossy(o) && !isIncluded(o)).length
   const toCheck = listed.filter((o) => o.error || o.notes.length > 0 || isEdited(o)).length
   const busy = running !== null
+  // The page panel or a single line is using the engine.
+  const otherBusy = !busy && (ocr.status === 'initializing' || ocr.status === 'running')
   // Pages this engine has read already are not read again until all are.
   const read = new Set(outcomes.flatMap((o) => (o.reading && o.engineId === ocr.engineId ? [o.page] : [])))
   const unread = targets.filter((n) => !read.has(n))
@@ -135,6 +140,12 @@ export function BookOcrPanel({
     onHighlight(lostZones)
     return () => onHighlight(NO_ZONES)
   }, [lostZones, onHighlight])
+
+  const hasReadings = busy || readable.length > 0
+  useEffect(() => {
+    onHasReadings(hasReadings)
+    return () => onHasReadings(false)
+  }, [hasReadings, onHasReadings])
 
   useEffect(() => {
     currentItem.current?.scrollIntoView?.({ block: 'nearest' })
@@ -298,7 +309,7 @@ export function BookOcrPanel({
             <button
               type="button"
               onClick={handleRun}
-              disabled={!targets.length}
+              disabled={!targets.length || otherBusy}
               data-testid="book-ocr-run"
               className={buttonClass(listed.length ? 'secondary' : 'primary', 'md', 'gap-2')}
             >
@@ -369,39 +380,7 @@ export function BookOcrPanel({
                     </div>
                     {isCurrent && o.reading && (
                       <div className="px-3 pb-3" data-testid="book-ocr-compare">
-                        <table className="w-full table-fixed text-sm border-collapse">
-                          <thead>
-                            <tr className="text-left text-xs text-[var(--ds-fg-muted)]">
-                              <th className="p-1 font-medium">{tb('now')}</th>
-                              <th className="p-1 font-medium">{tb('reading')}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {rows.map((row, i) => (
-                              <tr
-                                key={i}
-                                className={`border-t border-[var(--ds-border)] align-top ${
-                                  row.lost ? 'bg-red-100 dark:bg-red-950' : ''
-                                }`}
-                                onMouseEnter={() => onLineHover(row.now[0]?.corresp ?? null)}
-                                onMouseLeave={() => onLineHover(null)}
-                              >
-                                <td className="p-1 break-all">
-                                  <Lines lines={row.now} />
-                                </td>
-                                <td className="p-1 break-all">
-                                  {row.reading.length ? (
-                                    <Lines lines={row.reading} />
-                                  ) : (
-                                    <span className={row.lost ? 'text-red-700 dark:text-red-300' : 'text-[var(--ds-fg-muted)]'}>
-                                      {tb('none')}
-                                    </span>
-                                  )}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                        <ReadingCompare rows={rows} onLineHover={onLineHover} />
                       </div>
                     )}
                   </li>
@@ -430,21 +409,4 @@ export function BookOcrPanel({
       )}
     </div>
   )
-}
-
-/** Lines with the characters that the other side does not have marked. */
-function Lines({ lines }: { lines: ComparedLine[] }) {
-  return lines.map((l, i) => (
-    <div key={i} className="text-[var(--ds-fg)]">
-      {l.parts.map((p, k) =>
-        p.same ? (
-          <span key={k}>{p.text}</span>
-        ) : (
-          <mark key={k} className="bg-amber-200 dark:bg-amber-800 text-inherit">
-            {p.text}
-          </mark>
-        ),
-      )}
-    </div>
-  ))
 }

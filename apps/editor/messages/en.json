@@ -211,7 +211,7 @@
       "pageDoneWithUnplaced": "Put the reading in {count} regions. The {unplaced} lines that came without a position were put in as lines without a region; check them against the image.",
       "bookDone": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet.",
       "bookDoneLostTypes": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet. Some line types could not be carried over on pages {pages}.",
-      "bookBusy": "Several pages are being read. Try again when that has finished or been stopped."
+      "busy": "OCR is running. Try again when it has finished or been stopped."
     },
     "type": "Type",
     "subtype": "Subtype",
@@ -251,9 +251,12 @@
     "darkMode": "Dark mode",
     "language": "Language",
     "leftPanel": {
+      "label": "Left panel",
       "text": "Text",
+      "ocr": "OCR",
       "bookOcr": "Re-read pages"
-    }
+    },
+    "confirmReplaceDocument": "Close the present document and open the dropped file? Unsaved edits and pages re-read together will be lost."
   },
   "Common": {
     "loading": "Loading...",
@@ -315,7 +318,7 @@
   "LoadXML": {
     "title": "Load TEI/XML File",
     "clickToUpload": "Click to upload TEI/XML file",
-    "uploadDescription": "or drag and drop an XML file here",
+    "uploadDescription": "or drop a file anywhere on the page",
     "or": "OR",
     "loadSample": "Load Sample File",
     "japaneseSample": "Japanese Sample",
@@ -338,7 +341,11 @@
     "folderNotSupported": "Requires Chrome or Edge",
     "openZip": "Open .zip",
     "openZipDesc": "Works in any browser",
-    "noTEIInBundle": "No tei.xml found in the bundle."
+    "noTEIInBundle": "No tei.xml found in the bundle.",
+    "dropHere": "Drop to open",
+    "dropKinds": "A TEI/XML file, a .zip or a folder (tei.xml + images/)",
+    "dropOneFile": "Only one can be opened at a time. Drop a single file or folder.",
+    "dropUnsupported": "Only .xml, .zip and folders can be opened."
   },
   "LoadOptions": {
     "title": "Load Options",
@@ -403,7 +410,7 @@
     "rangeLabel": "What to read",
     "rangeWhole": "The whole page",
     "rangeSelected": "Only inside the selected region",
-    "rangeHint": "To read only part of the page, first draw a large region around the text with \"Add region\", select it, then open this dialog. The lines found become new regions and the box you drew is removed.",
+    "rangeHint": "To read only part of the page, first draw a large region around the text with \"Add region\", then select it. The lines found become new regions and the box you drew is removed.",
     "rangeSelectedNote": "Only the selected region is read. The lines found become new regions and the box you drew is removed.",
     "rangeReplaceNote": "The {count} regions already inside the box will be replaced by what is read (Undo brings them back).",
     "check": {
@@ -415,7 +422,6 @@
       "stopped_early": "The reading with positions has far fewer characters than the one without, so it seems to have stopped part-way. Try again with a smaller range."
     },
     "book": {
-      "open": "Re-read several pages",
       "title": "Re-read several pages",
       "description": "Reads the chosen pages one after another and puts the result in place of their present regions and lines. The text does not change until you press Replace. You can go back to the text and work while it reads.",
       "pages": "Pages to read ({total} in all; e.g. 1-10, 15)",
@@ -449,7 +455,8 @@
       "now": "Present text",
       "reading": "New reading",
       "none": "(none)",
-      "clear": "Clear results"
+      "clear": "Clear results",
+      "busy": "Other pages are being read. You can run this when that has finished or been stopped."
     },
     "pageReplaceNote": "The {count} regions and all lines now on this page will be replaced by what is read (Undo brings them back).",
     "applyReplace": "Replace with this reading"

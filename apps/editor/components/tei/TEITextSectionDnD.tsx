@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useEffect, useState } from 'react'
-import { ScanText, SlidersHorizontal, Undo2, Redo2, Rows3, Rows4 } from 'lucide-react'
+import { SlidersHorizontal, Undo2, Redo2, Rows3, Rows4 } from 'lucide-react'
 import { TEIPage, TEILine } from '@/types/tei'
 import { OcrEngineDialog } from '@/components/ocr/OcrEngineDialog'
 import type { OcrEngineMeta } from '@/lib/ocr/types'
@@ -61,7 +61,6 @@ interface TEITextSectionProps {
   /** Run OCR on a single zone and fill its corresponding line. */
   onRunZoneOcr?: (zoneId: string) => void
   /** Open the full-page OCR dialog. */
-  onOpenPageOcr?: () => void
   /** Id of the zone currently being OCR'd (spinner, disables buttons). */
   ocrBusyZoneId?: string | null
   /** OCR engine selection — shared by per-zone and full-page OCR. */
@@ -92,7 +91,6 @@ export function TEITextSectionDnD({
   onLoadFile,
   onLineHover,
   onRunZoneOcr,
-  onOpenPageOcr,
   ocrBusyZoneId,
   ocrEngines,
   ocrEngineId,
@@ -298,17 +296,6 @@ export function TEITextSectionDnD({
             {/* Page-level OCR controls + page navigation + add line */}
             {currentPage && totalPages > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                {onOpenPageOcr && (
-                  <button
-                    onClick={onOpenPageOcr}
-                    title={t('ocr.pageTitle')}
-                    data-testid="page-ocr-button"
-                    className="text-xs px-2 py-1 rounded border border-[var(--ds-border)] text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1"
-                  >
-                    <ScanText className="w-3.5 h-3.5" />
-                    <span className="hidden lg:inline">{t('ocr.page')}</span>
-                  </button>
-                )}
                 {ocrAvailable && (
                   <button
                     onClick={() => setEngineDialogOpen(true)}

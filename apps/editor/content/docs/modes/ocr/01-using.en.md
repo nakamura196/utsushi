@@ -7,7 +7,7 @@ No setting is needed. Repositories without the settings file, and local files, o
 
 ## How to proofread
 
-1. Open a TEI file from the GitHub file list. Load a local file with "Load XML" in the editor.
+1. Open a TEI file from the GitHub file list. Load a local file with "Load XML" in the editor, or drop it on the page.
 2. Compare the image on the left with the list of lines on the right. Double-click a line to correct its text (Enter to confirm, Esc to cancel).
 3. Press "Add region" and click two opposite corners on the image. A new region and an empty line are inserted right after the selected line.
 4. Run OCR on a single region or on the whole page. When done, save to GitHub or download the XML. For classical Chinese books you can also use [TongGuOCR](/docs/modes/ocr/tonggu-ocr).
@@ -16,11 +16,11 @@ No setting is needed. Repositories without the settings file, and local files, o
 
 Read pages of one file again, one after another, with the OCR engine you choose, and replace their present regions and lines.
 
-1. Press "OCR" and open "Re-read several pages".
+1. Press "Re-read pages" at the left edge. The image stays in view, and you can go back to "Text" and work while it reads.
 2. Choose the engine and enter the pages, for example "1-10, 15". You can also pick only the pages that contain a given text.
 3. Press "Read". If you stop half-way, the pages already read can still be used, and "Go on" reads the rest.
-4. Look through the list of pages to check and press "Replace". The text does not change before that.
-5. Compare with the images, then save. One "Undo" takes the whole replacement back.
+4. Press a page in the list: its image is shown, with the present text and the new reading side by side. Long lines that would be lost have a red frame on the image too. Tick the pages to replace and press "Replace". The text does not change before that.
+5. Save. One "Undo" takes the whole replacement back.
 
 - Pages with a status, and pages whose lines have a type (such as a gloss headword), are skipped unless you tick the box. Types are carried over to the lines at the same place.
 - A page is left out of the replacement at first if a long line of its present text (8 characters or more) is not in the reading. Compare it with the image and tick the page to replace it anyway. Missing lines shorter than that are not detected here.

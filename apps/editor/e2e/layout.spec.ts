@@ -25,7 +25,7 @@ test('2-column layout: zone column removed, controls relocated', async ({ page }
   await expect(page.locator('[data-line-key]')).toHaveCount(8)
 
   // Page-level OCR controls live in the text-panel header now.
-  await expect(textPanel.getByTestId('page-ocr-button')).toBeVisible()
+  await expect(textPanel.getByTestId('left-tab-ocr')).toBeVisible()
   await expect(textPanel.getByTestId('ocr-engine-button')).toBeVisible()
 
   // Per-line OCR button shows on lines linked to a zone.

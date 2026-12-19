@@ -5,7 +5,7 @@ This page describes the first steps.
 
 ## First steps
 
-1. **Sign in or load.** Sign in with GitHub to open and save files in your repositories. Without signing in, you can load a TEI/XML file from your computer with "Load XML".
+1. **Sign in or load.** Sign in with GitHub to open and save files in your repositories. Without signing in, you can load a TEI/XML file from your computer with "Load XML", or drop it on the editor.
 2. **Open a file.** Choosing a file on the GitHub page opens the editor that matches the settings file (`.tei-editor.json`). Without that file, it is the OCR proofreading editor.
 3. **Move between pages.** Use the page controls to move to another page. The current page number is shown in the header.
 4. **Save.** Save to GitHub, or download the XML.

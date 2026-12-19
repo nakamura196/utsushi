@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import { useTranslations } from 'use-intl'
 import type { OcrEngineMeta } from '@/lib/ocr/types'
 
@@ -10,7 +11,7 @@ interface OcrEngineSelectProps {
   disabled?: boolean
 }
 
-/** A <select> for picking the OCR engine (used in the full-page OCR modal).
+/** A <select> for picking the OCR engine (used in the OCR panels).
  *  Bound to the shared `ocr.engineId`. Labels come from the `Ocr` namespace. */
 export function OcrEngineSelect({
   engines,
@@ -19,15 +20,17 @@ export function OcrEngineSelect({
   disabled,
 }: OcrEngineSelectProps) {
   const t = useTranslations('Ocr')
+  const id = useId() // two OCR panels are mounted at once
   const selected = engines.find((e) => e.id === engineId)
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor="ocr-engine" className="text-sm font-medium text-[var(--ds-fg)]">
+      <label htmlFor={id} className="text-sm font-medium text-[var(--ds-fg)]">
         {t('engineLabel')}
       </label>
       <select
-        id="ocr-engine"
+        id={id}
+        data-testid="ocr-engine"
         value={engineId}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
