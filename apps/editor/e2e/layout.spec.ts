@@ -60,6 +60,17 @@ test('settings apply to the text; the file panel downloads and opens', async ({ 
   await line.locator('textarea').fill('edited')
   await line.locator('textarea').press('Enter')
   await expect(save).toContainText('未保存')
+  // The way home is next to Save: with edits it asks first.
+  page.once('dialog', (d) => d.dismiss())
+  await page.getByRole('link', { name: 'Utsushi' }).click()
+  await expect(save).toContainText('未保存')
+  // Another language keeps the document and its edits.
+  await page.getByTestId('left-tab-settings').click()
+  await page.getByRole('button', { name: 'English' }).click()
+  await expect(page).toHaveURL(/\/en\/editor/)
+  await expect(save).toContainText('Unsaved')
+  await page.getByRole('button', { name: '日本語' }).click()
+  await expect(save).toContainText('未保存')
   await page.getByTestId('left-tab-file').click()
   const download = page.waitForEvent('download')
   await page.getByTestId('download-xml').click()

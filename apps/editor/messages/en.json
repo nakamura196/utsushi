@@ -280,7 +280,8 @@
       "losesEdits": "Signing in closes this document. Save it first.",
       "signIn": "Sign in with GitHub",
       "signOut": "Sign out"
-    }
+    },
+    "confirmLeave": "Leave this page? Unsaved edits and pages re-read together will be lost."
   },
   "Common": {
     "loading": "Loading...",
@@ -474,7 +475,13 @@
       "reading": "New reading",
       "none": "(none)",
       "clear": "Clear results",
-      "busy": "Other pages are being read. You can run this when that has finished or been stopped."
+      "busy": "Other pages are being read. You can run this when that has finished or been stopped.",
+      "rereadOpen": "Read again…",
+      "reread": "Read again",
+      "no": "Cancel",
+      "rereadAsk": "All {count} pages have been read. Read them again? The present readings stay until new ones arrive.",
+      "rereadAskTime": "All {count} pages have been read. Reading them again takes about {minutes} min. The present readings stay until new ones arrive.",
+      "clearAsk": "Clear the readings of {count} pages? You would have to read the pages again to use them."
     },
     "pageReplaceNote": "The {count} regions and all lines now on this page will be replaced by what is read (Undo brings them back).",
     "applyReplace": "Replace with this reading"

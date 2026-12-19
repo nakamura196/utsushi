@@ -43,7 +43,8 @@ function setup(recognizePage: UseOcr['recognizePage'], initial: TEIPage[], statu
 }
 const run = () => fireEvent.click(screen.getByTestId('book-ocr-run'))
 const applyButton = () => screen.getByTestId('book-ocr-apply')
-const ready = () => waitFor(() => expect(screen.getByTestId('book-ocr-run')).toBeEnabled())
+// Pages left to read, or the question before reading all of them again.
+const ready = () => waitFor(() => expect(screen.getByTestId(/^book-ocr-(run|reread)$/)).toBeEnabled())
 const tick = (n: number) => within(screen.getByTestId(`book-ocr-page-${n}`)).getByRole('checkbox')
 
 describe('BookOcrPanel', () => {
@@ -88,6 +89,56 @@ describe('BookOcrPanel', () => {
     await ready()
     fireEvent.click(applyButton())
     expect(onApply).toHaveBeenCalledWith([0, 1, 2])
+  })
+
+  it('asks before reading everything again, and keeps the readings until new ones come', async () => {
+    const recognize = vi.fn(async () => reading)
+    const { onApply } = setup(recognize, [page(1), page(2), page(3)])
+    run()
+    await ready()
+    fireEvent.click(tick(2)) // the user's own choice
+
+    fireEvent.click(screen.getByTestId('book-ocr-reread'))
+    expect(recognize).toHaveBeenCalledTimes(3) // only asked
+    fireEvent.click(screen.getByText('no'))
+    expect(screen.queryByTestId('book-ocr-reread-confirm')).toBeNull()
+
+    let fail: (e: Error) => void = () => {}
+    recognize.mockResolvedValueOnce(reading).mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+    fireEvent.click(screen.getByTestId('book-ocr-reread'))
+    fireEvent.click(screen.getByTestId('book-ocr-reread-confirm'))
+    await waitFor(() => expect(recognize).toHaveBeenCalledTimes(5))
+    expect(screen.getAllByTestId(/^book-ocr-page-/)).toHaveLength(3)
+    fireEvent.click(screen.getByText('stop'))
+    fail(new Error('aborted'))
+    await ready()
+    expect(tick(2)).not.toBeChecked()
+    fireEvent.click(applyButton())
+    expect(onApply).toHaveBeenCalledWith([0, 2])
+  })
+
+  it('keeps an earlier reading when reading the page again fails', async () => {
+    const recognize = vi.fn(async () => reading)
+    setup(recognize, [page(1), page(2)])
+    run()
+    await ready()
+    recognize.mockRejectedValue(new Error('gone'))
+    fireEvent.click(screen.getByTestId('book-ocr-reread'))
+    fireEvent.click(screen.getByTestId('book-ocr-reread-confirm'))
+    await waitFor(() => expect(recognize).toHaveBeenCalledTimes(4))
+    await ready()
+    expect(tick(1)).toBeChecked()
+    expect(tick(2)).toBeChecked()
+  })
+
+  it('clears the readings only after asking', async () => {
+    setup(vi.fn(async () => reading), [page(1), page(2)])
+    run()
+    await ready()
+    fireEvent.click(screen.getByTestId('book-ocr-clear'))
+    expect(screen.getAllByTestId(/^book-ocr-page-/)).toHaveLength(2)
+    fireEvent.click(screen.getByTestId('book-ocr-clear-confirm'))
+    expect(screen.queryAllByTestId(/^book-ocr-page-/)).toHaveLength(0)
   })
 
   it('shows what a page would lose, and leaves it out until it is ticked', async () => {

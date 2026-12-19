@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'use-intl'
 import { buttonClass } from '@nakamura196/react-ui'
 import { Loader2, ScanText } from 'lucide-react'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import { OcrEngineSelect } from './OcrEngineSelect'
 import { ReadingCompare } from './ReadingCompare'
 import type { UseOcr } from '@/lib/ocr/useOcr'
@@ -87,6 +88,8 @@ export function BookOcrPanel({
   const [outcomes, setOutcomes] = useState<Outcome[]>([])
   const [running, setRunning] = useState<{ done: number; total: number; page: number; minutes: number | null } | null>(null)
   const [stopped, setStopped] = useState(false)
+  /** Milliseconds a page took in the last run. */
+  const [pace, setPace] = useState<number | null>(null)
   /** The user's own ticks. One holds only for the page as it was at the time. */
   const [ticks, setTicks] = useState<ReadonlyMap<number, { include: boolean; source: TEIPage }>>(new Map())
   const cancelled = useRef(false)
@@ -125,6 +128,9 @@ export function BookOcrPanel({
   const read = new Set(outcomes.flatMap((o) => (o.reading && o.engineId === ocr.engineId ? [o.page] : [])))
   const unread = targets.filter((n) => !read.has(n))
   const resuming = unread.length > 0 && unread.length < targets.length
+  // Reading them again takes as long as the first time, so a press of the button asks first.
+  const allRead = targets.length > 0 && unread.length === 0
+  const rereadMinutes = pace && Math.ceil((pace * targets.length) / 60_000)
 
   const current = listed.find((o) => o.page === currentPageIndex + 1)
   const currentReading = current?.reading
@@ -169,13 +175,10 @@ export function BookOcrPanel({
   const handleRun = async () => {
     cancelled.current = false
     const queue = resuming ? unread : targets
-    const queued = new Set(queue)
     const before = targets.length - queue.length
     const total = targets.length
     const engineId = ocr.engineId
     const started = Date.now()
-    setOutcomes((prev) => prev.filter((o) => !queued.has(o.page)))
-    setTicks((prev) => new Map([...prev].filter(([page]) => !queued.has(page))))
     setStopped(false)
     setSettingsOpen(false)
     let failures = 0
@@ -207,7 +210,14 @@ export function BookOcrPanel({
           failures += 1
         }
       }
-      setOutcomes((prev) => [...prev, outcome])
+      // An earlier reading gives way only to a new one, so stopping or failing loses nothing.
+      setOutcomes((prev) =>
+        !outcome.reading && prev.some((o) => o.page === page && o.reading && !o.applied)
+          ? prev
+          : [...prev.filter((o) => o.page !== page), outcome],
+      )
+      if (outcome.reading) setTicks((prev) => new Map([...prev].filter(([p]) => p !== page)))
+      setPace((Date.now() - started) / (done + 1))
       if (failures >= MAX_FAILURES) {
         setStopped(true)
         break
@@ -305,6 +315,20 @@ export function BookOcrPanel({
               <Loader2 className="w-4 h-4 animate-spin" />
               {tb('stop')}
             </button>
+          ) : allRead ? (
+            <ConfirmButton
+              question={
+                rereadMinutes ? tb('rereadAskTime', { count: targets.length, minutes: rereadMinutes }) : tb('rereadAsk', { count: targets.length })
+              }
+              confirmLabel={tb('reread')}
+              cancelLabel={tb('no')}
+              onConfirm={handleRun}
+              disabled={otherBusy}
+              testId="book-ocr-reread"
+            >
+              <ScanText className="w-4 h-4" />
+              {tb('rereadOpen')}
+            </ConfirmButton>
           ) : (
             <button
               type="button"
@@ -393,9 +417,16 @@ export function BookOcrPanel({
 
       {listed.length > 0 && (
         <div className="flex flex-wrap justify-end gap-2 p-3 border-t border-[var(--ds-border)]">
-          <button type="button" onClick={handleClear} disabled={busy} className={buttonClass('secondary', 'md')}>
+          <ConfirmButton
+            question={tb('clearAsk', { count: readable.length })}
+            confirmLabel={tb('clear')}
+            cancelLabel={tb('no')}
+            onConfirm={handleClear}
+            disabled={busy}
+            testId="book-ocr-clear"
+          >
             {tb('clear')}
-          </button>
+          </ConfirmButton>
           <button
             type="button"
             onClick={handleApply}

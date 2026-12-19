@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, Suspense, type MouseEvent as ReactMouseEvent } from 'react'
 import { useRouter, useSearchParams } from '@/src/navigation'
 import '@annotorious/openseadragon/annotorious-openseadragon.css'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
@@ -569,11 +569,27 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     else void handleLoadXML(dropped.content, dropped.fileName, asNew)
   }
   const unsaved = canUndo && savedDoc !== teiDoc
+  // Readings take minutes to make, so leaving asks for them as it does for edits.
+  const losesWork = unsaved || hasReadings
+  const leavingRef = useRef(false) // for GitHub's sign-in, with the edits kept as a draft
+  useEffect(() => {
+    if (!losesWork) return
+    const ask = (e: BeforeUnloadEvent) => {
+      if (!leavingRef.current) e.preventDefault()
+    }
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [losesWork])
+  const askToLeave = (e: ReactMouseEvent) => {
+    // A new tab or window leaves this one as it is.
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return
+    if (losesWork && !confirm(t('confirmLeave'))) e.preventDefault()
+  }
   const offerFile = (file: Dropped) => {
     if (currentGitHubFile) {
       pendingDropRef.current = file
       setShowSaveOptionsDialog(true)
-    } else if (!(unsaved || hasReadings) || confirm(t('confirmReplaceDocument'))) {
+    } else if (!losesWork || confirm(t('confirmReplaceDocument'))) {
       openDrop(file)
     }
   }
@@ -1436,6 +1452,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         { owner: currentGitHubFile.owner, repo: currentGitHubFile.repo, branch: currentGitHubFile.branch, path: currentGitHubFile.path },
         { xml: generateTEIXML(docForSave(teiDoc)), baseText: opened.text, baseSha: opened.sha, editor: 'ocr' },
       )
+      leavingRef.current = !hasReadings
     }
     signIn('github')
   }
@@ -1612,7 +1629,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   return (
     <div className="flex h-screen bg-[var(--ds-surface)]">
       <EditorRail label={t('leftPanel.label')} items={railItems} active={panel} onSelect={setLeftPanel}>
-        <Link href="/" title="Utsushi" className={railItemClass}>
+        <Link href="/" title="Utsushi" onClick={askToLeave} className={railItemClass}>
           <img src="/favicon.svg" alt="Utsushi" className="w-8 h-8" />
         </Link>
         {teiDoc && (
@@ -1635,6 +1652,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         {statusTarget && currentGitHubFile && (
           <Link
             href={booksListHref(currentGitHubFile.owner, currentGitHubFile.repo, currentGitHubFile.branch, folderOf(currentGitHubFile.path))}
+            onClick={askToLeave}
             className={`${railItemClass} text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)]`}
           >
             <ArrowLeft aria-hidden className="w-5 h-5" />
