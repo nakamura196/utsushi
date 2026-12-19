@@ -63,7 +63,11 @@ describe('BookOcrModal', () => {
     fail(new Error('aborted'))
     await waitFor(() => expect(applyButton()).toBeEnabled())
     expect(recognize).toHaveBeenCalledTimes(2)
+    recognize.mockResolvedValue(reading)
+    fireEvent.click(screen.getByText('resume'))
+    await waitFor(() => expect(recognize).toHaveBeenCalledTimes(4)) // pages 2 and 3, not 1 again
+    await waitFor(() => expect(applyButton()).toBeEnabled())
     fireEvent.click(applyButton())
-    expect(onApply.mock.calls[0][0]).toHaveLength(1)
+    expect(onApply.mock.calls[0][0].map((r: { pageIndex: number }) => r.pageIndex)).toEqual([0, 1, 2])
   })
 })

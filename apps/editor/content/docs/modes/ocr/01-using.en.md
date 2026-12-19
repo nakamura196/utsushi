@@ -18,7 +18,7 @@ Read pages of one file again, one after another, with the OCR engine you choose,
 
 1. Press "OCR" and open "Re-read several pages".
 2. Choose the engine and enter the pages, for example "1-10, 15". You can also pick only the pages that contain a given text.
-3. Press "Read". If you stop half-way, the pages already read can still be used.
+3. Press "Read". If you stop half-way, the pages already read can still be used, and "Go on" reads the rest.
 4. Look through the list of pages to check and press "Replace". The text does not change before that.
 5. Compare with the images, then save. One "Undo" takes the whole replacement back.
 

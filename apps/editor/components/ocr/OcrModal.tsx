@@ -73,7 +73,8 @@ export function OcrModal({
   const range = scope === 'range' && selectedZone ? selectedZone : null
 
   const busy = ocr.status === 'initializing' || ocr.status === 'running'
-  const replaceCount = range ? zonesInRange(pageZones, range).length : 0
+  // A whole-page reading takes the place of everything on the page.
+  const replaceCount = range ? zonesInRange(pageZones, range).length : pageZones.length
   const notes = result ? checkNotes(result) : []
 
   const reset = () => {
@@ -156,7 +157,7 @@ export function OcrModal({
             </p>
             {replaceCount > 0 && (
               <p className="text-xs text-[var(--ds-fg-muted)]" data-testid="ocr-replace-note">
-                {t('rangeReplaceNote', { count: replaceCount })}
+                {t(range ? 'rangeReplaceNote' : 'pageReplaceNote', { count: replaceCount })}
               </p>
             )}
           </fieldset>
@@ -276,7 +277,7 @@ export function OcrModal({
             data-testid="ocr-apply-button"
             className={buttonClass('primary', 'md')}
           >
-            {t('apply')}
+            {t(replaceCount > 0 ? 'applyReplace' : 'apply')}
           </button>
         </div>
       </DialogContent>

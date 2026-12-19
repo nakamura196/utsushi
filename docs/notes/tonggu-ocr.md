@@ -56,8 +56,13 @@ one undo restored text and regions. By eye the glosses came out far better than 
 **The body text of the same pages changes too**, and not only for the better: TongGuOCR writes variant glyphs as printed
 (變 became 𠮓 or 变, 會 became 㑹) and read 日 as 曰 once.
 
+**Whole columns go missing on body pages as well.** Reading pages 46-50 in a second run, the list of possibly skipped
+lines named one full column on p. 46 and three on p. 48 (about 18 characters each; not checked against the images).
+Replacing such a page loses text it had, so the list has to be gone through before saving.
+
 **Decisions.**
-- Replace, not append. The one-page dialog appends, which would double the text of a page that has some.
+- Replace, not append. The one-page dialog used to append, which doubled the text of a page that had some; users
+  reported it the same day (for PaddleOCR-VL too), so it now replaces as well.
 - Nothing changes until the user applies, all pages go in as one edit, and nothing is saved automatically.
 - Pages with a status or typed lines are skipped by default.
 - Lines "skipped" in the same words on three or more pages are not reported: that is the holder's label.

@@ -53,8 +53,9 @@ export function BookOcrModal({ open, onClose, ocr, pages, statusPages, cropConte
   const [needle, setNeedle] = useState('')
   const [includeWorked, setIncludeWorked] = useState(false)
   const [outcomes, setOutcomes] = useState<Outcome[]>([])
-  const [running, setRunning] = useState<{ done: number; total: number; page: number } | null>(null)
+  const [running, setRunning] = useState<{ done: number; total: number; page: number; minutes: number | null } | null>(null)
   const [stopped, setStopped] = useState(false)
+  const [ranWith, setRanWith] = useState<string | null>(null)
   const cancelled = useRef(false)
 
   const shownSpec = spec ?? (pages.length ? formatPages(pages.map((_, i) => i + 1)) : '')
@@ -69,15 +70,25 @@ export function BookOcrModal({ open, onClose, ocr, pages, statusPages, cropConte
   const readings = outcomes.flatMap((o) => (o.reading ? [o.reading] : []))
   const toCheck = withoutFurniture(outcomes).filter((o) => o.error || o.notes.length > 0)
   const busy = running !== null
+  // After a stop, the same engine goes on with the pages it has not read.
+  const read = new Set(readings.map((r) => r.pageIndex + 1))
+  const unread = targets.filter((n) => !read.has(n))
+  const resuming = ranWith === ocr.engineId && unread.length > 0 && unread.length < targets.length
 
   const handleRun = async () => {
     cancelled.current = false
-    setOutcomes([])
+    const queue = resuming ? unread : targets
+    const before = targets.length - queue.length
+    const started = Date.now()
+    setRanWith(ocr.engineId)
+    setOutcomes((prev) => (resuming ? prev.filter((o) => o.reading) : []))
     setStopped(false)
     let failures = 0
-    for (const [done, page] of targets.entries()) {
+    for (const [done, page] of queue.entries()) {
       if (cancelled.current) break
-      setRunning({ done, total: targets.length, page })
+      // Two pages in, the pace is a fair guess (the first one also loads the model).
+      const minutes = done < 2 ? null : Math.ceil(((Date.now() - started) / done / 60_000) * (queue.length - done))
+      setRunning({ done: before + done, total: targets.length, page, minutes })
       let outcome: Outcome
       const ctx = cropContextOf(pages[page - 1])
       if (!ctx) {
@@ -118,6 +129,7 @@ export function BookOcrModal({ open, onClose, ocr, pages, statusPages, cropConte
     handleStop()
     setOutcomes([])
     setStopped(false)
+    setRanWith(null)
     setSpec(null)
     onClose()
   }
@@ -198,15 +210,24 @@ export function BookOcrModal({ open, onClose, ocr, pages, statusPages, cropConte
                 className={buttonClass('primary', 'md', 'gap-2')}
               >
                 <ScanText className="w-4 h-4" />
-                {tb('run', { count: targets.length })}
+                {resuming ? tb('resume', { count: unread.length }) : tb('run', { count: targets.length })}
               </button>
             )}
             {running && (
               <span className="text-sm text-[var(--ds-fg-muted)]" role="status">
-                {tb('progress', running)}
+                {tb('progress', { page: running.page, done: running.done, total: running.total })}
+                {running.minutes !== null && ` ${tb('timeLeft', { minutes: running.minutes })}`}
               </span>
             )}
           </div>
+          {running && (
+            <progress
+              className="w-full accent-blue-600"
+              aria-label={tb('title')}
+              value={running.done}
+              max={running.total}
+            />
+          )}
 
           {outcomes.length > 0 && (
             <div className="flex flex-col gap-2" data-testid="book-ocr-results">

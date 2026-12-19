@@ -127,26 +127,6 @@ function zonesOf(created: CreatedZoneLine[]): TEIZone[] {
   return created.flatMap((c) => (c.zone ? [c.zone] : []))
 }
 
-/** Append created zones + lines to the given page. Returns a new document. */
-export function appendZonesAndLines(
-  doc: TEIDocument,
-  pageIndex: number,
-  created: CreatedZoneLine[],
-): TEIDocument {
-  if (created.length === 0) return doc
-  return {
-    ...doc,
-    pages: doc.pages.map((page, idx) => {
-      if (idx !== pageIndex) return page
-      return {
-        ...page,
-        zones: [...page.zones, ...zonesOf(created)],
-        lines: [...page.lines, ...created.map((c) => c.line)],
-      }
-    }),
-  }
-}
-
 /** The zones already on the page that a range covers: those whose centre lies
  *  inside it (the same rule as Local OCR's `reading.merge`). The range itself
  *  is not counted. */
@@ -229,7 +209,8 @@ const isPlain = (line: TEILine) => (!line.type || line.type === 'line') && !line
  *
  *  Types a person gave to lines (headword, colophon, ...) are carried over: a new
  *  line takes the type and subtype of the old line whose zone it overlaps most,
- *  if they share at least half of the smaller one. `lostTypes` counts the typed
+ *  if they share at least half of the smaller one — unless the user chose a type for
+ *  this reading. `lostTypes` counts the typed
  *  lines that no new line took over from, so the user can be told.
  *
  *  Returns the document unchanged when nothing was read. */
@@ -250,7 +231,7 @@ export function replacePageWithOcr(
 
   const takenOver = new Set<TEILine>()
   const lines = created.map(({ zone, line }) => {
-    if (!zone) return line
+    if (!zone || !isPlain(line)) return line
     let best: TEILine | null = null
     let most = 0
     for (const o of old) {

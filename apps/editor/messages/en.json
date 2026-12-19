@@ -351,7 +351,7 @@
   },
   "Ocr": {
     "pageTitle": "Page OCR",
-    "pageDescription": "Recognise text on the page image and add the results as new regions and lines.",
+    "pageDescription": "Recognise text on the page image and put the results in as regions and lines.",
     "engineLabel": "OCR engine",
     "engineDialogDescription": "Choose the engine used for both per-zone and full-page OCR.",
     "localAppLink": "Get Local OCR (an OCR app that runs on this computer)",
@@ -433,8 +433,12 @@
         "missed": "{count, plural, one {# line} other {# lines}} may have been skipped ({lines})",
         "unplaced": "{count, plural, one {# line has} other {# lines have}} no position",
         "length": "the amount of text changed a lot ({before} to {after} characters)"
-      }
-    }
+      },
+      "resume": "{count, plural, one {Go on (# page left)} other {Go on (# pages left)}}",
+      "timeLeft": "About {minutes} min left"
+    },
+    "pageReplaceNote": "The {count} regions and all lines now on this page will be replaced by what is read (Undo brings them back).",
+    "applyReplace": "Replace with this reading"
   },
   "NewsPage": {
     "title": "News",

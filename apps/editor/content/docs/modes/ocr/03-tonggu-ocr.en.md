@@ -53,7 +53,7 @@ The region you drew is replaced by one region per line.
 
 ## Read a whole page
 
-On a page without regions, press "OCR" and run it on the whole page. Page 2 of the sample is ready for this.
+Press "OCR" and run it on the whole page. If the page already has regions or lines, the reading replaces them ("Undo" brings them back). Page 2 of the sample is ready for this.
 
 TongGuOCR sometimes skips lines. Lines that may have been skipped are listed before you add the result.
 

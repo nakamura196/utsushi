@@ -351,7 +351,7 @@
   },
   "Ocr": {
     "pageTitle": "ページ OCR",
-    "pageDescription": "ページ画像の文字を認識し、結果を新しい領域・行として追加します。",
+    "pageDescription": "ページ画像の文字を認識し、結果を領域と行に入れます。",
     "engineLabel": "OCR エンジン",
     "engineDialogDescription": "領域ごと／ページ全体の OCR で使うエンジンを選びます。",
     "localAppLink": "Local OCR（このパソコンで動く OCR アプリ）を入手する",
@@ -433,8 +433,12 @@
         "missed": "読み飛ばしたかもしれない行が {count} 行あります（{lines}）",
         "unplaced": "位置の付かなかった行が {count} 行あります",
         "length": "文字数が大きく変わりました（{before} → {after} 字）"
-      }
-    }
+      },
+      "resume": "続きを読む（残り {count} ページ）",
+      "timeLeft": "残り約 {minutes} 分"
+    },
+    "pageReplaceNote": "このページの今の領域 {count} 件と、すべての行は、読んだ結果に置き換わります（「元に戻す」で戻せます）。",
+    "applyReplace": "読んだ結果に差し替える"
   },
   "NewsPage": {
     "title": "お知らせ",

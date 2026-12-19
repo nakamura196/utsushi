@@ -1,7 +1,6 @@
 import {
   upsertLineForZone,
   detectionsToZonesAndLines,
-  appendZonesAndLines,
   materializeLinesForZones,
   replaceRangeWithOcr,
   zonesInRange,
@@ -158,20 +157,6 @@ describe('detectionsToZonesAndLines', () => {
     const [c] = detectionsToZonesAndLines([{ box: [0, 0, 10, 10], text: 'a' }], seqId, { type: ' ', subtype: '' })
     expect(c.line.type).toBe('line')
     expect('subtype' in c.line).toBe(false)
-  })
-})
-
-describe('appendZonesAndLines', () => {
-  it('appends created zones and lines to the page', () => {
-    const created = detectionsToZonesAndLines([{ box: [0, 0, 10, 10], text: 'a' }], seqId)
-    const next = appendZonesAndLines(makeDoc(), 1, created)
-    expect(next.pages[1].zones).toHaveLength(1)
-    expect(next.pages[1].lines).toHaveLength(1)
-  })
-
-  it('returns the same document for an empty list', () => {
-    const doc = makeDoc()
-    expect(appendZonesAndLines(doc, 0, [])).toBe(doc)
   })
 })
 

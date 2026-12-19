@@ -42,6 +42,13 @@ describe('OcrModal', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('says that a page with regions will be replaced', () => {
+    const pageZones = [{ id: 'z1', ulx: 0, uly: 0, lrx: 9, lry: 9 }]
+    render(<OcrModal open onClose={() => {}} ocr={makeOcr()} cropContext={ctx} pageZones={pageZones} onApply={vi.fn()} />)
+    expect(screen.getByText('pageReplaceNote')).toBeInTheDocument()
+    expect(screen.getByText('applyReplace')).toBeInTheDocument()
+  })
+
   it('gives the chosen type and subtype to the lines on apply', async () => {
     const ocr = makeOcr()
     const onApply = vi.fn()
@@ -132,7 +139,7 @@ describe('OcrModal', () => {
     expect(screen.getByText('boom')).toBeInTheDocument()
   })
 
-  it('says how many regions a range read will replace', () => {
+  it('says how many regions a range or a page read will replace', () => {
     const zone = { id: 'r', ulx: 0, uly: 0, lrx: 100, lry: 100 }
     const pageZones = [
       zone,
@@ -142,9 +149,9 @@ describe('OcrModal', () => {
     render(
       <OcrModal open onClose={() => {}} ocr={makeOcr()} cropContext={ctx} selectedZone={zone} pageZones={pageZones} onApply={() => {}} />,
     )
-    expect(screen.getByTestId('ocr-replace-note')).toBeInTheDocument()
+    expect(screen.getByTestId('ocr-replace-note')).toHaveTextContent('rangeReplaceNote')
     fireEvent.click(screen.getByTestId('ocr-scope-page'))
-    expect(screen.queryByTestId('ocr-replace-note')).toBeNull()
+    expect(screen.getByTestId('ocr-replace-note')).toHaveTextContent('pageReplaceNote')
   })
 
   it('lists what the reading check found before applying', async () => {

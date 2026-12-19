@@ -51,7 +51,6 @@ import type { OcrDetection } from '@/lib/ocr/types'
 import {
   upsertLineForZone,
   detectionsToZonesAndLines,
-  appendZonesAndLines,
   replacePageWithOcr,
   replaceRangeWithOcr,
   materializeLinesForZones,
@@ -1275,7 +1274,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     }
   }, [buildCropContext, currentPage, ocr, handleUpsertLineForZone, showSnackbar, t])
 
-  // Full-page OCR: create a zone + line for each detection (in declared px).
+  // Full-page OCR: a zone + line for each detection (in declared px), in place of
+  // what the page had.
   // When only a range was read, what was read replaces what the page had
   // inside that range, in its place in the reading order (replaceRangeWithOcr);
   // the zone drawn to mark the range goes too. Lines the engine could not
@@ -1285,12 +1285,12 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     const created = detectionsToZonesAndLines(detections, undefined, attrs)
     if (!created.length) return
 
-    if (rangeZoneId) setSelectedZoneId(null)
+    setSelectedZoneId(null)
     setTeiDoc(prevDoc => {
       if (!prevDoc) return prevDoc
       return rangeZoneId
         ? replaceRangeWithOcr(prevDoc, currentPageIndex, rangeZoneId, created)
-        : appendZonesAndLines(prevDoc, currentPageIndex, created)
+        : replacePageWithOcr(prevDoc, currentPageIndex, created).doc
     })
     // Zones may have been removed and inserted mid-list (their numbers shift),
     // so redraw the rectangles from the document rather than patching them.
