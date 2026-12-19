@@ -138,6 +138,32 @@ describe('recognizeImage', () => {
     expect(drawn).toEqual([])
   })
 
+  describe('when the app can find the lines itself', () => {
+    const withLines = () =>
+      ok({ engines: [{ id: 'tonggu-ocr', ready: true, modes_ready: ['text', 'lines'] }] })
+
+    it('takes text and boxes from one reading', async () => {
+      const lines = [line('甲乙丙丁', 20), { text: '戊己庚辛', box: null }]
+      const fn = mockFetch(withLines(), ok({ width: 500, height: 400, lines }))
+      const result = await new TongguLocalOcrEngine().recognizeImage(page)
+      expect(result.detections).toEqual([
+        { text: '甲乙丙丁', box: [40, 0, 10, 100] },
+        { text: '戊己庚辛', box: null },
+      ])
+      expect(fn).toHaveBeenCalledTimes(2)
+      expect(bodyOf(fn, 1)).toMatchObject({ engine: 'tonggu-ocr', mode: 'lines' })
+    })
+
+    it('reads a drawn range the older way', async () => {
+      const fn = mockFetch(withLines(), text, ok({ width: 500, height: 400, lines: [] }))
+      registerEngine({ id: 'ndl-koten' } as never, () => ({
+        recognizeImage: async () => ({ text: '', detections: [] }),
+      }) as unknown as OcrEngine)
+      await new TongguLocalOcrEngine().recognizeImage(page, { range: true })
+      expect(bodyOf(fn, 1)).not.toHaveProperty('mode')
+    })
+  })
+
   it('names the lines only the other reading has, leaving out the ruler', async () => {
     const lines = [line('甲乙丙丁', 30), line('戊己庚辛', 20), line('壬癸子丑', 10), line('170123456', 0)]
     mockFetch(engines(), text, ok({ width: 500, height: 400, lines }))

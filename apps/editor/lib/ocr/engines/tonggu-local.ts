@@ -3,6 +3,10 @@
 // (`paddle-local.ts`) and is always called through `POST /v1/ocr`; the older
 // launcher scripts do not have it.
 //
+// Versions after 0.1.15 can find the lines themselves (mode "lines", a detector made
+// for this model) and return text and boxes together. A whole page is read that
+// way when the app says the mode is ready. Otherwise the rest of this applies.
+//
 // The model returns text only, so where the lines are has to come from
 // elsewhere. Measured on 酉蓮社 pages against the proofread TEI (2026-12-18;
 // two body pages of 20 lines, one 音釋 page full of 割注):
@@ -125,6 +129,8 @@ function isAbort(e: unknown): boolean {
 
 export class TongguLocalOcrEngine implements OcrEngine {
   readonly meta = TONGGU_LOCAL_META
+  /** Whether the app can read with positions right now. Set by `init`. */
+  private findsLines = false
 
   /** Check that the app is open and has the model. `/health` would not do: it
    *  reports on PaddleOCR-VL, which the user may not have downloaded. */
@@ -145,7 +151,7 @@ export class TongguLocalOcrEngine implements OcrEngine {
       })
     }
     const payload = res.ok ? await res.json().catch(() => null) : null
-    const engines: { id?: unknown; ready?: unknown }[] = Array.isArray(payload?.engines)
+    const engines: { id?: unknown; ready?: unknown; modes_ready?: unknown }[] = Array.isArray(payload?.engines)
       ? payload.engines
       : []
     const engine = engines.find((e) => e.id === ENGINE)
@@ -155,6 +161,7 @@ export class TongguLocalOcrEngine implements OcrEngine {
     if (!engine.ready) {
       throw new OcrError('tongguNotFetched', 'TongGuOCR has not been downloaded in Local OCR yet.')
     }
+    this.findsLines = Array.isArray(engine.modes_ready) && engine.modes_ready.includes('lines')
   }
 
   async recognizeRegion(input: OcrInput, opts?: RecognizeOptions): Promise<OcrResult> {
@@ -167,6 +174,12 @@ export class TongguLocalOcrEngine implements OcrEngine {
   async recognizeImage(input: OcrInput, opts?: RecognizeOptions): Promise<OcrResult> {
     await this.init({ onProgress: opts?.onProgress, signal: opts?.signal })
     opts?.onProgress?.({ phase: 'recognize', message: 'recognizing' })
+    // Only pages were measured this way, so a drawn range keeps the older one.
+    if (this.findsLines && !opts?.range) {
+      const reply = await this.read(input, PAGE_MAX_PIXELS, opts?.signal, 'lines')
+      const { text, detections, raw } = toPageResult(input, reply)
+      return { text, detections, raw }
+    }
     // A range can be as small as one gloss, so it gets the margin as well.
     const payload = opts?.range
       ? await this.read(withMargin(input), RANGE_MAX_PIXELS, opts?.signal)
@@ -188,12 +201,17 @@ export class TongguLocalOcrEngine implements OcrEngine {
     input: OcrInput,
     maxPixels: number,
     signal?: AbortSignal,
+    mode?: 'lines',
   ): Promise<{ text?: unknown } | null> {
     const res = await fetch(`${resolveEndpoint()}/v1/ocr`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal,
-      body: JSON.stringify({ engine: ENGINE, image: toJpegDataUrl(input, maxPixels) }),
+      body: JSON.stringify({
+        engine: ENGINE,
+        image: toJpegDataUrl(input, maxPixels),
+        ...(mode ? { mode } : {}),
+      }),
     })
     if (!res.ok) {
       throw new OcrError('tongguHttp', `TongGuOCR returned ${res.status} ${res.statusText}`, {
