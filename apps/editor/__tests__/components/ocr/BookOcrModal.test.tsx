@@ -70,4 +70,21 @@ describe('BookOcrModal', () => {
     fireEvent.click(applyButton())
     expect(onApply.mock.calls[0][0].map((r: { pageIndex: number }) => r.pageIndex)).toEqual([0, 1, 2])
   })
+
+  it('leaves out a page that would lose a long line until it is ticked', async () => {
+    const long = page(2)
+    long.lines[0].text = '時魔恐怖而大驚怪自念言'
+    const { onApply } = setup(vi.fn(async () => reading), [page(1), long])
+    run()
+    await screen.findByTestId('book-ocr-left-out')
+    const tick = screen.getByRole('checkbox', { name: 'include' })
+    expect(tick).not.toBeChecked()
+    fireEvent.click(tick)
+    expect(tick).toBeChecked()
+    expect(screen.queryByTestId('book-ocr-left-out')).toBeNull()
+    fireEvent.click(tick)
+    await waitFor(() => expect(applyButton()).toBeEnabled())
+    fireEvent.click(applyButton())
+    expect(onApply.mock.calls[0][0].map((r: { pageIndex: number }) => r.pageIndex)).toEqual([0])
+  })
 })

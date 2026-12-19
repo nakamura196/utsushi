@@ -55,6 +55,8 @@ export function BookOcrModal({ open, onClose, ocr, pages, statusPages, cropConte
   const [outcomes, setOutcomes] = useState<Outcome[]>([])
   const [running, setRunning] = useState<{ done: number; total: number; page: number; minutes: number | null } | null>(null)
   const [stopped, setStopped] = useState(false)
+  /** Pages whose tick the user changed. */
+  const [flipped, setFlipped] = useState<ReadonlySet<number>>(new Set())
   const [ranWith, setRanWith] = useState<string | null>(null)
   const cancelled = useRef(false)
 
@@ -68,6 +70,17 @@ export function BookOcrModal({ open, onClose, ocr, pages, statusPages, cropConte
   const found = useMemo(() => pagesWithText(pages, needle), [pages, needle])
 
   const readings = outcomes.flatMap((o) => (o.reading ? [o.reading] : []))
+  // A page that would lose long lines is left out until the user ticks it.
+  const isLossy = (o: Outcome) => o.notes.some((n) => n.key === 'lost')
+  const isIncluded = (o: Outcome) => isLossy(o) === flipped.has(o.page)
+  const included = outcomes.flatMap((o) => (o.reading && isIncluded(o) ? [o.reading] : []))
+  const leftOut = readings.length - included.length
+  const toggle = (page: number) =>
+    setFlipped((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(page)) next.add(page)
+      return next
+    })
   const toCheck = withoutFurniture(outcomes).filter((o) => o.error || o.notes.length > 0)
   const busy = running !== null
   // After a stop, the same engine goes on with the pages it has not read.
@@ -82,6 +95,7 @@ export function BookOcrModal({ open, onClose, ocr, pages, statusPages, cropConte
     const started = Date.now()
     setRanWith(ocr.engineId)
     setOutcomes((prev) => (resuming ? prev.filter((o) => o.reading) : []))
+    if (!resuming) setFlipped(new Set())
     setStopped(false)
     let failures = 0
     for (const [done, page] of queue.entries()) {
@@ -128,6 +142,7 @@ export function BookOcrModal({ open, onClose, ocr, pages, statusPages, cropConte
   const handleClose = () => {
     handleStop()
     setOutcomes([])
+    setFlipped(new Set())
     setStopped(false)
     setRanWith(null)
     setSpec(null)
@@ -135,14 +150,15 @@ export function BookOcrModal({ open, onClose, ocr, pages, statusPages, cropConte
   }
 
   const handleApply = () => {
-    onApply(readings)
+    onApply(included)
     handleClose()
   }
 
   const noteText = (n: PageNote) => {
-    if (n.key === 'missed') return tb('notes.missed', { count: n.lines.length, lines: n.lines.join(' / ') })
-    const { key, ...values } = n
-    return tb(`notes.${key}`, values)
+    if (n.key === 'missed' || n.key === 'lost') return tb(`notes.${n.key}`, { count: n.lines.length, lines: n.lines.join(' / ') })
+    if (n.key === 'unplaced') return tb('notes.unplaced', { count: n.count })
+    if (n.key === 'length') return tb('notes.length', { before: n.before, after: n.after })
+    return tb(`notes.${n.key}`)
   }
 
   return (
@@ -235,12 +251,29 @@ export function BookOcrModal({ open, onClose, ocr, pages, statusPages, cropConte
               <p className="text-sm text-[var(--ds-fg)]">
                 {tb('summary', { read: readings.length, check: toCheck.length })}
               </p>
+              {leftOut > 0 && (
+                <p className="text-sm text-[var(--ds-fg)]" data-testid="book-ocr-left-out">
+                  {tb('leftOut', { count: leftOut })}
+                </p>
+              )}
               {toCheck.length > 0 && (
-                <ul className="text-sm text-amber-700 dark:text-amber-400 list-disc pl-5 max-h-60 overflow-auto">
+                <ul className="flex flex-col gap-2 text-sm text-amber-700 dark:text-amber-400 max-h-60 overflow-auto">
                   {toCheck.map((o) => (
                     <li key={o.page}>
-                      {tb('page', { page: o.page })}: {o.error ?? o.notes.map(noteText).join(' / ')}
-                      {!o.reading && ` ${tb('kept')}`}
+                      <label className="flex items-start gap-2">
+                        <input
+                          type="checkbox"
+                          className="mt-1 shrink-0"
+                          aria-label={tb('include', { page: o.page })}
+                          checked={!!o.reading && isIncluded(o)}
+                          disabled={!o.reading}
+                          onChange={() => toggle(o.page)}
+                        />
+                        <span>
+                          {tb('page', { page: o.page })}: {o.error ?? o.notes.map(noteText).join(' / ')}
+                          {!(o.reading && isIncluded(o)) && ` ${tb('kept')}`}
+                        </span>
+                      </label>
                     </li>
                   ))}
                 </ul>
@@ -256,11 +289,11 @@ export function BookOcrModal({ open, onClose, ocr, pages, statusPages, cropConte
           <button
             type="button"
             onClick={handleApply}
-            disabled={busy || !readings.length}
+            disabled={busy || !included.length}
             data-testid="book-ocr-apply"
             className={buttonClass('primary', 'md')}
           >
-            {tb('apply', { count: readings.length })}
+            {tb('apply', { count: included.length })}
           </button>
         </div>
       </DialogContent>

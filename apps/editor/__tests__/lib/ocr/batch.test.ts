@@ -1,4 +1,4 @@
-import { formatPages, judgeReading, pagesWithText, parsePages, withoutFurniture } from '@/lib/ocr/batch'
+import { formatPages, judgeReading, lostLines, pagesWithText, parsePages, withoutFurniture } from '@/lib/ocr/batch'
 import { replacePageWithOcr } from '@/lib/ocr/apply'
 import type { TEIDocument, TEILine, TEIPage, TEIZone } from '@tei-iiif-editor/shared-types'
 
@@ -34,12 +34,41 @@ describe('judgeReading', () => {
     expect(judgeReading(old, { text: '', detections: [det('一')], check }).usable).toBe(false)
   })
   it('points out what to look at', () => {
-    const r = judgeReading(old, { text: '', detections: [det('一二三', null)], missed: ['四'] })
+    const r = judgeReading(old, { text: '', detections: [det('一二三', null)], missed: ['版心'] })
     expect(r).toEqual({
       usable: true,
-      notes: [{ key: 'missed', lines: ['四'] }, { key: 'unplaced', count: 1 }, { key: 'length', before: 20, after: 3 }],
+      notes: [
+        { key: 'lost', lines: ['一二三四五六七八九十一二三四五六七八九十'] },
+        { key: 'missed', lines: ['版心'] },
+        { key: 'unplaced', count: 1 }, { key: 'length', before: 20, after: 3 }],
     })
   })
+})
+
+describe('lostLines', () => {
+  const now = page([line('a', '時魔恐怖而大驚怪自念言何所爲審是菩薩者欲'), line('b', '變化經卷第三如是我聞一時佛在'), line('c', '彷彿')])
+  it('finds a long line the reading left out, and not a short one', () => {
+    expect(lostLines(now, ['變化經卷第三如是我聞一時佛在'])).toEqual(['時魔恐怖而大驚怪自念言何所爲審是菩薩者欲'])
+  })
+  it('is not fooled by the same phrases elsewhere on the page', () => {
+    // 039-03, page 46: the two passages run parallel
+    const a = ['其上復次目連於是三千大千刹土南方去是萬八', '千四天下世界名羅陀那三披有世界其世界有三']
+    const b = '去是四天下二萬二千四天下其世界名羅陀那質'
+    const p = page([...a, b, '多其世界有七寶黃金白銀瑠璃水精禍禍赤真珠'].map((t, i) => line(`${i}`, t)))
+    expect(lostLines(p, [...a, '多其世界有七寶黃金白銀瑠璃水精碼碯赤眞珠'])).toEqual([b])
+  })
+  it('ignores rulers and blanks', () => {
+    expect(lostLines(page([line('a', '撮影…………………'), line('b', '□□□□□□□□□')]), ['別'])).toEqual([])
+  })
+  it('allows for other glyphs and other line breaks', () => {
+    expect(lostLines(now, ['時魔恐怖而大驚恠自念言', '何所為審是菩薩者欲变化經', '卷苐三如是我聞一時佛在'])).toEqual([])
+  })
+})
+
+it('does not name a lost line twice', () => {
+  const text = '時魔恐怖而大驚怪自念言何所爲審是菩薩者欲'
+  const r = judgeReading(page([line('a', text)]), { text: '', detections: [det('別の行')], missed: [text.replace('爲', '為'), '版心'] })
+  expect(r.notes.filter((n) => 'lines' in n)).toEqual([{ key: 'lost', lines: [text] }, { key: 'missed', lines: ['版心'] }])
 })
 
 it('does not report what is in every photograph', () => {

@@ -40,14 +40,63 @@ export function pagesWithText(pages: TEIPage[], needle: string): number[] {
 
 export type PageNote =
   | { key: 'empty' | 'broken' }
-  | { key: 'missed'; lines: string[] }
+  | { key: 'lost' | 'missed'; lines: string[] }
   | { key: 'unplaced'; count: number }
   | { key: 'length'; before: number; after: number }
 
 const chars = (texts: string[]) => texts.join('').replace(/\s/g, '').length
 
+/** In Chinese characters. Shorter lines are glosses and titles, which engines cut
+ *  in different places. */
+const LONG_LINE = 8
+/** A line of which less than this share is found in its place was not read. Measured
+ *  on 12 pages: skipped lines had 0.05 or less, misread ones 0.5 or more. */
+const FOUND_SHARE = 0.3
+
+const squeeze = (text: string) => text.replace(/\s/g, '')
+
+/** Which characters of `a` a longest common subsequence with `b` uses. */
+function matched(a: string[], b: string[]): boolean[] {
+  const w = b.length + 1
+  const best = new Uint16Array((a.length + 1) * w)
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      best[i * w + j] =
+        a[i] === b[j] ? best[(i + 1) * w + j + 1] + 1 : Math.max(best[(i + 1) * w + j], best[i * w + j + 1])
+    }
+  }
+  const hits = a.map(() => false)
+  for (let i = 0, j = 0; i < a.length && j < b.length; ) {
+    if (a[i] === b[j]) {
+      hits[i++] = true
+      j++
+    } else if (best[(i + 1) * w + j] >= best[i * w + j + 1]) i++
+    else j++
+  }
+  return hits
+}
+
+/** The page's long lines that the reading does not have: replacing the page would
+ *  delete them. Compared with the present text, so it works for every engine, and in
+ *  reading order, because a sutra repeats its phrases within a page. */
+export function lostLines(page: TEIPage, texts: string[]): string[] {
+  const lines = page.lines.map((l) => squeeze(l.text))
+  const hits = matched([...lines.join('')], [...squeeze(texts.join(''))])
+  let at = 0
+  return lines.filter((l) => {
+    const length = [...l].length
+    const found = hits.slice(at, (at += length)).filter(Boolean).length
+    return (l.match(/\p{Script=Han}/gu) ?? []).length >= LONG_LINE && found < length * FOUND_SHARE
+  })
+}
+
+/** Whether two readings are of the same line. */
+const sameLine = (a: string, b: string) =>
+  matched([...a], [...b]).filter(Boolean).length >= Math.max([...a].length, [...b].length) / 2
+
 /** Judge a reading against what the page had. `usable` is false when the old
- *  text should stay: nothing was read, or the engine says it broke down. */
+ *  text should stay: nothing was read, or the engine says it broke down. A `lost`
+ *  note means that replacing the page would delete text; the user has to ask for it. */
 export function judgeReading(page: TEIPage, result: OcrResult): { usable: boolean; notes: PageNote[] } {
   const texts = result.detections.map((d) => d.text.trim()).filter(Boolean)
   if (!texts.length) return { usable: false, notes: [{ key: 'empty' }] }
@@ -56,7 +105,9 @@ export function judgeReading(page: TEIPage, result: OcrResult): { usable: boolea
     return { usable: false, notes: [{ key: 'broken' }] }
   }
   const notes: PageNote[] = []
-  const missed = result.missed ?? []
+  const lost = lostLines(page, texts)
+  if (lost.length) notes.push({ key: 'lost', lines: lost })
+  const missed = (result.missed ?? []).filter((m) => !lost.some((l) => sameLine(l, squeeze(m))))
   if (missed.length) notes.push({ key: 'missed', lines: missed })
   const unplaced = result.detections.filter((d) => !d.box).length
   if (unplaced) notes.push({ key: 'unplaced', count: unplaced })

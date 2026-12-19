@@ -432,10 +432,13 @@
         "broken": "読み取りが途中で崩れました",
         "missed": "読み飛ばしたかもしれない行が {count} 行あります（{lines}）",
         "unplaced": "位置の付かなかった行が {count} 行あります",
-        "length": "文字数が大きく変わりました（{before} → {after} 字）"
+        "length": "文字数が大きく変わりました（{before} → {after} 字）",
+        "lost": "いまの本文にある長い行のうち、読んだ結果に無いものが {count} 行あります（{lines}）"
       },
       "resume": "続きを読む（残り {count} ページ）",
-      "timeLeft": "残り約 {minutes} 分"
+      "timeLeft": "残り約 {minutes} 分",
+      "leftOut": "長い行が消えてしまう {count} ページは、差し替えから外しています。差し替えるときは、ページにチェックを入れてください。",
+      "include": "{page} ページを差し替える"
     },
     "pageReplaceNote": "このページの今の領域 {count} 件と、すべての行は、読んだ結果に置き換わります（「元に戻す」で戻せます）。",
     "applyReplace": "読んだ結果に差し替える"

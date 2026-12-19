@@ -432,10 +432,13 @@
         "broken": "the reading broke down",
         "missed": "{count, plural, one {# line} other {# lines}} may have been skipped ({lines})",
         "unplaced": "{count, plural, one {# line has} other {# lines have}} no position",
-        "length": "the amount of text changed a lot ({before} to {after} characters)"
+        "length": "the amount of text changed a lot ({before} to {after} characters)",
+        "lost": "{count, plural, one {# long line} other {# long lines}} of the present text not in the reading ({lines})"
       },
       "resume": "{count, plural, one {Go on (# page left)} other {Go on (# pages left)}}",
-      "timeLeft": "About {minutes} min left"
+      "timeLeft": "About {minutes} min left",
+      "leftOut": "{count, plural, one {# page is} other {# pages are}} left out of the replacement, because long lines would be lost. Tick a page to replace it anyway.",
+      "include": "Replace page {page}"
     },
     "pageReplaceNote": "The {count} regions and all lines now on this page will be replaced by what is read (Undo brings them back).",
     "applyReplace": "Replace with this reading"

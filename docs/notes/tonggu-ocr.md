@@ -60,6 +60,15 @@ one undo restored text and regions. By eye the glosses came out far better than 
 lines named one full column on p. 46 and three on p. 48 (about 18 characters each; not checked against the images).
 Replacing such a page loses text it had, so the list has to be gone through before saving.
 
+**Pages that would lose a long line are left out of the replacement** until the user ticks them. A line is lost when
+under 30 % of its characters are matched by a longest common subsequence of the page's present text and the reading.
+Measured on 039-03 pp. 44-53, 64, 65 with both engines (23 readings; p. 65 gave 422 with PaddleOCR-VL): the four skipped
+columns (one on p. 46, three on p. 48, all by TongGuOCR) had 0-5 %, lines that were only misread 50 % or more.
+Rejected: the list of possibly skipped lines as the signal (it holds the title in the fold, which is not in the text,
+and exists for TongGuOCR only); the share of character pairs found anywhere on the page (63 % for the skipped column of
+p. 46, because the passages run parallel). Limits: one book; lines under 8 characters are not judged; a reading in
+another order can be held back without need.
+
 **Decisions.**
 - Replace, not append. The one-page dialog used to append, which doubled the text of a page that had some; users
   reported it the same day (for PaddleOCR-VL too), so it now replaces as well.
