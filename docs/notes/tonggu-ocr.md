@@ -178,3 +178,28 @@ errors of the TEI.
 **Limits.** Two books of plain text and onshaku, one of dharani; one reading each. Lines whose box PaddleOCR-VL did not give, or which it
 joined with a neighbour, still have no region: 39 of 216 on 020-02 p. 24. The left half of that page was not compared in
 this run, because PaddleOCR-VL failed on it twice.
+
+## 2026-12-19: boxes from a line detector in Local OCR
+
+Local OCR gains a mode for TongGuOCR that finds the lines first (the authors' own detector), reads the page in blocks of
+several lines, and returns text and boxes together (nakamura196/local-ocr#77, not released yet). It reports the mode in
+`modes_ready` of `/v1/engines`.
+
+**Change** (`lib/ocr/engines/tonggu-local.ts`). When `modes_ready` has `lines`, a whole page is read once in that mode. The
+second reading by PaddleOCR-VL, the matching in `align.ts` and the list of skipped lines are not used then. Without it,
+everything stays as it was.
+
+**Measured** at the size the editor sends (2400 × 2400 pixels at most, JPEG), on 22 proofread pages: 20 with interlinear
+notes and the two body pages above. CER as above, with punctuation left out on both sides.
+
+| | whole page at once | in blocks |
+|---|---|---|
+| CER over all pages (7,490 characters) | 9.3 % | 7.4 % |
+| lines of four characters or more with nothing similar in the reading | 10 of 484 | 7 of 484 |
+
+Page by page the two are mostly level. The difference comes from four pages (CER 24.6 → 11.8 %, 14.7 → 4.7 %, 9.8 → 3.5 %,
+34.8 → 28.9 %). Of the 802 lines read in blocks, 749 have a box on the proofread line with a similar text.
+
+**Limits.** The boxes were not compared with the present way on these pages, only with the proofread ones. Reading takes
+about two to three times as long as the text alone, against which the second reading is saved. Drawn ranges were not
+measured, so they keep the older way. The engine was tested through Local OCR's own code, not from the browser.
