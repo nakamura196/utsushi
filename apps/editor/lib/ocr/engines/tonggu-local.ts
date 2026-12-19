@@ -16,6 +16,7 @@
 // not have it or it fails.
 
 import { placeLines } from '../align'
+import { isLoop } from '../loop'
 import { getEngine } from '../registry'
 import { OcrError } from '../types'
 import type {
@@ -207,7 +208,8 @@ export class TongguLocalOcrEngine implements OcrEngine {
    *  an error: the text is still good, its lines just come without a region. */
   private async positions(input: OcrInput, opts?: RecognizeOptions): Promise<OcrDetection[]> {
     // Whether PaddleOCR-VL runs away (422) on a page hangs on tiny differences in
-    // the JPEG, so a page that fails is read once more, a little smaller.
+    // the JPEG, so a page that fails is read once more, a little smaller. It can also
+    // run away and still answer 200 (039-03 p. 36: 三 up to the limit).
     for (const scale of [1, RETRY_SCALE]) {
       try {
         // Without `mode` the app skips its second, position-less reading, which
@@ -222,6 +224,7 @@ export class TongguLocalOcrEngine implements OcrEngine {
         })
         if (res.ok) {
           const { detections } = toPageResult(input, await res.json())
+          if (detections.some((d) => isLoop(d.text))) continue
           if (detections.some((d) => d.box)) return detections
         } else if (res.status !== 422) break
       } catch (e) {

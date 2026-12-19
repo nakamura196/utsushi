@@ -159,10 +159,13 @@ describe('recognizeImage', () => {
     expect(result.detections.map((d) => d.box)).toEqual([[1, 2, 3, 4], null])
   })
 
-  it('asks once more, smaller, when PaddleOCR-VL runs away', async () => {
+  it.each([
+    ['and says so', { ok: false, status: 422 }],
+    ['and answers 200', ok({ width: 500, height: 400, lines: [line('系', 30), line('通志卷' + '三'.repeat(4000), 20)] })],
+  ])('asks once more, smaller, when PaddleOCR-VL runs away %s', async (_name, runaway) => {
     const fn = mockFetch(
       engines(), text,
-      { ok: false, status: 422 },
+      runaway,
       ok({ width: 500, height: 400, lines: [line('甲乙丙丁', 20), line('戊巳庚辛', 10)] }),
     )
     const result = await new TongguLocalOcrEngine().recognizeImage(page)

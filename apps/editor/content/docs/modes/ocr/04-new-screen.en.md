@@ -60,7 +60,7 @@ Pages whose lines were doubled by an earlier OCR are not repaired automatically.
 
 ![Selecting only the pages that contain 音釋](/guide/new-screen/book-pages.webp)
 
-OCR sometimes skips lines. A page where a long line of the present text is missing from the result is left out at first.
+OCR sometimes skips lines. A page where a long line of the present text is missing from the result is left out at first. So are pages that would lose their regions, and pages without text, such as endpapers.
 
 ![After reading. Pages 46 and 48 are left out](/guide/new-screen/book-results.webp)
 

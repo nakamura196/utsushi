@@ -161,6 +161,16 @@ describe('BookOcrPanel', () => {
     expect(screen.getByTestId('book-ocr-page-2')).toBeInTheDocument()
   })
 
+  it('leaves out a blank leaf until it is ticked', async () => {
+    const { onApply } = setup(vi.fn(async () => reading), [1, 2, 3, 4, 5].map((i) => page(i, 'line', i === 2 ? '' : '文')))
+    run()
+    await ready()
+    expect(tick(2)).not.toBeChecked()
+    expect(screen.getByTestId('book-ocr-left-out')).toBeInTheDocument()
+    fireEvent.click(applyButton())
+    expect(onApply).toHaveBeenCalledWith([0, 2, 3, 4])
+  })
+
   it('brings a replaced page back when the replacement is undone', async () => {
     const pages = [page(1), page(2)]
     const { doc } = setup(vi.fn(async () => reading), pages)
