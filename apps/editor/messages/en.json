@@ -207,8 +207,8 @@
       "noImage": "No image is available for OCR on this page",
       "zoneDone": "OCR complete",
       "failed": "OCR failed: {error}",
-      "pageDone": "{count, plural, =1 {Added 1 region from OCR} other {Added # regions from OCR}}",
-      "pageDoneWithUnplaced": "Added {count} regions from OCR. The {unplaced} lines that came without a position were added as lines without a region; check them against the image.",
+      "pageDone": "{count, plural, =1 {Put the reading in 1 region} other {Put the reading in # regions}}",
+      "pageDoneWithUnplaced": "Put the reading in {count} regions. The {unplaced} lines that came without a position were put in as lines without a region; check them against the image.",
       "bookDone": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet.",
       "bookDoneLostTypes": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet. Some line types could not be carried over on pages {pages}."
     },
