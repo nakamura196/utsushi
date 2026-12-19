@@ -11,6 +11,8 @@ interface LoadOptionsDialogProps {
   onOverwrite: () => void
   onLoadAsNew: () => void
   currentFilePath?: string
+  /** There are edits or readings that either choice throws away. */
+  losesWork?: boolean
 }
 
 export function LoadOptionsDialog({ 
@@ -18,7 +20,8 @@ export function LoadOptionsDialog({
   onClose, 
   onOverwrite, 
   onLoadAsNew,
-  currentFilePath 
+  currentFilePath,
+  losesWork = false,
 }: LoadOptionsDialogProps) {
   const t = useTranslations('LoadOptions')
 
@@ -43,6 +46,12 @@ export function LoadOptionsDialog({
                 {currentFilePath}
               </p>
             </div>
+          )}
+
+          {losesWork && (
+            <p role="alert" className="text-sm text-red-700 dark:text-red-300" data-testid="load-loses-work">
+              {t('losesWork')}
+            </p>
           )}
 
           <div className="space-y-3">

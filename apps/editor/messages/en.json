@@ -202,7 +202,9 @@
       "pageDoneWithUnplaced": "Put the reading in {count} regions. The {unplaced} lines that came without a position were put in as lines without a region; check them against the image.",
       "bookDone": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet.",
       "bookDoneLostTypes": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet. Some line types could not be carried over on pages {pages}.",
-      "busy": "OCR is running. Try again when it has finished or been stopped."
+      "busy": "OCR is running. Try again when it has finished or been stopped.",
+      "zoneGone": "The region was removed during the reading, so the result was not used.",
+      "lostTypes": "{count, plural, one {The type of # line} other {The types of # lines}} could not be carried over."
     },
     "type": "Type",
     "subtype": "Subtype",
@@ -379,7 +381,8 @@
       "title": "Load as new file",
       "description": "Clear the current file reference and start fresh"
     },
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "losesWork": "Unsaved edits of the present document and pages re-read together will be lost. To keep them, cancel and save first."
   },
   "Ocr": {
     "pageTitle": "Page OCR",
@@ -464,11 +467,12 @@
         "unplaced": "{count, plural, one {# line has} other {# lines have}} no position",
         "length": "the amount of text changed a lot ({before} to {after} characters)",
         "lost": "{count, plural, one {# long line} other {# long lines}} of the present text not in the reading",
-        "edited": "the text was edited after the reading"
+        "edited": "the text was edited after the reading",
+        "stoppedEarly": "the engine seems to have stopped part-way"
       },
       "resume": "{count, plural, one {Go on (# page left)} other {Go on (# pages left)}}",
       "timeLeft": "About {minutes} min left",
-      "leftOut": "{count, plural, one {# page is} other {# pages are}} left out of the replacement, because long lines would be lost. Open a page to compare it with the image, and tick it to replace it anyway.",
+      "leftOut": "{count, plural, one {# page is} other {# pages are}} left out of the replacement, because text would probably be lost. Open a page to compare it with the image, and tick it to replace it anyway.",
       "include": "Replace page {page}",
       "settings": "OCR engine and pages",
       "now": "Present text",

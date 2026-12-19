@@ -13,6 +13,7 @@ import {
   compareLines,
   formatPages,
   judgeReading,
+  losesText,
   pagesWithText,
   parsePages,
   withoutFurniture,
@@ -110,8 +111,8 @@ export function BookOcrPanel({
   const isEdited = (o: Outcome) => pages[o.page - 1] !== o.source
   // An applied page leaves the list, and comes back when the replacement is undone.
   const listed = withoutFurniture(outcomes.filter((o) => !(o.applied && isEdited(o)))).sort((a, b) => a.page - b.page)
-  const isLossy = (o: Outcome) => o.notes.some((n) => n.key === 'lost')
-  // Left out until the user ticks it: a page that would lose long lines or later edits.
+  const isLossy = (o: Outcome) => losesText(o.notes)
+  // Left out until the user ticks it: a page that would lose text or later edits.
   const isIncluded = (o: Outcome) => {
     if (!o.reading) return false
     const tick = ticks.get(o.page)

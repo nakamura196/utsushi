@@ -39,7 +39,7 @@ export function pagesWithText(pages: TEIPage[], needle: string): number[] {
 }
 
 export type PageNote =
-  | { key: 'empty' | 'broken' }
+  | { key: 'empty' | 'broken' | 'stoppedEarly' }
   | { key: 'missed'; lines: string[] }
   | { key: 'lost'; lines: string[]; zoneIds: string[] }
   | { key: 'unplaced'; count: number }
@@ -47,9 +47,17 @@ export type PageNote =
 
 const chars = (texts: string[]) => texts.join('').replace(/\s/g, '').length
 
-/** In Chinese characters. Shorter lines are glosses and titles, which engines cut
+/** In East Asian characters. Shorter lines are glosses and titles, which engines cut
  *  in different places. */
 const LONG_LINE = 8
+/** A letter of an alphabet says less than a character does: 20 letters, a few words,
+ *  make a long line. Marks, digits and rulers count for nothing. */
+const LETTER = LONG_LINE / 20
+const weight = (text: string) => {
+  const letters = (text.match(/\p{L}/gu) ?? []).length
+  const characters = (text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu) ?? []).length
+  return characters + (letters - characters) * LETTER
+}
 /** A line of which less than this share is found in its place was not read. Measured
  *  on 12 pages: skipped lines had 0.05 or less, misread ones 0.5 or more. */
 const FOUND_SHARE = 0.3
@@ -77,7 +85,7 @@ function align(a: string[], b: string[]): number[] {
 }
 
 const isLost = (text: string, found: number) =>
-  (text.match(/\p{Script=Han}/gu) ?? []).length >= LONG_LINE && found < [...text].length * FOUND_SHARE
+  weight(text) >= LONG_LINE && found < [...text].length * FOUND_SHARE
 
 /** The page's long lines that the reading does not have: replacing the page would
  *  delete them. Compared with the present text, so it works for every engine, and in
@@ -212,6 +220,7 @@ export function judgeReading(page: TEIPage, result: OcrResult): { usable: boolea
       zoneIds: lost.flatMap((l) => (l.corresp ? [l.corresp.replace(/^#/, '')] : [])),
     })
   }
+  if (problems.includes('stopped_early')) notes.push({ key: 'stoppedEarly' })
   const missed = (result.missed ?? []).filter((m) => !lost.some((l) => sameLine(squeeze(l.text), squeeze(m))))
   if (missed.length) notes.push({ key: 'missed', lines: missed })
   const unplaced = result.detections.filter((d) => !d.box).length
@@ -224,6 +233,11 @@ export function judgeReading(page: TEIPage, result: OcrResult): { usable: boolea
   }
   return { usable: true, notes }
 }
+
+/** Whether replacing the page would probably delete text, so that the user has to ask
+ *  for it: long lines are gone, the engine gave up part-way, or much less was read. */
+export const losesText = (notes: PageNote[]) =>
+  notes.some((n) => n.key === 'lost' || n.key === 'stoppedEarly' || (n.key === 'length' && n.after < n.before))
 
 /** A line "skipped" on this many pages of a run is not text of the page but the
  *  holder's label or the like, which is in every photograph. */

@@ -69,6 +69,11 @@ and exists for TongGuOCR only); the share of character pairs found anywhere on t
 p. 46, because the passages run parallel). Limits: one book; lines under 8 characters are not judged; a reading in
 another order can be held back without need.
 
+Correction, same day, from a review of the code: only Chinese characters were counted, so a kana or Latin page could lose
+a line without a word. Kana and Hangul now count like characters, and 20 letters of an alphabet make a long line. A page is
+also left out when fewer than 80 % of its characters were read, or when the engine reports that it stopped part-way. The
+20 letters and the 80 % are guesses, tried on made-up lines only.
+
 **Decisions.**
 - Replace, not append. The one-page dialog used to append, which doubled the text of a page that had some; users
   reported it the same day (for PaddleOCR-VL too), so it now replaces as well.
@@ -89,6 +94,11 @@ the settings (text size, spacing, layout, colors, language) and the account are 
 and the bar was removed. The engine is chosen in the OCR panels only. A document without a place to be saved to is
 downloaded by the same Save button, which says "Unsaved" while there are edits: without the bar nothing else would remind
 the user. The genetic editor still has its own bar.
+
+**Leaving with unsaved work.** Links asked before leaving, but the browser's Back and the documentation link did not; one
+navigation blocker (`lib/use-leave-guard.ts`) now covers them all. "Unsaved" compares the document with the one last opened
+or saved. It used to ask whether there was anything to undo, which was wrong for edits restored after sign-in, for a file
+opened over the one from GitHub, and after undoing past a save.
 
 **Positions.** When PaddleOCR-VL runs away (422), it is asked once more with the image at 11/12
 of the size. Four pages (001-01 p. 26; 039-03 pp. 50, 64, 65) at JPEG quality 92 and 85, runaways out of 8 per width:

@@ -1,4 +1,4 @@
-import { compareLines, formatPages, judgeReading, lostLines, pagesWithText, parsePages, withoutFurniture } from '@/lib/ocr/batch'
+import { compareLines, formatPages, judgeReading, losesText, lostLines, pagesWithText, parsePages, withoutFurniture } from '@/lib/ocr/batch'
 import { replacePageWithOcr } from '@/lib/ocr/apply'
 import type { TEIDocument, TEILine, TEIPage, TEIZone } from '@tei-iiif-editor/shared-types'
 
@@ -42,6 +42,29 @@ describe('judgeReading', () => {
         { key: 'missed', lines: ['版心'] },
         { key: 'unplaced', count: 1 }, { key: 'length', before: 20, after: 3 }],
     })
+  })
+})
+
+describe('losesText', () => {
+  const read = (old: string[], texts: string[], problems: string[] = []) =>
+    judgeReading(page(old.map((x, i) => line(`${i}`, x))), {
+      text: '', detections: texts.map((x) => det(x)),
+      check: { placed: 1, unplaced: 0, plainLines: 1, plainChars: 1, problems },
+    }).notes
+  const kana = ['いろはにほへとちりぬるを', 'わかよたれそつねならむ', 'うゐのおくやまけふこえて', 'あさきゆめみしゑひもせす', 'むかしをとこありけりと']
+  const latin = ['The text is encoded in TEI,', 'with one surface per page image', 'and one zone per recognized line.']
+  it('holds for a line lost in any script', () => {
+    expect(losesText(read(kana, kana.toSpliced(2, 1)))).toBe(true)
+    expect(losesText(read(latin, latin.toSpliced(1, 1)))).toBe(true)
+    expect(losesText(read(latin, latin))).toBe(false)
+  })
+  it('holds when many short lines are gone, but not when more was read', () => {
+    const short = ['卷第一終', '音釋附後', '如是我聞', '一時佛在', '舍衛國中', '祇樹給孤']
+    expect(losesText(read(short, short.slice(0, 1)))).toBe(true)
+    expect(losesText(read(short, [...short, '獨園與大比丘衆']))).toBe(false)
+  })
+  it('holds when the engine says that it stopped part-way', () => {
+    expect(losesText(read(kana, kana, ['stopped_early']))).toBe(true)
   })
 })
 

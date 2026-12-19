@@ -146,6 +146,7 @@ export function DraggableLineItem({
             <textarea
               autoFocus
               value={draft}
+              data-unsaved-text={draft !== line.text || undefined} // read by lib/use-leave-guard.ts
               onChange={(e) => setDraft(e.target.value)}
               onBlur={commitEdit}
               onKeyDown={handleEditKey}
