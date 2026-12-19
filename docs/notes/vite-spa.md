@@ -577,3 +577,10 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   exit code. Its default branch `books-list` no longer exists in the data repository; pass `OCR_BOOKS_BRANCH=main`.
 - Checked on production, signed out, in headless Chromium: a TEI file opens, the rail shows its six tabs and the save
   button, no page errors. Not checked: signing in and saving to GitHub on production.
+
+## 2026-12-19 deploy (#139)
+
+- Deployed 2026-12-19 04:07 UTC (13:07 JST) from origin/main 7e20980 in a clean worktree: version
+  d33448ee-b9bf-465f-a19f-73dc75a45652; previous version 693c9ebc-e90f-40d0-a361-25a574ff432e (rollback target).
+  New for users: the page about the new screen, its announcement, and tables drawn as tables in the documentation.
+- Checked on production in both languages: the page, the announcement, the pictures and the tables.
