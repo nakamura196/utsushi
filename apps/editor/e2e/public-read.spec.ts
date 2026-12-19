@@ -104,7 +104,7 @@ test('signed out: open a public repository by name, open a file, try it, save no
 
   // The document came in: its one page and its region are on screen.
   await expect(page.getByText('Page 1 of 1')).toBeVisible()
-  await expect(page.getByText('Zone: #1')).toBeVisible()
+  await expect(page.locator('[data-line-key]')).toHaveCount(1)
   const banner = page.getByTestId('trial-banner')
   await expect(banner).toContainText('Sign in to save')
   const save = page.getByRole('button', { name: 'Save', exact: true })

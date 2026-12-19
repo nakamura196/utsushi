@@ -71,7 +71,7 @@ Without `credit`, there is no such column.
 
 If the repository settings have `"assignment": true` ([repository settings](/docs/repository-config)), books can be assigned to someone. Otherwise none of this appears.
 
-- In the OCR editor, the "Assignee" button in the header sets the assignee of the whole book (one record without `target`). Choose "Nobody" to clear it. It says "several" when the pages differ.
+- In the OCR editor, the "Assignee" button under "File" at the left edge sets the assignee of the whole book (one record without `target`). Choose "Nobody" to clear it. It says "several" when the pages differ.
 - In the page list, tick pages and set the assignee (and/or the status) for all of them in one commit.
 - In the book list, tick several books, pick the assignee and press "Assign N selected". This assigns the whole book, as one record without `target`; all the books and the index go into one commit.
 - You choose from the repository's collaborators, or "Other name…" and type any name (for someone without a GitHub account). If the collaborator list cannot be read, typing a name still works.

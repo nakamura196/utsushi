@@ -9,9 +9,8 @@ import { TrialBanner } from '@/components/TrialBanner'
 import { TrialSaveDialog, trialSaveTitle } from '@/components/TrialSaveDialog'
 import { DraftNotice } from '@/components/DraftNotice'
 import { draftKey, removeDraft, storeDraft, takeDraft, type DraftLookup, type SaveDraft } from '@/lib/save-draft'
-import { Header } from '@/components/layout/Header'
 import { Link } from '@/src/i18n/navigation'
-import { ArrowLeft, FileText, Files, ScanText } from 'lucide-react'
+import { ArrowLeft, FileText, Files, FolderOpen, Save, ScanText, Settings, UserRound } from 'lucide-react'
 import { folderOf } from '@/lib/editor-mode'
 import { EditorIntro } from '@/components/EditorIntro'
 import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
@@ -31,7 +30,10 @@ import { errorText } from '@/lib/error-text'
 import { headerBookAssignmentChanges, headerBookStatus, headerBookStatusChanges, withBookAssignmentChanges, withBookStatusChanges, type OcrBookStatus } from '@/lib/ocr-books'
 import type { StatusChange } from '@/lib/status-change'
 import { type BranchTarget, branchFor } from '@/lib/branch-target'
-import { LoadXMLDialog } from '@/components/dialogs/LoadXMLDialog'
+import { FilePanel } from '@/components/editor/FilePanel'
+import { AccountPanel } from '@/components/editor/AccountPanel'
+import { SettingsPanel } from '@/components/editor/SettingsPanel'
+import { TEXT_SIZE_CLASSES, useTextView } from '@/lib/use-text-view'
 import { DropError, openDropped, type Dropped } from '@/lib/open-dropped'
 import { useFileDrop } from '@/lib/use-file-drop'
 import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
@@ -60,7 +62,7 @@ import {
 } from '@/lib/ocr/apply'
 import { formatPages } from '@/lib/ocr/batch'
 import { OcrPanel } from '@/components/ocr/OcrPanel'
-import { EditorRail, type RailItem } from '@/components/EditorRail'
+import { EditorRail, railItemClass, railLabelClass, type RailItem } from '@/components/EditorRail'
 import { BookOcrPanel, type PageReading } from '@/components/ocr/BookOcrPanel'
 import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
 import { useHistory } from '@/lib/useHistory'
@@ -80,7 +82,12 @@ function booksListHref(owner: string, repo: string, branch: string | undefined, 
   return `/books?${q.toString()}`
 }
 
-type LeftPanel = 'text' | 'ocr' | 'bookOcr'
+/** The page of a file on GitHub. */
+function gitHubUrl({ owner, repo, path, branch }: { owner: string; repo: string; path: string; branch?: string }): string {
+  return `https://github.com/${owner}/${repo}/blob/${(branch || 'main').split('/').map(encodeURIComponent).join('/')}/${path}`
+}
+
+type LeftPanel = 'text' | 'ocr' | 'bookOcr' | 'file' | 'settings' | 'account'
 
 function HomeContent({ books }: { books?: EditorBooks }) {
   const router = useRouter()
@@ -161,7 +168,9 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const draftLookupRef = useRef<{ key: string; taken: DraftLookup; announced?: boolean } | null>(null)
   const [staleDraft, setStaleDraft] = useState<{ draft: SaveDraft; path: string; owner: string; repo: string; branch?: string } | null>(null)
   const [localFileName, setLocalFileName] = useState<string>('')
-  const [showLoadXMLDialog, setShowLoadXMLDialog] = useState(false)
+  // The document as it was last saved or downloaded, to tell whether there are edits to keep.
+  const [savedDoc, setSavedDoc] = useState<TEIDocument | null>(null)
+  const textView = useTextView()
   const [showSaveOptionsDialog, setShowSaveOptionsDialog] = useState(false)
   // Storage backend of the current document (local folder / zip / memory / github).
   const [store, setStore] = useState<DocumentStore>(() => new MemoryStore())
@@ -549,60 +558,43 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     return () => store.dispose()
   }, [store])
 
-  const handleOpenLoadDialog = () => {
-    // If GitHub file is loaded, show options dialog instead
-    if (currentGitHubFile) {
-      setShowSaveOptionsDialog(true)
-    } else {
-      setShowLoadXMLDialog(true)
-    }
-  }
-
-  // A file or folder dropped on the window opens like one chosen in the dialog.
-  // With a GitHub file open it waits here while the user says what it is for.
+  // A file or folder opens the same way whether it is dropped on the window or chosen
+  // in the file panel. With a GitHub file open it waits while the user says what it is for.
   const [hasReadings, setHasReadings] = useState(false)
   const pendingDropRef = useRef<Dropped | null>(null)
   const openDrop = (dropped: Dropped, asNew = false) => {
     pendingDropRef.current = null
     setShowSaveOptionsDialog(false)
-    setShowLoadXMLDialog(false)
     if (dropped.kind === 'bundle') void handleLoadBundle(dropped.bundle)
     else void handleLoadXML(dropped.content, dropped.fileName, asNew)
+  }
+  const unsaved = canUndo && savedDoc !== teiDoc
+  const offerFile = (file: Dropped) => {
+    if (currentGitHubFile) {
+      pendingDropRef.current = file
+      setShowSaveOptionsDialog(true)
+    } else if (!(unsaved || hasReadings) || confirm(t('confirmReplaceDocument'))) {
+      openDrop(file)
+    }
   }
   const dragging = useFileDrop(async (data) => {
     // Another dialog is in the middle of something with the present document.
     if (showSaveToGitHubDialog || showTrialSaveDialog || isSaving) return
     try {
       const dropped = await openDropped(data)
-      // In the load dialog the same questions have been answered already.
-      if (showLoadXMLDialog) {
-        openDrop(dropped)
-      } else if (currentGitHubFile) {
-        pendingDropRef.current = dropped
-        setShowSaveOptionsDialog(true)
-      } else if (!(canUndo || hasReadings) || confirm(t('confirmReplaceDocument'))) {
-        openDrop(dropped)
-      }
+      offerFile(dropped)
     } catch (e) {
       showSnackbar(tLoad(e instanceof DropError ? e.code : 'errorLoading'), 'error')
     }
   })
 
   const handleOverwriteLoad = () => {
-    if (pendingDropRef.current) return openDrop(pendingDropRef.current)
-    setShowSaveOptionsDialog(false)
-    setShowLoadXMLDialog(true)
+    if (pendingDropRef.current) openDrop(pendingDropRef.current)
   }
 
   const handleLoadAsNew = () => {
-    if (pendingDropRef.current) return openDrop(pendingDropRef.current, true)
-    // Drop the GitHub association so the next load is treated as a new file.
-    setStore(new MemoryStore())
-    setLocalFileName('')
-    setShowSaveOptionsDialog(false)
-    setShowLoadXMLDialog(true)
+    if (pendingDropRef.current) openDrop(pendingDropRef.current, true)
   }
-
 
   // Initialize OpenSeadragon viewer when page changes
   useEffect(() => {
@@ -1402,6 +1394,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     setIsSaving(true)
     try {
       await store.save(generateTEIXML(docForSave(teiDoc)))
+      setSavedDoc(teiDoc)
       if (store.savesInPlace) {
         showSnackbar(
           store.kind === 'github' ? t('successfullySavedToGitHub') : t('savedToFolder'),
@@ -1432,9 +1425,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       currentGitHubFile?.path.split('/').pop() ||
       'document.xml'
     downloadXML(generateTEIXML(docForSave(teiDoc)), name)
+    if (!store.savesInPlace) setSavedDoc(teiDoc)
   }
 
-  // Trial mode, signed out: keep the edits across the sign-in round trip, then go to GitHub's sign-in.
+  // Keep the edits of a GitHub file across the sign-in round trip, then go to GitHub's sign-in.
   const handleTrialSignIn = () => {
     const opened = openedFileRef.current
     if (teiDoc && currentGitHubFile && opened) {
@@ -1551,78 +1545,104 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const pageAssignees = new Set((teiDoc?.pages ?? []).map((p) => (canvasAssignee(allAssignChanges, p.id).assignee ?? '').toLowerCase()))
   const bookAssigneeMixed = pageAssignees.size > 1
 
+  // Without a document only the file and the settings are there to show.
+  const panel: LeftPanel =
+    teiDoc || leftPanel === 'settings' || leftPanel === 'account' ? leftPanel : isInitialLoadComplete ? 'file' : 'text'
+  const saveLabel =
+    store.kind === 'github' ? t('commitToGitHub') : store.savesInPlace ? t('saveToFolder') : t('downloadXML')
+
+  const openFile = currentGitHubFile ? (
+    <>
+      <span className="truncate" title={`${currentGitHubFile.repo} / ${currentGitHubFile.path}`}>{currentGitHubFile.path}</span>
+      {currentGitHubFile.branch && (
+        <span
+          data-testid="branch-badge"
+          className="px-1.5 py-0.5 text-xs font-mono rounded-full border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300 flex-shrink-0"
+        >
+          {currentGitHubFile.branch}
+        </span>
+      )}
+    </>
+  ) : (
+    <span className="truncate" title={localFileName}>{localFileName || 'document.xml'}</span>
+  )
+
   const railItems: RailItem<LeftPanel>[] = [
-    { id: 'text', label: t('leftPanel.text'), icon: FileText },
-    { id: 'ocr', label: t('leftPanel.ocr'), icon: ScanText },
+    ...(teiDoc
+      ? [
+          { id: 'text' as const, label: t('leftPanel.text'), icon: FileText },
+          { id: 'ocr' as const, label: t('leftPanel.ocr'), icon: ScanText },
+        ]
+      : []),
     ...((teiDoc?.pages.length ?? 0) > 1
       ? [{ id: 'bookOcr' as const, label: t('leftPanel.bookOcr'), icon: Files, badge: bookOcrProgress }]
       : []),
+    { id: 'file', label: t('leftPanel.file'), icon: FolderOpen },
+    { id: 'settings', label: t('leftPanel.settings'), icon: Settings },
+    { id: 'account', label: session ? t('leftPanel.account') : t('leftPanel.signIn'), icon: UserRound },
   ]
 
-  return (
-    <div className="flex flex-col h-screen bg-[var(--ds-surface)]">
-      {/* Header */}
-      <Header
-        currentFile={currentGitHubFile || undefined}
-        onFileUpload={handleOpenLoadDialog}
-        onSave={handleSave}
-        onGitHubSave={handleGitHubSave}
-        hasDocument={!!teiDoc}
-        isSaving={isSaving}
-        saveTitle={readOnly ? trialSaveTitle(tTrial, !!session) : undefined}
-        saveLabel={
-          store.kind === 'github'
-            ? t('commitToGitHub')
-            : store.savesInPlace
-              ? t('saveToFolder')
-              : t('downloadXML')
-        }
-        // Offer an explicit local download only when the primary save isn't
-        // already a download (i.e. for GitHub / local-folder documents).
-        onDownload={
-          store.kind === 'github' || store.savesInPlace ? handleDownloadXML : undefined
-        }
-        downloadLabel={t('downloadXML')}
-        layout={layout}
-        onLayoutChange={changeLayout}
-        extraActions={
-          statusTarget && currentGitHubFile ? (
-            <div className="flex items-center gap-3">
-              {/* Back to the book list this file belongs to; /books finds the list's
-                  `.tei-editor.json` by looking up from the file's folder. */}
-              <Link
-                href={booksListHref(currentGitHubFile.owner, currentGitHubFile.repo, currentGitHubFile.branch, folderOf(currentGitHubFile.path))}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded text-sm text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] hover:bg-[var(--ds-surface)] whitespace-nowrap"
-              >
-                <ArrowLeft aria-hidden className="w-4 h-4" />
-                {t('backToBookList')}
-              </Link>
-              {teiDoc && (
-                <BookStatusSelect
-                  value={bookStatusShown}
-                  mixed={bookStatusMixed}
-                  statuses={books?.statuses}
-                  changed={allStatusChanges[0] ?? null}
-                  history={allStatusChanges}
-                  onChange={handleBookStatus}
-                  disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
-                />
-              )}
-              {teiDoc && books?.assignment && (
-                <BookAssigneeSelect
-                  owner={currentGitHubFile.owner}
-                  repo={currentGitHubFile.repo}
-                  current={bookAssigneeMixed ? undefined : canvasAssignee(allAssignChanges, teiDoc.pages[0]?.id).assignee}
-                  several={bookAssigneeMixed}
-                  onChange={handleBookAssignee}
-                  disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
-                />
-              )}
-            </div>
-          ) : undefined
-        }
-      />
+  const bookControls =
+    statusTarget && currentGitHubFile ? (
+      <div className="flex flex-wrap items-center gap-3">
+        {teiDoc && (
+          <BookStatusSelect
+            value={bookStatusShown}
+            mixed={bookStatusMixed}
+            statuses={books?.statuses}
+            changed={allStatusChanges[0] ?? null}
+            history={allStatusChanges}
+            onChange={handleBookStatus}
+            disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
+          />
+        )}
+        {teiDoc && books?.assignment && (
+          <BookAssigneeSelect
+            owner={currentGitHubFile.owner}
+            repo={currentGitHubFile.repo}
+            current={bookAssigneeMixed ? undefined : canvasAssignee(allAssignChanges, teiDoc.pages[0]?.id).assignee}
+            several={bookAssigneeMixed}
+            onChange={handleBookAssignee}
+            disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
+          />
+        )}
+      </div>
+    ) : undefined
 
+  return (
+    <div className="flex h-screen bg-[var(--ds-surface)]">
+      <EditorRail label={t('leftPanel.label')} items={railItems} active={panel} onSelect={setLeftPanel}>
+        <Link href="/" title="Utsushi" className={railItemClass}>
+          <img src="/favicon.svg" alt="Utsushi" className="w-8 h-8" />
+        </Link>
+        {teiDoc && (
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving}
+            aria-label={saveLabel.includes(t('save')) ? saveLabel : `${t('save')}: ${saveLabel}`}
+            title={readOnly ? trialSaveTitle(tTrial, !!session) : saveLabel}
+            data-testid="save-button"
+            className={`${railItemClass} bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed`}
+          >
+            <Save aria-hidden className="w-5 h-5" />
+            <span className={railLabelClass}>{isSaving ? t('saving') : t('save')}</span>
+            {unsaved && <span className="text-[11px] leading-tight text-center">{t('unsaved')}</span>}
+          </button>
+        )}
+        {/* Back to the book list this file belongs to; /books finds the list's
+            `.tei-editor.json` by looking up from the file's folder. */}
+        {statusTarget && currentGitHubFile && (
+          <Link
+            href={booksListHref(currentGitHubFile.owner, currentGitHubFile.repo, currentGitHubFile.branch, folderOf(currentGitHubFile.path))}
+            className={`${railItemClass} text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)]`}
+          >
+            <ArrowLeft aria-hidden className="w-5 h-5" />
+            <span className={railLabelClass}>{t('backToBookList')}</span>
+          </Link>
+        )}
+      </EditorRail>
+      <div className="flex flex-col flex-1 min-w-0">
       {currentGitHubFile && (
         <TrialBanner owner={currentGitHubFile.owner} repo={currentGitHubFile.repo} access={repoAccess} />
       )}
@@ -1674,10 +1694,32 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         {/* Left side - Text content (zones folded in: per-line OCR + an
             "untranscribed regions" list replace the old middle column) */}
         <div data-testid="text-panel" className={`${LAYOUT_CLASSES[layout].text} flex overflow-hidden`}>
+          {panel === 'file' && (
+            <div className="flex-1 min-w-0">
+              <FilePanel
+                fileName={teiDoc ? currentGitHubFile?.path ?? (localFileName || 'document.xml') : null}
+                gitHubUrl={currentGitHubFile ? gitHubUrl(currentGitHubFile) : undefined}
+                onDownload={handleDownloadXML}
+                onSaveAs={session ? handleGitHubSave : undefined}
+                onOpen={offerFile}
+                bookControls={bookControls}
+              />
+            </div>
+          )}
+          {panel === 'settings' && (
+            <div className="flex-1 min-w-0">
+              <SettingsPanel layout={layout} onLayoutChange={changeLayout} textView={textView} />
+            </div>
+          )}
+          {panel === 'account' && (
+            <div className="flex-1 min-w-0">
+              {/* Edits to a GitHub file are kept across the sign-in; those to a local one are not. */}
+              <AccountPanel losesEdits={unsaved && !currentGitHubFile} onSignIn={handleTrialSignIn} />
+            </div>
+          )}
           {teiDoc && currentPage && (
             <>
-              <EditorRail label={t('leftPanel.label')} items={railItems} active={leftPanel} onSelect={setLeftPanel} />
-              <div className={leftPanel === 'ocr' ? 'flex-1 min-w-0' : 'hidden'}>
+              <div className={panel === 'ocr' ? 'flex-1 min-w-0' : 'hidden'}>
                 <OcrPanel
                   key={documentSerial}
                   ocr={ocr}
@@ -1694,7 +1736,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                 />
               </div>
               {teiDoc.pages.length > 1 && (
-                <div className={leftPanel === 'bookOcr' ? 'flex-1 min-w-0' : 'hidden'}>
+                <div className={panel === 'bookOcr' ? 'flex-1 min-w-0' : 'hidden'}>
                   <BookOcrPanel
                     key={documentSerial}
                     ocr={ocr}
@@ -1713,8 +1755,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
               )}
             </>
           )}
-          <div className={leftPanel === 'text' ? 'flex-1 min-w-0' : 'hidden'}>
+          <div className={panel === 'text' ? 'flex-1 min-w-0' : 'hidden'}>
             <TEITextSectionDnD
+              textSizeClass={TEXT_SIZE_CLASSES[textView.size]}
+              compact={textView.compact}
               currentPage={currentPage}
               currentPageIndex={currentPageIndex}
               totalPages={teiDoc?.pages.length || 0}
@@ -1733,13 +1777,9 @@ function HomeContent({ books }: { books?: EditorBooks }) {
               onDeleteLine={handleDeleteLine}
               onReorderLines={handleReorderLines}
               setExpandedLineId={setExpandedLineId}
-              onLoadFile={handleOpenLoadDialog}
               onLineHover={handleLineHover}
               onRunZoneOcr={handleRunZoneOcr}
               ocrBusyZoneId={ocrBusyZoneId}
-              ocrEngines={ocr.engines}
-              ocrEngineId={ocr.engineId}
-              onOcrEngineChange={ocr.setEngineId}
             />
           </div>
         </div>
@@ -1749,6 +1789,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         <div className={`flex-1 ${LAYOUT_CLASSES[layout].image} flex`}>
           <ImageViewer
             ref={containerRef}
+            title={teiDoc ? openFile : null}
             isDrawingEnabled={isDrawingEnabled}
             hasImage={!!currentPage?.graphic?.url}
             onToggleDrawing={teiDoc ? handleToggleDrawing : undefined}
@@ -1766,6 +1807,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           />
         </div>
       </div>
+      </div>
 
       {/* Save to GitHub Dialog */}
       <SaveToGitHubDialog
@@ -1774,14 +1816,6 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         onSave={handleSaveToNewLocation}
         fileName={localFileName || 'document.xml'}
         branchTarget={currentBranchTarget}
-      />
-
-      {/* Load XML Dialog */}
-      <LoadXMLDialog
-        open={showLoadXMLDialog}
-        onClose={() => setShowLoadXMLDialog(false)}
-        onLoad={handleLoadXML}
-        onLoadBundle={handleLoadBundle}
       />
 
       {/* Lets the drag through, so the window keeps getting its events */}

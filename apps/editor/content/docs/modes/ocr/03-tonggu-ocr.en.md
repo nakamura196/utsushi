@@ -19,13 +19,13 @@ The video and the screenshots show the Japanese screens. The buttons are in the 
 
 ## Choose the engine
 
-Press the button with the sliders above the text and choose "TongGuOCR". The editor remembers your choice.
+Press "OCR" at the left edge and choose "TongGuOCR" under "OCR engine". The editor remembers your choice.
 
 ![Choosing TongGuOCR in the list of engines](/guide/tonggu-ocr/engine.webp)
 
 ## Read one region
 
-Press the OCR button on the right of the line.
+Go back to "Text" at the left edge and press the OCR button on the right of the line.
 The first time, the browser may ask for permission to access other apps and services on this device. Allow it.
 
 ![The OCR button of a line](/guide/tonggu-ocr/region-button.webp)

@@ -156,12 +156,8 @@
   },
   "Editor": {
     "backToBookList": "Book list",
-    "loadXML": "Load XML",
-    "openFromGitHub": "Open from GitHub",
-    "closeGitHub": "Close GitHub",
     "downloadXML": "Download XML",
     "saveToGitHub": "Save As…",
-    "moreActions": "More",
     "saving": "Saving...",
     "teiText": "Transcribed Text",
     "pageImage": "Page Image",
@@ -174,10 +170,6 @@
     "addLine": "Add to End",
     "undo": "Undo (Ctrl/⌘+Z)",
     "redo": "Redo (Ctrl/⌘+Shift+Z)",
-    "textSmaller": "Smaller text",
-    "textLarger": "Larger text",
-    "lineSpacingCompact": "Narrow line spacing (more lines per screen)",
-    "lineSpacingNormal": "Normal line spacing",
     "previousPage": "Previous",
     "nextPage": "Next",
     "pageNavReverse": "Swap the page buttons (next page on the left, as in books written vertically)",
@@ -202,7 +194,6 @@
     "ocr": {
       "page": "OCR",
       "pageTitle": "Run OCR on the whole page",
-      "engineTitle": "Select OCR engine",
       "zoneTitle": "Run OCR on this region",
       "noImage": "No image is available for OCR on this page",
       "zoneDone": "OCR complete",
@@ -248,15 +239,48 @@
     "bookAssigneeSaved": "Assignee committed to GitHub",
     "bookAssigneeFailed": "The assignee was not saved: {detail}",
     "bookStatusFailed": "The book status was not saved: {detail}",
-    "darkMode": "Dark mode",
     "language": "Language",
     "leftPanel": {
       "label": "Left panel",
       "text": "Text",
       "ocr": "OCR",
-      "bookOcr": "Re-read pages"
+      "bookOcr": "Re-read pages",
+      "file": "File",
+      "settings": "Settings",
+      "signIn": "Sign in",
+      "account": "Account"
     },
-    "confirmReplaceDocument": "Close the present document and open the dropped file? Unsaved edits and pages re-read together will be lost."
+    "confirmReplaceDocument": "Close the present document and open the chosen file? Unsaved edits and pages re-read together will be lost.",
+    "filePanel": {
+      "current": "This document",
+      "open": "Open a document",
+      "openAnother": "Open another document",
+      "viewOnGitHub": "View on GitHub"
+    },
+    "settings": {
+      "textSize": "Text size",
+      "sizeSmall": "Small",
+      "sizeNormal": "Medium",
+      "sizeLarge": "Large",
+      "sizeLargest": "Largest",
+      "lineSpacing": "Line spacing",
+      "spacingNormal": "Normal",
+      "spacingCompact": "Narrow",
+      "sampleText": "The text is shown at this size",
+      "theme": "Colors",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "help": "Read the documentation"
+    },
+    "save": "Save",
+    "unsaved": "Unsaved",
+    "account": {
+      "title": "GitHub account",
+      "why": "Sign in to open files in your GitHub repositories and save them there. Local files work without it.",
+      "losesEdits": "Signing in closes this document. Save it first.",
+      "signIn": "Sign in with GitHub",
+      "signOut": "Sign out"
+    }
   },
   "Common": {
     "loading": "Loading...",
@@ -316,10 +340,7 @@
     "emptyDirectory": "This directory is empty"
   },
   "LoadXML": {
-    "title": "Load TEI/XML File",
-    "clickToUpload": "Click to upload TEI/XML file",
     "uploadDescription": "or drop a file anywhere on the page",
-    "or": "OR",
     "loadSample": "Load Sample File",
     "japaneseSample": "Japanese Sample",
     "japaneseSampleDesc": "Historical Japanese text",
@@ -327,10 +348,6 @@
     "englishSampleDesc": "OCR transcription sample (English)",
     "pasteXML": "Paste TEI/XML content",
     "xmlPlaceholder": "Paste your TEI/XML content here...",
-    "cancel": "Cancel",
-    "load": "Load",
-    "loading": "Loading...",
-    "noContentError": "Please upload a file, select a sample, or paste XML content",
     "invalidXML": "Invalid XML format. Please check your content.",
     "notTEIDocument": "The file does not appear to be a TEI document.",
     "errorLoading": "An error occurred while loading the file.",
@@ -345,7 +362,9 @@
     "dropHere": "Drop to open",
     "dropKinds": "A TEI/XML file, a .zip or a folder (tei.xml + images/)",
     "dropOneFile": "Only one can be opened at a time. Drop a single file or folder.",
-    "dropUnsupported": "Only .xml, .zip and folders can be opened."
+    "dropUnsupported": "Only .xml, .zip and folders can be opened.",
+    "chooseFile": "Choose a TEI/XML file",
+    "openPasted": "Open the pasted text"
   },
   "LoadOptions": {
     "title": "Load Options",
@@ -365,7 +384,6 @@
     "pageTitle": "Page OCR",
     "pageDescription": "Recognise text on the page image and put the results in as regions and lines.",
     "engineLabel": "OCR engine",
-    "engineDialogDescription": "Choose the engine used for both per-zone and full-page OCR.",
     "localAppLink": "Get Local OCR (an OCR app that runs on this computer)",
     "launcherDownload": "Download the launcher (zip) — the older way",
     "engines": {

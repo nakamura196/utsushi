@@ -156,12 +156,8 @@
   },
   "Editor": {
     "backToBookList": "本の一覧",
-    "loadXML": "XMLを読み込む",
-    "openFromGitHub": "GitHubから開く",
-    "closeGitHub": "GitHubを閉じる",
     "downloadXML": "XMLをダウンロード",
     "saveToGitHub": "名前を付けて保存…",
-    "moreActions": "その他",
     "saving": "保存中...",
     "teiText": "翻刻テキスト",
     "pageImage": "ページ画像",
@@ -174,10 +170,6 @@
     "addLine": "最後に追加",
     "undo": "元に戻す (Ctrl/⌘+Z)",
     "redo": "やり直す (Ctrl/⌘+Shift+Z)",
-    "textSmaller": "文字を小さくする",
-    "textLarger": "文字を大きくする",
-    "lineSpacingCompact": "行間を狭める（一画面に多くの行を表示）",
-    "lineSpacingNormal": "行間を元に戻す",
     "previousPage": "前",
     "nextPage": "次",
     "pageNavReverse": "ページ送りの左右を入れ替える（縦書きの本のように、次のページを左にする）",
@@ -202,7 +194,6 @@
     "ocr": {
       "page": "OCR",
       "pageTitle": "ページ全体に OCR を実行",
-      "engineTitle": "OCR エンジンを選択",
       "zoneTitle": "この領域に OCR を実行",
       "noImage": "このページには OCR 対象の画像がありません",
       "zoneDone": "OCR が完了しました",
@@ -248,15 +239,48 @@
     "bookAssigneeSaved": "担当者を GitHub に保存しました",
     "bookAssigneeFailed": "担当者を保存できませんでした: {detail}",
     "bookStatusFailed": "本の状態を保存できませんでした: {detail}",
-    "darkMode": "ダークモード",
     "language": "言語",
     "leftPanel": {
       "label": "左側の表示",
       "text": "本文",
       "ocr": "OCR",
-      "bookOcr": "まとめて読み直す"
+      "bookOcr": "まとめて読み直す",
+      "file": "ファイル",
+      "settings": "設定",
+      "signIn": "サインイン",
+      "account": "アカウント"
     },
-    "confirmReplaceDocument": "いま開いている文書を閉じて、落としたファイルを開きますか？保存していない編集と、まとめて読み直した結果は消えます。"
+    "confirmReplaceDocument": "いま開いている文書を閉じて、選んだファイルを開きますか？保存していない編集と、まとめて読み直した結果は消えます。",
+    "filePanel": {
+      "current": "いまの文書",
+      "open": "文書を開く",
+      "openAnother": "別の文書を開く",
+      "viewOnGitHub": "GitHub で見る"
+    },
+    "settings": {
+      "textSize": "文字の大きさ",
+      "sizeSmall": "小",
+      "sizeNormal": "中",
+      "sizeLarge": "大",
+      "sizeLargest": "特大",
+      "lineSpacing": "行間",
+      "spacingNormal": "ふつう",
+      "spacingCompact": "狭い",
+      "sampleText": "本文はこの大きさで表示されます",
+      "theme": "画面の色",
+      "themeLight": "明るい",
+      "themeDark": "暗い",
+      "help": "使い方を読む"
+    },
+    "save": "保存",
+    "unsaved": "未保存",
+    "account": {
+      "title": "GitHub アカウント",
+      "why": "サインインすると、GitHub のリポジトリにあるファイルを開いて、そこに保存できます。手元のファイルは、サインインしなくても使えます。",
+      "losesEdits": "サインインすると、いまの文書が閉じます。先に保存してください。",
+      "signIn": "GitHub でサインイン",
+      "signOut": "サインアウト"
+    }
   },
   "Common": {
     "loading": "読み込み中...",
@@ -316,10 +340,7 @@
     "emptyDirectory": "このディレクトリは空です"
   },
   "LoadXML": {
-    "title": "TEI/XMLファイルを読み込む",
-    "clickToUpload": "クリックしてTEI/XMLファイルをアップロード",
     "uploadDescription": "またはファイルを画面にドラッグ＆ドロップ",
-    "or": "または",
     "loadSample": "サンプルファイルを読み込む",
     "japaneseSample": "日本語サンプル",
     "japaneseSampleDesc": "日本の古文書テキスト",
@@ -327,10 +348,6 @@
     "englishSampleDesc": "OCR 翻刻サンプル（英語）",
     "pasteXML": "TEI/XMLコンテンツを貼り付け",
     "xmlPlaceholder": "TEI/XMLコンテンツをここに貼り付けてください...",
-    "cancel": "キャンセル",
-    "load": "読み込む",
-    "loading": "読み込み中...",
-    "noContentError": "ファイルをアップロード、サンプルを選択、またはXMLコンテンツを貼り付けてください",
     "invalidXML": "無効なXML形式です。コンテンツを確認してください。",
     "notTEIDocument": "このファイルはTEI文書ではないようです。",
     "errorLoading": "ファイルの読み込み中にエラーが発生しました。",
@@ -345,7 +362,9 @@
     "dropHere": "ここで離すと開きます",
     "dropKinds": "TEI/XML ファイル、.zip、フォルダ（tei.xml + images/）",
     "dropOneFile": "一度に開けるのは 1 つです。ファイルかフォルダを 1 つだけ落としてください。",
-    "dropUnsupported": "開けるのは .xml、.zip、フォルダです。"
+    "dropUnsupported": "開けるのは .xml、.zip、フォルダです。",
+    "chooseFile": "TEI/XML ファイルを選ぶ",
+    "openPasted": "貼り付けた内容を開く"
   },
   "LoadOptions": {
     "title": "読み込みオプション",
@@ -365,7 +384,6 @@
     "pageTitle": "ページ OCR",
     "pageDescription": "ページ画像の文字を認識し、結果を領域と行に入れます。",
     "engineLabel": "OCR エンジン",
-    "engineDialogDescription": "領域ごと／ページ全体の OCR で使うエンジンを選びます。",
     "localAppLink": "Local OCR（このパソコンで動く OCR アプリ）を入手する",
     "launcherDownload": "起動用ファイル（zip）をダウンロード（以前の方法）",
     "engines": {

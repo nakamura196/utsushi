@@ -1,10 +1,8 @@
 'use client'
 
 import { useRef, useEffect, useState } from 'react'
-import { SlidersHorizontal, Undo2, Redo2, Rows3, Rows4 } from 'lucide-react'
+import { Undo2, Redo2 } from 'lucide-react'
 import { TEIPage, TEILine } from '@/types/tei'
-import { OcrEngineDialog } from '@/components/ocr/OcrEngineDialog'
-import type { OcrEngineMeta } from '@/lib/ocr/types'
 import { useTranslations } from 'use-intl'
 import {
   DndContext,
@@ -27,14 +25,6 @@ import { DraggableLineItem } from './DraggableLineItem'
 import { LineInsertButton } from './LineInsertButton'
 import { ActiveDropIndicator } from './DropIndicator'
 
-// Font sizes for the transcription lines (#43), smallest first. The full class
-// names are written out so Tailwind includes them in the build.
-const TEXT_SIZE_CLASSES = ['text-sm', 'text-base', 'text-xl', 'text-2xl']
-const DEFAULT_TEXT_SIZE = 1
-const TEXT_SIZE_KEY = 'tei-editor-text-size'
-// Narrow line spacing (more lines per screen), kept per browser.
-const COMPACT_KEY = 'tei-editor-compact-lines'
-
 interface TEITextSectionProps {
   currentPage: TEIPage | undefined
   currentPageIndex: number
@@ -56,17 +46,14 @@ interface TEITextSectionProps {
   onDeleteLine: (line: TEILine) => void
   onReorderLines: (newLines: TEILine[]) => void
   setExpandedLineId: (id: string | null) => void
-  onLoadFile?: () => void
   onLineHover?: (corresp: string | null) => void
   /** Run OCR on a single zone and fill its corresponding line. */
   onRunZoneOcr?: (zoneId: string) => void
-  /** Open the full-page OCR dialog. */
   /** Id of the zone currently being OCR'd (spinner, disables buttons). */
   ocrBusyZoneId?: string | null
-  /** OCR engine selection — shared by per-zone and full-page OCR. */
-  ocrEngines?: OcrEngineMeta[]
-  ocrEngineId?: string
-  onOcrEngineChange?: (id: string) => void
+  /** Class of the text size and the line spacing, set in the settings panel. */
+  textSizeClass: string
+  compact: boolean
 }
 
 export function TEITextSectionDnD({
@@ -88,13 +75,11 @@ export function TEITextSectionDnD({
   onDeleteLine,
   onReorderLines,
   setExpandedLineId,
-  onLoadFile,
   onLineHover,
   onRunZoneOcr,
   ocrBusyZoneId,
-  ocrEngines,
-  ocrEngineId,
-  onOcrEngineChange,
+  textSizeClass,
+  compact,
 }: TEITextSectionProps) {
   const textContainerRef = useRef<HTMLDivElement>(null)
   // The element that actually scrolls (the inner padded div does not — inside a
@@ -106,55 +91,6 @@ export function TEITextSectionDnD({
   const [items, setItems] = useState<string[]>([])
   const [showInsertButtons, setShowInsertButtons] = useState(true)
   const [overId, setOverId] = useState<string | null>(null)
-  const [engineDialogOpen, setEngineDialogOpen] = useState(false)
-  const [textSize, setTextSize] = useState(DEFAULT_TEXT_SIZE)
-  const [compact, setCompact] = useState(false)
-
-  // Read the saved text size on the client to avoid a hydration mismatch.
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(TEXT_SIZE_KEY)
-      if (saved === null) return
-      const n = Number(saved)
-      if (Number.isInteger(n) && n >= 0 && n < TEXT_SIZE_CLASSES.length) {
-        setTextSize(n)
-      }
-    } catch {
-      // localStorage unavailable (private mode etc.) — keep the default size.
-    }
-  }, [])
-
-  // Read the saved line spacing the same way (separate effect: the one above
-  // returns early when no text size was saved).
-  useEffect(() => {
-    try {
-      setCompact(localStorage.getItem(COMPACT_KEY) === '1')
-    } catch {
-      // localStorage unavailable — keep the normal spacing.
-    }
-  }, [])
-
-  const toggleCompact = () => {
-    const next = !compact
-    setCompact(next)
-    try {
-      localStorage.setItem(COMPACT_KEY, next ? '1' : '0')
-    } catch {
-      // localStorage unavailable — the spacing still changes for this visit.
-    }
-  }
-
-  const changeTextSize = (next: number) => {
-    setTextSize(next)
-    try {
-      localStorage.setItem(TEXT_SIZE_KEY, String(next))
-    } catch {
-      // localStorage unavailable — the size still changes for this visit.
-    }
-  }
-
-  const ocrAvailable =
-    !!ocrEngines && ocrEngines.length > 0 && !!ocrEngineId && !!onOcrEngineChange
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -293,51 +229,9 @@ export function TEITextSectionDnD({
                 </span>
               )}
             </div>
-            {/* Page-level OCR controls + page navigation + add line */}
+            {/* Undo, redo, add line */}
             {currentPage && totalPages > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                {ocrAvailable && (
-                  <button
-                    onClick={() => setEngineDialogOpen(true)}
-                    disabled={!!ocrBusyZoneId}
-                    title={t('ocr.engineTitle')}
-                    aria-label={t('ocr.engineTitle')}
-                    data-testid="ocr-engine-button"
-                    className="text-xs px-2 py-1 rounded border border-[var(--ds-border)] text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                <div className="flex items-center gap-0.5">
-                  <button
-                    onClick={() => changeTextSize(textSize - 1)}
-                    disabled={textSize === 0}
-                    title={t('textSmaller')}
-                    aria-label={t('textSmaller')}
-                    className="px-1 text-xs font-medium text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer"
-                  >
-                    A−
-                  </button>
-                  <button
-                    onClick={() => changeTextSize(textSize + 1)}
-                    disabled={textSize === TEXT_SIZE_CLASSES.length - 1}
-                    title={t('textLarger')}
-                    aria-label={t('textLarger')}
-                    className="px-1 text-xs font-medium text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer"
-                  >
-                    A＋
-                  </button>
-                  <button
-                    onClick={toggleCompact}
-                    title={compact ? t('lineSpacingNormal') : t('lineSpacingCompact')}
-                    aria-label={t('lineSpacingCompact')}
-                    aria-pressed={compact}
-                    data-testid="compact-lines-button"
-                    className={`p-1 transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer ${compact ? 'text-[var(--ds-primary)] bg-[var(--ds-surface-2)]' : 'text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)]'}`}
-                  >
-                    {compact ? <Rows4 className="w-3.5 h-3.5" /> : <Rows3 className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
                 {(onUndo || onRedo) && (
                   <div className="flex items-center gap-0.5">
                     <button
@@ -443,7 +337,7 @@ export function TEITextSectionDnD({
                                 : undefined
                             }
                             ocrBusyZoneId={ocrBusyZoneId}
-                            textSizeClass={TEXT_SIZE_CLASSES[textSize]}
+                            textSizeClass={textSizeClass}
                             compact={compact}
                           />
                           {showDropAfter && (
@@ -492,28 +386,11 @@ export function TEITextSectionDnD({
           </>
         ) : (
           <div className="text-center py-8 px-4">
-            <p className="text-[var(--ds-fg-muted)] mb-3">{t('pleaseLoadFile')}</p>
-            {onLoadFile && (
-              <button
-                onClick={onLoadFile}
-                className="px-4 py-2 text-sm bg-[var(--ds-primary)] hover:bg-[var(--ds-primary-hover)] text-white rounded-md transition-colors cursor-pointer"
-              >
-                {t('loadXML')}
-              </button>
-            )}
+            <p className="text-[var(--ds-fg-muted)]">{t('pleaseLoadFile')}</p>
           </div>
         )}
       </div>
 
-      {ocrAvailable && (
-        <OcrEngineDialog
-          open={engineDialogOpen}
-          onClose={() => setEngineDialogOpen(false)}
-          engines={ocrEngines!}
-          engineId={ocrEngineId!}
-          onChange={onOcrEngineChange!}
-        />
-      )}
     </div>
   )
 }

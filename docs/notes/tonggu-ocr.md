@@ -82,6 +82,14 @@ panels beside the image, chosen from an icon rail at the left edge (as in Mirado
 the reading side by side and the lines that would be lost framed in red on the image. They stay mounted while another
 panel is shown, so a run goes on. A page edited after it was read is left out until it is ticked again.
 
+**No header bar in the OCR editor (2026-12-18).** With the rail in place, the same question was asked of every other
+control: does it have to be in view all the time? Only saving, the way back to the book list and the name of the open file
+do; undo and "add line" stay above the text because they act on it. Opening, downloading, the book's status and assignee,
+the settings (text size, spacing, layout, colors, language) and the account are used now and then, so they became panels,
+and the bar was removed. The engine is chosen in the OCR panels only. A document without a place to be saved to is
+downloaded by the same Save button, which says "Unsaved" while there are edits: without the bar nothing else would remind
+the user. The genetic editor still has its own bar.
+
 **Positions.** When PaddleOCR-VL runs away (422), it is asked once more with the image at 11/12
 of the size. Four pages (001-01 p. 26; 039-03 pp. 50, 64, 65) at JPEG quality 92 and 85, runaways out of 8 per width:
 
