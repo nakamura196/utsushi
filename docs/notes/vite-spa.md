@@ -565,3 +565,15 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   sessionStorage; a reload asked 0 times; scrolling the whole list top to bottom in 5.6 s (112 steps, 50 ms apart)
   then waiting 3 s asked 12 times, only for the rows left on screen at the bottom. Before #125 the same scroll could
   queue a call for every row passed (up to 2,389).
+
+## 2026-12-19 deploy (#138)
+
+- Deployed 2026-12-19 03:52 UTC (12:52 JST) from origin/main ed7a56c in a clean worktree: version
+  693c9ebc-e90f-40d0-a361-25a574ff432e; previous version bc8f993a-aa17-4e28-b3e4-b22b4e0087e4 (rollback target).
+  New for users: #138 only (re-read several pages at once; the editor's header replaced by an icon rail).
+- Before merging, against real GitHub from a local build: `pnpm smoke:browser` 2/2 (save, then squash-save, on the test
+  repository) and `pnpm smoke:editor-header` 3/3 (1440, 1100 and 390 px; read only, no write request in the Worker log).
+- Pitfall: without `OCR_BOOKS_REPO` the second one skips every test and still exits 0, so read the counts, not the
+  exit code. Its default branch `books-list` no longer exists in the data repository; pass `OCR_BOOKS_BRANCH=main`.
+- Checked on production, signed out, in headless Chromium: a TEI file opens, the rail shows its six tabs and the save
+  button, no page errors. Not checked: signing in and saving to GitHub on production.
