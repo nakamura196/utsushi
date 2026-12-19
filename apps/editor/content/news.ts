@@ -19,6 +19,35 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    id: 'new-screen',
+    date: '2026-12-19',
+    title: {
+      ja: 'OCR 校正の画面を変えました。複数のページをまとめて読み直せます',
+      en: 'A new OCR correction screen, and several pages read again in one go',
+    },
+    body: {
+      ja: [
+        '画面の上にあったボタンを、左端の列にまとめました。保存、本の一覧、OCR、ファイルの読み込みとダウンロード、文字の大きさなどの設定は、すべて左端にあります。ボタンの移った先の一覧は、次のページにあります: https://utsushi.ldas.jp/ja/docs/modes/ocr/new-screen',
+        '複数のページを、選んだ OCR でまとめて読み直せるようになりました。「音釋」などの文字があるページだけを選ぶこともできます。いまの本文と読んだ結果を見比べてから、差し替えるページを決めます。',
+        'ページ全体の OCR で、元の行が残ったまま新しい行が足されていた点を直しました。いまは、読んだ結果に差し替わります。',
+        '保存していない編集があると「未保存」と出ます。そのままほかのページへ移ろうとすると、確認が出ます。',
+      ],
+      en: [
+        'The buttons at the top of the screen are now in a column at the left edge: saving, the book list, OCR, opening and downloading files, and settings such as text size. This page lists where each button went: https://utsushi.ldas.jp/en/docs/modes/ocr/new-screen',
+        'Several pages can be read again with the OCR engine you choose. You can also select only the pages that contain some text, such as 音釋. You compare the present text with the result before deciding which pages to replace.',
+        'OCR of a whole page used to keep the old lines and add the new ones after them. The result now replaces them.',
+        'Unsaved edits are marked on the save button, and leaving the page asks you to confirm.',
+      ],
+    },
+    image: {
+      src: '/guide/new-screen/book-compare.webp',
+      alt: {
+        ja: 'まとめて読み直した結果を、いまの本文と画像で見比べているところ',
+        en: 'Comparing the result of reading several pages again with the present text and the image',
+      },
+    },
+  },
+  {
     id: 'tonggu-ocr',
     date: '2026-12-18',
     title: {

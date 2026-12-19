@@ -137,3 +137,42 @@ export function routeOf(splat: string): DocsRoute {
   }
   return parts.length === 1 ? { kind: 'topic', slug: parts[0] } : { kind: 'notFound' }
 }
+
+export type DocBlock = { kind: 'text'; text: string } | { kind: 'table'; head: string[]; rows: string[][] }
+
+const cellsOf = (line: string) =>
+  line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((c) => c.trim())
+
+/**
+ * Take the tables (`| a | b |` lines with a `| --- | --- |` line second) out of a Markdown text: the shared
+ * Markdown component has no tables. Code blocks are left alone. A cell cannot contain `|`.
+ */
+export function splitTables(content: string): DocBlock[] {
+  const lines = content.split('\n')
+  const blocks: DocBlock[] = []
+  let text: string[] = []
+  let inFence = false
+  const isRow = (l: string | undefined) => !!l && /^\|.*\|\s*$/.test(l)
+  const flush = () => {
+    if (text.join('\n').trim()) blocks.push({ kind: 'text', text: text.join('\n') })
+    text = []
+  }
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].startsWith('```')) inFence = !inFence
+    if (!inFence && isRow(lines[i]) && /^\|(\s*:?-+:?\s*\|)+\s*$/.test(lines[i + 1] ?? '')) {
+      flush()
+      const head = cellsOf(lines[i])
+      const rows: string[][] = []
+      for (i += 2; isRow(lines[i]); i++) rows.push(cellsOf(lines[i]))
+      i--
+      blocks.push({ kind: 'table', head, rows })
+    } else text.push(lines[i])
+  }
+  flush()
+  return blocks
+}

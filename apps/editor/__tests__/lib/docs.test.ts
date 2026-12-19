@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { DOC_FILES, UNPARSED_PATHS, commonTopics, documentedModes, modeTopics, parseDocPath, routeOf, titleOf } from '@/lib/docs'
+import { DOC_FILES, UNPARSED_PATHS, commonTopics, documentedModes, modeTopics, parseDocPath, routeOf, splitTables, titleOf } from '@/lib/docs'
 import { MODE_CATALOG } from '@/lib/editor-modes-catalog'
 
 describe('documentation files', () => {
@@ -43,7 +43,7 @@ describe('documentation files', () => {
 
   it('lists topics in file order, in the requested language', () => {
     expect(commonTopics('en').map((t) => t.slug)).toEqual(['getting-started', 'github', 'image-viewer', 'repository-config'])
-    expect(modeTopics('ocr', 'ja').map((t) => t.slug)).toEqual(['using', 'data-format', 'tonggu-ocr'])
+    expect(modeTopics('ocr', 'ja').map((t) => t.slug)).toEqual(['using', 'data-format', 'tonggu-ocr', 'new-screen'])
     expect(modeTopics('ocr', 'ja')[0].locale).toBe('ja')
     expect(documentedModes()).toEqual(MODE_CATALOG.map((m) => m.id))
   })
@@ -88,5 +88,26 @@ describe('parsing', () => {
     expect(routeOf('modes/ocr/using')).toEqual({ kind: 'modeTopic', mode: 'ocr', slug: 'using' })
     expect(routeOf('modes/ocr/using/x')).toEqual({ kind: 'notFound' })
     expect(routeOf('a/b')).toEqual({ kind: 'notFound' })
+  })
+})
+
+describe('tables', () => {
+  it('takes a table out of the text around it, and leaves code blocks alone', () => {
+    const md = 'Before\n\n| A | B |\n| --- | --- |\n| `x` | 1 |\n| y | |\n\nAfter\n\n```\n| a |\n| --- |\n```'
+    expect(splitTables(md)).toEqual([
+      { kind: 'text', text: 'Before\n' },
+      { kind: 'table', head: ['A', 'B'], rows: [['`x`', '1'], ['y', '']] },
+      { kind: 'text', text: '\nAfter\n\n```\n| a |\n| --- |\n```' },
+    ])
+  })
+
+  it('every table in the documentation has the same number of cells in each row, and only code as markup', () => {
+    for (const f of DOC_FILES) {
+      for (const b of splitTables(f.content)) {
+        if (b.kind !== 'table') continue
+        for (const r of b.rows) expect(r.length, `${f.group}/${f.slug}.${f.locale}: ${r.join(' | ')}`).toBe(b.head.length)
+        for (const c of [b.head, ...b.rows].flat()) expect(c.replace(/`[^`]+`/g, ''), f.slug).not.toMatch(/\]\(|\*\*/)
+      }
+    }
   })
 })
