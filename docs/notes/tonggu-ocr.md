@@ -144,3 +144,37 @@ ran away at the smaller size too, NDL Koten OCR then placed all 20 lines, and th
 **Limits.** One book. The two 20 % are guesses that fit it. A loop of two or more characters is not recognized. The glosses
 on the right half of p. 34 were not in PaddleOCR-VL's reading at all, so that page still has to be done by hand. Whether
 the changed glyphs (念 to 𫝹 47 times, 會 to 㑹 21 times, and so on) agree with the print has not been counted.
+
+## 2026-12-19: boxes taken from the wrong column
+
+**Report.** On 020-02 p. 24 (dharani with many numbers and 二合 in small type) the regions looked less accurate than in
+Local OCR. Local OCR shows only the text of TongGuOCR, no regions. The text was nearly the same in both, and
+PaddleOCR-VL's boxes were mostly right. What went wrong was the matching: it took the most similar pairs first, anywhere on
+the page, and 二, 合 and 四十 occur many times. A line whose own box was missing took one from another column.
+
+**Change** (`lib/ocr/align.ts`). Lines of three characters or more are matched first, in order (a weighted longest common
+subsequence). Shorter lines are looked for only between the long ones around them. A line still left is placed out of order
+only if one box fits it and it is the only line that fits the box.
+
+**Measured** on the same readings, old → new. "Right" and "wrong" are boxes on or off the TEI zone of the line, where the
+text could be aligned with the TEI. "Jumps" are consecutive placed lines whose boxes do not go down a column or on to the
+next one; it is a rough measure, and interlinear notes cause some jumps on a page that is right.
+
+| page | lines | with a box | right | wrong | jumps |
+|---|---|---|---|---|---|
+| 001-01 p. 10 (proofread) | 20 | 20 → 20 | 20 → 20 | 0 → 0 | 0 → 0 |
+| 177-03 p. 10 (proofread) | 20 | 20 → 20 | 20 → 20 | 0 → 0 | 0 → 0 |
+| 001-01 p. 26 (proofread) | 76 | 67 → 67 | 67 → 67 | 0 → 0 | 9 → 9 |
+| 020-02 p. 24 | 216 | 179 → 177 | 60 → 65 | 16 → 11 | 22 → 2 |
+| 020-02 p. 24, right half | 82 | 67 → 60 | 9 → 10 | 6 → 3 | 16 → 1 |
+| 020-02 p. 23 | 46 | 40 → 40 | 35 → 35 | 0 → 0 | 0 → 0 |
+| 020-02 p. 23, left half | 47 | 19 → 18 | 14 → 15 | 2 → 0 | 3 → 1 |
+
+The halves of the three proofread pages did not change either. The TEI of 020-02 is not proofread, so its "wrong" includes
+errors of the TEI.
+
+**Rejected.** Without the last step (out of order if unambiguous) 001-01 p. 26 lost 4 of its 67 boxes, all of them right.
+
+**Limits.** Two books of plain text and onshaku, one of dharani; one reading each. Lines whose box PaddleOCR-VL did not give, or which it
+joined with a neighbour, still have no region: 39 of 216 on 020-02 p. 24. The left half of that page was not compared in
+this run, because PaddleOCR-VL failed on it twice.
