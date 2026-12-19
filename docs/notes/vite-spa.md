@@ -591,3 +591,12 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   0b63fb7e-c859-4ff2-9582-c85cd27db717; previous version d33448ee-b9bf-465f-a19f-73dc75a45652 (rollback target).
   New for users: a four-minute video (Japanese voice and captions) in the page about the new screen.
 - Checked on production in Chrome, in both languages: the page shows the player and the video plays.
+
+## 2026-12-19 deploy (#142)
+
+- Deployed 2026-12-19 05:45 UTC (14:45 JST) from origin/main da63e7a in a clean worktree: version
+  37631c79-34fe-4833-9672-c8f60d4e663e; previous version 0b63fb7e-c859-4ff2-9582-c85cd27db717 (rollback target).
+  New for users: "Read many pages again" leaves out blank leaves and pages that would lose their regions, and does not
+  use a reading that is one character over and over.
+- Checked on production: the served JS holds the new messages, the documentation text and the repeated-letter check, and
+  the three changed files are identical to the build. Not checked: running the OCR on production.
