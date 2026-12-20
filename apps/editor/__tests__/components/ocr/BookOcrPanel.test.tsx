@@ -29,7 +29,7 @@ function setup(recognizePage: UseOcr['recognizePage'], initial: TEIPage[], statu
     doc.pages = pages
     doc.set = setPages
     return (
-      <BookOcrPanel ocr={ocr} pages={pages} statusPages={statusPages} currentPageIndex={current} onPageChange={setCurrent}
+      <BookOcrPanel ocr={ocr} pages={pages} statusPages={statusPages} workedStages={['作業中', '確認済']} currentPageIndex={current} onPageChange={setCurrent}
         cropContextOf={(p) => ({ graphicUrl: p.graphic!.url, imageSources: new Map() })}
         onApply={(readings: PageReading[]) => {
           onApply(readings.map((r) => r.pageIndex), readings.map((r) => r.picked))
