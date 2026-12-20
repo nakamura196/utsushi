@@ -63,6 +63,22 @@ Compare the result with the image and correct it. Lines that could not be placed
 
 ![The lines of the whole page](/guide/tonggu-ocr/page-applied.webp)
 
+## What finds the lines
+
+The text is always read by TongGuOCR in Local OCR. What finds the position of each line (its region) depends on what you read.
+
+| What you read | What finds the lines |
+| --- | --- |
+| One region | Nothing. The region is used as it is |
+| A range | PaddleOCR-VL in Local OCR. If it cannot be used, NDL Koten OCR in the browser |
+| A whole page, with the line finder | The line finder for TongGuOCR in Local OCR |
+| A whole page, without it | The same as for a range |
+
+The line finder needs Local OCR 0.1.16 or later. In the settings of Local OCR, set TongGuOCR to "With line positions" to download it (123 MB). There is nothing to set in Utsushi.
+
+When PaddleOCR-VL or NDL Koten OCR finds the lines, Utsushi pairs them with the lines of TongGuOCR by how similar the text is. A line with no similar counterpart has no zone.
+With the line finder, the list of lines that may have been skipped is not shown.
+
 ## If it does not work
 
 - **The browser is asking for permission**: allow it in the prompt at the top left of the window, then run OCR again.
