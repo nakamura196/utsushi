@@ -17,6 +17,8 @@ import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
 import { ImageViewer } from '@/components/viewer/ImageViewer'
 import { PageNav } from '@/components/viewer/PageNav'
 import { useTranslations } from 'use-intl'
+import { useStatusLabels } from '@/lib/use-status-labels'
+import { DEFAULT_STATUSES, statusStageOf } from '@/lib/workflow-statuses'
 import { useSnackbar } from '@/contexts/SnackbarContext'
 import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
 import { bookmarkPageIndex, readBookmark, writeBookmark, type Bookmark } from '@/lib/bookmarks'
@@ -97,6 +99,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const { data: session } = useSession()
   const t = useTranslations('Editor')
   const tBookErrors = useTranslations('BookErrors')
+  const statusList = books?.statuses ?? DEFAULT_STATUSES
+  const statusLabels = useStatusLabels(statusList)
   const tTrial = useTranslations('Trial')
   const tLoad = useTranslations('LoadXML')
   const { showSnackbar } = useSnackbar()
@@ -1568,8 +1572,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const allStatusChanges = [...(activeStatus?.changes ?? []), ...(teiDoc ? headerBookStatusChanges(teiDoc.originalHeader) : [])]
   const fileStatus = activeStatus ? activeStatus.status : teiDoc ? headerBookStatus(teiDoc.originalHeader) : null
   const pageStatuses = new Set((teiDoc?.pages ?? []).map((p) => canvasStatusOf(allStatusChanges, fileStatus ?? undefined, p.id).status ?? null))
+  // Pages past the first status ("not started", "ready"): someone has worked on them. The first one only says they wait.
+  const isWorkedStage = (id: string | undefined) => !['unset', 'first'].includes(statusStageOf(statusList, id))
   const statusPages = new Set((teiDoc?.pages ?? []).flatMap((p, i) =>
-    canvasStatusOf(allStatusChanges, fileStatus ?? undefined, p.id).status ? [i] : []))
+    isWorkedStage(canvasStatusOf(allStatusChanges, fileStatus ?? undefined, p.id).status) ? [i] : []))
   const bookStatusMixed = pageStatuses.size > 1
   const bookStatusShown = bookStatusMixed ? null : pageStatuses.size === 1 ? [...pageStatuses][0] : fileStatus
   const allAssignChanges = [...(activeAssign?.changes ?? []), ...(teiDoc ? headerBookAssignmentChanges(teiDoc.originalHeader) : [])]
@@ -1775,6 +1781,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                     currentPageIndex={currentPageIndex}
                     onPageChange={handlePageChange}
                     statusPages={statusPages}
+                    workedStages={statusList.filter((s) => isWorkedStage(s.id)).map((s) => statusLabels.label(s.id))}
                     cropContextOf={cropContextOf}
                     onApply={handleApplyBookOcr}
                     onProgress={setBookOcrProgress}

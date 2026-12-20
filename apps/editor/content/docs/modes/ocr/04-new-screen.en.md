@@ -71,7 +71,7 @@ Press such a page to see the lines that would be lost, in red both in the text a
 ### Before you use it
 
 - Replacing covers every line of a page. Reading a page again for its glosses also changes the main text on that page, and character forms may change.
-- Pages with a status, and pages whose lines have a type, are skipped at first.
+- Pages whose status is past the first one (such as "Not started"), and pages whose lines have a type, are skipped at first.
 - Missing short lines are not detected. Please compare with the image.
 - Until you save, one "Undo" takes back the whole replacement.
 

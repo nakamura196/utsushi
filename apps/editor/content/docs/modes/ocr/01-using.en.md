@@ -33,7 +33,7 @@ Read pages of one file again, one after another, with the OCR engine you choose,
 4. Press a page in the list: its image is shown, with the present text and the new reading side by side. Long lines that would be lost have a red frame on the image too. Tick the pages to replace and press "Replace". The text does not change before that.
 5. Save. One "Undo" takes the whole replacement back.
 
-- Pages with a status, and pages whose lines have a type (such as a gloss headword), are skipped unless you tick the box. Types are carried over to the lines at the same place.
+- Pages that someone seems to have worked on are skipped at first: pages whose status is past the first one (such as "Not started"), and pages whose lines have a type (such as a gloss headword). To read them too, tick "Also re-read pages that someone seems to have worked on". Types are carried over to the lines at the same place.
 - A page is left out of the replacement at first if a long line of its present text (8 characters or more) is not in the reading. Compare it with the image and tick the page to replace it anyway. Missing lines shorter than that are not detected here.
 - Two other kinds of page are left out at first: those where many lines came without a position, so that replacing them would remove the present regions, and those without text in a book that otherwise has it (endpapers and the like).
 - At first every line of a page is replaced. To keep a line of the present text, choose its left side in the comparison: its text and its region stay as they are. "Use all" in the heading chooses one side for every line. The same works when you read a single page as a whole.

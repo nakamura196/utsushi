@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslations } from 'use-intl'
+import { useLocale, useTranslations } from 'use-intl'
 import { buttonClass } from '@nakamura196/react-ui'
 import { Loader2, ScanText } from 'lucide-react'
 import { ConfirmButton } from '@/components/ui/ConfirmButton'
@@ -62,8 +62,10 @@ interface BookOcrPanelProps {
   /** The page shown beside the panel; its reading is the one compared. */
   currentPageIndex: number
   onPageChange: (pageIndex: number) => void
-  /** Pages (from 0) someone has set a status on; left out unless asked for. */
+  /** Pages (from 0) whose status is past the first one of the list; left out unless asked for. */
   statusPages: ReadonlySet<number>
+  /** The statuses that put a page in `statusPages`, as people see them. */
+  workedStages: readonly string[]
   cropContextOf: (page: TEIPage) => CropContext | null
   /** Replace the pages with their readings, as one edit. */
   onApply: (readings: PageReading[]) => void
@@ -89,6 +91,7 @@ export function BookOcrPanel({
   currentPageIndex,
   onPageChange,
   statusPages,
+  workedStages,
   cropContextOf,
   onApply,
   onProgress,
@@ -98,6 +101,7 @@ export function BookOcrPanel({
 }: BookOcrPanelProps) {
   const t = useTranslations('Ocr')
   const tb = useTranslations('Ocr.book')
+  const locale = useLocale()
   const [spec, setSpec] = useState<string | null>(null)
   const [needle, setNeedle] = useState('')
   const [includeWorked, setIncludeWorked] = useState(false)
@@ -122,6 +126,7 @@ export function BookOcrPanel({
     () => new Set((chosen ?? []).filter((n) => statusPages.has(n - 1) || hasTypedLines(pages[n - 1]))),
     [chosen, pages, statusPages],
   )
+  const skippedByStatus = includeWorked ? 0 : [...worked].filter((n) => statusPages.has(n - 1)).length
   const targets = (chosen ?? []).filter((n) => includeWorked || !worked.has(n))
   const found = useMemo(() => pagesWithText(pages, needle), [pages, needle])
 
@@ -351,9 +356,21 @@ export function BookOcrPanel({
                 <input type="checkbox" checked={includeWorked} onChange={(e) => setIncludeWorked(e.target.checked)} />
                 {tb('includeWorked')}
               </label>
+              <p className="text-xs text-[var(--ds-fg-muted)]">
+                {tb('workedHint', {
+                  stages: new Intl.ListFormat(locale, { type: 'disjunction' }).format(
+                    workedStages.map((label) => tb('workedStage', { label })),
+                  ),
+                })}
+              </p>
               <p className="text-xs text-[var(--ds-fg-muted)]" data-testid="book-ocr-targets">
                 {chosen
-                  ? tb('targets', { count: targets.length, skipped: chosen.length - targets.length })
+                  ? tb('targets', {
+                      count: targets.length,
+                      skipped: chosen.length - targets.length,
+                      byStatus: skippedByStatus,
+                      byType: chosen.length - targets.length - skippedByStatus,
+                    })
                   : tb('badPages')}
               </p>
             </fieldset>
