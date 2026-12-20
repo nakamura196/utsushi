@@ -618,3 +618,12 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   its main branch but not in the released 0.1.15.
 - Checked on production: the served editor JS holds the mode check and is identical to the build. Not checked: running
   the OCR on production.
+
+## 2026-12-20 deploy (#148)
+
+- Deployed 2026-12-20 05:28 UTC (14:28 JST) from origin/main ecb352e in a clean worktree: version
+  ef666907-fa64-4ca3-b727-e00534745b65; previous version 9361b0a4-1520-45ac-989d-ccd57048e9ef (rollback target).
+  New for users: "Reading with TongGuOCR" (ja, en) says what finds the lines. Text only. Local OCR 0.1.16, which the
+  text refers to, was released on GitHub before this deploy.
+- Checked on production: the served documentation JS holds the new text in both languages and is identical to the build.
+  The first fetch right after the deploy did not show the English text; four later fetches did.
