@@ -137,6 +137,27 @@ describe('compareLines', () => {
       [['含也謂'], ['含也', '謂'], false],
     ])
   })
+  // 017-01 p. 39 of 酉蓮社本: this went round for ever and froze the browser.
+  it('ends when a stray line was read between two pieces of the last line', () => {
+    const rows = compareLines(page([line('a', '薩婆若梵語也')]), ['薩婆若', '葦', '梵語也'])
+    expect(shape(rows)).toEqual([
+      [['薩婆若梵語也'], ['薩婆若'], false],
+      [[], ['葦'], false],
+      [[], ['梵語也'], false],
+    ])
+  })
+  it('gives every line once and in order, however the two sides are cut', () => {
+    let seed = 1
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n
+    const some = () =>
+      Array.from({ length: 1 + random(8) }, () => Array.from({ length: 1 + random(6) }, () => '切也音梵語此云'[random(7)]).join(''))
+    for (let i = 0; i < 2000; i++) {
+      const [now, read] = [some(), some()]
+      const rows = compareLines(page(now.map((text, k) => line(`${k}`, text))), read)
+      expect(rows.flatMap((r) => texts(r.now))).toEqual(now)
+      expect(rows.flatMap((r) => texts(r.reading))).toEqual(read)
+    }
+  })
 })
 
 describe('pickLines', () => {

@@ -203,3 +203,20 @@ Page by page the two are mostly level. The difference comes from four pages (CER
 **Limits.** The boxes were not compared with the present way on these pages, only with the proofread ones. Reading takes
 about two to three times as long as the text alone, against which the second reading is saved. Drawn ranges were not
 measured, so they keep the older way. The engine was tested through Local OCR's own code, not from the browser.
+
+## 2026-12-21: the comparison of two readings went round for ever
+
+**Reported.** Reading the whole of 017-01 p. 39 of 酉蓮社本 (onshaku, many interlinear notes) froze the editor, whichever way
+Local OCR read it.
+
+**Cause.** Not the reading: TongGuOCR (text only) answered in 23 s with 100 lines. `compareLines` in `lib/ocr/batch.ts`
+(#145) never ended. When one line of the page was read as two pieces with an unrelated line between them, the first piece
+closed the row. If no line of the page was left when the second piece came, the loop added empty rows until memory ran out.
+
+**Change.** A line read that is linked only to lines already passed gets a row of its own.
+
+**Checked.** The TEI of the page (101 lines, 100 with text) against that reading: out of memory before, 150 rows in 7 ms
+after, with every line on both sides once. 2,000 random pairs of short lines give every line once and in order (now a test).
+
+**Limits.** Not run through the browser, nor with the reading that has boxes. A second piece in its own row can be chosen
+together with the old line of the first, which would repeat its text.
