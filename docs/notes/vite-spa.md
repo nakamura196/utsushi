@@ -627,3 +627,13 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   text refers to, was released on GitHub before this deploy.
 - Checked on production: the served documentation JS holds the new text in both languages and is identical to the build.
   The first fetch right after the deploy did not show the English text; four later fetches did.
+
+## 2026-12-21 deploy (#150)
+
+- Deployed 2026-12-22 05:44 UTC (14:44 JST) from origin/main d6725c7 in a clean worktree: version
+  048f03ec-16bc-40ef-b597-6eb117f8aabc; previous version ef666907-fa64-4ca3-b727-e00534745b65 (rollback target).
+  New for users: comparing the present text with a reading no longer freezes the page (017-01 p. 39 of 酉蓮社本).
+- Checked: the two served JS files that hold the change are identical to the build. The same build, served locally, read
+  p. 39 with TongGuOCR (text only) in a browser: the comparison came up after 20 s and could be applied. A server with
+  the older code crashed the browser tab on the same page. Not checked: the OCR on the production address, and the
+  reading with boxes.
