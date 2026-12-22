@@ -171,14 +171,16 @@ export function compareLines(page: TEIPage, texts: string[]): ComparedRow[] {
   // Both sides are in reading order, so the links never cross: walk down them together.
   const rows: ComparedRow[] = []
   const hasLink = (o: number) => reading.some((_, n) => linked.has(`${o} ${n}`))
-  const firstLink = (n: number) => now.findIndex((_, o) => linked.has(`${o} ${n}`))
+  const linkedFrom = (o: number, n: number) => range(o, now.length).some((k) => linked.has(`${k} ${n}`))
   let o = 0
   let n = 0
   while (o < now.length || n < reading.length) {
     if (o < now.length && !hasLink(o)) {
       rows.push({ now: [nowLines[o].line], reading: [], lost: nowLines[o].lost })
       o++
-    } else if (n < reading.length && firstLink(n) < 0) {
+    } else if (n < reading.length && !linkedFrom(o, n)) {
+      // Linked to nothing, or only to a line already passed: a line read between two
+      // pieces of one line of the page ends its row, and the second piece comes here.
       rows.push({ now: [], reading: [readLines[n]], lost: false })
       n++
     } else {
