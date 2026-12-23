@@ -125,6 +125,21 @@ const cut = (chars: string[], same: boolean[]) => {
   return parts
 }
 
+/** The parts with the spaces of `text` put back. They are not compared, but a space
+ *  between verses is part of what the user is choosing. */
+const withSpaces = (parts: ComparedLine['parts'], text: string) => {
+  const chars = [...text.trim()]
+  let at = 0
+  return parts.map((p) => {
+    let out = ''
+    for (let left = [...p.text].length; left > 0; at++) {
+      out += chars[at]
+      if (!/\s/.test(chars[at])) left--
+    }
+    return { ...p, text: out }
+  })
+}
+
 export function compareLines(page: TEIPage, texts: string[]): ComparedRow[] {
   const now = page.lines
     .map((l, index) => ({ index, chars: [...squeeze(l.text)], corresp: l.corresp }))
@@ -146,10 +161,10 @@ export function compareLines(page: TEIPage, texts: string[]): ComparedRow[] {
       shared[o].set(lineAt[p], (shared[o].get(lineAt[p]) ?? 0) + 1)
     }
     const found = own.filter((p) => p >= 0).length
-    return { line: { index, parts: cut(chars, own.map((p) => p >= 0)), corresp }, lost: isLost(chars.join(''), found) }
+    return { line: { index, parts: withSpaces(cut(chars, own.map((p) => p >= 0)), page.lines[index].text), corresp }, lost: isLost(chars.join(''), found) }
   })
   at = 0
-  const readLines = reading.map((c, n) => ({ index: readAt[n], parts: cut(c, sameInReading.slice(at, (at += c.length))) }))
+  const readLines = reading.map((c, n) => ({ index: readAt[n], parts: withSpaces(cut(c, sameInReading.slice(at, (at += c.length))), texts[readAt[n]]) }))
 
   // A line belongs with the one it shares most with. A lost line belongs with none.
   const enough = (o: number, n: number, count: number) =>

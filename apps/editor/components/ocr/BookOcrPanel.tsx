@@ -4,6 +4,7 @@ import { buttonClass } from '@nakamura196/react-ui'
 import { Loader2, ScanText } from 'lucide-react'
 import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import { OcrEngineSelect } from './OcrEngineSelect'
+import { OcrLayoutOptions } from './OcrLayoutOptions'
 import { ReadingCompare } from './ReadingCompare'
 import type { UseOcr } from '@/lib/ocr/useOcr'
 import type { CropContext } from '@/lib/ocr/crop'
@@ -346,6 +347,7 @@ export function BookOcrPanel({
           <summary className="text-sm font-medium text-[var(--ds-fg)] cursor-pointer">{tb('settings')}</summary>
           <div className="flex flex-col gap-4 pt-3">
             <OcrEngineSelect engines={ocr.engines} engineId={ocr.engineId} onChange={ocr.setEngineId} disabled={busy} />
+            <OcrLayoutOptions ocr={ocr} disabled={busy} />
             <fieldset className="flex flex-col gap-2 min-w-0" disabled={busy}>
               <label htmlFor="book-ocr-pages" className="text-sm font-medium text-[var(--ds-fg)]">
                 {tb('pages', { total: pages.length })}

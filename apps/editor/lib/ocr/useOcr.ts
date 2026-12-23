@@ -24,15 +24,20 @@ import {
   fetchIIIFFullSize,
   type CropContext,
 } from './crop'
+import { refineReading, type LayoutOptions, type SpaceMode } from './layout'
 import { OcrError } from './types'
 import type {
   OcrEngineMeta,
+  OcrInput,
   OcrProgress,
   OcrResult,
   RecognizeOptions,
 } from './types'
 
 const STORAGE_KEY = 'ocr.engineId'
+const LAYOUT_KEY = 'ocr.layout'
+export const SPACE_MODES: readonly SpaceMode[] = ['ignore', 'space', 'split']
+const DEFAULT_LAYOUT: LayoutOptions = { glosses: true, spaces: 'ignore' }
 
 export type OcrStatus = 'idle' | 'initializing' | 'running' | 'error'
 
@@ -40,6 +45,9 @@ export interface UseOcr {
   engines: OcrEngineMeta[]
   engineId: string
   setEngineId: (id: string) => void
+  /** How lines are cut, for engines with `refinesLayout`. */
+  layout: LayoutOptions
+  setLayout: (layout: LayoutOptions) => void
   status: OcrStatus
   progress?: OcrProgress
   /** The last failure, already in the user's language. */
@@ -71,6 +79,30 @@ function readStoredEngineId(fallback: string): string {
   }
 }
 
+function readStoredLayout(): LayoutOptions {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(LAYOUT_KEY) ?? 'null')
+    return {
+      glosses: typeof stored?.glosses === 'boolean' ? stored.glosses : DEFAULT_LAYOUT.glosses,
+      spaces: SPACE_MODES.includes(stored?.spaces) ? stored.spaces : DEFAULT_LAYOUT.spaces,
+    }
+  } catch {
+    return DEFAULT_LAYOUT
+  }
+}
+
+/** Cut the lines the way the user asked. The reading itself is never lost over it. */
+function withLayout(result: OcrResult, input: OcrInput, options: LayoutOptions): OcrResult {
+  try {
+    const detections = refineReading(result.detections, input, options)
+    if (detections === result.detections) return result
+    return { ...result, detections, text: detections.map((d) => d.text).join('\n') }
+  } catch (e) {
+    console.warn('OCR: could not look at the layout of this image', e)
+    return result
+  }
+}
+
 export function useOcr(): UseOcr {
   const t = useTranslations('Ocr')
   const engines = useMemo(() => listEngines(), [])
@@ -87,6 +119,16 @@ export function useOcr(): UseOcr {
     setEngineIdState(id)
     try {
       window.localStorage.setItem(STORAGE_KEY, id)
+    } catch {
+      /* ignore storage failures */
+    }
+  }, [])
+
+  const [layout, setLayoutState] = useState<LayoutOptions>(readStoredLayout)
+  const setLayout = useCallback((next: LayoutOptions) => {
+    setLayoutState(next)
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(next))
     } catch {
       /* ignore storage failures */
     }
@@ -159,12 +201,13 @@ export function useOcr(): UseOcr {
         if (range) {
           const { input, region } = await loadRegionImage(range, ctx)
           setStatus('running')
-          const result = await engine.recognizeImage(input, {
+          const read = await engine.recognizeImage(input, {
             ...opts,
             range: true,
             signal: controller.signal,
             onProgress,
           })
+          const result = engine.meta.refinesLayout ? withLayout(read, input, layout) : read
           const size =
             'naturalWidth' in input
               ? { width: input.naturalWidth || input.width, height: input.naturalHeight || input.height }
@@ -179,11 +222,12 @@ export function useOcr(): UseOcr {
         }
         const img = await loadPageImage(ctx)
         setStatus('running')
-        const result = await engine.recognizeImage(img, {
+        const read = await engine.recognizeImage(img, {
           ...opts,
           signal: controller.signal,
           onProgress,
         })
+        const result = engine.meta.refinesLayout ? withLayout(read, img, layout) : read
         const natural = {
           width: img.naturalWidth,
           height: img.naturalHeight,
@@ -213,13 +257,15 @@ export function useOcr(): UseOcr {
         throw e
       }
     },
-    [engineId, begin, describeError],
+    [engineId, layout, begin, describeError],
   )
 
   return {
     engines,
     engineId,
     setEngineId,
+    layout,
+    setLayout,
     status,
     progress,
     error,

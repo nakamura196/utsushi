@@ -117,6 +117,12 @@ describe('lostLines', () => {
 
 describe('compareLines', () => {
   const texts = (side: { parts: { text: string }[] }[]) => side.map((l) => l.parts.map((p) => p.text).join(''))
+  it('shows the spaces of either side without comparing them', () => {
+    const [row] = compareLines(page([line('a', '及父咸恭敬 刪闍耶夜乂')]), ['及父咸恭敬　刪闍耶夜义'])
+    expect(row.now[0].parts).toEqual([{ text: '及父咸恭敬 刪闍耶夜', same: true }, { text: '乂', same: false }])
+    expect(row.reading[0].parts).toEqual([{ text: '及父咸恭敬　刪闍耶夜', same: true }, { text: '义', same: false }])
+  })
+
   const shape = (rows: ReturnType<typeof compareLines>) => rows.map((r) => [texts(r.now), texts(r.reading), r.lost])
   it('puts lines side by side, with a gap where one was lost', () => {
     const lost = '時魔恐怖而大驚怪自念言'

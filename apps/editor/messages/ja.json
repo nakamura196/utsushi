@@ -390,6 +390,17 @@
     "engineLabel": "OCR エンジン",
     "localAppLink": "Local OCR（このパソコンで動く OCR アプリ）を入手する",
     "launcherDownload": "起動用ファイル（zip）をダウンロード（以前の方法）",
+    "layout": {
+      "glosses": "1 字だけの割注を、別の行に分ける",
+      "glossesNote": "行の右側に小さく書かれた「二」「引」「上」などを、本文の行から切り離し、その字の領域を作ります。",
+      "spaces": "行の中の空白",
+      "spaceModes": {
+        "ignore": "無視する（詰めて入れる）",
+        "space": "全角スペースを入れる",
+        "split": "空白のところで行と領域を分ける"
+      },
+      "spacesNote": "偈の句の切れ目など、1 字分ほど空いている所が対象です。どちらの設定も、次に読むページから効きます。"
+    },
     "engines": {
       "ndlKoten": "NDL古典籍OCR（古典籍・くずし字）",
       "ndlLite": "NDLOCR Lite（近代資料・活字）",

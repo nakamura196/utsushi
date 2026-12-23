@@ -64,6 +64,7 @@ export const TONGGU_LOCAL_META: OcrEngineMeta = {
   labelKey: 'engines.tongguLocal',
   scripts: ['zh', 'ja-classical'],
   experimental: true,
+  refinesLayout: true,
   modelLoad: {
     kind: 'local-server',
     endpoint: DEFAULT_PADDLE_ENDPOINT,

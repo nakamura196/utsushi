@@ -78,6 +78,8 @@ export interface OcrEngineMeta {
   defaultLanguages?: string[]
   /** Mark engines that are not production-ready. */
   experimental?: boolean
+  /** Its lines can be cut at single glosses and empty spaces (`layout.ts`). */
+  refinesLayout?: boolean
   modelLoad: ModelLoadStrategy
 }
 

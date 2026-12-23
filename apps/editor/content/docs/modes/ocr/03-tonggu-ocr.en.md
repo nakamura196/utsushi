@@ -63,6 +63,15 @@ Compare the result with the image and correct it. Lines that could not be placed
 
 ![The lines of the whole page](/guide/tonggu-ocr/page-applied.webp)
 
+## Single glosses and spaces
+
+Under the engine on the OCR screen there are two settings. Both look at the empty parts of the image; the characters that were read are not changed. They do not apply to the OCR button of a single line.
+
+- **Put single-character glosses on lines of their own** (on at first): a small 二, 引 or 上 on the right side of a column gets its own line and region instead of being mixed into the main text. Only numbers and a fixed set of characters such as 引, 上, 去, 合 and 切 are cut out.
+- **Spaces inside a line**: what to do with gaps of about one character, such as those between verses. You can ignore them (the setting at first), insert a full-width space, or start a new line and region after the space.
+
+A change applies to the pages you read from then on. Stains and show-through can hide a gloss or add a space, so compare the result with the image.
+
 ## What finds the lines
 
 The text is always read by TongGuOCR in Local OCR. What finds the position of each line (its region) depends on what you read.
