@@ -390,6 +390,17 @@
     "engineLabel": "OCR engine",
     "localAppLink": "Get Local OCR (an OCR app that runs on this computer)",
     "launcherDownload": "Download the launcher (zip) — the older way",
+    "layout": {
+      "glosses": "Put single-character glosses on lines of their own",
+      "glossesNote": "A small 二, 引 or 上 on the right side of a column is cut out of the main line and gets its own region.",
+      "spaces": "Spaces inside a line",
+      "spaceModes": {
+        "ignore": "Ignore them (close up the text)",
+        "space": "Insert a full-width space",
+        "split": "Start a new line and region after the space"
+      },
+      "spacesNote": "This means gaps of about one character, such as those between verses. Both settings apply to the pages you read from now on."
+    },
     "engines": {
       "ndlKoten": "NDL Koten OCR (classical Japanese)",
       "ndlLite": "NDLOCR Lite (modern Japanese)",

@@ -51,6 +51,16 @@ describe('useOcr', () => {
     expect(again.current.engineId).toBe('tesseract')
   })
 
+  it('persists how lines are cut, and ignores a broken stored value', () => {
+    const { result } = renderHook(() => useOcr())
+    expect(result.current.layout).toEqual({ glosses: true, spaces: 'ignore' })
+    act(() => result.current.setLayout({ glosses: false, spaces: 'split' }))
+    expect(renderHook(() => useOcr()).result.current.layout).toEqual({ glosses: false, spaces: 'split' })
+
+    window.localStorage.setItem('ocr.layout', '{"glosses":1,"spaces":"x"}')
+    expect(renderHook(() => useOcr()).result.current.layout).toEqual({ glosses: true, spaces: 'ignore' })
+  })
+
   it('recognizeZone recognises the crop as a single line (recognition-only)', async () => {
     const { result } = renderHook(() => useOcr())
     act(() => result.current.setEngineId('ndl-koten'))

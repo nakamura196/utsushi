@@ -11,6 +11,8 @@ function makeOcr(overrides: Partial<UseOcr> = {}): UseOcr {
     ],
     engineId: 'ndl-koten',
     setEngineId: vi.fn(),
+    layout: { glosses: true, spaces: 'ignore' },
+    setLayout: vi.fn(),
     status: 'idle',
     describeError: (e: unknown) => String(e),
     recognizeZone: vi.fn(),
@@ -47,6 +49,22 @@ describe('OcrPanel', () => {
     fireEvent.click(screen.getByText('apply'))
     expect(onApply).toHaveBeenCalledWith([{ box: [0, 0, 10, 10], text: 'a' }], undefined, { type: 'line', subtype: '' })
     expect(screen.queryByText('recognised')).toBeNull()
+  })
+
+  it('offers how to cut the lines only for an engine that supports it', () => {
+    const { unmount } = render(panel({}))
+    expect(screen.queryByTestId('ocr-layout')).toBeNull()
+    unmount()
+
+    const setLayout = vi.fn()
+    const engines: UseOcr['engines'] = [
+      { id: 't', labelKey: 't', scripts: ['zh'], refinesLayout: true, modelLoad: { kind: 'none' } },
+    ]
+    render(panel({ ocr: makeOcr({ engines, engineId: 't', setLayout }) }))
+    fireEvent.click(screen.getByTestId('ocr-layout-glosses'))
+    expect(setLayout).toHaveBeenLastCalledWith({ glosses: false, spaces: 'ignore' })
+    fireEvent.change(screen.getByTestId('ocr-layout-spaces'), { target: { value: 'split' } })
+    expect(setLayout).toHaveBeenLastCalledWith({ glosses: true, spaces: 'split' })
   })
 
   it('sets a page reading beside the present text, and points out the lines it would lose', async () => {

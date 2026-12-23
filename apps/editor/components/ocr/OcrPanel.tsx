@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl'
 import { buttonClass } from '@nakamura196/react-ui'
 import { Loader2, ScanText } from 'lucide-react'
 import { OcrEngineSelect } from './OcrEngineSelect'
+import { OcrLayoutOptions } from './OcrLayoutOptions'
 import { ReadingCompare } from './ReadingCompare'
 import type { UseOcr } from '@/lib/ocr/useOcr'
 import type { CropContext } from '@/lib/ocr/crop'
@@ -165,6 +166,7 @@ export function OcrPanel({
           onChange={ocr.setEngineId}
           disabled={running}
         />
+        <OcrLayoutOptions ocr={ocr} disabled={running} />
 
         <fieldset className="flex flex-col gap-1" disabled={running}>
           <legend className="text-sm font-medium text-[var(--ds-fg)] mb-1">
