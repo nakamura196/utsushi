@@ -646,3 +646,15 @@ Not checked yet: a full day of production analytics after the cutover (only tail
 - Checked on production: the two served JS files that hold the change are identical to the build. In headless Chromium,
   signed out, with made-up OCR replies: the page was crashed after 4 of 10 pages; opening the same file again brought
   the 4 back, and only the other 6 were read. Not checked: a real OCR run, or a file opened from GitHub.
+
+## 2026-12-23 deploy (#152)
+
+- Deployed 2026-12-23 06:22 UTC (12/23 15:22 JST) from origin/main e85f037 in a clean worktree: version
+  8c75f8ef-c3cf-4339-bdb6-c9042d4626bd; previous version bf741d8e-b6ea-40a6-a79e-02d14a3d4f91 (rollback target).
+  New for users, with TongGuOCR only: single small glosses get a line and region of their own (on by default), and
+  spaces inside a line can be ignored (default), written as full-width spaces, or used to split the line.
+- Checked on production: the three served JS files that hold the change are identical to the build. In headless
+  Chromium, signed out, with real images and recorded OCR replies: 020-02 pp. 24 and 27 were read, replaced and
+  downloaded in both space modes; no character changed. Some earlier tries timed out while the computer was at a load
+  of 170 to 257; 15 plain loads of the editor all succeeded. Not checked: a real OCR run, a drawn range, or a file
+  opened from GitHub.
