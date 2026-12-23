@@ -66,7 +66,7 @@ interface BookOcrPanelProps {
   /** The page shown beside the panel; its reading is the one compared. */
   currentPageIndex: number
   onPageChange: (pageIndex: number) => void
-  /** Pages (from 0) someone has set a status on; left out unless asked for. */
+  /** Pages (from 0) someone has set a status on. They are read, but not replaced unless asked for. */
   statusPages: ReadonlySet<number>
   cropContextOf: (page: TEIPage) => CropContext | null
   /** Replace the pages with their readings, as one edit. */
@@ -106,7 +106,6 @@ export function BookOcrPanel({
   const tb = useTranslations('Ocr.book')
   const [spec, setSpec] = useState<string | null>(null)
   const [needle, setNeedle] = useState('')
-  const [includeWorked, setIncludeWorked] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(true)
   const [outcomes, setOutcomes] = useState<Outcome[]>(() =>
     keptReadings(bookKey, pages).map(({ page, engineId, detections, notes }) => ({
@@ -135,11 +134,10 @@ export function BookOcrPanel({
 
   const shownSpec = spec ?? (pages.length ? formatPages(pages.map((_, i) => i + 1)) : '')
   const chosen = useMemo(() => parsePages(shownSpec, pages.length), [shownSpec, pages.length])
-  const worked = useMemo(
-    () => new Set((chosen ?? []).filter((n) => statusPages.has(n - 1) || hasTypedLines(pages[n - 1]))),
-    [chosen, pages, statusPages],
-  )
-  const targets = (chosen ?? []).filter((n) => includeWorked || !worked.has(n))
+  // Every page asked for is read. Skipping some looked like pages had gone missing (017-01: 111 of 141).
+  const targets = chosen ?? []
+  /** Someone has worked on the page: its text stays unless the user ticks it. */
+  const isWorked = (page: number) => statusPages.has(page - 1) || hasTypedLines(pages[page - 1])
   const found = useMemo(() => pagesWithText(pages, needle), [pages, needle])
 
   const isEdited = (o: Outcome) => pages[o.page - 1] !== o.source
@@ -156,15 +154,18 @@ export function BookOcrPanel({
     return o.notes.flatMap((n): PageNote[] => (n.key !== 'lost' ? [n] : lost.lines.length ? [{ ...n, ...lost }] : []))
   }
   const isHeld = (o: Outcome) => needsConsent(notesOf(o))
-  // Left out until the user ticks it: a page that would lose text, regions or later edits, or a blank leaf.
+  // Left out until the user ticks it: a page that would lose text, regions or later edits, a blank leaf, or one
+  // that someone has worked on.
   const isIncluded = (o: Outcome) => {
     if (!o.reading) return false
     const tick = ticks.get(o.page)
-    return tick && tick.source === pages[o.page - 1] ? tick.include : !isHeld(o) && !isEdited(o)
+    return tick && tick.source === pages[o.page - 1] ? tick.include : !isHeld(o) && !isEdited(o) && !isWorked(o.page)
   }
   const readable = listed.filter((o) => o.reading)
   const included = readable.filter(isIncluded)
   const heldOut = readable.filter((o) => isHeld(o) && !isIncluded(o)).length
+  /** Left out only because someone has worked on them. */
+  const workedOut = readable.filter((o) => isWorked(o.page) && !isHeld(o) && !isEdited(o) && !isIncluded(o))
   const toCheck = listed.filter((o) => o.error || notesOf(o).length > 0 || isEdited(o)).length
   const busy = running !== null
   // The page panel or a single line is using the engine.
@@ -375,13 +376,9 @@ export function BookOcrPanel({
                   {tb('findApply', { count: found.length })}
                 </button>
               </div>
-              <label className="flex items-center gap-2 text-sm text-[var(--ds-fg)]">
-                <input type="checkbox" checked={includeWorked} onChange={(e) => setIncludeWorked(e.target.checked)} />
-                {tb('includeWorked')}
-              </label>
               <p className="text-xs text-[var(--ds-fg-muted)]" data-testid="book-ocr-targets">
                 {chosen
-                  ? tb('targets', { count: targets.length, skipped: chosen.length - targets.length })
+                  ? tb('targets', { count: targets.length, worked: targets.filter(isWorked).length })
                   : tb('badPages')}
               </p>
             </fieldset>
@@ -446,12 +443,32 @@ export function BookOcrPanel({
                 {tb('leftOut', { count: heldOut })}
               </p>
             )}
+            {workedOut.length > 0 && (
+              <div className="text-sm text-[var(--ds-fg)]" data-testid="book-ocr-worked">
+                <p>{tb('workedOut', { count: workedOut.length })}</p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    setTicks((prev) => {
+                      const next = new Map(prev)
+                      for (const o of workedOut) next.set(o.page, { include: true, source: pages[o.page - 1] })
+                      return next
+                    })
+                  }
+                  className="underline cursor-pointer disabled:opacity-50"
+                >
+                  {tb('includeAllWorked')}
+                </button>
+              </div>
+            )}
             <ul className="flex flex-col border border-[var(--ds-border)] rounded divide-y divide-[var(--ds-border)]">
               {listed.map((o) => {
                 const isCurrent = o === current
                 const notes = [
                   ...(o.error ? [o.error] : notesOf(o).map(noteText)),
                   ...(isEdited(o) ? [tb('notes.edited')] : []),
+                  ...(o.reading && isWorked(o.page) ? [tb('notes.worked')] : []),
                 ]
                 return (
                   <li
