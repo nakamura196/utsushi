@@ -491,6 +491,8 @@
       "no": "Cancel",
       "rereadAsk": "All {count} pages have been read. Read them again? The present readings stay until new ones arrive.",
       "rereadAskTime": "All {count} pages have been read. Reading them again takes about {minutes} min. The present readings stay until new ones arrive.",
+      "restored": "{count, plural, one {The reading of # page was} other {The readings of # pages were}} still in this browser. You can go on from there.",
+      "notKept": "The readings could not be kept in this browser. They are lost when you close the page, so replace the text and save soon.",
       "clearAsk": "Clear the readings of {count} pages? You would have to read the pages again to use them."
     },
     "pageReplaceNote": "The {count} regions and all lines now on this page will be replaced by what is read (Undo brings them back). Once it has been read, you can choose lines to keep.",

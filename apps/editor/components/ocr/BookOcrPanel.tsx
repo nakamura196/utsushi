@@ -21,6 +21,7 @@ import {
   type PageNote,
   type PickedLine,
 } from '@/lib/ocr/batch'
+import { dropReadings, keepReadings, keptReadings } from '@/lib/ocr/kept-readings'
 import type { TEIPage } from '@tei-iiif-editor/shared-types'
 
 /** Failures in a row after which the run stops: the OCR app was probably closed. */
@@ -58,6 +59,8 @@ interface Choice {
 
 interface BookOcrPanelProps {
   ocr: UseOcr
+  /** Names the document in this browser, where its readings are kept. */
+  bookKey: string
   pages: TEIPage[]
   /** The page shown beside the panel; its reading is the one compared. */
   currentPageIndex: number
@@ -80,11 +83,13 @@ const NO_ZONES: string[] = []
 const NO_ROWS: ReadonlySet<number> = new Set()
 
 /** Re-read many pages with the chosen engine, beside the page image. Nothing
- *  changes until the user applies the readings, and nothing is saved by it.
+ *  changes until the user applies the readings, and nothing is saved to the file by it.
+ *  The readings are kept in the browser, so a crash or a closed tab does not lose them.
  *  The editor keeps the panel mounted while the text is shown instead, so a run
  *  goes on and its readings stay. */
 export function BookOcrPanel({
   ocr,
+  bookKey,
   pages,
   currentPageIndex,
   onPageChange,
@@ -102,7 +107,18 @@ export function BookOcrPanel({
   const [needle, setNeedle] = useState('')
   const [includeWorked, setIncludeWorked] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(true)
-  const [outcomes, setOutcomes] = useState<Outcome[]>([])
+  const [outcomes, setOutcomes] = useState<Outcome[]>(() =>
+    keptReadings(bookKey, pages).map(({ page, engineId, detections, notes }) => ({
+      page,
+      engineId,
+      source: pages[page - 1],
+      reading: { pageIndex: page - 1, detections },
+      notes,
+    })),
+  )
+  /** How many readings were found in the browser when the document was opened. */
+  const [restored, setRestored] = useState(outcomes.length)
+  const [kept, setKept] = useState(true)
   const [running, setRunning] = useState<{ done: number; total: number; page: number; minutes: number | null } | null>(null)
   const [stopped, setStopped] = useState(false)
   /** Milliseconds a page took in the last run. */
@@ -191,7 +207,13 @@ export function BookOcrPanel({
     return () => onHighlight(NO_ZONES)
   }, [lostZones, onHighlight])
 
-  const hasReadings = busy || readable.length > 0
+  useEffect(() => {
+    const readings = outcomes.flatMap((o) => (o.reading ? [{ ...o, detections: o.reading.detections }] : []))
+    if (readings.length) setKept(keepReadings(bookKey, readings))
+  }, [outcomes, bookKey])
+
+  // Kept readings come back. What the user ticked or chose line by line does not.
+  const hasReadings = busy || (readable.length > 0 && (!kept || ticks.size > 0 || choices.size > 0))
   useEffect(() => {
     onHasReadings(hasReadings)
     return () => onHasReadings(false)
@@ -224,6 +246,7 @@ export function BookOcrPanel({
     const engineId = ocr.engineId
     const started = Date.now()
     setStopped(false)
+    setRestored(0)
     setSettingsOpen(false)
     let failures = 0
     for (const [done, page] of queue.entries()) {
@@ -277,6 +300,9 @@ export function BookOcrPanel({
   }
 
   const handleClear = () => {
+    dropReadings(bookKey)
+    setRestored(0)
+    setKept(true)
     setOutcomes([])
     setTicks(new Map())
     setChoices(new Map())
@@ -406,6 +432,12 @@ export function BookOcrPanel({
         {listed.length > 0 && (
           <div className="flex flex-col gap-2" data-testid="book-ocr-results">
             {stopped && <p className="text-sm text-red-600 dark:text-red-400">{tb('stopped')}</p>}
+            {restored > 0 && (
+              <p className="text-sm text-[var(--ds-fg)]" data-testid="book-ocr-restored">
+                {tb('restored', { count: restored })}
+              </p>
+            )}
+            {!kept && <p className="text-sm text-red-600 dark:text-red-400">{tb('notKept')}</p>}
             <p className="text-sm text-[var(--ds-fg)]">{tb('summary', { read: readable.length, check: toCheck })}</p>
             {heldOut > 0 && (
               <p className="text-sm text-[var(--ds-fg)]" data-testid="book-ocr-left-out">

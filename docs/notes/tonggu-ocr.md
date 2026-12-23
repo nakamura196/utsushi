@@ -220,3 +220,21 @@ after, with every line on both sides once. 2,000 random pairs of short lines giv
 
 **Limits.** Not run through the browser, nor with the reading that has boxes. A second piece in its own row can be chosen
 together with the old line of the first, which would repeat its text.
+
+## 2026-12-22: the readings of a book are kept in the browser
+
+**Report.** A run over a whole book ended after about three hours and just over 50 pages, when an app closed (Local OCR or
+the browser, not known). The readings were only in the memory of the page, so they were all lost.
+
+**Change** (`lib/ocr/kept-readings.ts`). After every page the readings of the book go to `localStorage`, for the latest three
+books. Each has a fingerprint of the page as it was (text, types, regions, image) and comes back only to a page that is
+still the same, so a page replaced and saved gets nothing back. What was ticked or chosen line by line is not kept.
+
+**Checked** with a production build in Chromium and made-up OCR replies: 4 of 10 pages read, the page crashed, the same file
+opened again: 4 readings back, and "Go on" asked for the other 6 only.
+
+**Rejected.** IndexedDB: more room, but a book is well under the limit of `localStorage`, which the drafts and bookmarks use
+already. Matching pages by id: some ids are made anew when a file is opened.
+
+**Limits.** Not tried with a real run of a whole book. When the browser itself dies, the last seconds may not have been written.
+The memory of Local OCR's server, which may be why the run ended, is a change in that repository.
