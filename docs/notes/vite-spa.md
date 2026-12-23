@@ -637,3 +637,12 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   p. 39 with TongGuOCR (text only) in a browser: the comparison came up after 20 s and could be applied. A server with
   the older code crashed the browser tab on the same page. Not checked: the OCR on the production address, and the
   reading with boxes.
+
+## 2026-12-23 deploy (#151)
+
+- Deployed 2026-12-23 01:21 UTC (10:21 JST) from origin/main a266140 in a clean worktree: version
+  bf741d8e-b6ea-40a6-a79e-02d14a3d4f91; previous version 048f03ec-16bc-40ef-b597-6eb117f8aabc (rollback target).
+  New for users: the readings of a whole-book OCR stay in the browser, so a crash or a closed tab does not lose them.
+- Checked on production: the two served JS files that hold the change are identical to the build. In headless Chromium,
+  signed out, with made-up OCR replies: the page was crashed after 4 of 10 pages; opening the same file again brought
+  the 4 back, and only the other 6 were read. Not checked: a real OCR run, or a file opened from GitHub.
