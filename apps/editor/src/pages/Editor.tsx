@@ -19,7 +19,7 @@ import { PageNav } from '@/components/viewer/PageNav'
 import { useTranslations } from 'use-intl'
 import { useSnackbar } from '@/contexts/SnackbarContext'
 import { SaveToGitHubDialog } from '@/components/github/SaveToGitHubDialog'
-import { bookmarkPageIndex, readBookmark, writeBookmark, type Bookmark } from '@/lib/bookmarks'
+import { bookmarkKey, bookmarkPageIndex, readBookmark, writeBookmark, type Bookmark } from '@/lib/bookmarks'
 import { BookAssigneeSelect } from '@/components/editor/BookAssigneeSelect'
 import { canvasAssignee, type Assignee, type AssignmentChange } from '@/lib/assignment-change'
 import { canvasStatusOf } from '@/lib/canvas-workflow'
@@ -1771,6 +1771,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                   <BookOcrPanel
                     key={documentSerial}
                     ocr={ocr}
+                    bookKey={currentGitHubFile ? bookmarkKey(currentGitHubFile) : `file:${localFileName || 'document.xml'}`}
                     pages={teiDoc.pages}
                     currentPageIndex={currentPageIndex}
                     onPageChange={handlePageChange}

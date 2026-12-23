@@ -29,7 +29,7 @@ function setup(recognizePage: UseOcr['recognizePage'], initial: TEIPage[], statu
     doc.pages = pages
     doc.set = setPages
     return (
-      <BookOcrPanel ocr={ocr} pages={pages} statusPages={statusPages} currentPageIndex={current} onPageChange={setCurrent}
+      <BookOcrPanel ocr={ocr} bookKey="book" pages={pages} statusPages={statusPages} currentPageIndex={current} onPageChange={setCurrent}
         cropContextOf={(p) => ({ graphicUrl: p.graphic!.url, imageSources: new Map() })}
         onApply={(readings: PageReading[]) => {
           onApply(readings.map((r) => r.pageIndex), readings.map((r) => r.picked))
@@ -47,7 +47,38 @@ const applyButton = () => screen.getByTestId('book-ocr-apply')
 const ready = () => waitFor(() => expect(screen.getByTestId(/^book-ocr-(run|reread)$/)).toBeEnabled())
 const tick = (n: number) => within(screen.getByTestId(`book-ocr-page-${n}`)).getByRole('checkbox')
 
+beforeEach(() => localStorage.clear())
+
 describe('BookOcrPanel', () => {
+  it('goes on after the page was closed half-way', async () => {
+    const first = setup(
+      vi.fn().mockResolvedValueOnce(reading).mockImplementation(() => new Promise(() => {})),
+      [page(1), page(2), page(3)],
+    )
+    run()
+    await waitFor(() => expect(screen.getAllByTestId(/^book-ocr-page-/)).toHaveLength(1))
+    first.unmount() // the tab is gone
+
+    const recognize = vi.fn(async () => reading)
+    const { onApply } = setup(recognize, [page(1), page(2), page(3)])
+    expect(screen.getByTestId('book-ocr-restored')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('resume'))
+    await waitFor(() => expect(recognize).toHaveBeenCalledTimes(2)) // pages 2 and 3
+    await ready()
+    fireEvent.click(applyButton())
+    expect(onApply).toHaveBeenCalledWith([0, 1, 2], expect.anything())
+  })
+
+  it('does not bring back the reading of a page that has changed since', async () => {
+    const first = setup(vi.fn(async () => reading), [page(1), page(2)])
+    run()
+    await ready()
+    first.unmount()
+    setup(vi.fn(), [page(1), page(2, 'line', '別')])
+    expect(screen.getByTestId('book-ocr-page-1')).toBeInTheDocument()
+    expect(screen.queryByTestId('book-ocr-page-2')).toBeNull()
+  })
+
   it('skips pages with a status or typed lines, and applies only on request', async () => {
     const recognize = vi.fn(async () => reading)
     const { onApply } = setup(recognize, [page(1), page(2, 'onshaku'), page(3), page(4)], new Set([2]))
