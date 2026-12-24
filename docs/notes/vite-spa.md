@@ -600,3 +600,74 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   use a reading that is one character over and over.
 - Checked on production: the served JS holds the new messages, the documentation text and the repeated-letter check, and
   the three changed files are identical to the build. Not checked: running the OCR on production.
+
+## 2026-12-19 deploy (#144, #145)
+
+- Deployed 2026-12-19 13:43 UTC (22:43 JST) from origin/main 4e0ad90 in a clean worktree: version
+  87476d37-7f74-4f76-9a13-3b77aff20f33; previous version 37631c79-34fe-4833-9672-c8f60d4e663e (rollback target).
+  New for users: TongGuOCR lines take their regions in reading order (fewer short lines on the wrong region), and the
+  comparison lets the user keep the present text line by line.
+- Checked on production: the served JS holds the new messages, and the two files that hold them are identical to the
+  build. Not checked: running the OCR on production.
+
+## 2026-12-19 deploy (#147)
+
+- Deployed 2026-12-19 16:16 UTC (2026-12-20 01:16 JST) from origin/main 3c30e25 in a clean worktree: version
+  9361b0a4-1520-45ac-989d-ccd57048e9ef; previous version 87476d37-7f74-4f76-9a13-3b77aff20f33 (rollback target).
+  Nothing changes for users yet: the line boxes are used only when Local OCR reports the `lines` mode, which is in
+  its main branch but not in the released 0.1.15.
+- Checked on production: the served editor JS holds the mode check and is identical to the build. Not checked: running
+  the OCR on production.
+
+## 2026-12-20 deploy (#148)
+
+- Deployed 2026-12-20 05:28 UTC (14:28 JST) from origin/main ecb352e in a clean worktree: version
+  ef666907-fa64-4ca3-b727-e00534745b65; previous version 9361b0a4-1520-45ac-989d-ccd57048e9ef (rollback target).
+  New for users: "Reading with TongGuOCR" (ja, en) says what finds the lines. Text only. Local OCR 0.1.16, which the
+  text refers to, was released on GitHub before this deploy.
+- Checked on production: the served documentation JS holds the new text in both languages and is identical to the build.
+  The first fetch right after the deploy did not show the English text; four later fetches did.
+
+## 2026-12-21 deploy (#150)
+
+- Deployed 2026-12-22 05:44 UTC (14:44 JST) from origin/main d6725c7 in a clean worktree: version
+  048f03ec-16bc-40ef-b597-6eb117f8aabc; previous version ef666907-fa64-4ca3-b727-e00534745b65 (rollback target).
+  New for users: comparing the present text with a reading no longer freezes the page (017-01 p. 39 of 酉蓮社本).
+- Checked: the two served JS files that hold the change are identical to the build. The same build, served locally, read
+  p. 39 with TongGuOCR (text only) in a browser: the comparison came up after 20 s and could be applied. A server with
+  the older code crashed the browser tab on the same page. Not checked: the OCR on the production address, and the
+  reading with boxes.
+
+## 2026-12-23 deploy (#151)
+
+- Deployed 2026-12-23 01:21 UTC (10:21 JST) from origin/main a266140 in a clean worktree: version
+  bf741d8e-b6ea-40a6-a79e-02d14a3d4f91; previous version 048f03ec-16bc-40ef-b597-6eb117f8aabc (rollback target).
+  New for users: the readings of a whole-book OCR stay in the browser, so a crash or a closed tab does not lose them.
+- Checked on production: the two served JS files that hold the change are identical to the build. In headless Chromium,
+  signed out, with made-up OCR replies: the page was crashed after 4 of 10 pages; opening the same file again brought
+  the 4 back, and only the other 6 were read. Not checked: a real OCR run, or a file opened from GitHub.
+
+## 2026-12-23 deploy (#152)
+
+- Deployed 2026-12-23 06:22 UTC (12/23 15:22 JST) from origin/main e85f037 in a clean worktree: version
+  8c75f8ef-c3cf-4339-bdb6-c9042d4626bd; previous version bf741d8e-b6ea-40a6-a79e-02d14a3d4f91 (rollback target).
+  New for users, with TongGuOCR only: single small glosses get a line and region of their own (on by default), and
+  spaces inside a line can be ignored (default), written as full-width spaces, or used to split the line.
+- Checked on production: the three served JS files that hold the change are identical to the build. In headless
+  Chromium, signed out, with real images and recorded OCR replies: 020-02 pp. 24 and 27 were read, replaced and
+  downloaded in both space modes; no character changed. Some earlier tries timed out while the computer was at a load
+  of 170 to 257; 15 plain loads of the editor all succeeded. Not checked: a real OCR run, a drawn range, or a file
+  opened from GitHub.
+
+## 2026-12-24 deploy (#155)
+
+- Deployed 2026-12-24 00:57 UTC (09:57 JST) from origin/main 37fecca in a clean worktree: version
+  21cb8055-484b-43dc-a41d-a1f75fea949b; previous version 8c75f8ef-c3cf-4339-bdb6-c9042d4626bd (rollback target).
+  New for users: the book OCR reads every page asked for; pages with a status or typed lines are read but left out of
+  the replacement until ticked.
+- Checked on production, in headless Chromium with a stand-in GitHub in the browser (no real repository): the whole of
+  017-01 (141 pages) with real TongGuOCR results read beforehand, then replaced and saved. 107 pages offered, no typed
+  page changed. With the typed pages included, 327 of 328 line types were kept; the lost one is on a line OCR had missed.
+- Found while checking 017-03: when the whole book has a status, every page counts as worked on, so the button first
+  says "replace 0 pages" until "Replace these pages too" is pressed. To fix: count only per-page statuses and types.
+- Known limit: characters corrected by hand are not carried over when a page is replaced.
