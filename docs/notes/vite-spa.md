@@ -658,3 +658,16 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   downloaded in both space modes; no character changed. Some earlier tries timed out while the computer was at a load
   of 170 to 257; 15 plain loads of the editor all succeeded. Not checked: a real OCR run, a drawn range, or a file
   opened from GitHub.
+
+## 2026-12-24 deploy (#155)
+
+- Deployed 2026-12-24 00:57 UTC (09:57 JST) from origin/main 37fecca in a clean worktree: version
+  21cb8055-484b-43dc-a41d-a1f75fea949b; previous version 8c75f8ef-c3cf-4339-bdb6-c9042d4626bd (rollback target).
+  New for users: the book OCR reads every page asked for; pages with a status or typed lines are read but left out of
+  the replacement until ticked.
+- Checked on production, in headless Chromium with a stand-in GitHub in the browser (no real repository): the whole of
+  017-01 (141 pages) with real TongGuOCR results read beforehand, then replaced and saved. 107 pages offered, no typed
+  page changed. With the typed pages included, 327 of 328 line types were kept; the lost one is on a line OCR had missed.
+- Found while checking 017-03: when the whole book has a status, every page counts as worked on, so the button first
+  says "replace 0 pages" until "Replace these pages too" is pressed. To fix: count only per-page statuses and types.
+- Known limit: characters corrected by hand are not carried over when a page is replaced.
