@@ -79,15 +79,29 @@ describe('BookOcrPanel', () => {
     expect(screen.queryByTestId('book-ocr-page-2')).toBeNull()
   })
 
-  it('skips pages with a status or typed lines, and applies only on request', async () => {
+  it('reads every page, but leaves those someone has worked on out of the replacement', async () => {
     const recognize = vi.fn(async () => reading)
     const { onApply } = setup(recognize, [page(1), page(2, 'onshaku'), page(3), page(4)], new Set([2]))
     run()
     await ready()
-    expect(recognize.mock.calls.map((c) => (c as unknown as [{ graphicUrl: string }])[0].graphicUrl)).toEqual(['1.png', '4.png'])
+    expect(recognize.mock.calls.map((c) => (c as unknown as [{ graphicUrl: string }])[0].graphicUrl)).toEqual(['1.png', '2.png', '3.png', '4.png'])
+    expect([1, 2, 3, 4].map((n) => (tick(n) as HTMLInputElement).checked)).toEqual([true, false, false, true])
+    expect(within(screen.getByTestId('book-ocr-page-2')).getByText('notes.worked')).toBeInTheDocument()
     expect(onApply).not.toHaveBeenCalled()
     fireEvent.click(applyButton())
     expect(onApply).toHaveBeenCalledWith([0, 3], expect.anything())
+  })
+
+  it('replaces the worked-on pages too when asked, but not one that would lose text', async () => {
+    const { onApply } = setup(vi.fn(async () => reading), [page(1), page(2, 'onshaku'), page(3, 'onshaku', LONG), page(4)], new Set([3]))
+    run()
+    await ready()
+    expect(screen.getByTestId('book-ocr-worked')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('includeAllWorked'))
+    expect(screen.queryByTestId('book-ocr-worked')).toBeNull()
+    expect(tick(3)).not.toBeChecked()
+    fireEvent.click(applyButton())
+    expect(onApply).toHaveBeenCalledWith([0, 1, 3], expect.anything())
   })
 
   it('stops after three failures in a row and keeps what was read', async () => {
