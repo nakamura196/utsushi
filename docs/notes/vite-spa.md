@@ -600,3 +600,14 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   use a reading that is one character over and over.
 - Checked on production: the served JS holds the new messages, the documentation text and the repeated-letter check, and
   the three changed files are identical to the build. Not checked: running the OCR on production.
+
+## 2026-12-28 deploy (#156)
+
+- Deployed 2026-12-28 (UTC) from origin/main 4eb3273 in a clean worktree: version
+  06d8bea4-abda-4c01-90c3-fd53f852a57d; previous version 21cb8055-484b-43dc-a41d-a1f75fea949b (rollback target).
+  New for users: #156 only (fourteen changes to the OCR editing screen and the book list).
+- Before merging: type check, lint, 916 unit tests, and 35 browser specs, signed-in ones included, against real GitHub.
+  Two signed-in specs failed at first because they had fallen behind #121 and #131; they were updated and pass.
+- Checked on production, signed out: all 14 new Japanese messages compared are in the served JS; the sample document
+  opens, the pane splitter is there, pressing an open tab again returns to the text, and there are no page errors.
+  Not checked: signing in and saving to GitHub on production.
