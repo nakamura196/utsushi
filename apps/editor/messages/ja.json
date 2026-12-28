@@ -159,8 +159,6 @@
     "downloadXML": "XMLをダウンロード",
     "saveToGitHub": "名前を付けて保存…",
     "saving": "保存中...",
-    "teiText": "翻刻テキスト",
-    "pageImage": "ページ画像",
     "unlinkedZones": "未翻刻 {count} 件",
     "unlinkedZonesHint": "このページで翻刻がまだ無い領域の数（画像上では赤で表示）",
     "noZone": "ゾーンなし",
@@ -172,7 +170,6 @@
     "redo": "やり直す (Ctrl/⌘+Shift+Z)",
     "previousPage": "前",
     "nextPage": "次",
-    "pageNavReverse": "ページ送りの左右を入れ替える（縦書きの本のように、次のページを左にする）",
     "layout": "並び方",
     "layoutAuto": "自動",
     "layoutSide": "左右に並べる",
@@ -212,8 +209,6 @@
     "line": "行番号",
     "text": "テキスト",
     "none": "なし",
-    "optional": "オプション",
-    "editProperties": "プロパティを編集",
     "close": "閉じる",
     "delete": "削除",
     "deleteLine": "行を削除",
@@ -244,20 +239,22 @@
     "language": "言語",
     "leftPanel": {
       "label": "左側の表示",
-      "text": "本文",
+      "text": "翻刻テキスト",
       "ocr": "OCR",
-      "bookOcr": "まとめて読み直す",
       "file": "ファイル",
       "settings": "設定",
       "signIn": "サインイン",
-      "account": "アカウント"
+      "account": "アカウント",
+      "status": "状態・担当"
     },
     "confirmReplaceDocument": "いま開いている文書を閉じて、選んだファイルを開きますか？保存していない編集と、まとめて読み直した結果は消えます。",
     "filePanel": {
       "current": "いまの文書",
       "open": "文書を開く",
       "openAnother": "別の文書を開く",
-      "viewOnGitHub": "GitHub で見る"
+      "viewOnGitHub": "GitHub で見る",
+      "replace": "この冊のXMLを差し替える",
+      "replaceHint": "いま開いている冊の中身を、手元のXMLに置き換えます。「保存」を押すまで、GitHub のファイルは変わりません。"
     },
     "settings": {
       "textSize": "文字の大きさ",
@@ -266,13 +263,24 @@
       "sizeLarge": "大",
       "sizeLargest": "特大",
       "lineSpacing": "行間",
-      "spacingNormal": "ふつう",
-      "spacingCompact": "狭い",
       "sampleText": "本文はこの大きさで表示されます",
       "theme": "画面の色",
       "themeLight": "明るい",
       "themeDark": "暗い",
-      "help": "使い方を読む"
+      "help": "使い方を読む",
+      "spacingSmall": "小",
+      "spacingMedium": "中",
+      "spacingLarge": "大",
+      "pageNav": "ページ送り",
+      "pageNavRight": "「次」を右に",
+      "pageNavLeft": "「次」を左に（縦書きの本の向き）",
+      "rail": "左メニュー",
+      "railShown": "いつも表示",
+      "railHidden": "隠す",
+      "railHiddenHint": "画面の左端にカーソルを合わせると出ます。",
+      "railLabels": "左メニューの文字",
+      "railLabelsShown": "表示",
+      "railLabelsHidden": "絵だけにする"
     },
     "save": "保存",
     "unsaved": "未保存",
@@ -283,7 +291,21 @@
       "signIn": "GitHub でサインイン",
       "signOut": "サインアウト"
     },
-    "confirmLeave": "この画面を離れますか？保存していない編集と、まとめて読み直した結果は消えます。"
+    "confirmLeave": "この画面を離れますか？保存していない編集と、まとめて読み直した結果は消えます。",
+    "pageJumpHint": "ダブルクリックで、ページの番号を入れて移動",
+    "pageJump": "移動先のページ（1〜{total}）",
+    "splitter": "翻刻テキストと画像の境目",
+    "splitterHint": "ドラッグで幅を変える（ダブルクリックで元の幅）",
+    "typeUnlisted": "「{type}」は、この文書の行の種類の一覧にありません。",
+    "subtypeUnlisted": "「{subtype}」は、一覧の「{type}」の中にありません。",
+    "typeEmpty": "タイプを入れてください。",
+    "typeAccept": "この値のまま使う",
+    "typeRevert": "元に戻す",
+    "confirmReplaceOtherName": "開いているのは {open} ですが、選んだファイルは {chosen} です。このまま {open} の中身を差し替えますか？",
+    "ocrTabs": {
+      "ocr": "このページ",
+      "bookOcr": "まとめて"
+    }
   },
   "Common": {
     "loading": "読み込み中...",
@@ -456,7 +478,7 @@
     },
     "book": {
       "title": "複数のページをまとめて読み直す",
-      "description": "選んだページを順に読み、いまの領域と行を、読んだ結果に差し替えます。「差し替える」を押すまで本文は変わりません。読んでいる間も「本文」に切り替えて作業できます。",
+      "description": "選んだページを順に読み、いまの領域と行を、読んだ結果に差し替えます。「差し替える」を押すまで本文は変わりません。読んでいる間も「翻刻テキスト」に切り替えて作業できます。",
       "pages": "読むページ（全 {total} ページ。例: 1-10, 15）",
       "find": "この文字があるページを探す（例: 音釋）",
       "findApply": "{count} ページを選ぶ",
@@ -609,7 +631,7 @@
     "pageCounts": "{words} 語",
     "pageCountsWithLines": "{words} 語 · {lines} 行",
     "noMatchingPages": "この状態のページはありません。",
-    "fileBooksIntro": "1 つの TEI ファイルが 1 冊の本です。函冊の番号を選ぶと、その本を校正の画面で開きます。「ページ一覧」では、ページごとの状態・担当者を見て、まとめて変えられます。",
+    "fileBooksIntro": "1 つの TEI ファイルが 1 冊の本です。函冊の番号を選ぶと、その本を校正の画面で開きます。「頁数」の下の「一覧」では、ページごとの状態・担当者を見て、まとめて変えられます。",
     "noIndexTitle": "本の索引がまだありません",
     "noIndex": "一覧は {index} から読みますが、このリポジトリ（ブランチ）にはまだありません。手元のチェックアウトで「pnpm books-index <チェックアウト>」を実行して作り（対象は {dir} の本）、コミットしてください。",
     "progressSummaryStage": "{label}: {done} / {total} ページ（{percent}%）",
@@ -698,7 +720,7 @@
     "viewThumbnails": "サムネイル",
     "openCanvasList": "この本のページ一覧を開く",
     "openEditorShort": "エディタ",
-    "openCanvasListShort": "ページ一覧",
+    "openCanvasListShort": "一覧",
     "cover": "表紙"
   },
   "Genetic": {

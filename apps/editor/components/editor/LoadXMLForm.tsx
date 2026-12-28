@@ -16,7 +16,11 @@ const cardClass =
 
 /** The ways to open a document: a file, a folder or .zip with images, a sample, pasted XML.
  *  What is chosen opens at once, as a dropped file does. */
-export function LoadXMLForm({ onOpen }: { onOpen: (file: Dropped) => void }) {
+export function LoadXMLForm({ onOpen, xmlOnly = false }: {
+  onOpen: (file: Dropped) => void
+  /** One XML file or pasted XML, without the folders and the samples. */
+  xmlOnly?: boolean
+}) {
   const t = useTranslations('LoadXML')
   const [xmlText, setXmlText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -65,7 +69,7 @@ export function LoadXMLForm({ onOpen }: { onOpen: (file: Dropped) => void }) {
         type="file"
         accept=".xml"
         className="hidden"
-        data-testid="xml-file-input"
+        data-testid={xmlOnly ? 'replace-file-input' : 'xml-file-input'}
         onChange={(e) => {
           const file = picked(e)
           if (file) void open(async () => ({ kind: 'xml', content: await file.text(), fileName: file.name }))
@@ -86,6 +90,7 @@ export function LoadXMLForm({ onOpen }: { onOpen: (file: Dropped) => void }) {
         <span className="text-xs text-[var(--ds-fg-muted)]">{t('uploadDescription')}</span>
       </button>
 
+      {!xmlOnly && (<>
       <div>
         <h3 className="text-sm font-medium mb-2">{t('loadBundle')}</h3>
         <div className="grid grid-cols-2 gap-3">
@@ -143,6 +148,7 @@ export function LoadXMLForm({ onOpen }: { onOpen: (file: Dropped) => void }) {
           ))}
         </div>
       </div>
+      </>)}
 
       <label className="flex flex-col gap-2 text-sm font-medium">
         {t('pasteXML')}

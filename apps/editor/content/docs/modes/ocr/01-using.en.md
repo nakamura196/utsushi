@@ -17,17 +17,19 @@ No setting is needed. Repositories without the settings file, and local files, o
 The icons at the left edge choose what is shown beside the image. The image stays in view.
 
 - **Save**: always at hand. It says "Unsaved" while there are edits you have not saved.
-- **Text**: the list of lines.
-- **OCR**: reads the page you have open. Choose the OCR engine here; OCR of a single line uses the same one.
-- **Re-read pages**: reads several pages one after another.
-- **File**: open another document, download the XML, or save to another place on GitHub. The status and the assignee of the book are here too.
-- **Settings**: text size, line spacing, layout, colors and language.
+- **Status**: change the status and the assignee of the book.
+- **Text**: the list of lines. Double-click the small text under a line to change its type, subtype or zone.
+- **OCR**: "This page" reads the page you have open; "Many pages" reads several, one after another. Choose the OCR engine here; OCR of a single line uses the same one.
+- **File**: open another document, download the XML, save to another place on GitHub, or replace the XML of this book.
+- **Settings**: text size, line spacing, layout, direction of page turning, the left menu, colors and language.
+
+Drag the border between the text and the image to change the widths; double-click it for the usual ones. Double-click the page number to type a page to go to.
 
 ## Re-read several pages
 
 Read pages of one file again, one after another, with the OCR engine you choose, and replace their present regions and lines.
 
-1. Press "Re-read pages" at the left edge. The image stays in view, and you can go back to "Text" and work while it reads.
+1. Press "OCR" at the left edge and choose "Many pages". The image stays in view, and you can go back to "Text" and work while it reads.
 2. Choose the engine and enter the pages, for example "1-10, 15". You can also pick only the pages that contain a given text.
 3. Press "Read". If you stop half-way, the pages already read can still be used, and "Go on" reads the rest. The readings stay in this browser: if the page closes half-way, open the same book again and go on (for the latest three books; not for pages whose text has been changed and saved since).
 4. Press a page in the list: its image is shown, with the present text and the new reading side by side. Long lines that would be lost have a red frame on the image too. Tick the pages to replace and press "Replace". The text does not change before that.

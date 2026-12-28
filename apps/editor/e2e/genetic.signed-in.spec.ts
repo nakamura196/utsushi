@@ -201,7 +201,7 @@ test('open a page: layers, signs, picking, and a page that cannot be saved', asy
   expect(written).toContain('<seg>Je suis né</seg>')
   expect(written).toContain('<note corresp="#z_1">second &lt;note&gt; &amp; more</note>')
   expect(written.indexOf('xml:id="z_2"')).toBeLessThan(written.indexOf('xml:id="z_1"'))
-  expect(written).toMatch(/<change type="modified" when="\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"\/>/)
+  expect(written).toMatch(/<change type="modified" when="\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ" who="https:\/\/github\.com\/[^"]+"\/>/)
   // Everything else is as it was.
   expect(written).toContain('<seg>rature</seg>')
   expect(written).toContain('<zone type="layer" subtype="unlisted" xml:id="L_c" n="" change="#ch_L_c">')

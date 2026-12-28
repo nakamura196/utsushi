@@ -2,15 +2,17 @@
 
 import { Plus } from 'lucide-react'
 import { useTranslations } from 'use-intl'
+import type { LineSpacing } from '@/lib/use-text-view'
 
 interface LineInsertButtonProps {
   onClick: () => void
   position: 'before' | 'after'
-  /** Narrow line spacing: take no room between lines; show only on hover. */
-  compact?: boolean
+  /** Below the widest line spacing: take no room between lines; show only on hover. */
+  spacing?: LineSpacing
 }
 
-export function LineInsertButton({ onClick, position, compact = false }: LineInsertButtonProps) {
+export function LineInsertButton({ onClick, position, spacing = 2 }: LineInsertButtonProps) {
+  const compact = spacing < 2
   const t = useTranslations('Editor')
   return (
     <div className={compact ? 'relative h-0 z-10' : `relative ${position === 'before' ? '-mt-2 mb-2' : 'mt-2 -mb-2'}`}>

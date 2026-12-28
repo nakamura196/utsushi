@@ -55,7 +55,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 test('sets the book status in one small commit, keeps it through a text save, and lists it', async ({ page }) => {
   await page.goto(`/ja/editor?${new URLSearchParams({ gh_owner: OWNER, gh_repo: REPO, gh_path: FILE, gh_branch: BRANCH })}`)
-  await page.getByTestId('left-tab-file').click({ timeout: 60_000 })
+  await page.getByTestId('left-tab-status').click({ timeout: 60_000 })
   const select = page.getByTestId('book-status').locator('select')
   await expect(select).toBeVisible({ timeout: 60_000 })
   await expect(select).toHaveValue('unset')
@@ -171,7 +171,7 @@ test('assigns one book from its screen and several from the list, each as one co
 
   // The book screen: free text. One commit, one inserted line in the book file, the index entry gains "assignee".
   await page.goto(`/ja/editor?${new URLSearchParams({ gh_owner: OWNER, gh_repo: REPO, gh_path: FILE, gh_branch: BRANCH })}`)
-  await page.getByTestId('left-tab-file').click({ timeout: 60_000 })
+  await page.getByTestId('left-tab-status').click({ timeout: 60_000 })
   const box = page.getByTestId('book-assignee')
   await expect(box).toBeVisible({ timeout: 60_000 })
   const before = (await gh(`/git/ref/heads/${BRANCH}`)).object.sha

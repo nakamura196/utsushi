@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { useTranslations } from 'use-intl'
 import { Download, ExternalLink, FileUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -14,12 +13,12 @@ interface FilePanelProps {
   /** Save to a chosen place on GitHub; only for signed-in users. */
   onSaveAs?: () => void
   onOpen: (file: Dropped) => void
-  /** Status and assignee of the book, in repositories that keep them. */
-  bookControls?: ReactNode
+  /** Put another XML in place of the open GitHub file's text; only for a file that has a place to be saved to. */
+  onReplace?: (file: Dropped) => void
 }
 
 /** The document as a file: take it out, or open another one. */
-export function FilePanel({ fileName, gitHubUrl, onDownload, onSaveAs, onOpen, bookControls }: FilePanelProps) {
+export function FilePanel({ fileName, gitHubUrl, onDownload, onSaveAs, onOpen, onReplace }: FilePanelProps) {
   const t = useTranslations('Editor')
   const tf = useTranslations('Editor.filePanel')
 
@@ -37,7 +36,6 @@ export function FilePanel({ fileName, gitHubUrl, onDownload, onSaveAs, onOpen, b
               </a>
             )}
           </div>
-          {bookControls}
           <div className="flex flex-wrap gap-2">
             <Button onClick={onDownload} data-testid="download-xml">
               <Download aria-hidden className="w-4 h-4 mr-2" />
@@ -52,7 +50,14 @@ export function FilePanel({ fileName, gitHubUrl, onDownload, onSaveAs, onOpen, b
           </div>
         </section>
       )}
-      <section className="flex flex-col gap-3">
+      {onReplace && (
+        <section className="flex flex-col gap-3 border-t border-[var(--ds-border)] pt-5" data-testid="replace-xml">
+          <h2 className="text-lg font-medium text-[var(--ds-fg)]">{tf('replace')}</h2>
+          <p className="text-sm text-[var(--ds-fg-muted)]">{tf('replaceHint')}</p>
+          <LoadXMLForm xmlOnly onOpen={onReplace} />
+        </section>
+      )}
+      <section className={`flex flex-col gap-3 ${fileName === null ? '' : 'border-t border-[var(--ds-border)] pt-5'}`}>
         <h2 className="text-lg font-medium text-[var(--ds-fg)]">{fileName === null ? tf('open') : tf('openAnother')}</h2>
         <LoadXMLForm onOpen={onOpen} />
       </section>

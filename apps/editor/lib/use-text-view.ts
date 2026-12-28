@@ -5,14 +5,21 @@ import { useEffect, useState } from 'react'
 export const TEXT_SIZE_CLASSES = ['text-sm', 'text-base', 'text-xl', 'text-2xl']
 const DEFAULT_TEXT_SIZE = 1
 const TEXT_SIZE_KEY = 'tei-editor-text-size'
-// Narrow line spacing (more lines per screen).
+
+/** Space around the lines, narrowest first. */
+export type LineSpacing = 0 | 1 | 2
+const DEFAULT_SPACING: LineSpacing = 2
+const SPACING_KEY = 'tei-editor-line-spacing'
+// Before there were three steps: '1' = narrow. Still read, so nobody's choice is lost.
 const COMPACT_KEY = 'tei-editor-compact-lines'
+
+export const LEADING_CLASSES = ['leading-snug', 'leading-normal', 'leading-relaxed']
 
 export interface TextView {
   size: number
-  compact: boolean
+  spacing: LineSpacing
   setSize: (size: number) => void
-  setCompact: (compact: boolean) => void
+  setSpacing: (spacing: LineSpacing) => void
 }
 
 function store(key: string, value: string) {
@@ -26,13 +33,15 @@ function store(key: string, value: string) {
 /** How the transcription lines look, kept per browser. */
 export function useTextView(): TextView {
   const [size, setSize] = useState(DEFAULT_TEXT_SIZE)
-  const [compact, setCompact] = useState(false)
+  const [spacing, setSpacing] = useState<LineSpacing>(DEFAULT_SPACING)
 
   useEffect(() => {
     try {
       const saved = Number(localStorage.getItem(TEXT_SIZE_KEY) ?? DEFAULT_TEXT_SIZE)
       if (Number.isInteger(saved) && saved >= 0 && saved < TEXT_SIZE_CLASSES.length) setSize(saved)
-      setCompact(localStorage.getItem(COMPACT_KEY) === '1')
+      const step = localStorage.getItem(SPACING_KEY)
+      if (step === '0' || step === '1' || step === '2') setSpacing(Number(step) as LineSpacing)
+      else if (localStorage.getItem(COMPACT_KEY) === '1') setSpacing(0)
     } catch {
       // localStorage unavailable: keep the defaults.
     }
@@ -40,14 +49,14 @@ export function useTextView(): TextView {
 
   return {
     size,
-    compact,
+    spacing,
     setSize: (next) => {
       setSize(next)
       store(TEXT_SIZE_KEY, String(next))
     },
-    setCompact: (next) => {
-      setCompact(next)
-      store(COMPACT_KEY, next ? '1' : '0')
+    setSpacing: (next) => {
+      setSpacing(next)
+      store(SPACING_KEY, String(next))
     },
   }
 }

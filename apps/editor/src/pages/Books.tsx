@@ -6,6 +6,7 @@
 // gets a read-only list from its index file instead (docs/plans/ocr-books.md), so
 // nothing is ever written into an OCR (Toyo Bunko) repository from this page.
 
+import { readListMemory, writeListMemory } from '@/lib/list-memory'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'use-intl'
 import { errorText } from '@/lib/error-text'
@@ -486,7 +487,28 @@ function BookListView({
   }, [canAssign, owner, repo])
   const text = useProgressTexts(statuses)
   const statusLabel = text.labels.label
-  const [filter, setFilter] = useState<FileBookFilter>('all')
+  // Several states can be chosen at once (any of them matches); none chosen = every book.
+  // The choice and the place in the list are still there after a book was opened.
+  const listKey = [owner, repo, branch ?? ''].join('/')
+  const [filters, setFilters] = useState<ReadonlySet<FileBookFilter>>(() => new Set(readListMemory(listKey).filters))
+  const changeFilters = (next: ReadonlySet<FileBookFilter>) => {
+    setFilters(next)
+    writeListMemory(listKey, { filters: [...next] })
+  }
+  useEffect(() => {
+    const { scroll } = readListMemory(listKey)
+    if (scroll) window.scrollTo({ top: scroll })
+    let timer: number | undefined
+    const save = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => writeListMemory(listKey, { scroll: window.scrollY }), 150)
+    }
+    window.addEventListener('scroll', save, { passive: true })
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('scroll', save)
+    }
+  }, [listKey])
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'shelf' | 'changed'>('shelf')
   // The status marked `credit` in the config: the list shows who set it last, and can be filtered by that person.
@@ -535,7 +557,7 @@ function BookListView({
         if (assigneeFilter === '__none' ? names.length > 0 : !names.some((n) => n === assigneeFilter)) return false
       }
       if (creditStatus && person && r.stages?.[creditStatus.id]?.by !== person) return false
-      if (filter !== 'all' && !matchesStatus(r, filter)) return false
+      if (filters.size > 0 && ![...filters].some((f) => matchesStatus(r, f))) return false
       return !q || r.name.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)
     })
     if (sort === 'changed') {
@@ -544,7 +566,7 @@ function BookListView({
       return [...matched].sort((a, b) => at(b) - at(a))
     }
     return matched
-  }, [rows, filter, query, sort, creditStatus, person, assignment, assigneeFilter, matchesStatus])
+  }, [rows, filters, query, sort, creditStatus, person, assignment, assigneeFilter, matchesStatus])
   const hasCover = rows.some((r) => r.cover)
 
   // "Last commit": asked from GitHub only for the rows on screen once scrolling stops (lib/last-commits.ts).
@@ -612,13 +634,17 @@ function BookListView({
         )}
         <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label={t('filterAll')}>
           {['all', 'unset', ...statuses.map((s) => s.id), ...(rows.some((r) => matchesStatus(r, UNKNOWN_FILTER)) ? [UNKNOWN_FILTER] : [])].map((f) => {
-            const active = filter === f
+            const active = f === 'all' ? filters.size === 0 : filters.has(f)
             const count = f === 'all' ? rows.length : rows.filter((r) => matchesStatus(r, f)).length
             return (
               <button
                 key={f}
                 type="button"
-                onClick={() => setFilter(f)}
+                onClick={() => {
+                  const next = new Set(f === 'all' ? [] : filters)
+                  if (f !== 'all' && !next.delete(f)) next.add(f)
+                  changeFilters(next)
+                }}
                 aria-pressed={active}
                 data-filter={f === UNKNOWN_FILTER ? 'unknown' : f}
                 className={`px-2.5 py-1 rounded-full border cursor-pointer transition ${
@@ -763,7 +789,7 @@ function BookListView({
                     {r.resume && (
                       <Link
                         href={r.resume.href}
-                        className="ml-2 text-xs text-[var(--ds-primary)] hover:underline font-sans"
+                        className="block mt-0.5 text-xs text-[var(--ds-primary)] hover:underline font-sans"
                         title={t('continueFromTitle', { page: r.resume.page, date: new Date(r.resume.at).toLocaleDateString() })}
                         data-testid="book-continue"
                       >
@@ -772,21 +798,21 @@ function BookListView({
                     )}
                   </td>
                   {hasCover && <td className="px-3 py-1" data-testid="file-books-cover">{r.cover}</td>}
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 min-w-40">
                     {r.title}
-                    {r.nameOpens === 'editor' ? (
-                      <Link href={r.openHref} className="ml-2 text-xs text-[var(--ds-fg-muted)] hover:underline" title={t('openCanvasList')} data-testid="file-books-open">
-                        {t('openCanvasListShort')}
-                      </Link>
-                    ) : (
-                      <Link href={r.editorHref} className="ml-2 text-xs text-[var(--ds-fg-muted)] hover:underline" data-testid="file-books-editor">
-                        {t('openEditorShort')}
-                      </Link>
-                    )}
                     {r.subtitle && <span className="block text-xs text-[var(--ds-fg-muted)]">{r.subtitle}</span>}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
                     {r.pages > 0 ? r.pages : <span className="text-xs text-[var(--ds-fg-muted)]">{t('noTextYet')}</span>}
+                    {r.nameOpens === 'editor' ? (
+                      <Link href={r.openHref} className="block mt-0.5 text-xs text-[var(--ds-fg-muted)] hover:underline" title={t('openCanvasList')} data-testid="file-books-open">
+                        {t('openCanvasListShort')}
+                      </Link>
+                    ) : (
+                      <Link href={r.editorHref} className="block mt-0.5 text-xs text-[var(--ds-fg-muted)] hover:underline" data-testid="file-books-editor">
+                        {t('openEditorShort')}
+                      </Link>
+                    )}
                   </td>
                   <td className="px-3 py-2" data-testid="file-books-status">
                     {(() => {

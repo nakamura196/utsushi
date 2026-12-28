@@ -45,9 +45,11 @@ for (const [width, height] of [[1440, 900], [1100, 900], [390, 844]]) {
     await expect(page.getByTestId('save-button')).toBeVisible({ timeout: 60_000 })
     await expect(page.getByRole('link', { name: '本の一覧' })).toBeVisible()
 
+    await page.getByTestId('left-tab-status').click()
+    await expect(page.getByTestId('status-panel').getByTestId('book-status')).toBeVisible()
     await page.getByTestId('left-tab-file').click()
     const file = page.getByTestId('file-panel')
-    for (const id of ['book-status', 'download-xml', 'save-as']) await expect(file.getByTestId(id)).toBeVisible()
+    for (const id of ['download-xml', 'save-as']) await expect(file.getByTestId(id)).toBeVisible()
     await page.screenshot({ path: `e2e/.artifacts/editor-header-${width}.png` })
 
     await page.getByTestId('left-tab-account').click()

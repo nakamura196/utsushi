@@ -3,9 +3,11 @@
 import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Loader2, ScanText } from 'lucide-react'
+import { Loader2, ScanText, Trash2 } from 'lucide-react'
 import { TEILine, TEIZone } from '@/types/tei'
-import { LineEditForm } from './LineEditForm'
+import { LineMetaForm } from './LineMetaForm'
+import type { LineType } from '@/lib/line-types'
+import { LEADING_CLASSES, type LineSpacing } from '@/lib/use-text-view'
 import { LineInsertButton } from './LineInsertButton'
 import { useTranslations } from 'use-intl'
 
@@ -15,6 +17,8 @@ interface DraggableLineItemProps {
   lineKey: string
   selectedLineId: string | null
   expandedLineId: string | null
+  /** The types listed in the document's header, if it has the list. */
+  lineTypes?: readonly LineType[]
   availableTypes: string[]
   availableSubtypes: string[]
   zones: TEIZone[] | undefined
@@ -33,8 +37,8 @@ interface DraggableLineItemProps {
   ocrBusyZoneId?: string | null
   /** Tailwind font-size class for the line text, e.g. "text-base". */
   textSizeClass: string
-  /** Narrow line spacing: less padding and smaller controls (more lines per screen). */
-  compact?: boolean
+  /** Less than the widest: less padding and smaller controls (more lines per screen). */
+  spacing?: LineSpacing
 }
 
 export function DraggableLineItem({
@@ -43,6 +47,7 @@ export function DraggableLineItem({
   lineKey,
   selectedLineId,
   expandedLineId,
+  lineTypes = [],
   availableTypes,
   availableSubtypes,
   zones,
@@ -57,9 +62,25 @@ export function DraggableLineItem({
   onRunLineOcr,
   ocrBusyZoneId,
   textSizeClass,
-  compact = false,
+  spacing = 2,
 }: DraggableLineItemProps) {
   const t = useTranslations('Editor')
+  const compact = spacing < 2
+  const leading = LEADING_CLASSES[spacing]
+
+  // Type, subtype and zone are edited in place too. A line just added opens the
+  // same fields, but without taking the focus from the image.
+  const expanded = expandedLineId === lineKey
+  const [focusMeta, setFocusMeta] = useState(false)
+  const openMeta = (e: React.SyntheticEvent) => {
+    e.stopPropagation()
+    setFocusMeta(true)
+    setExpandedLineId(lineKey)
+  }
+  const closeMeta = () => {
+    setFocusMeta(false)
+    setExpandedLineId(null)
+  }
 
   // The zone this line is linked to (if any) — enables per-line OCR re-run.
   const linkedZoneId = line.corresp ? line.corresp.replace('#', '') : ''
@@ -112,14 +133,14 @@ export function DraggableLineItem({
         <LineInsertButton
           onClick={() => onInsertLine(index)}
           position="before"
-          compact={compact}
+          spacing={spacing}
         />
       )}
       <div
         ref={setNodeRef}
         style={style}
         data-line-key={lineKey}
-        className={`relative ${compact ? 'px-2 py-0.5' : 'p-3 lg:p-2'} rounded border cursor-pointer transition-all touch-manipulation ${
+        className={`relative ${['px-2 py-0.5', 'px-2 py-1', 'p-3 lg:p-2'][spacing]} rounded border cursor-pointer transition-all touch-manipulation ${
           line.corresp && selectedLineId === line.corresp
             ? 'bg-[var(--ds-surface-2)] border-[var(--ds-primary)]'
             : 'border-[var(--ds-border)] bg-[var(--ds-surface)] hover:bg-[var(--ds-surface-2)] hover:border-[var(--ds-primary)]'
@@ -152,11 +173,11 @@ export function DraggableLineItem({
               onKeyDown={handleEditKey}
               onClick={(e) => e.stopPropagation()}
               rows={2}
-              className={`w-full ${textSizeClass} ${compact ? 'leading-snug' : 'leading-relaxed'} p-1 rounded border border-[var(--ds-primary)] bg-[var(--ds-bg)] dark:text-[var(--ds-fg)] resize-y focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)]`}
+              className={`w-full ${textSizeClass} ${leading} p-1 rounded border border-[var(--ds-primary)] bg-[var(--ds-bg)] dark:text-[var(--ds-fg)] resize-y focus:outline-none focus:ring-2 focus:ring-[var(--ds-ring)]`}
             />
           ) : (
             <p
-              className={`notranslate ${textSizeClass} ${compact ? 'leading-snug' : 'leading-relaxed'} dark:text-[var(--ds-fg)] break-words cursor-text`}
+              className={`notranslate ${textSizeClass} ${leading} dark:text-[var(--ds-fg)] break-words cursor-text`}
               translate="no"
               title={t('doubleClickToEdit')}
               onDoubleClick={(e) => {
@@ -175,8 +196,12 @@ export function DraggableLineItem({
           {/* Details on their own row under the text, so the text keeps the full width.
               No "Type:" / "Zone:" labels: the values are short and the tooltip names them. */}
           <div className={`${compact ? 'mt-0' : 'mt-1'} flex items-center justify-between gap-2`}>
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ds-fg-muted)]" data-testid="line-meta">
-              <span title={line.subtype ? `${t('type')}: ${line.type} / ${t('subtype')}: ${line.subtype}` : `${t('type')}: ${line.type}`}>
+            <div
+              className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ds-fg-muted)] cursor-text"
+              data-testid="line-meta"
+              onDoubleClick={openMeta}
+            >
+              <span title={`${t('type')}: ${line.type}${line.subtype ? ` / ${t('subtype')}: ${line.subtype}` : ''}\n${t('doubleClickToEdit')}`}>
                 {line.type}{line.subtype ? ` / ${line.subtype}` : ''}
               </span>
               {hasZone ? (
@@ -212,32 +237,30 @@ export function DraggableLineItem({
             <button
               onClick={(e) => {
                 e.stopPropagation()
-                setExpandedLineId(expandedLineId === lineKey ? null : lineKey)
+                onDeleteLine(line)
               }}
-              className={`${compact ? 'p-0.5' : 'p-2 -m-1'} text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] dark:text-[var(--ds-fg-muted)] dark:hover:text-[var(--ds-fg)] transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer`}
-              title={t('editProperties')}
+              data-testid="line-delete-button"
+              className={`${compact ? 'p-0.5' : 'p-2 -m-1'} text-[var(--ds-fg-muted)] hover:text-red-600 transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer`}
+              title={t('deleteLine')}
+              aria-label={t('deleteLine')}
             >
-              <svg className={compact ? 'w-4 h-4' : 'w-5 h-5'} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-              </svg>
+              <Trash2 className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
             </button>
             </div>
           </div>
           </div>
-          
-          {/* Inline edit form */}
-          {expandedLineId === lineKey && (
-            <LineEditForm
+
+          {expanded && (
+            <LineMetaForm
               line={line}
-              lineIndex={index}
+              lineTypes={lineTypes}
               availableTypes={availableTypes}
               availableSubtypes={availableSubtypes}
-              zones={zones || []}
+              zones={zones ?? []}
               unassignedZoneIds={unassignedZoneIds}
-              onUpdateLine={onUpdateLineField}
-              onDeleteLine={onDeleteLine}
-              onClose={() => setExpandedLineId(null)}
-              onClick={(e) => e.stopPropagation()}
+              focus={focusMeta}
+              onSubmit={(updated) => onUpdateLineField(index, updated)}
+              onClose={closeMeta}
             />
           )}
         </div>

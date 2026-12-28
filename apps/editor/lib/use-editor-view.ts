@@ -1,0 +1,74 @@
+import { useEffect, useState } from 'react'
+
+// Which side "next page" sits on. Books written vertically turn their pages
+// right to left, so some people expect "next" on the left.
+const REVERSE_KEY = 'tei-editor-page-nav-reverse'
+const RAIL_HIDDEN_KEY = 'tei-editor-rail-hidden'
+const RAIL_LABELS_HIDDEN_KEY = 'tei-editor-rail-labels-hidden'
+const TEXT_WIDTH_KEY = 'tei-editor-text-width'
+
+export const DEFAULT_TEXT_WIDTH = 40
+export const MIN_TEXT_WIDTH = 15
+export const MAX_TEXT_WIDTH = 80
+
+export interface EditorView {
+  pageNavReversed: boolean
+  setPageNavReversed: (on: boolean) => void
+  railHidden: boolean
+  setRailHidden: (on: boolean) => void
+  railLabelsHidden: boolean
+  setRailLabelsHidden: (on: boolean) => void
+  /** Width of the text beside the image, in percent. */
+  textWidth: number
+  setTextWidth: (percent: number) => void
+}
+
+export const clampTextWidth = (percent: number) => Math.min(MAX_TEXT_WIDTH, Math.max(MIN_TEXT_WIDTH, percent))
+
+function store(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // localStorage unavailable (private mode etc.): the change holds for this visit.
+  }
+}
+
+/** How the editor is arranged, kept per browser. */
+export function useEditorView(): EditorView {
+  const [pageNavReversed, setPageNavReversed] = useState(false)
+  const [railHidden, setRailHidden] = useState(false)
+  const [railLabelsHidden, setRailLabelsHidden] = useState(false)
+  const [textWidth, setTextWidth] = useState(DEFAULT_TEXT_WIDTH)
+
+  useEffect(() => {
+    try {
+      setPageNavReversed(localStorage.getItem(REVERSE_KEY) === '1')
+      setRailHidden(localStorage.getItem(RAIL_HIDDEN_KEY) === '1')
+      setRailLabelsHidden(localStorage.getItem(RAIL_LABELS_HIDDEN_KEY) === '1')
+      const width = parseFloat(localStorage.getItem(TEXT_WIDTH_KEY) ?? '')
+      if (Number.isFinite(width)) setTextWidth(clampTextWidth(width))
+    } catch {
+      // localStorage unavailable: keep the defaults.
+    }
+  }, [])
+
+  const flag = (key: string, set: (on: boolean) => void) => (on: boolean) => {
+    set(on)
+    store(key, on ? '1' : '0')
+  }
+
+  return {
+    pageNavReversed,
+    setPageNavReversed: flag(REVERSE_KEY, setPageNavReversed),
+    railHidden,
+    setRailHidden: flag(RAIL_HIDDEN_KEY, setRailHidden),
+    railLabelsHidden,
+    setRailLabelsHidden: flag(RAIL_LABELS_HIDDEN_KEY, setRailLabelsHidden),
+    textWidth,
+    setTextWidth: (percent) => {
+      const next = clampTextWidth(percent)
+      setTextWidth(next)
+      store(TEXT_WIDTH_KEY, String(next))
+    },
+  }
+}

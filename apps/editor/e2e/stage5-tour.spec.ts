@@ -86,7 +86,7 @@ test('OCR repository: book list, canvas list, change a range in one commit, open
   // Row click opens the editor at that canvas; "Back" returns to the list.
   await canvasRow(3).getByRole('link', { name: 'Page 3' }).click()
   await expect(page).toHaveURL(/\/en\/editor\?.*page=3/)
-  await page.getByTestId('left-tab-file').click()
+  await page.getByTestId('left-tab-status').click()
   await expect(page.getByTestId('book-status')).toBeVisible()
   // The status in the file panel is the WHOLE book's, as before Stage 5: the pages differ, so it says so.
   await expect(page.getByTestId('book-status').locator('select')).toHaveValue('mixed')

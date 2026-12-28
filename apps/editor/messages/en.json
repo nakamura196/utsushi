@@ -159,8 +159,6 @@
     "downloadXML": "Download XML",
     "saveToGitHub": "Save As…",
     "saving": "Saving...",
-    "teiText": "Transcribed Text",
-    "pageImage": "Page Image",
     "unlinkedZones": "{count, plural, =1 {1 untranscribed} other {# untranscribed}}",
     "unlinkedZonesHint": "Regions on this page that are still untranscribed (shown in red on the image)",
     "noZone": "No zone",
@@ -172,7 +170,6 @@
     "redo": "Redo (Ctrl/⌘+Shift+Z)",
     "previousPage": "Previous",
     "nextPage": "Next",
-    "pageNavReverse": "Swap the page buttons (next page on the left, as in books written vertically)",
     "layout": "Layout",
     "layoutAuto": "Auto",
     "layoutSide": "Side by side",
@@ -212,8 +209,6 @@
     "line": "Line #",
     "text": "Text",
     "none": "None",
-    "optional": "Optional",
-    "editProperties": "Edit properties",
     "close": "Close",
     "delete": "Delete",
     "deleteLine": "Delete Line",
@@ -246,18 +241,20 @@
       "label": "Left panel",
       "text": "Text",
       "ocr": "OCR",
-      "bookOcr": "Re-read pages",
       "file": "File",
       "settings": "Settings",
       "signIn": "Sign in",
-      "account": "Account"
+      "account": "Account",
+      "status": "Status"
     },
     "confirmReplaceDocument": "Close the present document and open the chosen file? Unsaved edits and pages re-read together will be lost.",
     "filePanel": {
       "current": "This document",
       "open": "Open a document",
       "openAnother": "Open another document",
-      "viewOnGitHub": "View on GitHub"
+      "viewOnGitHub": "View on GitHub",
+      "replace": "Replace this book's XML",
+      "replaceHint": "Puts your XML in place of the open book. The file on GitHub does not change until you press Save."
     },
     "settings": {
       "textSize": "Text size",
@@ -266,13 +263,24 @@
       "sizeLarge": "Large",
       "sizeLargest": "Largest",
       "lineSpacing": "Line spacing",
-      "spacingNormal": "Normal",
-      "spacingCompact": "Narrow",
       "sampleText": "The text is shown at this size",
       "theme": "Colors",
       "themeLight": "Light",
       "themeDark": "Dark",
-      "help": "Read the documentation"
+      "help": "Read the documentation",
+      "spacingSmall": "Small",
+      "spacingMedium": "Medium",
+      "spacingLarge": "Large",
+      "pageNav": "Page buttons",
+      "pageNavRight": "Next on the right",
+      "pageNavLeft": "Next on the left (vertical books)",
+      "rail": "Left menu",
+      "railShown": "Always shown",
+      "railHidden": "Hidden",
+      "railHiddenHint": "Point at the left edge of the window to show it.",
+      "railLabels": "Names in the left menu",
+      "railLabelsShown": "Shown",
+      "railLabelsHidden": "Icons only"
     },
     "save": "Save",
     "unsaved": "Unsaved",
@@ -283,7 +291,21 @@
       "signIn": "Sign in with GitHub",
       "signOut": "Sign out"
     },
-    "confirmLeave": "Leave this page? Unsaved edits and pages re-read together will be lost."
+    "confirmLeave": "Leave this page? Unsaved edits and pages re-read together will be lost.",
+    "pageJumpHint": "Double-click to type a page number",
+    "pageJump": "Page to go to (1–{total})",
+    "splitter": "Border between the text and the image",
+    "splitterHint": "Drag to change the widths (double-click for the usual ones)",
+    "typeUnlisted": "\"{type}\" is not in this document's list of line types.",
+    "subtypeUnlisted": "\"{subtype}\" is not listed under \"{type}\".",
+    "typeEmpty": "Enter a type.",
+    "typeAccept": "Use it anyway",
+    "typeRevert": "Undo",
+    "confirmReplaceOtherName": "The open file is {open}, but you chose {chosen}. Replace the contents of {open} anyway?",
+    "ocrTabs": {
+      "ocr": "This page",
+      "bookOcr": "Many pages"
+    }
   },
   "Common": {
     "loading": "Loading...",
