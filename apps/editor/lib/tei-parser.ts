@@ -190,8 +190,8 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
               
               // Extract attributes from the lb tag
               const correspMatch = attrs.match(/corresp="([^"]*)"/)
-              const nMatch = attrs.match(/n="([^"]+)"/)
-              const typeMatch = attrs.match(/type="([^"]+)"/)
+              const nMatch = attrs.match(/(?:^|\s)n="([^"]+)"/)
+              const typeMatch = attrs.match(/(?:^|\s)type="([^"]+)"/) // not the end of `subtype`
               const subtypeMatch = attrs.match(/subtype="([^"]+)"/)
               
               if (!nMatch) return // Skip if no 'n' attribute

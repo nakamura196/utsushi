@@ -3,6 +3,7 @@ import { AccountPanel } from '@/components/editor/AccountPanel'
 import { FilePanel } from '@/components/editor/FilePanel'
 import { SettingsPanel } from '@/components/editor/SettingsPanel'
 import { useTextView } from '@/lib/use-text-view'
+import { useEditorView } from '@/lib/use-editor-view'
 
 const setTheme = vi.fn()
 const switchTo = vi.fn()
@@ -39,6 +40,15 @@ describe('FilePanel', () => {
     expect(onSaveAs).toHaveBeenCalledTimes(1)
   })
 
+  it('replaces the open file apart from opening another one', async () => {
+    const onOpen = vi.fn()
+    const onReplace = vi.fn()
+    render(<FilePanel fileName="a.xml" onDownload={vi.fn()} onOpen={onOpen} onReplace={onReplace} />)
+    fireEvent.change(screen.getByTestId('replace-file-input'), { target: { files: [file('<TEI/>')] } })
+    await waitFor(() => expect(onReplace).toHaveBeenCalledWith({ kind: 'xml', content: '<TEI/>', fileName: 'a.xml' }))
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
   it('opens a chosen file at once, and refuses one that is not TEI', async () => {
     const onOpen = vi.fn()
     render(<FilePanel fileName={null} onDownload={vi.fn()} onOpen={onOpen} />)
@@ -53,18 +63,28 @@ describe('FilePanel', () => {
 
 describe('SettingsPanel', () => {
   function Settings() {
-    return <SettingsPanel layout="auto" onLayoutChange={vi.fn()} textView={useTextView()} />
+    return <SettingsPanel layout="auto" onLayoutChange={vi.fn()} textView={useTextView()} view={useEditorView()} />
   }
   beforeEach(() => localStorage.clear())
 
   it('shows the chosen text size and spacing, and keeps them', () => {
     const { unmount } = render(<Settings />)
     fireEvent.click(screen.getByRole('button', { name: 'sizeLargest' }))
-    fireEvent.click(screen.getByRole('button', { name: 'spacingCompact' }))
+    fireEvent.click(screen.getByRole('button', { name: 'lineSpacing: spacingSmall' }))
     expect(screen.getByTestId('text-preview')).toHaveClass('text-2xl', 'leading-snug')
     unmount()
     render(<Settings />)
     expect(screen.getByTestId('text-preview')).toHaveClass('text-2xl', 'leading-snug')
+  })
+
+  it('orders the spacing like the text size, and keeps an old narrow choice', () => {
+    localStorage.setItem('tei-editor-compact-lines', '1')
+    render(<Settings />)
+    const names = screen.getByRole('group', { name: 'lineSpacing' }).querySelectorAll('button')
+    expect([...names].map((b) => b.textContent)).toEqual(['spacingSmall', 'spacingMedium', 'spacingLarge'])
+    expect(names[0]).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(names[1])
+    expect(screen.getByTestId('text-preview')).toHaveClass('leading-normal')
   })
 
   it('switches the theme and the language', () => {

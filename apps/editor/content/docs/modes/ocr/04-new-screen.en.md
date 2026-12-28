@@ -24,7 +24,7 @@ The pictures on this page show the Japanese screen.
 | --- | --- | --- |
 | Save | Top right | "Save" at the left edge |
 | Return to the book list | Top | "Book list" at the left edge |
-| Change the book's status or assignee | Top | "File" at the left edge |
+| Change the book's status or assignee | Top | "Status" at the left edge |
 | Open another XML file | "More" menu | "File" at the left edge, or drop the file on the screen |
 | Save under another name, download the XML | "More" menu | "File" at the left edge |
 | OCR of a page or a range | Button above the text | "OCR" at the left edge |
@@ -51,7 +51,7 @@ Pages whose lines were doubled by an earlier OCR are not repaired automatically.
 
 ## Read several pages again
 
-1. Press "Re-read pages" at the left edge and choose the OCR engine.
+1. Press "OCR" at the left edge, choose "Many pages", and choose the OCR engine.
 2. Enter the pages, for example "1-10, 15". You can also enter some text, such as 音釋, and select only the pages that contain it.
 3. Start reading. You can return to the text and work while it reads. Keep this tab open.
 4. Press a page to compare the present text with the result.

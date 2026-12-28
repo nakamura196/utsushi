@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, Suspense, type CSSProperties } from 'react'
 import { useRouter, useSearchParams } from '@/src/navigation'
 import '@annotorious/openseadragon/annotorious-openseadragon.css'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
@@ -10,7 +10,7 @@ import { TrialSaveDialog, trialSaveTitle } from '@/components/TrialSaveDialog'
 import { DraftNotice } from '@/components/DraftNotice'
 import { draftKey, removeDraft, storeDraft, takeDraft, type DraftLookup, type SaveDraft } from '@/lib/save-draft'
 import { Link } from '@/src/i18n/navigation'
-import { ArrowLeft, FileText, Files, FolderOpen, Save, ScanText, Settings, UserRound } from 'lucide-react'
+import { ArrowLeft, ClipboardList, FileText, FolderOpen, Save, ScanText, Settings, UserRound } from 'lucide-react'
 import { folderOf } from '@/lib/editor-mode'
 import { EditorIntro } from '@/components/EditorIntro'
 import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
@@ -64,15 +64,20 @@ import {
 } from '@/lib/ocr/apply'
 import { formatPages, type PickedLine } from '@/lib/ocr/batch'
 import { OcrPanel } from '@/components/ocr/OcrPanel'
-import { EditorRail, railItemClass, railLabelClass, type RailItem } from '@/components/EditorRail'
+import { EditorRail, RailDivider, railItemClass, railLabelClass, type RailItem } from '@/components/EditorRail'
 import { BookOcrPanel, type PageReading } from '@/components/ocr/BookOcrPanel'
+import { EditorBar } from '@/components/editor/EditorBar'
+import { PaneSplitter } from '@/components/editor/PaneSplitter'
+import { lineTypesOf } from '@/lib/line-types'
+import { useEditorView } from '@/lib/use-editor-view'
+import { panIntoView } from '@/lib/viewer-pan'
 import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
 import { useHistory } from '@/lib/useHistory'
 
 const LAYOUT_CLASSES = {
-  auto: { main: 'flex-col lg:flex-row', text: 'w-full lg:w-2/5 order-2 lg:order-1', image: 'order-1 lg:order-2 min-h-[50vh] lg:min-h-0' },
-  side: { main: 'flex-row', text: 'w-2/5 order-1', image: 'order-2 min-h-0' },
-  stacked: { main: 'flex-col', text: 'w-full order-2', image: 'order-1 min-h-[50vh]' },
+  auto: { main: 'flex-col lg:flex-row', text: 'w-full lg:w-[var(--text-width)] order-2 lg:order-1', splitter: 'hidden lg:flex lg:order-1', image: 'order-1 lg:order-2 min-h-[50vh] lg:min-h-0' },
+  side: { main: 'flex-row', text: 'w-[var(--text-width)] order-1', splitter: 'flex order-1', image: 'order-2 min-h-0' },
+  stacked: { main: 'flex-col', text: 'w-full order-2', splitter: 'hidden', image: 'order-1 min-h-[50vh]' },
 }
 const LAYOUT_KEY = 'tei-editor-layout'
 
@@ -89,7 +94,8 @@ function gitHubUrl({ owner, repo, path, branch }: { owner: string; repo: string;
   return `https://github.com/${owner}/${repo}/blob/${(branch || 'main').split('/').map(encodeURIComponent).join('/')}/${path}`
 }
 
-type LeftPanel = 'text' | 'ocr' | 'bookOcr' | 'file' | 'settings' | 'account'
+// 'ocr' and 'bookOcr' are the two tabs behind one rail button.
+type LeftPanel = 'text' | 'ocr' | 'bookOcr' | 'status' | 'file' | 'settings' | 'account'
 
 function HomeContent({ books }: { books?: EditorBooks }) {
   const router = useRouter()
@@ -173,6 +179,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   // The document as it was opened or last saved; null when what is open is saved nowhere.
   const [savedDoc, setSavedDoc] = useState<TEIDocument | null>(null)
   const textView = useTextView()
+  const view = useEditorView()
+  const panesRef = useRef<HTMLDivElement>(null)
   const [showSaveOptionsDialog, setShowSaveOptionsDialog] = useState(false)
   // Storage backend of the current document (local folder / zip / memory / github).
   const [store, setStore] = useState<DocumentStore>(() => new MemoryStore())
@@ -230,6 +238,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   // A ref (not state) because the Annotorious createAnnotation handler is
   // registered once per page and would otherwise see a stale value.
   const insertAnchorRef = useRef<LineAnchor | null>(null)
+  // The click handler of now, for the viewer that is set up once per page.
+  const onCanvasClickRef = useRef<(x: number, y: number) => void>(() => {})
   const currentPage = teiDoc?.pages[currentPageIndex]
   // Zone ids whose linked line already has text. Read by the annotation styler
   // to flag *untranscribed* regions (empty linked line) in red, so operators
@@ -318,18 +328,21 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     ? { owner: currentGitHubFile.owner, repo: currentGitHubFile.repo, branch: currentGitHubFile.branch }
     : undefined
   
-  // Collect unique types and subtypes from all pages
+  // The types the document lists in its header, then whatever its lines use besides.
+  const originalHeader = teiDoc?.originalHeader
+  const lineTypes = useMemo(() => lineTypesOf(originalHeader), [originalHeader])
   const availableTypes = useMemo(() => {
-    if (!teiDoc) return ['line', 'heading', 'paragraph']
-    
-    const types = new Set<string>(['line', 'heading', 'paragraph']) // Default types
+    const defaults = lineTypes.length ? lineTypes.map((x) => x.type) : ['line', 'heading', 'paragraph']
+    if (!teiDoc) return defaults
+
+    const types = new Set<string>(defaults)
     teiDoc.pages.forEach(page => {
       page.lines.forEach(line => {
         if (line.type) types.add(line.type)
       })
     })
     return Array.from(types).sort()
-  }, [teiDoc])
+  }, [teiDoc, lineTypes])
   
   const availableSubtypes = useMemo(() => {
     if (!teiDoc) return []
@@ -602,6 +615,15 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     }
   })
 
+  // The file panel's "replace this book's XML": the place to save to stays, so no question about that.
+  const handleReplaceXML = (file: Dropped) => {
+    const open = currentGitHubFile?.path.split('/').pop()
+    if (file.kind === 'xml' && open && file.fileName !== 'document.xml' && file.fileName !== open) {
+      if (!confirm(t('confirmReplaceOtherName', { open, chosen: file.fileName }))) return
+    }
+    if (!losesWork || confirm(t('confirmReplaceDocument'))) openDrop(file)
+  }
+
   const handleOverwriteLoad = () => {
     if (pendingDropRef.current) openDrop(pendingDropRef.current)
   }
@@ -649,6 +671,14 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       })
 
       viewerRef.current = viewer
+
+      // A click beside the regions leaves the other panels for the text. On a region it
+      // only does so where the selection has no use: the OCR panel reads the selected one.
+      viewer.addHandler('canvas-click', (event) => {
+        if (!event.quick) return
+        const at = viewer.world.getItemAt(0)?.viewerElementToImageCoordinates(event.position)
+        if (at) onCanvasClickRef.current(at.x, at.y)
+      })
 
       // Add error handler
       // A IIIF-looking URL whose server has no info.json: retry once with the picture itself.
@@ -1080,6 +1110,25 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     setSelectedZoneId(null)
   }
 
+  onCanvasClickRef.current = (x, y) => {
+    if (!teiDoc || isDrawingEnabled || leftPanel === 'text') return
+    const onZone = currentPage?.zones.some((z) => x >= z.ulx && x <= z.lrx && y >= z.uly && y <= z.lry)
+    if (onZone && (leftPanel === 'ocr' || leftPanel === 'bookOcr')) return
+    setLeftPanel('text')
+  }
+
+  // Move the image, without zooming, until the whole region is in view.
+  const showZone = (zone: TEIZone) => {
+    const viewer = viewerRef.current
+    const image = viewer?.world.getItemAt(0)
+    if (!image) return
+    const move = panIntoView(
+      image.imageToViewportRectangle(zone.ulx, zone.uly, zone.lrx - zone.ulx, zone.lry - zone.uly),
+      viewer.viewport.getBounds(),
+    )
+    if (move) viewer.viewport.panBy(new osdRef.current.Point(move.x, move.y))
+  }
+
   const handleLineClick = (line: TEILine) => {
     setSelectedLineId(line.corresp)
     // The clicked line becomes the insert anchor for newly drawn zones — by
@@ -1095,12 +1144,12 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     const zoneId = line.corresp.replace('#', '')
     setSelectedZoneId(zoneId)
 
-    // Select in Annotorious for highlight only (no pan)
     if (annotatorRef.current && currentPage) {
       const zone = currentPage.zones.find(z => z.id === zoneId)
       if (zone) {
         // Select the annotation for highlight
         annotatorRef.current.setSelected(zoneId)
+        showZone(zone)
       }
     }
   }
@@ -1199,6 +1248,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
   const handleAddNewLine = () => {
     if (!teiDoc || !currentPage) return
+    setLeftPanel('text')
     handleAddNewLineAt(currentPage.lines.length)
   }
 
@@ -1243,27 +1293,13 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     // Close the edit form if it's open
     setExpandedLineId(null)
 
-    // Find the index of the line to delete
-    const lineIndex = currentPage?.lines.findIndex(l => {
-      const lineId = line.corresp || `LINE_INDEX_${currentPage.lines.indexOf(line)}`
-      const currentLineId = l.corresp || `LINE_INDEX_${currentPage.lines.indexOf(l)}`
-      return currentLineId === lineId
-    })
-
-    if (lineIndex !== undefined && lineIndex >= 0) {
-      setTeiDoc(prevDoc => ({
-        ...prevDoc!,
-        pages: prevDoc!.pages.map((page, pageIdx) => {
-          if (pageIdx !== currentPageIndex) return page
-          return {
-            ...page,
-            lines: page.lines.filter((_, idx) => idx !== lineIndex)
-          }
-        })
-      }))
-    }
+    setTeiDoc(prevDoc => ({
+      ...prevDoc!,
+      pages: prevDoc!.pages.map((page, pageIdx) =>
+        pageIdx === currentPageIndex ? { ...page, lines: page.lines.filter(l => l.id !== line.id) } : page
+      )
+    }))
   }
-
 
   const handleUpdateLineField = (lineIndex: number, updatedLine: TEILine) => {
     if (!teiDoc) return
@@ -1598,20 +1634,28 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     <span className="truncate" title={localFileName}>{localFileName || 'document.xml'}</span>
   )
 
+  const railActive: LeftPanel = panel === 'bookOcr' ? 'ocr' : panel
   const railItems: RailItem<LeftPanel>[] = [
+    ...(teiDoc && statusTarget && currentGitHubFile
+      ? [{ id: 'status' as const, label: t('leftPanel.status'), icon: ClipboardList }]
+      : []),
     ...(teiDoc
       ? [
           { id: 'text' as const, label: t('leftPanel.text'), icon: FileText },
-          { id: 'ocr' as const, label: t('leftPanel.ocr'), icon: ScanText },
+          { id: 'ocr' as const, label: t('leftPanel.ocr'), icon: ScanText, badge: bookOcrProgress },
         ]
-      : []),
-    ...((teiDoc?.pages.length ?? 0) > 1
-      ? [{ id: 'bookOcr' as const, label: t('leftPanel.bookOcr'), icon: Files, badge: bookOcrProgress }]
       : []),
     { id: 'file', label: t('leftPanel.file'), icon: FolderOpen },
     { id: 'settings', label: t('leftPanel.settings'), icon: Settings },
     { id: 'account', label: session ? t('leftPanel.account') : t('leftPanel.signIn'), icon: UserRound },
   ]
+
+  // The button of the open panel closes it, back to the text.
+  const selectPanel = (id: LeftPanel) => setLeftPanel(teiDoc && id === railActive ? 'text' : id)
+  const hasOcrTabs = (teiDoc?.pages.length ?? 0) > 1
+  const untranscribed = currentPage
+    ? currentPage.zones.filter((z) => !currentPage.lines.some((l) => l.corresp === `#${z.id}` && l.text.trim())).length
+    : 0
 
   const bookControls =
     statusTarget && currentGitHubFile ? (
@@ -1642,7 +1686,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
   return (
     <div className="flex h-screen bg-[var(--ds-surface)]">
-      <EditorRail label={t('leftPanel.label')} items={railItems} active={panel} onSelect={setLeftPanel}>
+      <EditorRail label={t('leftPanel.label')} items={railItems} active={railActive} onSelect={selectPanel} hidden={view.railHidden} labelsHidden={view.railLabelsHidden}>
         <Link href="/" title="Utsushi" className={railItemClass}>
           <img src="/favicon.svg" alt="Utsushi" className="w-8 h-8" />
         </Link>
@@ -1654,24 +1698,27 @@ function HomeContent({ books }: { books?: EditorBooks }) {
             aria-label={`${saveLabel.includes(t('save')) ? saveLabel : `${t('save')}: ${saveLabel}`}${unsaved ? ` (${t('unsaved')})` : ''}`}
             title={readOnly ? trialSaveTitle(tTrial, !!session) : saveLabel}
             data-testid="save-button"
-            className={`${railItemClass} bg-[var(--ds-primary)] text-white hover:bg-[var(--ds-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed`}
+            className={`${railItemClass} bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed`}
           >
             <Save aria-hidden className="w-5 h-5" />
             <span className={railLabelClass}>{isSaving ? t('saving') : t('save')}</span>
-            {unsaved && <span className="text-[11px] leading-tight text-center">{t('unsaved')}</span>}
+            {unsaved && <span className="text-[10px] leading-tight text-center">{t('unsaved')}</span>}
           </button>
         )}
         {/* Back to the book list this file belongs to; /books finds the list's
             `.tei-editor.json` by looking up from the file's folder. */}
-        {statusTarget && currentGitHubFile && (
+        {teiDoc && <RailDivider />}
+        {statusTarget && currentGitHubFile && (<>
           <Link
+            title={t('backToBookList')}
             href={booksListHref(currentGitHubFile.owner, currentGitHubFile.repo, currentGitHubFile.branch, folderOf(currentGitHubFile.path))}
             className={`${railItemClass} text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)]`}
           >
             <ArrowLeft aria-hidden className="w-5 h-5" />
             <span className={railLabelClass}>{t('backToBookList')}</span>
           </Link>
-        )}
+          <RailDivider />
+        </>)}
       </EditorRail>
       <div className="flex flex-col flex-1 min-w-0">
       {currentGitHubFile && (
@@ -1720,11 +1767,61 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       )}
       <EditorIntro />
 
+      {teiDoc && currentPage && (
+        <EditorBar
+          untranscribed={untranscribed}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onAddLine={handleAddNewLine}
+          file={openFile}
+          pageNav={
+            <PageNav
+              currentPageIndex={currentPageIndex}
+              totalPages={teiDoc.pages.length}
+              onPageChange={handlePageChange}
+              reversed={view.pageNavReversed}
+            />
+          }
+          isDrawing={isDrawingEnabled}
+          onToggleDrawing={handleToggleDrawing}
+          onDeleteZone={() => handleDeleteZone()}
+          canDeleteZone={!!selectedZoneId}
+        />
+      )}
+
       {/* Main content */}
-      <div className={`flex ${LAYOUT_CLASSES[layout].main} flex-1 overflow-hidden`}>
+      <div
+        ref={panesRef}
+        style={{ '--text-width': `${view.textWidth}%` } as CSSProperties}
+        className={`flex ${LAYOUT_CLASSES[layout].main} flex-1 min-h-0 overflow-hidden`}
+      >
         {/* Left side - Text content (zones folded in: per-line OCR + an
             "untranscribed regions" list replace the old middle column) */}
-        <div data-testid="text-panel" className={`${LAYOUT_CLASSES[layout].text} flex overflow-hidden`}>
+        <div data-testid="text-panel" className={`${LAYOUT_CLASSES[layout].text} flex flex-col flex-none min-w-0 overflow-hidden`}>
+          {hasOcrTabs && railActive === 'ocr' && (
+            <div role="tablist" aria-label={t('leftPanel.ocr')} className="flex flex-none border-b border-[var(--ds-border)] bg-[var(--ds-surface)]">
+              {(['ocr', 'bookOcr'] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={panel === id}
+                  data-testid={`ocr-tab-${id}`}
+                  onClick={() => setLeftPanel(id)}
+                  className={`flex-1 px-3 py-2 text-sm font-medium border-b-2 cursor-pointer transition-colors ${
+                    panel === id
+                      ? 'border-[var(--ds-primary)] bg-[var(--ds-bg)] text-[var(--ds-primary)]'
+                      : 'border-transparent text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)]'
+                  }`}
+                >
+                  {t(`ocrTabs.${id}`)}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-1 min-h-0">
           {panel === 'file' && (
             <div className="flex-1 min-w-0">
               <FilePanel
@@ -1733,13 +1830,19 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                 onDownload={handleDownloadXML}
                 onSaveAs={session ? handleGitHubSave : undefined}
                 onOpen={offerFile}
-                bookControls={bookControls}
+                onReplace={currentGitHubFile ? handleReplaceXML : undefined}
               />
+            </div>
+          )}
+          {panel === 'status' && (
+            <div className="flex-1 min-w-0 overflow-y-auto p-4 flex flex-col gap-4 bg-[var(--ds-bg)]" data-testid="status-panel">
+              <h2 className="text-lg font-medium text-[var(--ds-fg)]">{t('leftPanel.status')}</h2>
+              {bookControls}
             </div>
           )}
           {panel === 'settings' && (
             <div className="flex-1 min-w-0">
-              <SettingsPanel layout={layout} onLayoutChange={changeLayout} textView={textView} />
+              <SettingsPanel layout={layout} onLayoutChange={changeLayout} textView={textView} view={view} />
             </div>
           )}
           {panel === 'account' && (
@@ -1790,19 +1893,14 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           <div className={panel === 'text' ? 'flex-1 min-w-0' : 'hidden'}>
             <TEITextSectionDnD
               textSizeClass={TEXT_SIZE_CLASSES[textView.size]}
-              compact={textView.compact}
+              spacing={textView.spacing}
               currentPage={currentPage}
               currentPageIndex={currentPageIndex}
-              totalPages={teiDoc?.pages.length || 0}
               selectedLineId={selectedLineId}
               expandedLineId={expandedLineId}
+              lineTypes={lineTypes}
               availableTypes={availableTypes}
               availableSubtypes={availableSubtypes}
-              onUndo={handleUndo}
-              onRedo={handleRedo}
-              canUndo={canUndo}
-              canRedo={canRedo}
-              onAddNewLine={handleAddNewLine}
               onAddNewLineAt={handleAddNewLineAt}
               onLineClick={handleLineClick}
               onUpdateLineField={handleUpdateLineField}
@@ -1814,28 +1912,21 @@ function HomeContent({ books }: { books?: EditorBooks }) {
               ocrBusyZoneId={ocrBusyZoneId}
             />
           </div>
+          </div>
         </div>
+        <PaneSplitter
+          containerRef={panesRef}
+          value={view.textWidth}
+          onChange={view.setTextWidth}
+          className={LAYOUT_CLASSES[layout].splitter}
+        />
 
-        {/* Right side - Image viewer. Adding regions is a spatial action, so the
-            drawing toggle lives in the image header (inside ImageViewer). */}
-        <div className={`flex-1 ${LAYOUT_CLASSES[layout].image} flex`}>
+        {/* Right side - Image viewer. */}
+        <div className={`flex-1 min-w-0 ${LAYOUT_CLASSES[layout].image} flex`}>
           <ImageViewer
             ref={containerRef}
-            title={teiDoc ? openFile : null}
             isDrawingEnabled={isDrawingEnabled}
             hasImage={!!currentPage?.graphic?.url}
-            onToggleDrawing={teiDoc ? handleToggleDrawing : undefined}
-            onDeleteZone={teiDoc ? () => handleDeleteZone() : undefined}
-            canDeleteZone={!!selectedZoneId}
-            pageNav={
-              currentPage && (teiDoc?.pages.length ?? 0) > 0 ? (
-                <PageNav
-                  currentPageIndex={currentPageIndex}
-                  totalPages={teiDoc?.pages.length ?? 0}
-                  onPageChange={handlePageChange}
-                />
-              ) : undefined
-            }
           />
         </div>
       </div>

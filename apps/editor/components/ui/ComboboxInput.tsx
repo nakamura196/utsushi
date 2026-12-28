@@ -10,6 +10,8 @@ interface ComboboxInputProps {
   placeholder?: string
   className?: string
   onClick?: (e: React.MouseEvent) => void
+  /** A short explanation shown beside an option. */
+  describe?: (option: string) => string | undefined
 }
 
 export function ComboboxInput({
@@ -19,26 +21,18 @@ export function ComboboxInput({
   options,
   placeholder,
   className,
-  onClick
+  onClick,
+  describe,
 }: ComboboxInputProps) {
   const [isOpen, setIsOpen] = useState(false)
-  const [inputValue, setInputValue] = useState(value)
-  const [filteredOptions, setFilteredOptions] = useState(options)
+  // All options show until something is typed: the present value must not hide the others.
+  const [typed, setTyped] = useState(false)
   const wrapperRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  // Update input value when prop changes
-  useEffect(() => {
-    setInputValue(value)
-  }, [value])
-
-  // Filter options based on input
-  useEffect(() => {
-    const filtered = options.filter(option =>
-      option.toLowerCase().includes(inputValue.toLowerCase())
-    )
-    setFilteredOptions(filtered)
-  }, [inputValue, options])
+  const filteredOptions = typed
+    ? options.filter(option => option.toLowerCase().includes(value.toLowerCase()))
+    : options
 
   // Handle click outside
   useEffect(() => {
@@ -54,16 +48,15 @@ export function ComboboxInput({
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value
-    setInputValue(newValue)
     onChange(newValue)
+    setTyped(true)
     setIsOpen(true)
   }
 
   const handleOptionSelect = (option: string) => {
-    setInputValue(option)
     onChange(option)
-    setIsOpen(false)
     inputRef.current?.focus()
+    setIsOpen(false)
   }
 
   return (
@@ -72,9 +65,14 @@ export function ComboboxInput({
         ref={inputRef}
         id={id}
         type="text"
-        value={inputValue}
+        value={value}
         onChange={handleInputChange}
-        onFocus={() => setIsOpen(true)}
+        onFocus={(e) => {
+          e.target.select()
+          setTyped(false)
+          setIsOpen(true)
+        }}
+        onBlur={() => setIsOpen(false)}
         onClick={(e) => {
           onClick?.(e)
           setIsOpen(true)
@@ -83,10 +81,12 @@ export function ComboboxInput({
         className={className}
       />
       {isOpen && filteredOptions.length > 0 && (
-        <div className="absolute z-10 w-full mt-1 bg-white dark:bg-[var(--ds-surface-2)] border border-[var(--ds-border)] rounded-md shadow-lg max-h-40 overflow-auto">
+        <div className="absolute z-20 w-max min-w-full max-w-72 mt-1 bg-white dark:bg-[var(--ds-surface-2)] border border-[var(--ds-border)] rounded-md shadow-lg max-h-40 overflow-auto">
           {filteredOptions.map((option, index) => (
             <div
               key={index}
+              // Keeps the focus in the field, so a form that closes on blur stays.
+              onMouseDown={(e) => e.preventDefault()}
               className="px-2 py-1 hover:bg-[var(--ds-surface-2)] dark:hover:bg-[var(--ds-surface-2)] cursor-pointer text-sm dark:text-[var(--ds-fg)]"
               onClick={(e) => {
                 e.stopPropagation()
@@ -94,13 +94,9 @@ export function ComboboxInput({
               }}
             >
               {option}
+              {describe?.(option) && <span className="ml-2 text-xs text-[var(--ds-fg-muted)]">{describe(option)}</span>}
             </div>
           ))}
-          {!filteredOptions.includes(inputValue) && inputValue && (
-            <div className="px-2 py-1 text-xs text-[var(--ds-fg-muted)] italic border-t dark:border-[var(--ds-border)]">
-              Press Enter to add &quot;{inputValue}&quot;
-            </div>
-          )}
         </div>
       )}
     </div>

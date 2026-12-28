@@ -49,6 +49,7 @@ const index: BooksIndex = {
 }
 
 beforeEach(() => {
+  sessionStorage.clear()
   vi.mocked(useSession).mockReturnValue({ data: null, status: 'authenticated', update: vi.fn() } as unknown as ReturnType<typeof useSession>)
   params = new URLSearchParams({ owner: 'toyo-bunko', repo: 'books-tei', branch: 'books' })
   mockResolve.mockResolvedValue(
@@ -80,7 +81,7 @@ it('lists books from the index in shelf-number order; the shelf number opens the
 
 it('filters by status (with "not set") and by shelf number or title', async () => {
   mockIndex.mockResolvedValue(index)
-  const { container } = render(<Books />)
+  const { container, unmount } = render(<Books />)
   await screen.findByTestId('file-books-table')
   const rowNames = () =>
     within(screen.getByTestId('file-books-table'))
@@ -90,9 +91,17 @@ it('filters by status (with "not set") and by shelf number or title', async () =
 
   fireEvent.click(container.querySelector('[data-filter="unset"]')!)
   expect(rowNames()).toEqual(['332'])
+  // A second one is added to the first; pressing one again takes it out.
   fireEvent.click(container.querySelector('[data-filter="done"]')!)
+  expect(rowNames()).toEqual(['001-10', '332'])
+  fireEvent.click(container.querySelector('[data-filter="unset"]')!)
   expect(rowNames()).toEqual(['001-10'])
-  fireEvent.click(container.querySelector('[data-filter="all"]')!)
+  // Opening a book and coming back keeps the choice.
+  unmount()
+  const again = render(<Books />)
+  await screen.findByTestId('file-books-table')
+  expect(rowNames()).toEqual(['001-10'])
+  fireEvent.click(again.container.querySelector('[data-filter="all"]')!)
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: '收録' } })
   expect(rowNames()).toEqual(['332'])
 })
@@ -140,6 +149,7 @@ describe('a status list of the repository\'s own (docs/plans/workflow-status.md)
       within(screen.getByTestId('file-books-table')).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
     fireEvent.click(container.querySelector('[data-filter="checked"]')!)
     expect(rowNames()).toEqual(['001-01'])
+    fireEvent.click(container.querySelector('[data-filter="checked"]')!)
     fireEvent.click(container.querySelector('[data-filter="unknown"]')!)
     expect(rowNames()).toEqual(['001-03'])
     // The unknown value is shown as it is, marked as unknown.

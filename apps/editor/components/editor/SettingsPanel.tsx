@@ -5,12 +5,14 @@ import { Link } from '@/src/i18n/navigation'
 import { useTheme } from '@/components/providers/ThemeProvider'
 import { LayoutToggle, type Layout } from '@/components/ui/LayoutToggle'
 import { languages, useSwitchLanguage } from '@/components/ui/LanguageSwitcher'
-import { TEXT_SIZE_CLASSES, type TextView } from '@/lib/use-text-view'
+import { LEADING_CLASSES, TEXT_SIZE_CLASSES, type LineSpacing, type TextView } from '@/lib/use-text-view'
+import type { EditorView } from '@/lib/use-editor-view'
 
 interface SettingsPanelProps {
   layout: Layout
   onLayoutChange: (next: Layout) => void
   textView: TextView
+  view: EditorView
 }
 
 function Choice({ label, pressed, onClick, children }: { label?: string; pressed: boolean; onClick: () => void; children: ReactNode }) {
@@ -41,7 +43,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** How the editor looks: text size, line spacing, layout, theme and language. */
-export function SettingsPanel({ layout, onLayoutChange, textView }: SettingsPanelProps) {
+export function SettingsPanel({ layout, onLayoutChange, textView, view }: SettingsPanelProps) {
   const t = useTranslations('Editor')
   const ts = useTranslations('Editor.settings')
   const { resolvedTheme, setTheme } = useTheme()
@@ -60,14 +62,18 @@ export function SettingsPanel({ layout, onLayoutChange, textView }: SettingsPane
         ))}
       </Group>
       <Group label={ts('lineSpacing')}>
-        <Choice pressed={!textView.compact} onClick={() => textView.setCompact(false)}>{ts('spacingNormal')}</Choice>
-        <Choice pressed={textView.compact} onClick={() => textView.setCompact(true)}>{ts('spacingCompact')}</Choice>
+        {[ts('spacingSmall'), ts('spacingMedium'), ts('spacingLarge')].map((label, i) => (
+          // Named with the group: "small" alone is also a text size.
+          <Choice key={label} label={`${ts('lineSpacing')}: ${label}`} pressed={textView.spacing === i} onClick={() => textView.setSpacing(i as LineSpacing)}>
+            {label}
+          </Choice>
+        ))}
       </Group>
       {/* The text itself is behind this panel, so show here what it will look like. */}
       <div
         data-testid="text-preview"
         className={`rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 text-[var(--ds-fg)] ${TEXT_SIZE_CLASSES[textView.size]} ${
-          textView.compact ? 'leading-snug py-1' : 'leading-relaxed py-3'
+          `${LEADING_CLASSES[textView.spacing]} ${['py-1', 'py-2', 'py-3'][textView.spacing]}`
         }`}
       >
         {ts('sampleText')}
@@ -75,6 +81,19 @@ export function SettingsPanel({ layout, onLayoutChange, textView }: SettingsPane
 
       <Group label={t('layout')}>
         <LayoutToggle value={layout} onChange={onLayoutChange} />
+      </Group>
+      <Group label={ts('pageNav')}>
+        <Choice pressed={!view.pageNavReversed} onClick={() => view.setPageNavReversed(false)}>{ts('pageNavRight')}</Choice>
+        <Choice pressed={view.pageNavReversed} onClick={() => view.setPageNavReversed(true)}>{ts('pageNavLeft')}</Choice>
+      </Group>
+      <Group label={ts('rail')}>
+        <Choice pressed={!view.railHidden} onClick={() => view.setRailHidden(false)}>{ts('railShown')}</Choice>
+        <Choice pressed={view.railHidden} onClick={() => view.setRailHidden(true)}>{ts('railHidden')}</Choice>
+        {view.railHidden && <p className="w-full text-xs text-[var(--ds-fg-muted)]">{ts('railHiddenHint')}</p>}
+      </Group>
+      <Group label={ts('railLabels')}>
+        <Choice pressed={!view.railLabelsHidden} onClick={() => view.setRailLabelsHidden(false)}>{ts('railLabelsShown')}</Choice>
+        <Choice pressed={view.railLabelsHidden} onClick={() => view.setRailLabelsHidden(true)}>{ts('railLabelsHidden')}</Choice>
       </Group>
       <Group label={ts('theme')}>
         <Choice pressed={resolvedTheme !== 'dark'} onClick={() => setTheme('light')}>{ts('themeLight')}</Choice>

@@ -47,7 +47,7 @@ test('lists the books from the index and opens one in the OCR editor', async ({ 
   await expect(rows.first()).toContainText('001-01')
   await page.screenshot({ path: 'e2e/.report/ocr-books-search.png' })
 
-  await rows.first().getByRole('link').click()
+  await rows.first().getByTestId('file-books-name').click()
   await expect(page).toHaveURL(/\/editor\?.*gh_path=docs%2F001-01\.xml/)
   expect(new URL(page.url()).searchParams.get('gh_branch')).toBe(BRANCH)
   await page.waitForTimeout(5_000)

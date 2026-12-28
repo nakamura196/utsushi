@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { DndContext } from '@dnd-kit/core'
 import { SortableContext } from '@dnd-kit/sortable'
@@ -116,5 +117,86 @@ describe('DraggableLineItem — selection highlight', () => {
     renderItem({ ...baseLine, corresp: '', text: 'no-zone line' }, vi.fn(), '')
     const row = screen.getByText('no-zone line').closest('[data-line-key]')
     expect(row).not.toHaveClass('border-[var(--ds-primary)]')
+  })
+})
+
+describe('DraggableLineItem — type and subtype in place', () => {
+  const lineTypes = [
+    { type: 'line', label: '', subtypes: [{ subtype: 'dharani', label: '' }, { subtype: 'verse', label: '' }] },
+    { type: 'contents', label: '', subtypes: [{ subtype: 'item1', label: '' }] },
+  ]
+  function Item({ line, onUpdate, onDelete = vi.fn() }: { line: TEILine; onUpdate: (i: number, l: TEILine) => void; onDelete?: (l: TEILine) => void }) {
+    const [expanded, setExpanded] = useState<string | null>(null)
+    return (
+      <DndContext>
+        <SortableContext items={['k']}>
+          <DraggableLineItem
+            line={line} index={0} lineKey="k" selectedLineId={null} expandedLineId={expanded} lineTypes={lineTypes}
+            availableTypes={['line', 'contents']} availableSubtypes={[]} zones={[]} onLineClick={vi.fn()}
+            onUpdateLineField={onUpdate} onDeleteLine={onDelete} onInsertLine={vi.fn()} setExpandedLineId={setExpanded}
+            showInsertButtons={false} textSizeClass="text-base"
+          />
+        </SortableContext>
+      </DndContext>
+    )
+  }
+  const open = (line = baseLine) => {
+    const onUpdate = vi.fn()
+    render(<Item line={line} onUpdate={onUpdate} />)
+    fireEvent.doubleClick(screen.getByTestId('line-meta'))
+    const [type, subtype] = screen.getAllByRole('textbox') as HTMLInputElement[]
+    return { onUpdate, type, subtype }
+  }
+
+  it('starts in the type field and keeps both values as one change', () => {
+    const { onUpdate, type, subtype } = open()
+    expect(type).toHaveFocus()
+    fireEvent.change(type, { target: { value: 'contents' } })
+    fireEvent.change(subtype, { target: { value: 'item1' } })
+    fireEvent.keyDown(subtype, { key: 'Enter' })
+    expect(onUpdate).toHaveBeenCalledTimes(1)
+    expect(onUpdate).toHaveBeenCalledWith(0, { ...baseLine, type: 'contents', subtype: 'item1' })
+    expect(screen.queryByTestId('line-meta-form')).toBeNull()
+  })
+
+  it('takes a pasted pair', () => {
+    const { onUpdate, type, subtype } = open()
+    fireEvent.change(type, { target: { value: 'line／dharani' } })
+    expect([type.value, subtype.value]).toEqual(['line', 'dharani'])
+    fireEvent.keyDown(type, { key: 'Enter' })
+    expect(onUpdate).toHaveBeenCalledWith(0, expect.objectContaining({ type: 'line', subtype: 'dharani' }))
+  })
+
+  it('stays open on an unlisted value until it is accepted', () => {
+    const { onUpdate, subtype } = open()
+    fireEvent.change(subtype, { target: { value: 'dharni' } })
+    fireEvent.blur(subtype)
+    expect(onUpdate).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('subtypeUnlisted')
+    fireEvent.click(screen.getByTestId('line-meta-accept'))
+    expect(onUpdate).toHaveBeenCalledWith(0, expect.objectContaining({ subtype: 'dharni' }))
+  })
+
+  it('leaves an unlisted value that was already there alone', () => {
+    const { onUpdate, type } = open({ ...baseLine, type: 'old' })
+    expect(type.value).toBe('old')
+    fireEvent.blur(type)
+    expect(onUpdate).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('line-meta-form')).toBeNull()
+  })
+
+  it('drops the change on Escape', () => {
+    const { onUpdate, type } = open()
+    fireEvent.change(type, { target: { value: 'contents' } })
+    fireEvent.keyDown(type, { key: 'Escape' })
+    expect(onUpdate).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('line-meta-form')).toBeNull()
+  })
+
+  it('deletes the line with its own button', () => {
+    const onDelete = vi.fn()
+    render(<Item line={baseLine} onUpdate={vi.fn()} onDelete={onDelete} />)
+    fireEvent.click(screen.getByTestId('line-delete-button'))
+    expect(onDelete).toHaveBeenCalledWith(baseLine)
   })
 })
