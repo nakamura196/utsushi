@@ -296,6 +296,7 @@
     "pageJump": "移動先のページ（1〜{total}）",
     "splitter": "翻刻テキストと画像の境目",
     "splitterHint": "ドラッグで幅を変える（ダブルクリックで元の幅）",
+    "splitterRowsHint": "ドラッグで高さを変える（ダブルクリックで元の高さ）",
     "typeUnlisted": "「{type}」は、この文書の行の種類の一覧にありません。",
     "subtypeUnlisted": "「{subtype}」は、一覧の「{type}」の中にありません。",
     "typeEmpty": "タイプを入れてください。",
