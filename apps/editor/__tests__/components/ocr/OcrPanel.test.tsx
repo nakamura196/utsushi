@@ -20,6 +20,10 @@ function makeOcr(overrides: Partial<UseOcr> = {}): UseOcr {
       text: 'recognised',
       detections: [{ box: [0, 0, 10, 10] as [number, number, number, number], text: 'a' }],
     })),
+    recognizeZones: vi.fn(async () => ({
+      text: 'recognised',
+      detections: [{ box: [0, 0, 10, 10] as [number, number, number, number], text: 'a' }],
+    })),
     cancel: vi.fn(),
     ...overrides,
   }

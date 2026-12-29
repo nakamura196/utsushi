@@ -512,6 +512,8 @@
       "leftOut": "{count, plural, one {# page is} other {# pages are}} left out of the replacement, because text or regions would probably be lost, or because there is no text at present. Open a page to compare it with the image, and tick it to replace it anyway.",
       "include": "Replace page {page}",
       "settings": "OCR engine and pages",
+      "useExistingZones": "Use existing zones (skip line detection to run faster)",
+      "useExistingZonesNote": "Pages whose zones are misaligned keep their current positions. Pages with no zones are read as usual.",
       "now": "Present text",
       "reading": "New reading",
       "none": "(none)",

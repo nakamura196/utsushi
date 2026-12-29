@@ -13,11 +13,16 @@ const LONG = '時魔恐怖而大驚怪自念言'
 const reading = { text: '字', detections: [{ box: [0, 0, 1, 1] as [number, number, number, number], text: '字' }] }
 const edit = (p: TEIPage): TEIPage => ({ ...p, lines: [...p.lines] })
 
-function setup(recognizePage: UseOcr['recognizePage'], initial: TEIPage[], statusPages = new Set<number>()) {
+function setup(
+  recognizePage: UseOcr['recognizePage'],
+  initial: TEIPage[],
+  statusPages = new Set<number>(),
+  recognizeZones: UseOcr['recognizeZones'] = vi.fn(async () => reading),
+) {
   const ocr = {
     engines: [{ id: 'e', labelKey: 'engines.ndlKoten', scripts: [], modelLoad: { kind: 'none' } }],
     engineId: 'e', setEngineId: vi.fn(), status: 'idle', describeError: (e: unknown) => String(e),
-    recognizeZone: vi.fn(), recognizePage, cancel: vi.fn(),
+    recognizeZone: vi.fn(), recognizePage, recognizeZones, cancel: vi.fn(),
   } as unknown as UseOcr
   const onApply = vi.fn()
   const onHighlight = vi.fn()
@@ -269,5 +274,38 @@ describe('BookOcrPanel', () => {
     unmount()
     expect(ocr.cancel).toHaveBeenCalled()
     expect(onProgress).toHaveBeenLastCalledWith(null)
+  })
+
+  it('uses recognizeZones for pages with existing zones when enabled, and falls back to recognizePage for pages without zones (#27)', async () => {
+    const pWithZones: TEIPage = {
+      ...page(1),
+      zones: [
+        { id: 'z1b', ulx: 10, uly: 20, lrx: 50, lry: 200 },
+        { id: 'z1a', ulx: 60, uly: 20, lrx: 100, lry: 200 },
+      ],
+      lines: [
+        { id: 'l1a', corresp: '#z1a', n: '1', type: 'line', text: '甲' },
+        { id: 'l1b', corresp: '#z1b', n: '2', type: 'line', text: '乙' },
+      ],
+    }
+    const pWithoutZones = page(2)
+    const recognizePage = vi.fn(async () => reading)
+    const recognizeZones = vi.fn<UseOcr['recognizeZones']>(async () => ({
+      text: '甲新\n乙新',
+      detections: [
+        { box: [60, 20, 40, 180] as [number, number, number, number], text: '甲新' },
+        { box: [10, 20, 40, 180] as [number, number, number, number], text: '乙新' },
+      ],
+    }))
+    setup(recognizePage, [pWithZones, pWithoutZones], new Set(), recognizeZones)
+    fireEvent.click(screen.getByTestId('book-ocr-use-existing-zones'))
+    run()
+    await ready()
+
+    // Page 1 uses existing zones in line order (z1a then z1b), page 2 falls back to recognizePage
+    expect(recognizeZones).toHaveBeenCalledTimes(1)
+    expect(recognizeZones.mock.calls[0][0].map((z) => z.id)).toEqual(['z1a', 'z1b'])
+    expect(recognizePage).toHaveBeenCalledTimes(1)
+    expect((recognizePage.mock.calls[0] as unknown as [{ graphicUrl: string }])[0].graphicUrl).toBe('2.png')
   })
 })
