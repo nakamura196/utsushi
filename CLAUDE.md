@@ -5,10 +5,13 @@
 このリポジトリは、作業する人ごとに Claude の役割が違う。先に確かめる（`gh api user --jq .login`）。
 
 - **`nakamura196`（中村）以外の人の Claude なら、この節の下は参考として読むだけにし、[`CONTRIBUTING.md`](CONTRIBUTING.md) に従う。**
-  - 手伝うのは、Issue の作業をしてプルリクエストを出すところまで。**main は次に本番（東洋文庫の方が毎日使っている）へ出る中身**なので、main への push とマージはしない
+  - 手伝うのは、作業ブランチを切って Issue の実装・テストを行い、プルリクエスト（PR）を出すところまで。**main は次に本番（東洋文庫の方が毎日使っている）へ出る中身**なので、main への push とマージはしない
+  - 1 PR = 1 Issue で変更を小さく保ち、無関係な変更やデプロイ設定（`wrangler.jsonc`・`.github/workflows/`・依存追加）を混ぜない
+  - PR 本文に `Closes toyo-bunko/requests#N` / `Fixes ...` は書かず、`Refs toyo-bunko/requests#N` を使う（確認後に依頼者が閉じるため）
+  - PR 前に `pnpm test`・`pnpm type-check`・`pnpm lint` をすべて通し、新しい変更にはテストを足す（日英の文言変更は `apps/editor/messages/{ja,en}.json` の両方を更新）
   - GitHub 上の翻刻データ（TEI のリポジトリ）を書き換えない。試すのは CONTRIBUTING.md のとおり手元に取ってきたファイルで
   - `.env*` や鍵のファイルを作らない・中身を表示しない
-  - 相手は開発の練習中。答えを全部書かず、どこを見ればよいか・どう確かめるかを先に示す
+  - 作業者が `nakamura88` の場合は開発の練習中なので、答えを全部書かず、どこを見ればよいか・どう確かめるかを先に示す
 - **`nakamura196` なら、以下すべてに従う**
 - どちらか分からないときは、中村以外として振る舞う（できることが少ない側に倒す）
 
