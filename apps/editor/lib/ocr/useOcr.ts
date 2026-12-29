@@ -16,6 +16,7 @@ import { listEngines, getEngine } from './registry'
 import './engines' // side-effect: register built-in engines
 import {
   cropZone,
+  cropZoneFromImage,
   loadPageImage,
   loadRegionImage,
   regionBoxToDeclared,
@@ -66,6 +67,11 @@ export interface UseOcr {
     ctx: CropContext,
     opts?: RecognizeOptions,
     range?: TEIZone | null,
+  ) => Promise<OcrResult>
+  recognizeZones: (
+    zones: TEIZone[],
+    ctx: CropContext,
+    opts?: RecognizeOptions,
   ) => Promise<OcrResult>
   cancel: () => void
 }
@@ -260,6 +266,58 @@ export function useOcr(): UseOcr {
     [engineId, layout, begin, describeError],
   )
 
+  const recognizeZones = useCallback(
+    async (zones: TEIZone[], ctx: CropContext, opts?: RecognizeOptions): Promise<OcrResult> => {
+      const engine = getEngine(engineId)
+      const { controller, onProgress } = begin(opts)
+      try {
+        const img = await loadPageImage(ctx)
+        if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError')
+        const natural = {
+          width: img.naturalWidth || img.width,
+          height: img.naturalHeight || img.height,
+        }
+        const iiifFull =
+          !ctx.graphicWidth || !ctx.graphicHeight
+            ? await fetchIIIFFullSize(ctx.graphicUrl, ctx.imageSources)
+            : null
+        const declared = resolveTargetSpace(ctx, natural, iiifFull)
+        setStatus('running')
+        const detections: OcrResult['detections'] = []
+        for (let i = 0; i < zones.length; i++) {
+          if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError')
+          const z = zones[i]
+          const w = z.lrx - z.ulx
+          const h = z.lry - z.uly
+          if (w <= 0 || h <= 0) continue
+          const canvas = cropZoneFromImage(img, z, declared)
+          const res = await engine.recognizeRegion(canvas, {
+            ...opts,
+            signal: controller.signal,
+            onProgress: (p) => onProgress({ ...p, ratio: (i + (p.ratio ?? 0)) / zones.length }),
+          })
+          detections.push({
+            box: [z.ulx, z.uly, w, h],
+            text: res.text.trim(),
+          })
+        }
+        setStatus('idle')
+        setProgress(undefined)
+        return {
+          text: detections.map((d) => d.text).filter(Boolean).join('\n'),
+          detections,
+        }
+      } catch (e) {
+        if (abortRef.current === controller) {
+          setStatus('error')
+          setError(describeError(e))
+        }
+        throw e
+      }
+    },
+    [engineId, begin, describeError],
+  )
+
   return {
     engines,
     engineId,
@@ -272,6 +330,7 @@ export function useOcr(): UseOcr {
     describeError,
     recognizeZone,
     recognizePage,
+    recognizeZones,
     cancel,
   }
 }

@@ -23,7 +23,26 @@ import {
   type PickedLine,
 } from '@/lib/ocr/batch'
 import { dropReadings, keepReadings, keptReadings } from '@/lib/ocr/kept-readings'
-import type { TEIPage } from '@tei-iiif-editor/shared-types'
+import type { TEIPage, TEIZone } from '@tei-iiif-editor/shared-types'
+
+/** Return valid zones of a page in reading order (following `lines[].corresp` when present). */
+function orderedZonesOf(page: TEIPage): TEIZone[] {
+  const valid = (z: TEIZone | undefined): z is TEIZone =>
+    !!z && z.lrx > z.ulx && z.lry > z.uly
+  const byId = new Map(page.zones.map((z) => [z.id, z]))
+  const fromLines: TEIZone[] = []
+  const seen = new Set<string>()
+  for (const line of page.lines) {
+    const id = line.corresp?.replace(/^#/, '')
+    if (!id || seen.has(id)) continue
+    const z = byId.get(id)
+    if (valid(z)) {
+      seen.add(id)
+      fromLines.push(z)
+    }
+  }
+  return fromLines.length > 0 ? fromLines : page.zones.filter(valid)
+}
 
 /** Failures in a row after which the run stops: the OCR app was probably closed. */
 const MAX_FAILURES = 3
@@ -107,6 +126,7 @@ export function BookOcrPanel({
   const [spec, setSpec] = useState<string | null>(null)
   const [needle, setNeedle] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(true)
+  const [useExistingZones, setUseExistingZones] = useState(false)
   const [outcomes, setOutcomes] = useState<Outcome[]>(() =>
     keptReadings(bookKey, pages).map(({ page, engineId, detections, notes }) => ({
       page,
@@ -170,8 +190,9 @@ export function BookOcrPanel({
   const busy = running !== null
   // The page panel or a single line is using the engine.
   const otherBusy = !busy && (ocr.status === 'initializing' || ocr.status === 'running')
+  const runEngineKey = useExistingZones ? `${ocr.engineId}:zones` : ocr.engineId
   // Pages this engine has read already are not read again until all are.
-  const read = new Set(outcomes.flatMap((o) => (o.reading && o.engineId === ocr.engineId ? [o.page] : [])))
+  const read = new Set(outcomes.flatMap((o) => (o.reading && o.engineId === runEngineKey ? [o.page] : [])))
   const unread = targets.filter((n) => !read.has(n))
   const resuming = unread.length > 0 && unread.length < targets.length
   // Reading them again takes as long as the first time, so a press of the button asks first.
@@ -245,7 +266,8 @@ export function BookOcrPanel({
     const queue = resuming ? unread : targets
     const before = targets.length - queue.length
     const total = targets.length
-    const engineId = ocr.engineId
+    const engineId = runEngineKey
+    const reuseZones = useExistingZones
     const started = Date.now()
     setStopped(false)
     setRestored(0)
@@ -264,7 +286,11 @@ export function BookOcrPanel({
         outcome = { ...base, notes: [], error: t('noImage') }
       } else {
         try {
-          const result = await ocr.recognizePage(ctx)
+          const existingZones = reuseZones ? orderedZonesOf(source) : []
+          const result =
+            existingZones.length > 0
+              ? await ocr.recognizeZones(existingZones, ctx)
+              : await ocr.recognizePage(ctx)
           if (cancelled.current) break
           const { usable, notes } = judgeReading(source, result, pagesRef.current)
           outcome = {
@@ -349,6 +375,20 @@ export function BookOcrPanel({
           <div className="flex flex-col gap-4 pt-3">
             <OcrEngineSelect engines={ocr.engines} engineId={ocr.engineId} onChange={ocr.setEngineId} disabled={busy} />
             <OcrLayoutOptions ocr={ocr} disabled={busy} />
+            <label className="flex items-start gap-2 text-sm text-[var(--ds-fg)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={useExistingZones}
+                onChange={(e) => setUseExistingZones(e.target.checked)}
+                disabled={busy}
+                data-testid="book-ocr-use-existing-zones"
+                className="mt-1 shrink-0"
+              />
+              <span>
+                <span className="font-medium">{tb('useExistingZones')}</span>
+                <span className="block text-xs text-[var(--ds-fg-muted)]">{tb('useExistingZonesNote')}</span>
+              </span>
+            </label>
             <fieldset className="flex flex-col gap-2 min-w-0" disabled={busy}>
               <label htmlFor="book-ocr-pages" className="text-sm font-medium text-[var(--ds-fg)]">
                 {tb('pages', { total: pages.length })}

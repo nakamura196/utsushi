@@ -268,6 +268,26 @@ export async function cropZone(zone: TEIZone, ctx: CropContext): Promise<CropRes
   return { canvas: drawToCanvas(img, sx, sy, sw, sh, sw, sh), scale: { x: scaleX, y: scaleY } }
 }
 
+/** Crop one zone from an already-loaded page image, avoiding extra network requests. */
+export function cropZoneFromImage(
+  img: HTMLImageElement,
+  zone: TEIZone,
+  declared: { width: number; height: number },
+): HTMLCanvasElement {
+  const w = zone.lrx - zone.ulx
+  const h = zone.lry - zone.uly
+  if (w <= 0 || h <= 0) throw new Error('Zone has no area')
+  const naturalW = img.naturalWidth || img.width || declared.width
+  const naturalH = img.naturalHeight || img.height || declared.height
+  const scaleX = declared.width ? naturalW / declared.width : 1
+  const scaleY = declared.height ? naturalH / declared.height : 1
+  const sx = Math.max(0, zone.ulx * scaleX)
+  const sy = Math.max(0, zone.uly * scaleY)
+  const sw = Math.max(1, w * scaleX)
+  const sh = Math.max(1, h * scaleY)
+  return drawToCanvas(img, sx, sy, sw, sh, sw, sh)
+}
+
 /** Scale a detection box from natural px back to declared graphic px. */
 export function scaleBoxToDeclared(
   box: [number, number, number, number],
