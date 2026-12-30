@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react'
 const REVERSE_KEY = 'tei-editor-page-nav-reverse'
 const RAIL_HIDDEN_KEY = 'tei-editor-rail-hidden'
 const RAIL_LABELS_HIDDEN_KEY = 'tei-editor-rail-labels-hidden'
+const OVERVIEW_HIDDEN_KEY = 'tei-editor-overview-hidden'
+const IMAGE_BUTTONS_HIDDEN_KEY = 'tei-editor-image-buttons-hidden'
 const TEXT_WIDTH_KEY = 'tei-editor-text-width'
 const TEXT_HEIGHT_KEY = 'tei-editor-text-height'
 
@@ -21,6 +23,12 @@ export interface EditorView {
   setRailHidden: (on: boolean) => void
   railLabelsHidden: boolean
   setRailLabelsHidden: (on: boolean) => void
+  /** The small picture of the whole page in the corner of the image. */
+  overviewHidden: boolean
+  setOverviewHidden: (on: boolean) => void
+  /** The round buttons on the image: zoom, whole page, rotate. */
+  imageButtonsHidden: boolean
+  setImageButtonsHidden: (on: boolean) => void
   /** Width of the text beside the image, in percent. */
   textWidth: number
   setTextWidth: (percent: number) => void
@@ -44,6 +52,8 @@ export function useEditorView(): EditorView {
   const [pageNavReversed, setPageNavReversed] = useState(false)
   const [railHidden, setRailHidden] = useState(false)
   const [railLabelsHidden, setRailLabelsHidden] = useState(false)
+  const [overviewHidden, setOverviewHidden] = useState(false)
+  const [imageButtonsHidden, setImageButtonsHidden] = useState(false)
   const [textWidth, setTextWidth] = useState(DEFAULT_TEXT_WIDTH)
   const [textHeight, setTextHeight] = useState(DEFAULT_TEXT_HEIGHT)
 
@@ -52,6 +62,8 @@ export function useEditorView(): EditorView {
       setPageNavReversed(localStorage.getItem(REVERSE_KEY) === '1')
       setRailHidden(localStorage.getItem(RAIL_HIDDEN_KEY) === '1')
       setRailLabelsHidden(localStorage.getItem(RAIL_LABELS_HIDDEN_KEY) === '1')
+      setOverviewHidden(localStorage.getItem(OVERVIEW_HIDDEN_KEY) === '1')
+      setImageButtonsHidden(localStorage.getItem(IMAGE_BUTTONS_HIDDEN_KEY) === '1')
       const width = parseFloat(localStorage.getItem(TEXT_WIDTH_KEY) ?? '')
       if (Number.isFinite(width)) setTextWidth(clampTextShare(width))
       const height = parseFloat(localStorage.getItem(TEXT_HEIGHT_KEY) ?? '')
@@ -79,6 +91,10 @@ export function useEditorView(): EditorView {
     setRailHidden: flag(RAIL_HIDDEN_KEY, setRailHidden),
     railLabelsHidden,
     setRailLabelsHidden: flag(RAIL_LABELS_HIDDEN_KEY, setRailLabelsHidden),
+    overviewHidden,
+    setOverviewHidden: flag(OVERVIEW_HIDDEN_KEY, setOverviewHidden),
+    imageButtonsHidden,
+    setImageButtonsHidden: flag(IMAGE_BUTTONS_HIDDEN_KEY, setImageButtonsHidden),
     textWidth,
     setTextWidth: size(TEXT_WIDTH_KEY, setTextWidth),
     textHeight,

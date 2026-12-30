@@ -4,7 +4,7 @@ const open = async (page: Page, labels: 'on' | 'off', height = 900) => {
   await page.setViewportSize({ width: 1280, height })
   await page.goto('/ja/editor?sample=english&page=1')
   await page.getByTestId('left-tab-settings').click()
-  await page.getByRole('button', { name: labels === 'off' ? '絵だけにする' : '表示', exact: true }).click()
+  await page.getByRole('group', { name: '左メニューの文字' }).getByRole('button', { name: labels === 'off' ? '絵だけにする' : '表示', exact: true }).click()
 }
 const rail = (page: Page) => page.locator('nav[data-labels]')
 const buttons = (page: Page) =>
