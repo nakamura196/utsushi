@@ -69,14 +69,16 @@ export function SettingsPanel({ layout, onLayoutChange, textView, view }: Settin
           </Choice>
         ))}
       </Group>
-      {/* The text itself is behind this panel, so show here what it will look like. */}
+      {/* The text itself is behind this panel, so show here what it will look like: a few lines, spaced as in the list. */}
       <div
         data-testid="text-preview"
-        className={`rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 text-[var(--ds-fg)] ${TEXT_SIZE_CLASSES[textView.size]} ${
-          `${LEADING_CLASSES[textView.spacing]} ${['py-1', 'py-2', 'py-3'][textView.spacing]}`
-        }`}
+        className={`flex flex-col text-[var(--ds-fg)] ${TEXT_SIZE_CLASSES[textView.size]} ${LEADING_CLASSES[textView.spacing]} ${textView.spacing === 0 ? 'gap-0.5' : 'gap-1'}`}
       >
-        {ts('sampleText')}
+        {ts('sampleText').split('\n').map((line) => (
+          <p key={line} className={`rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] ${['px-2 py-0.5', 'px-2 py-1', 'p-3 lg:p-2'][textView.spacing]}`}>
+            {line}
+          </p>
+        ))}
       </div>
 
       <Group label={t('layout')}>
@@ -94,6 +96,14 @@ export function SettingsPanel({ layout, onLayoutChange, textView, view }: Settin
       <Group label={ts('railLabels')}>
         <Choice pressed={!view.railLabelsHidden} onClick={() => view.setRailLabelsHidden(false)}>{ts('railLabelsShown')}</Choice>
         <Choice pressed={view.railLabelsHidden} onClick={() => view.setRailLabelsHidden(true)}>{ts('railLabelsHidden')}</Choice>
+      </Group>
+      <Group label={ts('overview')}>
+        <Choice pressed={!view.overviewHidden} onClick={() => view.setOverviewHidden(false)}>{ts('imagePartShown')}</Choice>
+        <Choice pressed={view.overviewHidden} onClick={() => view.setOverviewHidden(true)}>{ts('imagePartHidden')}</Choice>
+      </Group>
+      <Group label={ts('imageButtons')}>
+        <Choice pressed={!view.imageButtonsHidden} onClick={() => view.setImageButtonsHidden(false)}>{ts('imagePartShown')}</Choice>
+        <Choice pressed={view.imageButtonsHidden} onClick={() => view.setImageButtonsHidden(true)}>{ts('imagePartHidden')}</Choice>
       </Group>
       <Group label={ts('theme')}>
         <Choice pressed={resolvedTheme !== 'dark'} onClick={() => setTheme('light')}>{ts('themeLight')}</Choice>

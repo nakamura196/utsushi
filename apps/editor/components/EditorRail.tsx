@@ -48,6 +48,11 @@ export function EditorRail<Id extends string>({
     <nav
       aria-label={label}
       data-labels={labelsHidden ? 'off' : 'on'}
+      // A clicked button keeps the focus, which would hold the hidden rail open. The keyboard's focus stays.
+      onClick={(e) => {
+        const focused = document.activeElement
+        if (hidden && e.detail > 0 && focused instanceof HTMLElement && e.currentTarget.contains(focused)) focused.blur()
+      }}
       className={`group/rail flex flex-col flex-none ${labelsHidden ? 'w-9' : 'w-16'} overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-1 gap-0.5 border-r border-[var(--ds-border)] bg-[var(--ds-surface)] select-none ${
         hidden
           ? 'absolute inset-y-0 left-0 z-40 shadow-lg transition-transform -translate-x-full group-hover/edge:translate-x-0 group-focus-within/edge:translate-x-0'

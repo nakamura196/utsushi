@@ -99,6 +99,13 @@ function gitHubUrl({ owner, repo, path, branch }: { owner: string; repo: string;
 // 'ocr' and 'bookOcr' are the two tabs behind one rail button.
 type LeftPanel = 'text' | 'ocr' | 'bookOcr' | 'status' | 'file' | 'settings' | 'account'
 
+/** Shows or hides the overview and the round buttons of an OpenSeadragon viewer. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function showImageParts(viewer: any, { overview, buttons }: { overview: boolean; buttons: boolean }) {
+  if (viewer.navigator) viewer.navigator.element.style.display = overview ? '' : 'none'
+  if (viewer.buttonGroup) viewer.buttonGroup.element.style.display = buttons ? '' : 'none'
+}
+
 /** The save button stands out more the more edits are not saved yet. */
 const saveColor = (edits: number) =>
   edits >= 50
@@ -648,6 +655,13 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     if (pendingDropRef.current) openDrop(pendingDropRef.current, true)
   }
 
+  // The overview and the round buttons on the image can be put away in the settings.
+  const imagePartsRef = useRef({ overview: true, buttons: true })
+  imagePartsRef.current = { overview: !view.overviewHidden, buttons: !view.imageButtonsHidden }
+  useEffect(() => {
+    if (viewerRef.current) showImageParts(viewerRef.current, imagePartsRef.current)
+  }, [view.overviewHidden, view.imageButtonsHidden])
+
   // Initialize OpenSeadragon viewer when page changes
   useEffect(() => {
     if (!containerRef.current || !currentPage?.graphic?.url) return
@@ -691,6 +705,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       })
 
       viewerRef.current = viewer
+      showImageParts(viewer, imagePartsRef.current)
 
       // A click beside the regions leaves the other panels for the text. On a region it
       // only does so where the selection has no use: the OCR panel reads the selected one.

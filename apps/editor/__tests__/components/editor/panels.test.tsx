@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AccountPanel } from '@/components/editor/AccountPanel'
 import { FilePanel } from '@/components/editor/FilePanel'
 import { SettingsPanel } from '@/components/editor/SettingsPanel'
@@ -85,6 +85,16 @@ describe('SettingsPanel', () => {
     expect(names[0]).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(names[1])
     expect(screen.getByTestId('text-preview')).toHaveClass('leading-normal')
+  })
+
+  it('keeps whether the overview and the buttons on the image are shown', () => {
+    const { unmount } = render(<Settings />)
+    const hide = (name: string) => within(screen.getByRole('group', { name })).getByRole('button', { name: 'imagePartHidden' })
+    fireEvent.click(hide('overview'))
+    unmount()
+    render(<Settings />)
+    expect(hide('overview')).toHaveAttribute('aria-pressed', 'true')
+    expect(hide('imageButtons')).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('switches the theme and the language', () => {
