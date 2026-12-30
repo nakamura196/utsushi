@@ -296,6 +296,7 @@
     "pageJump": "Page to go to (1–{total})",
     "splitter": "Border between the text and the image",
     "splitterHint": "Drag to change the widths (double-click for the usual ones)",
+    "splitterRowsHint": "Drag to change the heights (double-click for the usual ones)",
     "typeUnlisted": "\"{type}\" is not in this document's list of line types.",
     "subtypeUnlisted": "\"{subtype}\" is not listed under \"{type}\".",
     "typeEmpty": "Enter a type.",

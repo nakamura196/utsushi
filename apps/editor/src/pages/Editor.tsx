@@ -74,10 +74,11 @@ import { panIntoView } from '@/lib/viewer-pan'
 import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
 import { useHistory } from '@/lib/useHistory'
 
+// Above and below, the text needs a height of its own: without one it takes that of its content, and nothing in it scrolls.
 const LAYOUT_CLASSES = {
-  auto: { main: 'flex-col lg:flex-row', text: 'w-full lg:w-[var(--text-width)] order-2 lg:order-1', splitter: 'hidden lg:flex lg:order-1', image: 'order-1 lg:order-2 min-h-[50vh] lg:min-h-0' },
-  side: { main: 'flex-row', text: 'w-[var(--text-width)] order-1', splitter: 'flex order-1', image: 'order-2 min-h-0' },
-  stacked: { main: 'flex-col', text: 'w-full order-2', splitter: 'hidden', image: 'order-1 min-h-[50vh]' },
+  auto: { main: 'flex-col lg:flex-row', text: 'w-full h-[var(--text-height)] lg:w-[var(--text-width)] lg:h-auto order-3 lg:order-1', columns: 'hidden lg:flex lg:order-1', rows: 'flex order-2 lg:hidden', image: 'order-1 lg:order-2' },
+  side: { main: 'flex-row', text: 'w-[var(--text-width)] order-1', columns: 'flex order-1', rows: 'hidden', image: 'order-2' },
+  stacked: { main: 'flex-col', text: 'w-full h-[var(--text-height)] order-3', columns: 'hidden', rows: 'flex order-2', image: 'order-1' },
 }
 const LAYOUT_KEY = 'tei-editor-layout'
 
@@ -646,8 +647,12 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       viewerRef.current = null
     }
 
+    // The page may be turned while the module loads: only the latest page gets a viewer.
+    let cancelled = false
+
     // Dynamically import OpenSeadragon
     import('openseadragon').then((OpenSeadragon) => {
+      if (cancelled || !containerRef.current) return
       osdRef.current = OpenSeadragon.default
       // Resolve the page image: a bundle/local image becomes a simple (non-tiled)
       // image source, a IIIF Image API URL becomes its info.json tiled source.
@@ -656,7 +661,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
       // Create new viewer
       const viewer = OpenSeadragon.default({
-        element: containerRef.current!,
+        element: containerRef.current,
         prefixUrl: 'https://cdn.jsdelivr.net/npm/openseadragon@5.0/build/openseadragon/images/',
         tileSources: tileSource,
         showNavigator: true,
@@ -762,6 +767,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     })
 
     return () => {
+      cancelled = true
       if (annotatorRef.current) {
         annotatorRef.current.destroy()
         annotatorRef.current = null
@@ -1794,7 +1800,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       {/* Main content */}
       <div
         ref={panesRef}
-        style={{ '--text-width': `${view.textWidth}%` } as CSSProperties}
+        style={{ '--text-width': `${view.textWidth}%`, '--text-height': `${view.textHeight}%` } as CSSProperties}
         className={`flex ${LAYOUT_CLASSES[layout].main} flex-1 min-h-0 overflow-hidden`}
       >
         {/* Left side - Text content (zones folded in: per-line OCR + an
@@ -1918,11 +1924,18 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           containerRef={panesRef}
           value={view.textWidth}
           onChange={view.setTextWidth}
-          className={LAYOUT_CLASSES[layout].splitter}
+          className={LAYOUT_CLASSES[layout].columns}
+        />
+        <PaneSplitter
+          containerRef={panesRef}
+          direction="rows"
+          value={view.textHeight}
+          onChange={view.setTextHeight}
+          className={LAYOUT_CLASSES[layout].rows}
         />
 
         {/* Right side - Image viewer. */}
-        <div className={`flex-1 min-w-0 ${LAYOUT_CLASSES[layout].image} flex`}>
+        <div className={`flex-1 min-w-0 min-h-0 ${LAYOUT_CLASSES[layout].image} flex`}>
           <ImageViewer
             ref={containerRef}
             isDrawingEnabled={isDrawingEnabled}

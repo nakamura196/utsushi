@@ -6,10 +6,13 @@ const REVERSE_KEY = 'tei-editor-page-nav-reverse'
 const RAIL_HIDDEN_KEY = 'tei-editor-rail-hidden'
 const RAIL_LABELS_HIDDEN_KEY = 'tei-editor-rail-labels-hidden'
 const TEXT_WIDTH_KEY = 'tei-editor-text-width'
+const TEXT_HEIGHT_KEY = 'tei-editor-text-height'
 
 export const DEFAULT_TEXT_WIDTH = 40
-export const MIN_TEXT_WIDTH = 15
-export const MAX_TEXT_WIDTH = 80
+export const DEFAULT_TEXT_HEIGHT = 50
+/** Limits of the text's share of the screen, across (beside the image) and down (below it). */
+export const MIN_TEXT_SHARE = 15
+export const MAX_TEXT_SHARE = 80
 
 export interface EditorView {
   pageNavReversed: boolean
@@ -21,9 +24,12 @@ export interface EditorView {
   /** Width of the text beside the image, in percent. */
   textWidth: number
   setTextWidth: (percent: number) => void
+  /** Height of the text below the image, in percent. */
+  textHeight: number
+  setTextHeight: (percent: number) => void
 }
 
-export const clampTextWidth = (percent: number) => Math.min(MAX_TEXT_WIDTH, Math.max(MIN_TEXT_WIDTH, percent))
+export const clampTextShare = (percent: number) => Math.min(MAX_TEXT_SHARE, Math.max(MIN_TEXT_SHARE, percent))
 
 function store(key: string, value: string) {
   try {
@@ -39,6 +45,7 @@ export function useEditorView(): EditorView {
   const [railHidden, setRailHidden] = useState(false)
   const [railLabelsHidden, setRailLabelsHidden] = useState(false)
   const [textWidth, setTextWidth] = useState(DEFAULT_TEXT_WIDTH)
+  const [textHeight, setTextHeight] = useState(DEFAULT_TEXT_HEIGHT)
 
   useEffect(() => {
     try {
@@ -46,7 +53,9 @@ export function useEditorView(): EditorView {
       setRailHidden(localStorage.getItem(RAIL_HIDDEN_KEY) === '1')
       setRailLabelsHidden(localStorage.getItem(RAIL_LABELS_HIDDEN_KEY) === '1')
       const width = parseFloat(localStorage.getItem(TEXT_WIDTH_KEY) ?? '')
-      if (Number.isFinite(width)) setTextWidth(clampTextWidth(width))
+      if (Number.isFinite(width)) setTextWidth(clampTextShare(width))
+      const height = parseFloat(localStorage.getItem(TEXT_HEIGHT_KEY) ?? '')
+      if (Number.isFinite(height)) setTextHeight(clampTextShare(height))
     } catch {
       // localStorage unavailable: keep the defaults.
     }
@@ -57,6 +66,12 @@ export function useEditorView(): EditorView {
     store(key, on ? '1' : '0')
   }
 
+  const size = (key: string, set: (percent: number) => void) => (percent: number) => {
+    const next = clampTextShare(percent)
+    set(next)
+    store(key, String(next))
+  }
+
   return {
     pageNavReversed,
     setPageNavReversed: flag(REVERSE_KEY, setPageNavReversed),
@@ -65,10 +80,8 @@ export function useEditorView(): EditorView {
     railLabelsHidden,
     setRailLabelsHidden: flag(RAIL_LABELS_HIDDEN_KEY, setRailLabelsHidden),
     textWidth,
-    setTextWidth: (percent) => {
-      const next = clampTextWidth(percent)
-      setTextWidth(next)
-      store(TEXT_WIDTH_KEY, String(next))
-    },
+    setTextWidth: size(TEXT_WIDTH_KEY, setTextWidth),
+    textHeight,
+    setTextHeight: size(TEXT_HEIGHT_KEY, setTextHeight),
   }
 }
