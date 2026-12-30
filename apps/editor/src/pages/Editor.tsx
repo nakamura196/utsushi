@@ -703,6 +703,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           
           // Dynamically import Annotorious
           const { createOSDAnnotator } = await import('@annotorious/openseadragon')
+          // On a viewer that is gone, Annotorious throws and stays broken until the page is reloaded.
+          if (cancelled) return
         
         // Create Annotorious instance with drawing disabled by default
         const anno = createOSDAnnotator(viewer, {
