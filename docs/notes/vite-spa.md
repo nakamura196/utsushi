@@ -600,3 +600,24 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   use a reading that is one character over and over.
 - Checked on production: the served JS holds the new messages, the documentation text and the repeated-letter check, and
   the three changed files are identical to the build. Not checked: running the OCR on production.
+
+## 2026-12-30 deploys (#160, #161, #162)
+
+- Recorded afterwards from the deployment list; what was checked on production is not written here.
+- #160 (main 4fec266): 03:01 UTC (12:01 JST), version d6a83860-89aa-4953-a55d-473e10c6471e; previous version
+  06d8bea4-abda-4c01-90c3-fd53f852a57d.
+- #161 (main 85931c6): 04:57 UTC (13:57 JST), version 0f1d55af-ed2b-42cd-a9f7-fd00b25f6c0c.
+- #162 (main c3e7b28): 07:02 UTC (16:02 JST), version 176d291b-6ab4-4075-8c9f-fc375ca77816.
+
+## 2026-12-30 deploy (#163)
+
+- Deployed 2026-12-30 14:24 UTC (23:24 JST) from origin/main b5bb616 in a clean worktree: version
+  51c4143c-0790-4390-9002-b58a68344ad6; previous version 176d291b-6ab4-4075-8c9f-fc375ca77816 (rollback target).
+  New for users: the overview and the buttons on the image can be hidden, the bar takes two rows in a narrow window,
+  the hidden left menu goes away after a choice, and the sample in the settings has three lines and shows the line spacing.
+- Checked on production, signed out: the served JS holds the new messages. In Chrome, hiding, showing again, the next
+  page, a reload, the bar at 560 px and the sample. In headless Chromium, the left menu and the bar at 660 px.
+  Not checked: signing in and saving on production.
+- Pitfall: Cloudflare's bot check ("Just a moment...") stops curl on the HTML pages and, after a few loads, headless
+  Chromium too, so e2e runs against production fail for no fault of the app. Use an ordinary Chrome.
+- Pitfall: the overview and the round buttons are at opacity 0 until the pointer is over the image. That is not "hidden".
