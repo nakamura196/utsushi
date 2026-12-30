@@ -17,6 +17,7 @@ interface HistoryState<T> {
   past: T[]
   present: T
   future: T[]
+  edits: number
 }
 
 type Action<T> =
@@ -43,22 +44,24 @@ function reducer<T>(state: HistoryState<T>, action: Action<T>): HistoryState<T> 
       if (Object.is(next, state.present)) return state
       const past = [...state.past, state.present]
       if (past.length > LIMIT) past.shift()
-      return { past, present: next, future: [] }
+      return { past, present: next, future: [], edits: state.edits + 1 }
     }
     case 'reset': {
       if (
         Object.is(action.value, state.present) &&
         state.past.length === 0 &&
-        state.future.length === 0
+        state.future.length === 0 &&
+        state.edits === 0
       ) {
         return state
       }
-      return { past: [], present: action.value, future: [] }
+      return { past: [], present: action.value, future: [], edits: 0 }
     }
     case 'undo': {
       if (state.past.length === 0) return state
       const previous = state.past[state.past.length - 1]
       return {
+        ...state,
         past: state.past.slice(0, -1),
         present: previous,
         future: [state.present, ...state.future],
@@ -68,6 +71,7 @@ function reducer<T>(state: HistoryState<T>, action: Action<T>): HistoryState<T> 
       if (state.future.length === 0) return state
       const next = state.future[0]
       return {
+        ...state,
         past: [...state.past, state.present],
         present: next,
         future: state.future.slice(1),
@@ -89,6 +93,8 @@ export interface History<T> {
   redo: () => void
   canUndo: boolean
   canRedo: boolean
+  /** How many edits were made since the value was loaded; undo and redo do not change it. */
+  edits: number
 }
 
 export function useHistory<T>(initial: T): History<T> {
@@ -96,6 +102,7 @@ export function useHistory<T>(initial: T): History<T> {
     past: [],
     present: initial,
     future: [],
+    edits: 0,
   })
 
   // Stable identities so callers can list these in dependency arrays without
@@ -113,5 +120,6 @@ export function useHistory<T>(initial: T): History<T> {
     redo,
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
+    edits: state.edits,
   }
 }

@@ -16,10 +16,10 @@ No setting is needed. Repositories without the settings file, and local files, o
 
 The icons at the left edge choose what is shown beside the image. The image stays in view.
 
-- **Save**: always at hand. It says "Unsaved" while there are edits you have not saved.
-- **Status**: change the status and the assignee of the book.
+- **Save**: always at hand. While there are edits you have not saved it is colored and says "Unsaved" with the number of edits; the color gets stronger as they add up.
 - **Text**: the list of lines. Double-click the small text under a line to change its type, subtype or zone.
 - **OCR**: "This page" reads the page you have open; "Many pages" reads several, one after another. Choose the OCR engine here; OCR of a single line uses the same one.
+- **Status**: change the status and the assignee of the book.
 - **File**: open another document, download the XML, save to another place on GitHub, or replace the XML of this book.
 - **Settings**: text size, line spacing, layout, direction of page turning, the left menu, colors and language.
 

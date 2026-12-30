@@ -37,6 +37,18 @@ describe('useHistory', () => {
     expect(result.current.canRedo).toBe(false)
   })
 
+  it('counts edits, not undo and redo, and starts again with a new document', () => {
+    const { result } = renderHook(() => useHistory(0))
+    act(() => result.current.set(1))
+    act(() => result.current.set(1)) // changes nothing
+    act(() => result.current.set(2))
+    act(() => result.current.undo())
+    act(() => result.current.redo())
+    expect(result.current.edits).toBe(2)
+    act(() => result.current.reset(5))
+    expect(result.current.edits).toBe(0)
+  })
+
   it('accepts a functional updater', () => {
     const { result } = renderHook(() => useHistory(10))
     act(() => result.current.set(prev => prev + 5))

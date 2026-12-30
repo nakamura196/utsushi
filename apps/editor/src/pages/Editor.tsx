@@ -10,7 +10,7 @@ import { TrialSaveDialog, trialSaveTitle } from '@/components/TrialSaveDialog'
 import { DraftNotice } from '@/components/DraftNotice'
 import { draftKey, removeDraft, storeDraft, takeDraft, type DraftLookup, type SaveDraft } from '@/lib/save-draft'
 import { Link } from '@/src/i18n/navigation'
-import { ArrowLeft, ClipboardList, FileText, FolderOpen, Save, ScanText, Settings, UserRound } from 'lucide-react'
+import { FileText, FolderOpen, LibraryBig, Save, ScanText, Settings, UserRound } from 'lucide-react'
 import { folderOf } from '@/lib/editor-mode'
 import { EditorIntro } from '@/components/EditorIntro'
 import { TEITextSectionDnD } from '@/components/tei/TEITextSectionDnD'
@@ -64,7 +64,8 @@ import {
 } from '@/lib/ocr/apply'
 import { formatPages, type PickedLine } from '@/lib/ocr/batch'
 import { OcrPanel } from '@/components/ocr/OcrPanel'
-import { EditorRail, RailDivider, railItemClass, railLabelClass, type RailItem } from '@/components/EditorRail'
+import { EditorRail, railIconClass, railItemClass, railLabelClass, railNoteClass, type RailItem } from '@/components/EditorRail'
+import { AssignmentIcon } from '@/components/editor/AssignmentIcon'
 import { BookOcrPanel, type PageReading } from '@/components/ocr/BookOcrPanel'
 import { EditorBar } from '@/components/editor/EditorBar'
 import { PaneSplitter } from '@/components/editor/PaneSplitter'
@@ -98,6 +99,16 @@ function gitHubUrl({ owner, repo, path, branch }: { owner: string; repo: string;
 // 'ocr' and 'bookOcr' are the two tabs behind one rail button.
 type LeftPanel = 'text' | 'ocr' | 'bookOcr' | 'status' | 'file' | 'settings' | 'account'
 
+/** The save button stands out more the more edits are not saved yet. */
+const saveColor = (edits: number) =>
+  edits >= 50
+    ? 'bg-red-700 text-white hover:bg-red-800'
+    : edits >= 20
+      ? 'bg-orange-400 text-orange-950 hover:bg-orange-500'
+      : edits > 0
+        ? 'bg-orange-200 text-orange-950 hover:bg-orange-300'
+        : 'text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)]'
+
 function HomeContent({ books }: { books?: EditorBooks }) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -118,6 +129,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     redo: historyRedo,
     canUndo,
     canRedo,
+    edits,
   } = useHistory<TEIDocument | null>(null)
   const [currentPageIndex, setCurrentPageIndex] = useState(0)
   // Bumped by undo/redo to ask the canvas to rebuild its rectangles from the
@@ -179,6 +191,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const [localFileName, setLocalFileName] = useState<string>('')
   // The document as it was opened or last saved; null when what is open is saved nowhere.
   const [savedDoc, setSavedDoc] = useState<TEIDocument | null>(null)
+  const [savedEdits, setSavedEdits] = useState(0) // how many edits the saved version had
   const textView = useTextView()
   const view = useEditorView()
   const panesRef = useRef<HTMLDivElement>(null)
@@ -216,12 +229,14 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     cancelOcr()
     loadTeiDoc(opened)
     setSavedDoc(saved ? opened : null)
+    setSavedEdits(0)
     // The viewer is rebuilt only for another image, and this may be the same one.
     setCanvasResyncToken((n) => n + 1)
     setDocumentSerial((n) => n + 1)
     setLeftPanel('text')
   }
   const unsaved = !!teiDoc && teiDoc !== savedDoc
+  const unsavedEdits = Math.max(1, edits - savedEdits) // shown only while something is unsaved
   // Readings take minutes to make, so leaving asks for them as it does for edits.
   const [hasReadings, setHasReadings] = useState(false)
   const losesWork = unsaved || hasReadings
@@ -1467,6 +1482,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     try {
       await store.save(generateTEIXML(docForSave(teiDoc)))
       setSavedDoc(teiDoc)
+      setSavedEdits(edits)
       if (store.savesInPlace) {
         showSnackbar(
           store.kind === 'github' ? t('successfullySavedToGitHub') : t('savedToFolder'),
@@ -1497,7 +1513,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       currentGitHubFile?.path.split('/').pop() ||
       'document.xml'
     downloadXML(generateTEIXML(docForSave(teiDoc)), name)
-    if (!store.savesInPlace) setSavedDoc(teiDoc)
+    if (!store.savesInPlace) {
+      setSavedDoc(teiDoc)
+      setSavedEdits(edits)
+    }
   }
 
   // Keep the edits of a GitHub file across the sign-in round trip, then go to GitHub's sign-in.
@@ -1556,6 +1575,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       )
       setStore(next)
       setSavedDoc(teiDoc)
+      setSavedEdits(edits)
       // The file just written carries the committed status; keep writing it.
       if (activeStatus) setStatusOverride({ store: next, status: activeStatus.status, changes: activeStatus.changes })
       if (activeAssign) setAssignOverride({ store: next, changes: activeAssign.changes })
@@ -1644,14 +1664,14 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
   const railActive: LeftPanel = panel === 'bookOcr' ? 'ocr' : panel
   const railItems: RailItem<LeftPanel>[] = [
-    ...(teiDoc && statusTarget && currentGitHubFile
-      ? [{ id: 'status' as const, label: t('leftPanel.status'), icon: ClipboardList }]
-      : []),
     ...(teiDoc
       ? [
           { id: 'text' as const, label: t('leftPanel.text'), icon: FileText },
           { id: 'ocr' as const, label: t('leftPanel.ocr'), icon: ScanText, badge: bookOcrProgress },
         ]
+      : []),
+    ...(teiDoc && statusTarget && currentGitHubFile
+      ? [{ id: 'status' as const, label: t('leftPanel.status'), icon: AssignmentIcon }]
       : []),
     { id: 'file', label: t('leftPanel.file'), icon: FolderOpen },
     { id: 'settings', label: t('leftPanel.settings'), icon: Settings },
@@ -1695,38 +1715,39 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   return (
     <div className="flex h-screen bg-[var(--ds-surface)]">
       <EditorRail label={t('leftPanel.label')} items={railItems} active={railActive} onSelect={selectPanel} hidden={view.railHidden} labelsHidden={view.railLabelsHidden}>
-        <Link href="/" title="Utsushi" className={railItemClass}>
-          <img src="/favicon.svg" alt="Utsushi" className="w-8 h-8" />
+        <Link href="/" title="Utsushi" className={`${railItemClass} [--rail-icon:2rem]`}>
+          <img src="/favicon.svg" alt="Utsushi" className={`w-8 h-8 ${railIconClass}`} />
         </Link>
+        {/* Back to the book list this file belongs to; /books finds the list's
+            `.tei-editor.json` by looking up from the file's folder. */}
+        {statusTarget && currentGitHubFile && (
+          <Link
+            title={t('backToBookList')}
+            href={booksListHref(currentGitHubFile.owner, currentGitHubFile.repo, currentGitHubFile.branch, folderOf(currentGitHubFile.path))}
+            className={`${railItemClass} [--rail-icon:2rem] text-lime-700 dark:text-lime-400 hover:bg-[var(--ds-surface-2)]`}
+          >
+            <span className={`w-8 h-8 flex items-center justify-center rounded-md border-2 border-current bg-white dark:bg-transparent ${railIconClass}`}>
+              <LibraryBig aria-hidden className="w-5 h-5" />
+            </span>
+            <span className={railLabelClass}>{t('backToBookList')}</span>
+          </Link>
+        )}
         {teiDoc && (
           <button
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            aria-label={`${saveLabel.includes(t('save')) ? saveLabel : `${t('save')}: ${saveLabel}`}${unsaved ? ` (${t('unsaved')})` : ''}`}
+            aria-label={`${saveLabel.includes(t('save')) ? saveLabel : `${t('save')}: ${saveLabel}`}${unsaved ? ` (${t('unsaved')} ${unsavedEdits})` : ''}`}
             title={readOnly ? trialSaveTitle(tTrial, !!session) : saveLabel}
             data-testid="save-button"
-            className={`${railItemClass} bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed`}
+            className={`${railItemClass} ${saveColor(unsaved ? unsavedEdits : 0)} disabled:opacity-50 disabled:cursor-not-allowed`}
           >
-            <Save aria-hidden className="w-5 h-5" />
+            <Save aria-hidden className={`w-5 h-5 ${railIconClass}`} />
             <span className={railLabelClass}>{isSaving ? t('saving') : t('save')}</span>
-            {unsaved && <span className="text-[10px] leading-tight text-center">{t('unsaved')}</span>}
+            {/* The line is always there, so that the buttons below stay where they are. */}
+            <span className={railNoteClass}>{unsaved ? `${t('unsaved')} ${unsavedEdits}` : '\u00a0'}</span>
           </button>
         )}
-        {/* Back to the book list this file belongs to; /books finds the list's
-            `.tei-editor.json` by looking up from the file's folder. */}
-        {teiDoc && <RailDivider />}
-        {statusTarget && currentGitHubFile && (<>
-          <Link
-            title={t('backToBookList')}
-            href={booksListHref(currentGitHubFile.owner, currentGitHubFile.repo, currentGitHubFile.branch, folderOf(currentGitHubFile.path))}
-            className={`${railItemClass} text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] hover:bg-[var(--ds-surface-2)]`}
-          >
-            <ArrowLeft aria-hidden className="w-5 h-5" />
-            <span className={railLabelClass}>{t('backToBookList')}</span>
-          </Link>
-          <RailDivider />
-        </>)}
       </EditorRail>
       <div className="flex flex-col flex-1 min-w-0">
       {currentGitHubFile && (
