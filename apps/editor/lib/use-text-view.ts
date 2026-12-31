@@ -7,13 +7,16 @@ const DEFAULT_TEXT_SIZE = 1
 const TEXT_SIZE_KEY = 'tei-editor-text-size'
 
 /** Space around the lines, narrowest first. */
-export type LineSpacing = 0 | 1 | 2
-const DEFAULT_SPACING: LineSpacing = 2
-const SPACING_KEY = 'tei-editor-line-spacing'
-// Before there were three steps: '1' = narrow. Still read, so nobody's choice is lost.
+export type LineSpacing = 0 | 1 | 2 | 3
+const DEFAULT_SPACING: LineSpacing = 3
+const SPACING_KEY = 'tei-editor-line-spacing-4'
+// Earlier choices, still read so that nobody's lines change: three steps ('0' is now 1,
+// '2' is now 3), and before that only narrow ('1') or not.
+const THREE_STEPS_KEY = 'tei-editor-line-spacing'
 const COMPACT_KEY = 'tei-editor-compact-lines'
 
-export const LEADING_CLASSES = ['leading-snug', 'leading-normal', 'leading-relaxed']
+export const LEADING_CLASSES = ['leading-snug', 'leading-snug', 'leading-normal', 'leading-relaxed']
+export const LINE_PADDING_CLASSES = ['px-2 py-0.5', 'px-2 py-0.5', 'px-2 py-1', 'p-3 lg:p-2']
 
 export interface TextView {
   size: number
@@ -40,8 +43,10 @@ export function useTextView(): TextView {
       const saved = Number(localStorage.getItem(TEXT_SIZE_KEY) ?? DEFAULT_TEXT_SIZE)
       if (Number.isInteger(saved) && saved >= 0 && saved < TEXT_SIZE_CLASSES.length) setSize(saved)
       const step = localStorage.getItem(SPACING_KEY)
-      if (step === '0' || step === '1' || step === '2') setSpacing(Number(step) as LineSpacing)
-      else if (localStorage.getItem(COMPACT_KEY) === '1') setSpacing(0)
+      const old = localStorage.getItem(THREE_STEPS_KEY)
+      if (step && /^[0-3]$/.test(step)) setSpacing(Number(step) as LineSpacing)
+      else if (old && /^[0-2]$/.test(old)) setSpacing((Number(old) + 1) as LineSpacing)
+      else if (localStorage.getItem(COMPACT_KEY) === '1') setSpacing(1)
     } catch {
       // localStorage unavailable: keep the defaults.
     }

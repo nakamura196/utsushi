@@ -7,7 +7,7 @@ import { Loader2, ScanText, Trash2 } from 'lucide-react'
 import { TEILine, TEIZone } from '@/types/tei'
 import { LineMetaForm } from './LineMetaForm'
 import type { LineType } from '@/lib/line-types'
-import { LEADING_CLASSES, type LineSpacing } from '@/lib/use-text-view'
+import { LEADING_CLASSES, LINE_PADDING_CLASSES, type LineSpacing } from '@/lib/use-text-view'
 import { LineInsertButton } from './LineInsertButton'
 import { useTranslations } from 'use-intl'
 
@@ -62,10 +62,10 @@ export function DraggableLineItem({
   onRunLineOcr,
   ocrBusyZoneId,
   textSizeClass,
-  spacing = 2,
+  spacing = 3,
 }: DraggableLineItemProps) {
   const t = useTranslations('Editor')
-  const compact = spacing < 2
+  const compact = spacing < 3
   const leading = LEADING_CLASSES[spacing]
 
   // Type, subtype and zone are edited in place too. A line just added opens the
@@ -140,9 +140,9 @@ export function DraggableLineItem({
         ref={setNodeRef}
         style={style}
         data-line-key={lineKey}
-        className={`relative ${['px-2 py-0.5', 'px-2 py-1', 'p-3 lg:p-2'][spacing]} rounded border cursor-pointer transition-all touch-manipulation ${
+        className={`relative ${LINE_PADDING_CLASSES[spacing]} rounded border cursor-pointer transition-all touch-manipulation ${
           line.corresp && selectedLineId === line.corresp
-            ? 'bg-[var(--ds-surface-2)] border-[var(--ds-primary)]'
+            ? 'bg-blue-100 dark:bg-blue-900/50 border-[var(--ds-primary)] ring-1 ring-[var(--ds-primary)]' // unlike a line under the pointer
             : 'border-[var(--ds-border)] bg-[var(--ds-surface)] hover:bg-[var(--ds-surface-2)] hover:border-[var(--ds-primary)]'
         } ${isDragging ? 'shadow-lg ring-2 ring-[var(--ds-ring)]' : ''}`}
         onClick={() => onLineClick(line)}
@@ -161,8 +161,18 @@ export function DraggableLineItem({
           </svg>
         </div>
         <div className="flex-1 min-w-0">
-          <div>
-          <div>
+          {/* With the narrowest spacing the details float to the right of the last row of the text, or below it
+              if that row has no room for them. */}
+          <div
+            className={spacing === 0 ? `flow-root cursor-text ${textSizeClass} ${leading}` : ''}
+            onDoubleClick={(e) => {
+              // The room beside the text, which is not part of the paragraph then.
+              if (spacing > 0 || isEditing || e.target !== e.currentTarget) return
+              e.stopPropagation()
+              startEdit()
+            }}
+          >
+          <div className={spacing === 0 && !isEditing ? 'contents' : ''}>
           {isEditing ? (
             <textarea
               autoFocus
@@ -177,7 +187,7 @@ export function DraggableLineItem({
             />
           ) : (
             <p
-              className={`notranslate ${textSizeClass} ${leading} dark:text-[var(--ds-fg)] break-words cursor-text`}
+              className={`notranslate ${textSizeClass} ${leading} dark:text-[var(--ds-fg)] break-words cursor-text ${spacing === 0 ? 'inline' : ''}`}
               translate="no"
               title={t('doubleClickToEdit')}
               onDoubleClick={(e) => {
@@ -195,7 +205,7 @@ export function DraggableLineItem({
           </div>
           {/* Details on their own row under the text, so the text keeps the full width.
               No "Type:" / "Zone:" labels: the values are short and the tooltip names them. */}
-          <div className={`${compact ? 'mt-0' : 'mt-1'} flex items-center justify-between gap-2`}>
+          <div className={`${compact ? 'mt-0' : 'mt-1'} ${spacing === 0 ? 'float-right ml-1.5' : ''} flex items-center justify-between gap-2`}>
             <div
               className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ds-fg-muted)] cursor-text"
               data-testid="line-meta"

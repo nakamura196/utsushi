@@ -62,3 +62,55 @@ for (const labels of ['on', 'off'] as const) {
     await expect(last).toHaveAttribute('aria-pressed', 'true')
   })
 }
+
+test('the count of unsaved edits follows undo and redo, and is shown without the names too', async ({ page }) => {
+  await open(page, 'off')
+  await page.getByTestId('left-tab-text').click()
+  const count = page.getByTestId('unsaved-count')
+  for (const n of [1, 2, 3]) {
+    const line = page.locator('[data-line-key]').first()
+    await line.locator('p').first().dblclick()
+    await line.locator('textarea').fill(`edited ${n}`)
+    await line.locator('textarea').press('Enter')
+    await expect(count).toHaveText(String(n))
+  }
+  await expect(count).toBeVisible()
+  await page.getByTestId('undo-button').click()
+  await expect(count).toHaveText('2')
+  await page.getByTestId('redo-button').click()
+  await expect(count).toHaveText('3')
+  for (let i = 0; i < 3; i++) await page.getByTestId('undo-button').click()
+  await expect(count).toHaveCount(0)
+  const named = page.getByTestId('save-button').getByText('未保存')
+  await expect(named).toHaveCount(0)
+})
+
+test('after a save the count is the distance from it, never 0 or less', async ({ page }) => {
+  await open(page, 'on')
+  const save = page.getByTestId('save-button')
+  const edit = async (text: string) => {
+    await page.getByTestId('left-tab-text').click()
+    const line = page.locator('[data-line-key]').first()
+    await line.locator('p').first().dblclick()
+    await line.locator('textarea').fill(text)
+    await line.locator('textarea').press('Enter')
+  }
+  for (const n of [1, 2, 3]) await edit(`edited ${n}`)
+  await expect(save).toContainText('未保存 3')
+  await page.getByTestId('left-tab-file').click()
+  const download = page.waitForEvent('download')
+  await page.getByTestId('download-xml').click()
+  await download
+  await expect(save).not.toContainText('未保存')
+  const undo = page.getByTestId('undo-button')
+  await undo.click()
+  await expect(save).toContainText('未保存 1')
+  await undo.click()
+  await expect(save).toContainText('未保存 2')
+  await edit('another')
+  await expect(save).toContainText('未保存 3')
+  await edit('and another')
+  await expect(save).toContainText('未保存 4')
+  for (let i = 0; i < 2; i++) await undo.click()
+  await expect(save).toContainText('未保存 2')
+})

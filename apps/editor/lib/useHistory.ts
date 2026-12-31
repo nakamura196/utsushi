@@ -17,7 +17,11 @@ interface HistoryState<T> {
   past: T[]
   present: T
   future: T[]
-  edits: number
+  /** A number for each edit between the value that was loaded and the present one. */
+  edits: number[]
+  /** The same for the edits that were undone, the next one to redo first. */
+  undone: number[]
+  lastEdit: number
 }
 
 type Action<T> =
@@ -44,24 +48,27 @@ function reducer<T>(state: HistoryState<T>, action: Action<T>): HistoryState<T> 
       if (Object.is(next, state.present)) return state
       const past = [...state.past, state.present]
       if (past.length > LIMIT) past.shift()
-      return { past, present: next, future: [], edits: state.edits + 1 }
+      const lastEdit = state.lastEdit + 1
+      return { past, present: next, future: [], edits: [...state.edits, lastEdit], undone: [], lastEdit }
     }
     case 'reset': {
       if (
         Object.is(action.value, state.present) &&
         state.past.length === 0 &&
         state.future.length === 0 &&
-        state.edits === 0
+        state.edits.length === 0
       ) {
         return state
       }
-      return { past: [], present: action.value, future: [], edits: 0 }
+      return { past: [], present: action.value, future: [], edits: [], undone: [], lastEdit: 0 }
     }
     case 'undo': {
       if (state.past.length === 0) return state
       const previous = state.past[state.past.length - 1]
       return {
         ...state,
+        edits: state.edits.slice(0, -1),
+        undone: [...state.edits.slice(-1), ...state.undone],
         past: state.past.slice(0, -1),
         present: previous,
         future: [state.present, ...state.future],
@@ -72,6 +79,8 @@ function reducer<T>(state: HistoryState<T>, action: Action<T>): HistoryState<T> 
       const next = state.future[0]
       return {
         ...state,
+        edits: [...state.edits, ...state.undone.slice(0, 1)],
+        undone: state.undone.slice(1),
         past: [...state.past, state.present],
         present: next,
         future: state.future.slice(1),
@@ -93,8 +102,15 @@ export interface History<T> {
   redo: () => void
   canUndo: boolean
   canRedo: boolean
-  /** How many edits were made since the value was loaded; undo and redo do not change it. */
-  edits: number
+  /** A number for each edit between the value that was loaded and this one, for `editsApart`. */
+  edits: number[]
+}
+
+/** How many steps lie between two values of one history, given their `edits`: back to where they part, and on from there. */
+export function editsApart(a: number[], b: number[]): number {
+  let shared = 0
+  while (shared < a.length && shared < b.length && a[shared] === b[shared]) shared++
+  return a.length + b.length - 2 * shared
 }
 
 export function useHistory<T>(initial: T): History<T> {
@@ -102,7 +118,9 @@ export function useHistory<T>(initial: T): History<T> {
     past: [],
     present: initial,
     future: [],
-    edits: 0,
+    edits: [],
+    undone: [],
+    lastEdit: 0,
   })
 
   // Stable identities so callers can list these in dependency arrays without

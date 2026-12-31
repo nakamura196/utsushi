@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { useTranslations } from 'use-intl'
-import { HelpCircle } from 'lucide-react'
+import { HelpCircle, ScanText, Trash2 } from 'lucide-react'
 import { Link } from '@/src/i18n/navigation'
 import { useTheme } from '@/components/providers/ThemeProvider'
 import { LayoutToggle, type Layout } from '@/components/ui/LayoutToggle'
 import { languages, useSwitchLanguage } from '@/components/ui/LanguageSwitcher'
-import { LEADING_CLASSES, TEXT_SIZE_CLASSES, type LineSpacing, type TextView } from '@/lib/use-text-view'
+import { LEADING_CLASSES, LINE_PADDING_CLASSES, TEXT_SIZE_CLASSES, type LineSpacing, type TextView } from '@/lib/use-text-view'
 import type { EditorView } from '@/lib/use-editor-view'
 
 interface SettingsPanelProps {
@@ -42,6 +42,26 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+/** A few lines as they will be in the list, with their details: the text itself is behind this panel. */
+function LinesPreview({ size, spacing }: Pick<TextView, 'size' | 'spacing'>) {
+  const ts = useTranslations('Editor.settings')
+  const roomy = spacing === 3
+  const icon = roomy ? 'w-5 h-5 m-1' : 'w-4 h-4 m-0.5'
+  return (
+    <div data-testid="text-preview" className={`flex flex-col ${['gap-0.5', 'gap-0.5', 'gap-1', 'gap-7.5'][spacing]} max-w-sm text-[var(--ds-fg)] ${TEXT_SIZE_CLASSES[size]} ${LEADING_CLASSES[spacing]}`}>
+      {ts('sampleText').split('\n').map((line, i) => (
+        <div key={line} className={`flow-root rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] ${LINE_PADDING_CLASSES[spacing]}`}>
+          <p className={spacing === 0 ? 'inline' : ''}>{line}</p>
+          <div className={`${spacing === 0 ? 'float-right ml-1.5' : ''} ${roomy ? 'mt-1' : ''} flex items-center justify-between gap-2 text-xs text-[var(--ds-fg-muted)]`}>
+            <span>line #{i + 1}</span>
+            <span aria-hidden className="flex items-center gap-1"><ScanText className={icon} /><Trash2 className={icon} /></span>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** How the editor looks: text size, line spacing, layout, theme and language. */
 export function SettingsPanel({ layout, onLayoutChange, textView, view }: SettingsPanelProps) {
   const t = useTranslations('Editor')
@@ -54,31 +74,30 @@ export function SettingsPanel({ layout, onLayoutChange, textView, view }: Settin
     <div className="h-full overflow-y-auto p-4 flex flex-col gap-6 bg-[var(--ds-bg)]" data-testid="settings-panel">
       <h2 className="text-lg font-medium text-[var(--ds-fg)]">{t('leftPanel.settings')}</h2>
 
-      <Group label={ts('textSize')}>
-        {sizes.map((label, i) => (
-          <Choice key={label} pressed={textView.size === i} onClick={() => textView.setSize(i)}>
-            {label}
-          </Choice>
-        ))}
-      </Group>
-      <Group label={ts('lineSpacing')}>
-        {[ts('spacingSmall'), ts('spacingMedium'), ts('spacingLarge')].map((label, i) => (
-          // Named with the group: "small" alone is also a text size.
-          <Choice key={label} label={`${ts('lineSpacing')}: ${label}`} pressed={textView.spacing === i} onClick={() => textView.setSpacing(i as LineSpacing)}>
-            {label}
-          </Choice>
-        ))}
-      </Group>
-      {/* The text itself is behind this panel, so show here what it will look like: a few lines, spaced as in the list. */}
-      <div
-        data-testid="text-preview"
-        className={`flex flex-col text-[var(--ds-fg)] ${TEXT_SIZE_CLASSES[textView.size]} ${LEADING_CLASSES[textView.spacing]} ${textView.spacing === 0 ? 'gap-0.5' : 'gap-1'}`}
-      >
-        {ts('sampleText').split('\n').map((line) => (
-          <p key={line} className={`rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] ${['px-2 py-0.5', 'px-2 py-1', 'p-3 lg:p-2'][textView.spacing]}`}>
-            {line}
-          </p>
-        ))}
+      {/* The sample is beside the two choices it shows, or below them in a narrow panel. */}
+      <div className="@container">
+        <div className="flex flex-col gap-x-5 gap-y-6 @min-[28rem]:grid @min-[28rem]:grid-cols-[auto_minmax(13.25rem,1fr)]">
+          <div className="flex flex-col gap-6">
+            <Group label={ts('textSize')}>
+              {sizes.map((label, i) => (
+                <Choice key={label} pressed={textView.size === i} onClick={() => textView.setSize(i)}>
+                  {label}
+                </Choice>
+              ))}
+            </Group>
+            <Group label={ts('lineSpacing')}>
+              {[ts('spacingSmall'), ts('spacingMedium'), ts('spacingLarge'), ts('spacingLargest')].map((label, i) => (
+                // Named with the group: "small" alone is also a text size.
+                <Choice key={label} label={`${ts('lineSpacing')}: ${label}`} pressed={textView.spacing === i} onClick={() => textView.setSpacing(i as LineSpacing)}>
+                  {label}
+                </Choice>
+              ))}
+              {/* w-0 min-w-full: as wide as the buttons, not wider. */}
+              {textView.spacing === 0 && <p className="w-0 min-w-full text-xs text-[var(--ds-fg-muted)]">{ts('spacingSmallHint')}</p>}
+            </Group>
+          </div>
+          <LinesPreview size={textView.size} spacing={textView.spacing} />
+        </div>
       </div>
 
       <Group label={t('layout')}>
@@ -104,6 +123,11 @@ export function SettingsPanel({ layout, onLayoutChange, textView, view }: Settin
       <Group label={ts('imageButtons')}>
         <Choice pressed={!view.imageButtonsHidden} onClick={() => view.setImageButtonsHidden(false)}>{ts('imagePartShown')}</Choice>
         <Choice pressed={view.imageButtonsHidden} onClick={() => view.setImageButtonsHidden(true)}>{ts('imagePartHidden')}</Choice>
+      </Group>
+      <Group label={ts('wheel')}>
+        <Choice pressed={!view.wheelPans} onClick={() => view.setWheelPans(false)}>{ts('wheelZooms')}</Choice>
+        <Choice pressed={view.wheelPans} onClick={() => view.setWheelPans(true)}>{ts('wheelPans')}</Choice>
+        <p className="w-full text-xs text-[var(--ds-fg-muted)]">{ts(view.wheelPans ? 'wheelPansHint' : 'wheelZoomsHint')}</p>
       </Group>
       <Group label={ts('theme')}>
         <Choice pressed={resolvedTheme !== 'dark'} onClick={() => setTheme('light')}>{ts('themeLight')}</Choice>

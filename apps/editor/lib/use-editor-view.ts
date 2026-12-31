@@ -7,6 +7,7 @@ const RAIL_HIDDEN_KEY = 'tei-editor-rail-hidden'
 const RAIL_LABELS_HIDDEN_KEY = 'tei-editor-rail-labels-hidden'
 const OVERVIEW_HIDDEN_KEY = 'tei-editor-overview-hidden'
 const IMAGE_BUTTONS_HIDDEN_KEY = 'tei-editor-image-buttons-hidden'
+const WHEEL_PANS_KEY = 'tei-editor-wheel-pans'
 const TEXT_WIDTH_KEY = 'tei-editor-text-width'
 const TEXT_HEIGHT_KEY = 'tei-editor-text-height'
 
@@ -29,6 +30,9 @@ export interface EditorView {
   /** The round buttons on the image: zoom, whole page, rotate. */
   imageButtonsHidden: boolean
   setImageButtonsHidden: (on: boolean) => void
+  /** The wheel over the image moves it up and down instead of zooming. */
+  wheelPans: boolean
+  setWheelPans: (on: boolean) => void
   /** Width of the text beside the image, in percent. */
   textWidth: number
   setTextWidth: (percent: number) => void
@@ -54,6 +58,7 @@ export function useEditorView(): EditorView {
   const [railLabelsHidden, setRailLabelsHidden] = useState(false)
   const [overviewHidden, setOverviewHidden] = useState(false)
   const [imageButtonsHidden, setImageButtonsHidden] = useState(false)
+  const [wheelPans, setWheelPans] = useState(false)
   const [textWidth, setTextWidth] = useState(DEFAULT_TEXT_WIDTH)
   const [textHeight, setTextHeight] = useState(DEFAULT_TEXT_HEIGHT)
 
@@ -64,6 +69,7 @@ export function useEditorView(): EditorView {
       setRailLabelsHidden(localStorage.getItem(RAIL_LABELS_HIDDEN_KEY) === '1')
       setOverviewHidden(localStorage.getItem(OVERVIEW_HIDDEN_KEY) === '1')
       setImageButtonsHidden(localStorage.getItem(IMAGE_BUTTONS_HIDDEN_KEY) === '1')
+      setWheelPans(localStorage.getItem(WHEEL_PANS_KEY) === '1')
       const width = parseFloat(localStorage.getItem(TEXT_WIDTH_KEY) ?? '')
       if (Number.isFinite(width)) setTextWidth(clampTextShare(width))
       const height = parseFloat(localStorage.getItem(TEXT_HEIGHT_KEY) ?? '')
@@ -95,6 +101,8 @@ export function useEditorView(): EditorView {
     setOverviewHidden: flag(OVERVIEW_HIDDEN_KEY, setOverviewHidden),
     imageButtonsHidden,
     setImageButtonsHidden: flag(IMAGE_BUTTONS_HIDDEN_KEY, setImageButtonsHidden),
+    wheelPans,
+    setWheelPans: flag(WHEEL_PANS_KEY, setWheelPans),
     textWidth,
     setTextWidth: size(TEXT_WIDTH_KEY, setTextWidth),
     textHeight,

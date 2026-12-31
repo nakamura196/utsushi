@@ -341,6 +341,7 @@ export function GeViewer({
         showNavigator: true,
         navigatorPosition: 'BOTTOM_RIGHT',
         animationTime: 0.4,
+        zoomPerSecond: 2, // holding the + or - button; the default (1) does nothing
         minZoomLevel: 0.3,
         maxZoomLevel: 20,
         gestureSettingsMouse: { clickToZoom: false, dblClickToZoom: false },

@@ -81,10 +81,17 @@ describe('SettingsPanel', () => {
     localStorage.setItem('tei-editor-compact-lines', '1')
     render(<Settings />)
     const names = screen.getByRole('group', { name: 'lineSpacing' }).querySelectorAll('button')
-    expect([...names].map((b) => b.textContent)).toEqual(['spacingSmall', 'spacingMedium', 'spacingLarge'])
-    expect(names[0]).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(names[1])
+    expect([...names].map((b) => b.textContent)).toEqual(['spacingSmall', 'spacingMedium', 'spacingLarge', 'spacingLargest'])
+    expect(names[1]).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(names[2])
     expect(screen.getByTestId('text-preview')).toHaveClass('leading-normal')
+  })
+
+  it.each([['0', 1], ['1', 2], ['2', 3], [null, 3]])('keeps a choice made among three steps (%s)', (old, now) => {
+    if (old) localStorage.setItem('tei-editor-line-spacing', old)
+    render(<Settings />)
+    const names = screen.getByRole('group', { name: 'lineSpacing' }).querySelectorAll('button')
+    expect([...names].map((b) => b.getAttribute('aria-pressed') === 'true').indexOf(true)).toBe(now)
   })
 
   it('keeps whether the overview and the buttons on the image are shown', () => {

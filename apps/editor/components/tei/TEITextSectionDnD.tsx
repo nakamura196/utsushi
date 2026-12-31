@@ -204,7 +204,7 @@ export function TEITextSectionDnD({
                   items={items}
                   strategy={verticalListSortingStrategy}
                 >
-                  <div className={spacing === 0 ? 'space-y-0.5' : 'space-y-1'}>
+                  <div className={spacing < 2 ? 'space-y-0.5' : 'space-y-1'}>
                     {/* Drop indicator at the very top */}
                     {activeId && overId && items.indexOf(overId) === 0 && items.indexOf(activeId) !== 0 && (
                       <ActiveDropIndicator />
