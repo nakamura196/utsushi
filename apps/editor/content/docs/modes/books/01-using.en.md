@@ -21,6 +21,10 @@ Pick the repository on the GitHub page. When it says "This repository is organis
 - A book whose pages are all in the same state shows that status and one assignee. If its pages differ, the list shows how many pages are in each status ("2 done · 2 in progress") and the assignee column says "several".
 - In the editor, "Book status" at the top is the status of the whole book. It is saved to GitHub at once, and every page takes it, also pages given their own status. When the pages differ it says "Differs by page".
 - When you start a book, set it to "In progress", so that others do not work on it at the same time. To share a book between several people, set the pages in the page list.
+- In the editor, the numbers of the books before and after stand on both sides of the file name at the top. Press one to open that book at its first page. With edits that are not saved you choose "Save and go", "Go without saving" or "Stay here"; going without saving is asked once more, because the edits are lost. Going to the book list or the top page asks the same. Which side is which follows "Page and book buttons" in the settings.
+- Shift-click a second box to tick all the books between. You can also filter by number or status first, then tick the box in the heading for all the books shown.
+- Tick books and press "Download XML" to save their TEI files exactly as they are on GitHub: one book as its own file, two or more in a ZIP. If any of them cannot be read, nothing is saved and you are told which.
+- When the window is wide enough, the status and the assignee of the book are also at the top of the editor. To change them, open "Status" at the left edge.
 - The "History" button next to the status lists every status change so far (status, who, when), newest first.
 
 ## In a genetic-edition repository

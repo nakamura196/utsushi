@@ -121,6 +121,15 @@ export class MockGitHub {
     if (rel.startsWith('/contents')) {
       const path = rel.replace(/^\/contents\/?/, '').replace(/\/$/, '')
       const files = repo.files(url.searchParams.get('ref'))
+      if (method === 'PUT') {
+        const body = req.postDataJSON() as { content: string; message: string }
+        const n = ++repo.n
+        repo.trees.set(`t${n}`, { ...files, [path]: unb64(body.content) })
+        repo.commitTree.set(`c${n}`, `t${n}`)
+        repo.head = `c${n}`
+        this.commits.push({ repo: `${repo.owner}/${repo.repo}`, message: body.message, paths: [path] })
+        return json(route, { commit: { sha: repo.head }, content: { path, sha: `blob-${path}` } })
+      }
       if (path in files) {
         return json(route, { type: 'file', name: path.split('/').pop(), path, sha: `blob-${path}`, size: files[path].length, encoding: 'base64', content: b64(files[path]) })
       }

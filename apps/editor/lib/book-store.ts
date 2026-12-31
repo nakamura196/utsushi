@@ -152,9 +152,32 @@ export async function listBooks(
   return listing
 }
 
+/** The base64 content of a file in a contents API answer. Files over 1 MB come without it, so those are read as a blob. */
+async function contentOf(body: { content?: { content?: unknown; encoding?: string; sha?: string } }, owner: string, repo: string, path: string, octokit?: Octokit): Promise<string> {
+  let encoded = body.content?.content
+  if ((typeof encoded !== 'string' || encoded === '') && body.content?.encoding === 'none' && body.content.sha) {
+    try {
+      const { data } = await (octokit ?? browserOctokit()).git.getBlob({ owner, repo, file_sha: body.content.sha })
+      encoded = data.content
+    } catch (error) {
+      throw asStoreError(error)
+    }
+  }
+  if (typeof encoded !== 'string') throw new BookStoreError('failed', `${path} came back without content`, { key: 'noContent', values: { path } })
+  return encoded
+}
+
+/** A file as base64, so that it can be handed on byte for byte. An empty file is an error: no book is empty. */
+export async function readFileBase64(owner: string, repo: string, path: string, branch?: string, fetcher: Fetcher = fetchGitHubAPI, octokit?: Octokit): Promise<string> {
+  const body = await getJson(fetcher, owner, repo, path, branch)
+  if (!body || body.type !== 'file') throw new BookStoreError('not-found', `${path} was not found`, { key: 'notFound', values: { path } })
+  const encoded = (await contentOf(body, owner, repo, path, octokit)).replace(/\s+/g, '')
+  if (!encoded) throw new BookStoreError('failed', `${path} came back without content`, { key: 'noContent', values: { path } })
+  return encoded
+}
+
 /**
  * The books index of a file-per-book repository (lib/ocr-books.ts); null when the file does not exist yet.
- * Files over 1 MB come back from the contents API without content, so those are read as a blob.
  */
 export async function readBooksIndex(
   owner: string,
@@ -166,16 +189,7 @@ export async function readBooksIndex(
 ): Promise<BooksIndex | null> {
   const body = await getJson(fetcher, owner, repo, indexPath, branch)
   if (!body || body.type !== 'file') return null
-  let encoded: unknown = body.content?.content
-  if ((typeof encoded !== 'string' || encoded === '') && body.content?.encoding === 'none' && body.content?.sha) {
-    try {
-      const { data } = await (octokit ?? browserOctokit()).git.getBlob({ owner, repo, file_sha: body.content.sha })
-      encoded = data.content
-    } catch (error) {
-      throw asStoreError(error)
-    }
-  }
-  if (typeof encoded !== 'string') throw new BookStoreError('failed', `${indexPath} came back without content`, { key: 'noContent', values: { path: indexPath } })
+  const encoded = await contentOf(body, owner, repo, indexPath, octokit)
   try {
     return parseBooksIndex(base64ToUtf8(encoded))
   } catch (error) {

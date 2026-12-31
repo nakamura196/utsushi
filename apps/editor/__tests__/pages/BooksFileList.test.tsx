@@ -63,7 +63,7 @@ it('lists books from the index in shelf-number order; the shelf number opens the
   render(<Books />)
   const table = await screen.findByTestId('file-books-table')
   const rows = within(table).getAllByRole('row').slice(1)
-  expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['001-02', '001-10', '332'])
+  expect(rows.map((r) => within(r).getByTestId('file-books-name').textContent)).toEqual(['001-02', '001-10', '332'])
   const list = new URL(within(rows[0]).getByTestId('file-books-open').getAttribute('href')!, 'http://x')
   expect(list.pathname).toMatch(/\/books$/)
   expect(list.searchParams.get('file')).toBe('docs/001-02.xml')
@@ -87,7 +87,7 @@ it('filters by status (with "not set") and by shelf number or title', async () =
     within(screen.getByTestId('file-books-table'))
       .getAllByRole('row')
       .slice(1)
-      .map((r) => within(r).getAllByRole('cell')[0].textContent)
+      .map((r) => within(r).getByTestId('file-books-name').textContent)
 
   fireEvent.click(container.querySelector('[data-filter="unset"]')!)
   expect(rowNames()).toEqual(['332'])
@@ -146,7 +146,7 @@ describe('a status list of the repository\'s own (docs/plans/workflow-status.md)
     const filters = [...container.querySelectorAll('[data-filter]')].map((b) => b.getAttribute('data-filter'))
     expect(filters).toEqual(['all', 'unset', 'todo', 'in-progress', 'done', 'checked', 'unknown'])
     const rowNames = () =>
-      within(screen.getByTestId('file-books-table')).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
+      within(screen.getByTestId('file-books-table')).getAllByRole('row').slice(1).map((r) => within(r).getByTestId('file-books-name').textContent)
     fireEvent.click(container.querySelector('[data-filter="checked"]')!)
     expect(rowNames()).toEqual(['001-01'])
     fireEvent.click(container.querySelector('[data-filter="checked"]')!)
@@ -204,7 +204,7 @@ describe('the credit column (a status with "credit": true)', () => {
     await screen.findByTestId('file-books-table')
     expect(screen.getByTestId('file-books-credit-head')).toHaveTextContent('作業完了')
     const rowNames = () =>
-      within(screen.getByTestId('file-books-table')).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
+      within(screen.getByTestId('file-books-table')).getAllByRole('row').slice(1).map((r) => within(r).getByTestId('file-books-name').textContent)
     const first = within(screen.getByTestId('file-books-table')).getAllByRole('row')[1]
     expect(within(first).getByTestId('file-books-credit')).toHaveTextContent('corrector')
     expect(rowNames()).toEqual(['001-01', '001-02', '001-03'])

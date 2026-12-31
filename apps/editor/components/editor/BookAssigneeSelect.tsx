@@ -18,6 +18,8 @@ export function BookAssigneeSelect({
   onChange,
   disabledReason,
   several = false,
+  align = 'right',
+  heading,
 }: {
   owner: string
   repo: string
@@ -28,6 +30,10 @@ export function BookAssigneeSelect({
   disabledReason?: string
   /** The pages have different assignees (some were given their own in the page list). */
   several?: boolean
+  /** The side of the button that the chooser lines up with. */
+  align?: 'left' | 'right'
+  /** A heading over the button, which then shows the name alone. */
+  heading?: string
 }) {
   const t = useTranslations('Books')
   const [collaborators, setCollaborators] = useState<string[]>([])
@@ -56,24 +62,26 @@ export function BookAssigneeSelect({
   }, [open])
   const name = several ? t('assigneeSeveral') : current || t('assigneeNone')
   return (
-    <div className="relative flex-shrink-0" ref={boxRef} data-testid="book-assignee">
+    <div className={`relative flex-shrink-0 ${heading ? 'flex flex-wrap [flex-direction:var(--line,column)] [align-items:var(--line-align,flex-start)] gap-x-4 gap-y-3' : ''}`} ref={boxRef} data-testid="book-assignee">
+      {heading && <h2 className="text-lg font-medium text-[var(--ds-fg)]">{heading}</h2>}
       <button
         type="button"
         className="inline-flex items-center gap-1 px-2 py-1 rounded text-sm border border-[var(--ds-border)] hover:bg-[var(--ds-surface-2)] cursor-pointer max-w-44"
         aria-expanded={open}
         aria-haspopup="dialog"
         title={t('assigneeShort', { name })}
+        aria-label={heading && t('assigneeShort', { name })}
         onClick={() => setOpen((o) => !o)}
         data-testid="book-assignee-toggle"
       >
-        <span className="truncate">{t('assigneeShort', { name })}</span>
+        <span className="truncate">{heading ? name : t('assigneeShort', { name })}</span>
         <ChevronDown aria-hidden className="w-3.5 h-3.5 flex-shrink-0" />
       </button>
       {open && (
         <div
           role="dialog"
           aria-label={t('assignee')}
-          className="absolute right-0 top-full mt-1 z-50 w-72 p-3 rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] shadow-lg"
+          className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} top-full mt-1 z-50 w-72 p-3 rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] shadow-lg`}
         >
           <AssigneeChooser
             // A new current value (after a save) starts the chooser from it.

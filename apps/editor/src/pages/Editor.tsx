@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback, Suspense, type CSSProperties } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, Suspense, type CSSProperties, type MouseEvent } from 'react'
 import { useRouter, useSearchParams } from '@/src/navigation'
 import '@annotorious/openseadragon/annotorious-openseadragon.css'
 import { parseTEIXML, generateTEIXML } from '@/lib/tei-parser'
@@ -9,7 +9,7 @@ import { TrialBanner } from '@/components/TrialBanner'
 import { TrialSaveDialog, trialSaveTitle } from '@/components/TrialSaveDialog'
 import { DraftNotice } from '@/components/DraftNotice'
 import { draftKey, removeDraft, storeDraft, takeDraft, type DraftLookup, type SaveDraft } from '@/lib/save-draft'
-import { Link } from '@/src/i18n/navigation'
+import { Link, useRouter as useLocaleRouter } from '@/src/i18n/navigation'
 import { FileText, FolderOpen, LibraryBig, Save, ScanText, Settings, UserRound } from 'lucide-react'
 import { folderOf } from '@/lib/editor-mode'
 import { EditorIntro } from '@/components/EditorIntro'
@@ -27,7 +27,7 @@ import { BookStatusSelect } from '@/components/editor/BookStatusSelect'
 import { bookStatusTarget, type EditorBooks } from '@/lib/book-status-target'
 import { setFileBookAssignments, setFileBookStatus } from '@/lib/book-store'
 import { errorText } from '@/lib/error-text'
-import { headerBookAssignmentChanges, headerBookStatus, headerBookStatusChanges, withBookAssignmentChanges, withBookStatusChanges, type OcrBookStatus } from '@/lib/ocr-books'
+import { bookNameOf, headerBookAssignmentChanges, headerBookStatus, headerBookStatusChanges, withBookAssignmentChanges, withBookStatusChanges, type OcrBookStatus } from '@/lib/ocr-books'
 import type { StatusChange } from '@/lib/status-change'
 import { type BranchTarget, branchFor } from '@/lib/branch-target'
 import { FilePanel } from '@/components/editor/FilePanel'
@@ -68,6 +68,9 @@ import { EditorRail, railIconClass, railItemClass, railLabelClass, railNoteClass
 import { AssignmentIcon } from '@/components/editor/AssignmentIcon'
 import { BookOcrPanel, type PageReading } from '@/components/ocr/BookOcrPanel'
 import { EditorBar } from '@/components/editor/EditorBar'
+import { BookNeighbours, bookQuery } from '@/components/editor/BookNeighbours'
+import { BookStatusLabel } from '@/components/editor/BookStatusLabel'
+import { LeaveBookDialog } from '@/components/editor/LeaveBookDialog'
 import { PaneSplitter } from '@/components/editor/PaneSplitter'
 import { lineTypesOf } from '@/lib/line-types'
 import { useEditorView } from '@/lib/use-editor-view'
@@ -77,10 +80,11 @@ import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
 import { editsApart, useHistory } from '@/lib/useHistory'
 
 // Above and below, the text needs a height of its own: without one it takes that of its content, and nothing in it scrolls.
+// There the status panel is wide and low, so its two parts are a line each, close together (--line, --line-align, --line-gap).
 const LAYOUT_CLASSES = {
-  auto: { main: 'flex-col lg:flex-row', text: 'w-full h-[var(--text-height)] lg:w-[var(--text-width)] lg:h-auto order-3 lg:order-1', columns: 'hidden lg:flex lg:order-1', rows: 'flex order-2 lg:hidden', image: 'order-1 lg:order-2' },
-  side: { main: 'flex-row', text: 'w-[var(--text-width)] order-1', columns: 'flex order-1', rows: 'hidden', image: 'order-2' },
-  stacked: { main: 'flex-col', text: 'w-full h-[var(--text-height)] order-3', columns: 'hidden', rows: 'flex order-2', image: 'order-1' },
+  auto: { main: 'flex-col lg:flex-row', text: 'w-full h-[var(--text-height)] lg:w-[var(--text-width)] lg:h-auto order-3 lg:order-1 [--line:row] [--line-align:center] lg:[--line:column] lg:[--line-align:flex-start] lg:[--line-gap:2.5rem]', columns: 'hidden lg:flex lg:order-1', rows: 'flex order-2 lg:hidden', image: 'order-1 lg:order-2' },
+  side: { main: 'flex-row', text: 'w-[var(--text-width)] order-1 [--line-gap:2.5rem]', columns: 'flex order-1', rows: 'hidden', image: 'order-2' },
+  stacked: { main: 'flex-col', text: 'w-full h-[var(--text-height)] order-3 [--line:row] [--line-align:center]', columns: 'hidden', rows: 'flex order-2', image: 'order-1' },
 }
 const LAYOUT_KEY = 'tei-editor-layout'
 
@@ -120,10 +124,12 @@ const saveColor = (edits: number) =>
 
 function HomeContent({ books }: { books?: EditorBooks }) {
   const router = useRouter()
+  const localeRouter = useLocaleRouter()
   const searchParams = useSearchParams()
   const { data: session } = useSession()
   const t = useTranslations('Editor')
   const tBookErrors = useTranslations('BookErrors')
+  const tBooks = useTranslations('Books')
   const tTrial = useTranslations('Trial')
   const tLoad = useTranslations('LoadXML')
   const { showSnackbar } = useSnackbar()
@@ -189,6 +195,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       // localStorage unavailable — the layout still changes for this visit.
     }
   }
+  // Going to the book list, or to the book before or after: where the question is about, and the book being opened.
+  const [leavingFor, setLeavingFor] = useState<{ href: string; name: string } | null>(null)
+  const [opening, setOpening] = useState<string | null>(null)
+  const requestedFileRef = useRef('')
   const isProcessingAnnotation = useRef(false)
   const [showSaveToGitHubDialog, setShowSaveToGitHubDialog] = useState(false)
   // Trial mode: Save opens a dialog instead of committing (components/TrialSaveDialog.tsx).
@@ -483,6 +493,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       const ghRepo = searchParams.get('gh_repo')
       const ghPath = searchParams.get('gh_path')
       const ghBranch = (searchParams.get('gh_branch') || searchParams.get('branch') || '').trim() || undefined
+      const requested = [ghOwner, ghRepo, ghPath, ghBranch].join('\n')
+      requestedFileRef.current = requested
 
       // Skip if we've already attempted to load this file on the same branch
       if (isInitialLoadComplete &&
@@ -491,12 +503,14 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           currentGitHubFile.repo === ghRepo &&
           currentGitHubFile.path === ghPath &&
           (currentGitHubFile.branch || undefined) === ghBranch) {
+        setOpening(null)
         return
       }
 
       // Signed out too: EditorModeSwitch waited for the session, so the right route is set.
       if (ghOwner && ghRepo && ghPath) {
         // Load GitHub file
+        if (teiDoc) setOpening(ghPath)
         try {
           const q = new URLSearchParams({ owner: ghOwner, repo: ghRepo, path: ghPath })
           if (ghBranch) q.set('ref', ghBranch)
@@ -506,6 +520,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
             if (data.type === 'file') {
               const content = base64ToUtf8(data.content.content)
               let doc = await parseTEIXML(content)
+              // Another file was asked for in the meantime.
+              if (requestedFileRef.current !== requested) return
               const sha: string | undefined = data.content.sha
               openedFileRef.current = { text: content, sha }
               // Edits kept across sign-in: restore them only if the file is still the one they started from.
@@ -533,6 +549,10 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                 t('updateFileCommitMessage', { path: ghPath }),
               ))
               openDocument(doc, !restored)
+              setSelectedZoneId(null)
+              setSelectedLineId(null)
+              insertAnchorRef.current = null
+              setOpening(null)
               if (restored && draftLookupRef.current && !draftLookupRef.current.announced) {
                 draftLookupRef.current.announced = true
                 showSnackbar(tTrial('draftRestored'), 'info', 10000)
@@ -547,6 +567,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                 }
                 setBookmarkOffer(null)
               } else {
+                setCurrentPageIndex(0)
                 // No page in the link: offer the place this browser stopped at. A link with a page is never overridden.
                 const bm = readBookmark(target)
                 const index = bm ? bookmarkPageIndex(bm, doc.pages.map((p) => p.id)) : null
@@ -559,6 +580,15 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         } catch (error) {
           console.error('Error loading GitHub file:', error)
         }
+        if (requestedFileRef.current !== requested) return
+        // The document that was open stays, and so does its address.
+        if (teiDoc && currentGitHubFile) {
+          setOpening(null)
+          showSnackbar(t('openBookFailed', { path: ghPath }), 'error')
+          quietly(() => router.replace(`?${bookQuery(currentGitHubFile)}&page=${currentPageIndex + 1}`, { scroll: false }))
+          return
+        }
+        setOpening(null)
       }
 
       // No default file loading - just set initial load complete
@@ -1311,12 +1341,6 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     setCurrentPageIndex(newPageIndex)
   }
 
-  const handleAddNewLine = () => {
-    if (!teiDoc || !currentPage) return
-    setLeftPanel('text')
-    handleAddNewLineAt(currentPage.lines.length)
-  }
-
   const handleAddNewLineAt = (position: number) => {
     if (!teiDoc || !currentPage) return
 
@@ -1514,11 +1538,12 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
   // Save through the active store: a GitHub file is committed, a local folder
   // is overwritten in place, a zip / pasted document is downloaded.
-  const handleSave = async () => {
-    if (!teiDoc) return
+  /** Whether it was saved. */
+  const handleSave = async (): Promise<boolean> => {
+    if (!teiDoc) return false
     if (readOnly) {
       setShowTrialSaveDialog(true)
-      return
+      return false
     }
     setIsSaving(true)
     try {
@@ -1531,8 +1556,9 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           'success',
         )
       }
+      return true
     } catch (error) {
-      if ((error as Error)?.message === 'UNAUTHORIZED') return // re-auth in progress
+      if ((error as Error)?.message === 'UNAUTHORIZED') return false // re-auth in progress
       console.error('Error saving document:', error)
       if (store.savesInPlace) {
         showSnackbar(
@@ -1540,9 +1566,23 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           'error',
         )
       }
+      return false
     } finally {
       setIsSaving(false)
     }
+  }
+
+  // To the top page, the book list, or the book before or after. With edits to save, the click waits for the answer; in trial
+  // mode there is nothing to save to, and the usual question comes (useLeaveGuard).
+  const handleLeaveBook = (e: MouseEvent, href: string, name: string) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || !unsaved || readOnly || !currentGitHubFile) return
+    e.preventDefault()
+    setLeavingFor({ href, name })
+  }
+  const goToBook = () => {
+    if (!leavingFor) return
+    quietly(() => localeRouter.push(leavingFor.href))
+    setLeavingFor(null)
   }
 
   // Always-available local download of the current TEI — handy for GitHub /
@@ -1688,9 +1728,22 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const saveLabel =
     store.kind === 'github' ? t('commitToGitHub') : store.savesInPlace ? t('saveToFolder') : t('downloadXML')
 
+  // Where there is a book list the number of the book is enough in a narrow bar.
+  const barFileName = currentGitHubFile?.path.split('/').pop() ?? ''
+  const barBookName = statusTarget ? bookNameOf(barFileName) : null
   const openFile = currentGitHubFile ? (
     <>
-      <span className="truncate" title={`${currentGitHubFile.repo} / ${currentGitHubFile.path}`}>{currentGitHubFile.path}</span>
+      <span className="truncate" title={`${currentGitHubFile.repo} / ${currentGitHubFile.path}`}>
+        {barBookName ? (
+          <>
+            <span className="@max-[55rem]:hidden">{currentGitHubFile.path.slice(0, -barFileName.length)}</span>
+            {barBookName}
+            <span className="@max-[55rem]:hidden">{barFileName.slice(barBookName.length)}</span>
+          </>
+        ) : (
+          currentGitHubFile.path
+        )}
+      </span>
       {currentGitHubFile.branch && (
         <span
           data-testid="branch-badge"
@@ -1704,6 +1757,9 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     <span className="truncate" title={localFileName}>{localFileName || 'document.xml'}</span>
   )
 
+  const bookListHref = currentGitHubFile
+    ? booksListHref(currentGitHubFile.owner, currentGitHubFile.repo, currentGitHubFile.branch, folderOf(currentGitHubFile.path))
+    : ''
   const railActive: LeftPanel = panel === 'bookOcr' ? 'ocr' : panel
   const railItems: RailItem<LeftPanel>[] = [
     ...(teiDoc
@@ -1729,7 +1785,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
   const bookControls =
     statusTarget && currentGitHubFile ? (
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col items-start gap-[var(--line-gap,0.5rem)]">
         {teiDoc && (
           <BookStatusSelect
             value={bookStatusShown}
@@ -1747,6 +1803,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
             repo={currentGitHubFile.repo}
             current={bookAssigneeMixed ? undefined : canvasAssignee(allAssignChanges, teiDoc.pages[0]?.id).assignee}
             several={bookAssigneeMixed}
+            align="left"
+            heading={t('bookAssignee')}
             onChange={handleBookAssignee}
             disabledReason={readOnly ? tTrial('saveDisabled') : undefined}
           />
@@ -1757,7 +1815,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   return (
     <div className="flex h-screen bg-[var(--ds-surface)]">
       <EditorRail label={t('leftPanel.label')} items={railItems} active={railActive} onSelect={selectPanel} hidden={view.railHidden} labelsHidden={view.railLabelsHidden}>
-        <Link href="/" title="Utsushi" className={`${railItemClass} [--rail-icon:2rem]`}>
+        <Link href="/" title="Utsushi" onClick={(e) => handleLeaveBook(e, '/', t('topPage'))} className={`${railItemClass} [--rail-icon:2rem]`}>
           <img src="/favicon.svg" alt="Utsushi" className={`w-8 h-8 ${railIconClass}`} />
         </Link>
         {/* Back to the book list this file belongs to; /books finds the list's
@@ -1765,7 +1823,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         {statusTarget && currentGitHubFile && (
           <Link
             title={t('backToBookList')}
-            href={booksListHref(currentGitHubFile.owner, currentGitHubFile.repo, currentGitHubFile.branch, folderOf(currentGitHubFile.path))}
+            href={bookListHref}
+            onClick={(e) => handleLeaveBook(e, bookListHref, t('backToBookList'))}
             className={`${railItemClass} [--rail-icon:2rem] text-lime-700 dark:text-lime-400 hover:bg-[var(--ds-surface-2)]`}
           >
             <span className={`w-8 h-8 flex items-center justify-center rounded-md border-2 border-current bg-white dark:bg-transparent ${railIconClass}`}>
@@ -1777,7 +1836,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         {teiDoc && (
           <button
             type="button"
-            onClick={handleSave}
+            onClick={() => void handleSave()}
             disabled={isSaving}
             aria-label={`${saveLabel.includes(t('save')) ? saveLabel : `${t('save')}: ${saveLabel}`}${unsaved ? ` (${t('unsaved')} ${unsavedEdits})` : ''}`}
             title={readOnly ? trialSaveTitle(tTrial, !!session) : saveLabel}
@@ -1851,8 +1910,31 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           onRedo={handleRedo}
           canUndo={canUndo}
           canRedo={canRedo}
-          onAddLine={handleAddNewLine}
-          file={openFile}
+          file={
+            statusTarget && currentGitHubFile ? (
+              <BookNeighbours book={currentGitHubFile} index={statusTarget.index} reversed={view.pageNavReversed} onLeave={handleLeaveBook}>
+                {openFile}
+              </BookNeighbours>
+            ) : (
+              openFile
+            )
+          }
+          status={
+            statusTarget && (
+              <BookStatusLabel
+                value={bookStatusShown}
+                mixed={bookStatusMixed}
+                statuses={books?.statuses}
+                assignee={
+                  !books?.assignment
+                    ? null
+                    : bookAssigneeMixed
+                      ? tBooks('assigneeSeveral')
+                      : canvasAssignee(allAssignChanges, teiDoc.pages[0]?.id).assignee || tBooks('assigneeNone')
+                }
+              />
+            )
+          }
           pageNav={
             <PageNav
               currentPageIndex={currentPageIndex}
@@ -1913,7 +1995,6 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           )}
           {panel === 'status' && (
             <div className="flex-1 min-w-0 overflow-y-auto p-4 flex flex-col gap-4 bg-[var(--ds-bg)]" data-testid="status-panel">
-              <h2 className="text-lg font-medium text-[var(--ds-fg)]">{t('leftPanel.status')}</h2>
               {bookControls}
             </div>
           )}
@@ -2035,6 +2116,27 @@ function HomeContent({ books }: { books?: EditorBooks }) {
             <p className="text-lg font-medium text-[var(--ds-fg)]">{tLoad('dropHere')}</p>
             <p className="mt-1 text-sm text-[var(--ds-fg-muted)]">{tLoad('dropKinds')}</p>
           </div>
+        </div>
+      )}
+
+      <LeaveBookDialog
+        open={leavingFor !== null}
+        current={currentGitHubFile?.path.split('/').pop() ?? ''}
+        next={leavingFor?.name ?? ''}
+        readings={hasReadings}
+        saving={isSaving}
+        onSave={async () => {
+          if (await handleSave()) goToBook()
+          else setLeavingFor(null)
+        }}
+        onDiscard={goToBook}
+        onStay={() => setLeavingFor(null)}
+      />
+
+      {/* Nothing typed into the present book now would be kept. */}
+      {opening && (
+        <div role="status" data-testid="opening-book" className="fixed inset-0 z-[90] flex items-center justify-center bg-black/20 cursor-wait">
+          <p className="rounded-lg bg-[var(--ds-bg)] px-6 py-4 text-[var(--ds-fg)] shadow-lg">{t('openingBook', { path: opening })}</p>
         </div>
       )}
 

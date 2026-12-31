@@ -55,10 +55,10 @@ export function BookStatusSelect({
   }
 
   return (
-    <div className="flex items-center gap-1.5 flex-shrink-0 text-sm" data-testid="book-status">
-      <label className="flex items-center gap-1.5">
-      <span className="whitespace-nowrap">{te('bookStatus')}</span>
+    <div className="flex flex-wrap [flex-direction:var(--line,column)] [align-items:var(--line-align,flex-start)] gap-x-4 gap-y-2 text-sm" data-testid="book-status">
+      <h2 className="text-lg font-medium text-[var(--ds-fg)]">{te('bookStatus')}</h2>
       <select
+        aria-label={te('bookStatus')}
         value={mixed ? 'mixed' : (value ?? 'unset')}
         disabled={saving || !!disabledReason}
         title={disabledReason}
@@ -84,9 +84,8 @@ export function BookStatusSelect({
         ))}
       </select>
       {saving && <span className="whitespace-nowrap text-[var(--ds-fg-muted)]">{te('bookStatusSaving')}</span>}
-      {!saving && changed && <StatusChangeLabel by={changed.by ?? changed.who} at={changed.when} className="max-w-40" />}
-      </label>
-      {history && <StatusHistoryButton changes={history} statuses={statuses} />}
+      {!saving && changed && <StatusChangeLabel by={changed.by ?? changed.who} at={changed.when} className="max-w-full" />}
+      {history && <StatusHistoryButton changes={history} statuses={statuses} align="left" />}
     </div>
   )
 }
