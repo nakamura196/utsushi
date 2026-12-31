@@ -1302,6 +1302,12 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const handlePageChange = (newPageIndex: number) => {
     setExpandedLineId(null)
     insertAnchorRef.current = null
+    // The selection belongs to the page it was made on. Kept after a page change, Delete would remove a region of the
+    // page that is no longer on screen. (Continuing from the bookmark does not come here: it selects a line itself.)
+    if (newPageIndex !== currentPageIndex) {
+      setSelectedZoneId(null)
+      setSelectedLineId(null)
+    }
     setCurrentPageIndex(newPageIndex)
   }
 
