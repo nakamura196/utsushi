@@ -621,3 +621,17 @@ Not checked yet: a full day of production analytics after the cutover (only tail
 - Pitfall: Cloudflare's bot check ("Just a moment...") stops curl on the HTML pages and, after a few loads, headless
   Chromium too, so e2e runs against production fail for no fault of the app. Use an ordinary Chrome.
 - Pitfall: the overview and the round buttons are at opacity 0 until the pointer is over the image. That is not "hidden".
+
+## 2026-12-31 deploy (#165)
+
+- Deployed 2026-12-31 20:40 UTC (2027-01-01 05:40 JST) from origin/main 9f16749 in a clean worktree: version
+  4216a1cc-0b8f-4e64-a5fb-047e684bec30; previous version 51c4143c-0790-4390-9002-b58a68344ad6 (rollback target).
+  New for users: four line spacings and a clearer selected line, a setting for the wheel over the image, the count of
+  unsaved edits as the distance from the last save, holding + and - to zoom, shorter names for the region buttons, and
+  the fix for the overview that came back as a black square. #166 (ws, js-yaml) changes nothing for users.
+- Before merging, on the production-like build: 48 of 49 e2e tests, and `pnpm smoke:browser` 2/2 (save, then
+  squash-save, on the test repository). The old spacing choices map as intended (0, 1, 2 to 1, 2, 3).
+- Checked on production, signed out: three served files (main JS, editor JS, CSS) are identical to the build, and 21 e2e
+  tests pass in headless Chromium (no bot check this time). Not checked: signing in and saving on production.
+- Pitfall: `fast-paging.spec.ts` passes only on the dev server. It waits for `annotorious_openseadragon*.js`, but the
+  build names the file `annotorious-openseadragon.es-*.js`, so on a build it times out for no fault of the app.
