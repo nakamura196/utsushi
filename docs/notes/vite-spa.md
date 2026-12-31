@@ -635,3 +635,19 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   tests pass in headless Chromium (no bot check this time). Not checked: signing in and saving on production.
 - Pitfall: `fast-paging.spec.ts` passes only on the dev server. It waits for `annotorious_openseadragon*.js`, but the
   build names the file `annotorious-openseadragon.es-*.js`, so on a build it times out for no fault of the app.
+
+## 2026-12-31 deploy (#167)
+
+- Deployed 2026-12-31 22:11 UTC (2027-01-01 07:11 JST) from origin/main 5fb9443 in a clean worktree: version
+  e231f5ed-c7cb-4c59-aee1-8c65ee2f6738; previous version 4216a1cc-0b8f-4e64-a5fb-047e684bec30 (rollback target).
+  New for users: turning the page clears the selected region and line, so Delete no longer removes a region of the page
+  before.
+- The first version of the PR cleared the selection in an effect on the page number. That also ran after "continue from
+  page N" and dropped the line the bookmark had just selected. The clearing now sits in the page-turn handler, and
+  `e2e/bookmark-line.spec.ts` covers the bookmark.
+- Before merging: on the production-like build 57 e2e tests passed and 2 were skipped; `fast-paging` passed on the dev
+  server, and `pnpm smoke:browser` 2/2 (save, then squash-save, on the test repository).
+- Checked on production, signed out: three served files (main JS, editor JS, CSS) are identical to the build, and 15 e2e
+  tests pass in headless Chromium, the two for this change included. Not checked: signing in and saving on production.
+- Pitfall: the pre-push hook runs `pnpm run build` and overwrites `dist/` without the production model URL. Run
+  `pnpm build:cf` again after a push, before testing the build.
