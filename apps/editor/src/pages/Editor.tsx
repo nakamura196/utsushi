@@ -71,10 +71,9 @@ import { EditorBar } from '@/components/editor/EditorBar'
 import { PaneSplitter } from '@/components/editor/PaneSplitter'
 import { lineTypesOf } from '@/lib/line-types'
 import { useEditorView } from '@/lib/use-editor-view'
-import { wheelPan } from '@/lib/wheel-pan'
 import { panIntoView } from '@/lib/viewer-pan'
 import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
-import { editsApart, useHistory } from '@/lib/useHistory'
+import { useHistory } from '@/lib/useHistory'
 
 // Above and below, the text needs a height of its own: without one it takes that of its content, and nothing in it scrolls.
 const LAYOUT_CLASSES = {
@@ -103,8 +102,7 @@ type LeftPanel = 'text' | 'ocr' | 'bookOcr' | 'status' | 'file' | 'settings' | '
 /** Shows or hides the overview and the round buttons of an OpenSeadragon viewer. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function showImageParts(viewer: any, { overview, buttons }: { overview: boolean; buttons: boolean }) {
-  // Not display: none. The overview measures itself when the viewer changes size, and would be left at 1 x 1 pixel.
-  if (viewer.navigator) viewer.navigator.element.style.visibility = overview ? '' : 'hidden'
+  if (viewer.navigator) viewer.navigator.element.style.display = overview ? '' : 'none'
   if (viewer.buttonGroup) viewer.buttonGroup.element.style.display = buttons ? '' : 'none'
 }
 
@@ -200,7 +198,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const [localFileName, setLocalFileName] = useState<string>('')
   // The document as it was opened or last saved; null when what is open is saved nowhere.
   const [savedDoc, setSavedDoc] = useState<TEIDocument | null>(null)
-  const [savedEdits, setSavedEdits] = useState<number[]>([]) // the edits in the saved version
+  const [savedEdits, setSavedEdits] = useState(0) // how many edits the saved version had
   const textView = useTextView()
   const view = useEditorView()
   const panesRef = useRef<HTMLDivElement>(null)
@@ -238,15 +236,14 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     cancelOcr()
     loadTeiDoc(opened)
     setSavedDoc(saved ? opened : null)
-    setSavedEdits([])
+    setSavedEdits(0)
     // The viewer is rebuilt only for another image, and this may be the same one.
     setCanvasResyncToken((n) => n + 1)
     setDocumentSerial((n) => n + 1)
     setLeftPanel('text')
   }
   const unsaved = !!teiDoc && teiDoc !== savedDoc
-  // Steps from the saved version, also after undoing past it. A restored draft differs without an edit.
-  const unsavedEdits = Math.max(1, editsApart(savedEdits, edits))
+  const unsavedEdits = Math.max(1, edits - savedEdits) // shown only while something is unsaved
   // Readings take minutes to make, so leaving asks for them as it does for edits.
   const [hasReadings, setHasReadings] = useState(false)
   const losesWork = unsaved || hasReadings
@@ -665,9 +662,6 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     if (viewerRef.current) showImageParts(viewerRef.current, imagePartsRef.current)
   }, [view.overviewHidden, view.imageButtonsHidden])
 
-  const wheelPansRef = useRef(false)
-  wheelPansRef.current = view.wheelPans
-
   // Initialize OpenSeadragon viewer when page changes
   useEffect(() => {
     if (!containerRef.current || !currentPage?.graphic?.url) return
@@ -703,7 +697,6 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         navigatorPosition: 'BOTTOM_RIGHT',
         showRotationControl: true,
         animationTime: 0.5,
-        zoomPerSecond: 2, // holding the + or - button; the default (1) does nothing
         minZoomLevel: 0.5,
         maxZoomLevel: 10,
         gestureSettingsMouse: {
@@ -713,20 +706,6 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
       viewerRef.current = viewer
       showImageParts(viewer, imagePartsRef.current)
-
-      // Heard before the viewer, which only zooms and skips turns that come fast.
-      viewer.container.addEventListener(
-        'wheel',
-        (e: WheelEvent) => {
-          const move = viewer.navigator?.element.contains(e.target as Node) ? null : wheelPan(e, wheelPansRef.current)
-          if (!move) return
-          e.preventDefault()
-          e.stopPropagation()
-          viewer.viewport.panBy(viewer.viewport.deltaPointsFromPixels(new OpenSeadragon.default.Point(move.x, move.y)))
-          viewer.viewport.applyConstraints()
-        },
-        { capture: true, passive: false },
-      )
 
       // A click beside the regions leaves the other panels for the text. On a region it
       // only does so where the selection has no use: the OCR panel reads the selected one.
@@ -1249,6 +1228,13 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     // that ran this same reconciler.
     handleAnnotationDelete({ id })
   }
+
+  // The selection belongs to the page it was made on. Kept after a page change, Delete would remove a region of the
+  // page that is no longer on screen.
+  useEffect(() => {
+    setSelectedZoneId(null)
+    setSelectedLineId(null)
+  }, [currentPageIndex])
 
   // Delete / Backspace removes the selected rectangle — but never while the
   // caret is in a text field (line editing, manual transcription, etc.).
@@ -1782,12 +1768,6 @@ function HomeContent({ books }: { books?: EditorBooks }) {
             <span className={railLabelClass}>{isSaving ? t('saving') : t('save')}</span>
             {/* The line is always there, so that the buttons below stay where they are. */}
             <span className={railNoteClass}>{unsaved ? `${t('unsaved')} ${unsavedEdits}` : '\u00a0'}</span>
-            {/* Without the names there is only room for the number. */}
-            {unsaved && (
-              <span aria-hidden data-testid="unsaved-count" className="hidden group-data-[labels=off]/rail:block absolute top-[calc(50%+0.7rem)] text-[10px] leading-none font-medium">
-                {unsavedEdits}
-              </span>
-            )}
           </button>
         )}
       </EditorRail>
