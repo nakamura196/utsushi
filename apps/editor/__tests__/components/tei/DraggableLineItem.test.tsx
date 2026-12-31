@@ -107,7 +107,7 @@ describe('DraggableLineItem — selection highlight', () => {
   it('highlights the line when selectedLineId matches its corresp', () => {
     renderItem({ ...baseLine, corresp: '#z1' }, vi.fn(), '#z1')
     const row = screen.getByText('original text').closest('[data-line-key]')
-    expect(row).toHaveClass('bg-[var(--ds-surface-2)]')
+    expect(row).toHaveClass('bg-blue-100')
     expect(row).toHaveClass('border-[var(--ds-primary)]')
   })
 

@@ -4,7 +4,8 @@ Every screen shows the page image in the same image viewer.
 
 ## Controls
 
-- Zoom with the mouse wheel or a pinch.
+- Zoom with the mouse wheel or a pinch. In the OCR correction screen, "Settings" can make the wheel move the image up and down instead.
+- The + and - buttons zoom too. Hold one down to keep zooming until you let go.
 - Drag to move the image.
 - Rotate the image with the rotate buttons.
 - Show the image full screen with the full-page button.

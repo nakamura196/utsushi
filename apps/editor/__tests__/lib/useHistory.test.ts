@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react'
-import { useHistory } from '@/lib/useHistory'
+import { editsApart, useHistory } from '@/lib/useHistory'
 
 describe('useHistory', () => {
   it('starts with no undo/redo available', () => {
@@ -37,16 +37,46 @@ describe('useHistory', () => {
     expect(result.current.canRedo).toBe(false)
   })
 
-  it('counts edits, not undo and redo, and starts again with a new document', () => {
+  it('counts edits, takes them off on undo, and starts again with a new document', () => {
     const { result } = renderHook(() => useHistory(0))
     act(() => result.current.set(1))
     act(() => result.current.set(1)) // changes nothing
     act(() => result.current.set(2))
+    expect(result.current.edits).toHaveLength(2)
+    act(() => result.current.undo())
+    expect(result.current.edits).toHaveLength(1)
+    act(() => result.current.redo())
+    expect(result.current.edits).toHaveLength(2)
+    act(() => result.current.reset(5))
+    expect(result.current.edits).toHaveLength(0)
+  })
+
+  it('tells how far a value is from the saved one, on whichever side of it', () => {
+    const { result } = renderHook(() => useHistory('a'))
+    const edit = (value: string) => act(() => result.current.set(value))
+    const apart = () => editsApart(saved, result.current.edits)
+    edit('b')
+    edit('c')
+    edit('d')
+    const saved = result.current.edits
+    expect(apart()).toBe(0)
+    act(() => result.current.undo())
+    expect(apart()).toBe(1)
+    act(() => result.current.undo())
+    expect(apart()).toBe(2)
+    act(() => result.current.redo())
+    act(() => result.current.redo())
+    expect(apart()).toBe(0)
+    // Two back and two others: four steps, although there are as many edits as when it was saved.
+    act(() => result.current.undo())
+    act(() => result.current.undo())
+    edit('x')
+    expect(apart()).toBe(3)
+    edit('y')
+    expect(apart()).toBe(4)
     act(() => result.current.undo())
     act(() => result.current.redo())
-    expect(result.current.edits).toBe(2)
-    act(() => result.current.reset(5))
-    expect(result.current.edits).toBe(0)
+    expect(apart()).toBe(4)
   })
 
   it('accepts a functional updater', () => {

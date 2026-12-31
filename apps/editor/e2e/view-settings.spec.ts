@@ -29,6 +29,19 @@ test('the overview and the buttons on the image can be put away, also on the nex
   expect((await overview.boundingBox())!.width).toBeGreaterThan(20)
 })
 
+test('an overview put away while the image changes size comes back whole', async ({ page }) => {
+  await page.goto('/ja/editor?sample=english&page=1')
+  await expect(page.locator('.a9s-gl-canvas')).toHaveCount(1)
+  await page.getByTestId('left-tab-settings').click()
+  const overview = page.getByRole('group', { name: /全体表示/ })
+  await overview.getByRole('button', { name: '隠す' }).click()
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await page.waitForTimeout(500)
+  await overview.getByRole('button', { name: '表示' }).click()
+  await page.waitForTimeout(500)
+  expect((await page.locator('.navigator .displayregion').boundingBox())!.width).toBeGreaterThan(50)
+})
+
 test('the hidden left menu goes away after a choice, but not from under the keyboard', async ({ page }) => {
   await page.goto('/ja/editor?sample=english&page=1')
   await page.getByTestId('left-tab-settings').click()
@@ -61,7 +74,13 @@ test('in a narrow window the bar has two rows, with the regions at the right', a
   expect(middle(undo)).toBeLessThan(next.y)
   expect(bar.height).toBeLessThan(80)
   expect(bar.x + bar.width - (add.x + add.width)).toBeLessThan(16)
-  await expect(page.getByTestId('add-region-button')).toHaveText('+ 領域追加', { useInnerText: true })
+  // The file name follows the buttons; the page turning is next to the regions.
+  const name = (await page.getByTestId('editor-bar').getByRole('heading').boundingBox())!
+  const last = (await page.getByRole('button', { name: '最後に追加' }).boundingBox())!
+  expect(Math.abs(middle(name) - middle(last))).toBeLessThan(4)
+  expect(name.x - (last.x + last.width)).toBeLessThan(16)
+  expect(remove.x - (next.x + next.width)).toBeLessThan(24)
+  await expect(page.getByTestId('add-region-button')).toHaveText('領域追加', { useInnerText: true })
 })
 
 test('with a little more room the file name is over the page turning, in the middle', async ({ page }) => {
@@ -76,4 +95,23 @@ test('with a little more room the file name is over the page turning, in the mid
   expect(name.y + name.height).toBeLessThanOrEqual(next.y)
   expect(bar.height).toBeLessThan(80)
   expect(add.x).toBeGreaterThan(next.x + next.width)
+})
+
+test('the sample in the settings is as high as the lines in the list, and beside the choices if there is room', async ({ page }) => {
+  await page.goto('/ja/editor?sample=english&page=1')
+  const preview = page.getByTestId('text-preview')
+  const height = async (row: ReturnType<typeof page.locator>) => (await row.boundingBox())!.height
+  for (const name of ['中', '大', '特大']) {
+    await page.getByTestId('left-tab-settings').click()
+    await page.getByRole('button', { name: `行間: ${name}`, exact: true }).click()
+    const sample = await height(preview.locator('> div').first())
+    await page.getByTestId('left-tab-text').click()
+    // The first line of the sample is short enough for one row.
+    expect(Math.abs(sample - (await height(page.locator('[data-line-key]').first())))).toBeLessThan(2)
+  }
+  await page.getByTestId('left-tab-settings').click()
+  await page.getByRole('button', { name: '行間: 小', exact: true }).click()
+  expect(await height(preview.locator('> div').first())).toBeLessThan(32)
+  const choices = (await page.getByRole('group', { name: '行間' }).boundingBox())!
+  expect((await preview.boundingBox())!.x).toBeGreaterThan(choices.x + choices.width)
 })

@@ -11,8 +11,8 @@ interface LineInsertButtonProps {
   spacing?: LineSpacing
 }
 
-export function LineInsertButton({ onClick, position, spacing = 2 }: LineInsertButtonProps) {
-  const compact = spacing < 2
+export function LineInsertButton({ onClick, position, spacing = 3 }: LineInsertButtonProps) {
+  const compact = spacing < 3
   const t = useTranslations('Editor')
   return (
     <div className={compact ? 'relative h-0 z-10' : `relative ${position === 'before' ? '-mt-2 mb-2' : 'mt-2 -mb-2'}`}>

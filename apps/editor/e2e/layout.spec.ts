@@ -37,7 +37,10 @@ test('2-column layout: zone column removed, controls relocated', async ({ page }
   await expect(page.getByTestId('line-ocr-button').first()).toBeVisible()
 
   // The drawing toggle lives by the image; "ページOCR" is NOT duplicated there.
-  await expect(page.getByRole('button', { name: /\+ 領域を追加|描画を停止/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^領域追加$|描画を停止/ })).toBeVisible()
+  // The short name at any width; the full one is the tooltip.
+  await expect(page.getByTestId('delete-region-button')).toHaveText('領域削除')
+  await expect(page.getByTestId('delete-region-button')).toHaveAttribute('title', '選択した領域を削除')
 
   await page.screenshot({ path: 'e2e/.artifacts/layout-2col.png' })
 })
@@ -49,7 +52,7 @@ test('settings apply to the text; the file panel downloads and opens', async ({ 
   const size = () => line.locator('p').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize))
   const before = await size()
   await page.getByTestId('left-tab-settings').click()
-  await page.getByRole('button', { name: '特大' }).click()
+  await page.getByRole('button', { name: '特大', exact: true }).click()
   await page.getByTestId('left-tab-text').click()
   expect(await size()).toBeGreaterThan(before)
 
