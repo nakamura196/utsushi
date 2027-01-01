@@ -12,6 +12,7 @@ import {
   type Bundle,
   type FSDirHandle,
 } from './bundle'
+import { base64ToUtf8 } from './base64'
 import { fetchGitHubAPI } from './github-fetch'
 
 export type DocumentStoreKind = 'local-folder' | 'zip' | 'memory' | 'github'
@@ -113,7 +114,37 @@ export interface GitHubFileRef {
   branch?: string
 }
 
-/** A document backed by a GitHub file. `save()` commits to the repository. */
+/** The file on GitHub holds another text than the one these edits started from; nothing was written. */
+export class FileChangedError extends Error {
+  constructor(path: string) {
+    super(`${path} was changed on GitHub after it was opened`)
+    this.name = 'FileChangedError'
+  }
+}
+
+/** The wait before a file is read again that GitHub has answered with too old a text for. */
+const REREAD_MS = 1500
+
+const HEADER_END = '</teiHeader>'
+
+/** The file from the end of its header on, whatever the spaces around the tags; null without a header. */
+function bodyOf(xml: string): string | null {
+  const at = xml.indexOf(HEADER_END)
+  return at < 0 ? null : xml.slice(at + HEADER_END.length).replace(/[ \t\r\n]*([<>])[ \t\r\n]*/g, '$1')
+}
+
+/** `xml` with everything up to the end of the header as it is in `current`. */
+function withHeaderOf(xml: string, current: string): string {
+  return current.slice(0, current.indexOf(HEADER_END)) + xml.slice(xml.indexOf(HEADER_END))
+}
+
+/**
+ * A document backed by a GitHub file. `save()` commits to the repository.
+ *
+ * `opened` is the text the edits start from. Someone else may have changed the file since: if only its header
+ * is another one (the status, the assignee or the list of line types, all written without this editor knowing),
+ * that header is kept and the text saved with it. If the text or the regions are others, nothing is written.
+ */
 export class GitHubDocumentStore implements DocumentStore {
   readonly kind = 'github' as const
   readonly savesInPlace = true
@@ -122,23 +153,50 @@ export class GitHubDocumentStore implements DocumentStore {
   constructor(
     readonly ref: GitHubFileRef,
     private readonly commitMessage: string,
+    private opened?: string,
   ) {}
+
+  /** Another XML was put in place of the file's: its own header is to be saved. */
+  ownHeader = false
+
+  /** What the file held before the last save here. */
+  private before?: string
+
+  /** The text the edits start from: as opened, then as last saved. */
+  get base(): string | undefined {
+    return this.opened
+  }
 
   get fileName(): string {
     return this.ref.path.split('/').pop() || 'document.xml'
   }
 
-  async save(xml: string): Promise<void> {
+  /** The file as GitHub has it now, with the blob SHA that a commit needs. */
+  private async read(): Promise<{ text: string; sha?: string }> {
     const { owner, repo, path, branch } = this.ref
-
-    // A commit needs the blob's current SHA on the target branch.
     const q = new URLSearchParams({ owner, repo, path })
     if (branch) q.set('ref', branch)
     const getRes = await fetchGitHubAPI(`/api/github/files?${q.toString()}`)
     if (getRes.status === 401) throw new Error('UNAUTHORIZED')
     if (!getRes.ok) throw new Error('Failed to read the current GitHub file')
-    const fileData = await getRes.json()
-    const sha = fileData.content?.sha
+    const { content } = await getRes.json()
+    return { text: this.opened === undefined ? '' : base64ToUtf8(content?.content ?? ''), sha: content?.sha }
+  }
+
+  async save(xml: string): Promise<void> {
+    const { owner, repo, path, branch } = this.ref
+    let file = await this.read()
+    // Right after a save GitHub may still answer with the file as it was before it. That is no one else's work.
+    for (let i = 0; i < 2 && this.before !== undefined && file.text === this.before && file.text !== this.opened; i++) {
+      await new Promise((done) => setTimeout(done, REREAD_MS))
+      file = await this.read()
+    }
+    const { text: current, sha } = file
+    let content = xml
+    if (this.opened !== undefined) {
+      if (current !== this.opened && (bodyOf(current) === null || bodyOf(current) !== bodyOf(this.opened))) throw new FileChangedError(path)
+      if (!this.ownHeader && bodyOf(xml) !== null && bodyOf(current) !== null) content = withHeaderOf(xml, current)
+    }
 
     const putRes = await fetchGitHubAPI('/api/github/files', {
       method: 'PUT',
@@ -147,7 +205,7 @@ export class GitHubDocumentStore implements DocumentStore {
         owner,
         repo,
         path,
-        content: xml,
+        content,
         message: this.commitMessage,
         sha,
         ...(branch ? { branch } : {}),
@@ -157,6 +215,11 @@ export class GitHubDocumentStore implements DocumentStore {
     })
     if (putRes.status === 401) throw new Error('UNAUTHORIZED')
     if (!putRes.ok) throw new Error('Failed to commit to GitHub')
+    if (this.opened !== undefined) {
+      this.before = current
+      this.opened = content
+    }
+    this.ownHeader = false
   }
 
   dispose(): void {

@@ -80,6 +80,15 @@ export class MockGitHub {
     return this.repos.get(`${owner}/${repo}`)?.files()[path]
   }
 
+  /** A commit by someone else, made without the page. */
+  edit(owner: string, repo: string, path: string, change: (text: string) => string): void {
+    const r = this.repos.get(`${owner}/${repo}`)!
+    const n = ++r.n
+    r.trees.set(`t${n}`, { ...r.files(), [path]: change(r.files()[path]) })
+    r.commitTree.set(`c${n}`, `t${n}`)
+    r.head = `c${n}`
+  }
+
   async install(page: Page): Promise<void> {
     await page.route('**/api/auth/session', (route) =>
       json(route, { user: { login: this.user, name: 'Tester', email: null, image: null } }),

@@ -217,7 +217,8 @@
       "bookDoneLostTypes": "{count} ページを差し替えました。まだ保存していません。{pages} ページでは、行に付いていた種類を引き継げない所がありました。",
       "busy": "OCR を実行しています。終わるか止めてから、もう一度お試しください。",
       "zoneGone": "読んでいる間に領域が無くなったため、結果を入れませんでした。",
-      "lostTypes": "行に付いていた種類を引き継げない所が {count} 行ありました。"
+      "lostTypes": "行に付いていた種類を引き継げない所が {count} 行ありました。",
+      "zoneNothing": "文字を読み取れませんでした。本文は変えていません。"
     },
     "type": "タイプ",
     "subtype": "サブタイプ",
@@ -334,7 +335,8 @@
     "ocrTabs": {
       "ocr": "このページ",
       "bookOcr": "まとめて"
-    }
+    },
+    "savedWithUntranscribed": "未翻刻の領域が {count} 件あります（{pages} ページ）。"
   },
   "Common": {
     "loading": "読み込み中...",
@@ -974,6 +976,15 @@
     "assignmentNotSet": "{path} の担当者を書き込めませんでした: {detail}",
     "canvasNotSet": "{path} のページの状態・担当者を設定できませんでした: {detail}",
     "bookNotRead": "{path} を読めませんでした: {detail}"
+  },
+  "KeepEdits": {
+    "changedTitle": "保存しませんでした",
+    "changedBody": "この本は、開いたあとに別の画面で保存されています。上書きしないように止めました。直した内容は、まだこの画面に残っています。XML をダウンロードして控えを取ってから、ページを開き直し、直した所をもう一度入れてください。",
+    "signInTitle": "サインインが切れました",
+    "signInBody": "直した内容の控えを、このブラウザに残せませんでした。サインインの画面に移ると、保存していない変更は失われます。先に XML をダウンロードしてください。",
+    "downloadXml": "XML をダウンロード",
+    "goToSignIn": "サインインの画面へ",
+    "close": "閉じる"
   },
   "Trial": {
     "label": "試用中",

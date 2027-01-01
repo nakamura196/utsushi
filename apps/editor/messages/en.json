@@ -217,7 +217,8 @@
       "bookDoneLostTypes": "{count, plural, one {# page} other {# pages}} replaced. Not saved yet. Some line types could not be carried over on pages {pages}.",
       "busy": "OCR is running. Try again when it has finished or been stopped.",
       "zoneGone": "The region was removed during the reading, so the result was not used.",
-      "lostTypes": "{count, plural, one {The type of # line} other {The types of # lines}} could not be carried over."
+      "lostTypes": "{count, plural, one {The type of # line} other {The types of # lines}} could not be carried over.",
+      "zoneNothing": "Nothing could be read. The text is unchanged."
     },
     "type": "Type",
     "subtype": "Subtype",
@@ -334,7 +335,8 @@
     "ocrTabs": {
       "ocr": "This page",
       "bookOcr": "Many pages"
-    }
+    },
+    "savedWithUntranscribed": "{count, plural, =1 {1 region is} other {# regions are}} still untranscribed (page {pages})."
   },
   "Common": {
     "loading": "Loading...",
@@ -974,6 +976,15 @@
     "assignmentNotSet": "The assignee of {path} could not be set: {detail}",
     "canvasNotSet": "The status or assignee of pages in {path} could not be set: {detail}",
     "bookNotRead": "{path} could not be read: {detail}"
+  },
+  "KeepEdits": {
+    "changedTitle": "Not saved",
+    "changedBody": "This book was saved from another screen after you opened it, and saving would overwrite that. Your changes are still on this screen. Download the XML to keep a copy, then open the page again and make your changes there once more.",
+    "signInTitle": "Your sign-in has run out",
+    "signInBody": "This browser could not keep a copy of your changes. If you go to the sign-in page, the changes you have not saved are lost. Download the XML first.",
+    "downloadXml": "Download XML",
+    "goToSignIn": "Go to sign-in",
+    "close": "Close"
   },
   "Trial": {
     "label": "Trial",

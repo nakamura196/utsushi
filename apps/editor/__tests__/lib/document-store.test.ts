@@ -4,6 +4,7 @@ import {
   LocalFolderStore,
   ZipStore,
   MemoryStore,
+  FileChangedError,
   GitHubDocumentStore,
   createStoreFromBundle,
 } from '@/lib/document-store'
@@ -198,6 +199,57 @@ describe('GitHubDocumentStore', () => {
       message: 'Update tei/sample.xml',
       sha: 'SHA123',
       squashConsecutive: true,
+    })
+  })
+
+  describe('when the file may have been changed since it was opened', () => {
+    const file = (status: string, text: string, indent = '  ') => `<?xml version="1.0"?>\n<TEI><teiHeader>${status}</teiHeader>\n${indent}<text><p>${text}</p></text>\n</TEI>`
+    const opened = file('todo', '甲')
+    const save = async (current: string, mine: string, setUp?: (s: GitHubDocumentStore) => void) => {
+      mockedFetch
+        .mockResolvedValueOnce(fakeResponse(200, { content: { sha: 'NOW', content: Buffer.from(current, 'utf8').toString('base64') } }))
+        .mockResolvedValueOnce(fakeResponse(200))
+      const store = new GitHubDocumentStore(ref, 'm', opened)
+      setUp?.(store)
+      await store.save(mine)
+      return { store, written: JSON.parse(mockedFetch.mock.calls[1][1].body).content as string }
+    }
+
+    it('writes nothing over another text', async () => {
+      await expect(save(file('todo', '乙'), file('todo', '丙'))).rejects.toThrow(FileChangedError)
+      expect(mockedFetch).toHaveBeenCalledTimes(1)
+    })
+    it('keeps the header someone else wrote, and saves the text with it', async () => {
+      const { store, written } = await save(file('done', '甲'), file('todo', '丙'))
+      expect(written).toBe(file('done', '丙'))
+      expect(store.base).toBe(written) // the next save starts from it
+    })
+    it('takes other spaces between the tags for the same text', async () => {
+      const { written } = await save(file('done', '甲', '\t\t'), file('todo', '丙'))
+      expect(written).toBe(file('done', '丙'))
+    })
+    it('reads again when GitHub still answers with the file as it was before the last save', async () => {
+      vi.useFakeTimers()
+      const answer = (text: string, sha: string) => fakeResponse(200, { content: { sha, content: Buffer.from(text, 'utf8').toString('base64') } })
+      const second = file('todo', '乙')
+      mockedFetch
+        .mockResolvedValueOnce(answer(opened, 'S1'))
+        .mockResolvedValueOnce(fakeResponse(200))
+        .mockResolvedValueOnce(answer(opened, 'S1'))
+        .mockResolvedValueOnce(answer(second, 'S2'))
+        .mockResolvedValueOnce(fakeResponse(200))
+      const store = new GitHubDocumentStore(ref, 'msg', opened)
+      await store.save(second)
+      const saving = store.save(file('todo', '丙'))
+      await vi.runAllTimersAsync()
+      await saving
+      vi.useRealTimers()
+      expect(JSON.parse(mockedFetch.mock.calls[4][1].body)).toMatchObject({ sha: 'S2', content: file('todo', '丙') })
+    })
+    it('saves the header of an XML put in place of the file', async () => {
+      const { store, written } = await save(opened, file('new', '丙'), (s) => (s.ownHeader = true))
+      expect(written).toBe(file('new', '丙'))
+      expect(store.ownHeader).toBe(false)
     })
   })
 
