@@ -347,6 +347,13 @@
     "help": "使い方",
     "news": "お知らせ"
   },
+  "StaleVersion": {
+    "pageTitle": "画面を読み込めませんでした",
+    "pageBody": "新しい版が公開された可能性があります。ページを再読み込みしてください。",
+    "notice": "画面の一部を読み込めませんでした。新しい版が公開された可能性があります。保存していない修正があるときは、保存してから、ページを再読み込みしてください。",
+    "reload": "再読み込み",
+    "close": "閉じる"
+  },
   "LanguageSwitcher": {
     "switchLanguage": "言語を切り替え",
     "currentLanguage": "現在の言語: {language}"
