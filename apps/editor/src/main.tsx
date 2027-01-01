@@ -7,7 +7,10 @@ import './globals.css'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 import AuthSessionProvider from '@/components/providers/SessionProvider'
 import { SnackbarProvider } from '@/contexts/SnackbarContext'
+import { watchMissingFiles } from '@/lib/stale-version'
 import { router } from './routes'
+
+watchMissingFiles()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

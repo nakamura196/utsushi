@@ -14,6 +14,7 @@ import NewsDetail from './pages/NewsDetail'
 import Simple from './pages/Simple'
 // Small: picks OCR or genetic mode from the repository and lazy-loads that editor.
 import EditorModeSwitch from './pages/EditorModeSwitch'
+import { MissingPage } from '@/components/StaleVersion'
 // Book view of book-based modes (genetic); its own chunk, never loaded by OCR users.
 const Books = lazy(() => import('./pages/Books'))
 // The documentation holds all the Markdown text, so it is its own chunk too.
@@ -72,10 +73,11 @@ export const router = createBrowserRouter([
     element: <LocaleLayout />,
     children: [
       { index: true, element: <Home /> },
-      { path: 'editor', element: <EditorModeSwitch /> },
+      { path: 'editor', errorElement: <MissingPage />, element: <EditorModeSwitch /> },
       { path: 'github', element: <GitHub /> },
       {
         path: 'books',
+        errorElement: <MissingPage />,
         element: (
           <Suspense fallback={<div className="flex items-center justify-center h-screen">Loading...</div>}>
             <Books />
@@ -84,6 +86,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'docs/*',
+        errorElement: <MissingPage />,
         element: (
           <Suspense fallback={<div className="flex items-center justify-center h-screen">Loading...</div>}>
             <Docs />

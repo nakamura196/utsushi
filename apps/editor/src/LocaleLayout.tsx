@@ -8,6 +8,7 @@ import en from '@/messages/en.json'
 import ja from '@/messages/ja.json'
 import { detectLocale, isLocale, type Locale } from './i18n/routing'
 import { GitHubNotices } from '@/components/GitHubNotices'
+import { MissingFileNotice } from '@/components/StaleVersion'
 
 const MESSAGES: Record<Locale, AbstractIntlMessages> = { en, ja }
 
@@ -27,6 +28,7 @@ export function LocaleLayout() {
   return (
     <IntlProvider locale={locale} messages={MESSAGES[locale]} timeZone="Asia/Tokyo">
       <GitHubNotices />
+      <MissingFileNotice />
       <Outlet />
     </IntlProvider>
   )

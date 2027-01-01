@@ -347,6 +347,13 @@
     "help": "Help",
     "news": "News"
   },
+  "StaleVersion": {
+    "pageTitle": "This page could not be loaded",
+    "pageBody": "A new version may have been released. Please reload the page.",
+    "notice": "Part of this page could not be loaded. A new version may have been released. Save any unsaved changes, then reload the page.",
+    "reload": "Reload",
+    "close": "Close"
+  },
   "LanguageSwitcher": {
     "switchLanguage": "Switch language",
     "currentLanguage": "Current language: {language}"
