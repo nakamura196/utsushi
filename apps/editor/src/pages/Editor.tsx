@@ -198,7 +198,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   // Going to the book list, or to the book before or after: where the question is about, and the book being opened.
   const [leavingFor, setLeavingFor] = useState<{ href: string; name: string } | null>(null)
   const [opening, setOpening] = useState<string | null>(null)
-  const requestedFileRef = useRef('')
+  // Counts the reads of the address; only the latest one may open its document.
+  const loadRunRef = useRef(0)
   const isProcessingAnnotation = useRef(false)
   const [showSaveToGitHubDialog, setShowSaveToGitHubDialog] = useState(false)
   // Trial mode: Save opens a dialog instead of committing (components/TrialSaveDialog.tsx).
@@ -493,8 +494,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       const ghRepo = searchParams.get('gh_repo')
       const ghPath = searchParams.get('gh_path')
       const ghBranch = (searchParams.get('gh_branch') || searchParams.get('branch') || '').trim() || undefined
-      const requested = [ghOwner, ghRepo, ghPath, ghBranch].join('\n')
-      requestedFileRef.current = requested
+      const run = ++loadRunRef.current
 
       // Skip if we've already attempted to load this file on the same branch
       if (isInitialLoadComplete &&
@@ -520,8 +520,9 @@ function HomeContent({ books }: { books?: EditorBooks }) {
             if (data.type === 'file') {
               const content = base64ToUtf8(data.content.content)
               let doc = await parseTEIXML(content)
-              // Another file was asked for in the meantime.
-              if (requestedFileRef.current !== requested) return
+              // Another file was asked for in the meantime, or this one is being read again (the session settles).
+              // Opening it a second time would go back to its first page.
+              if (loadRunRef.current !== run) return
               const sha: string | undefined = data.content.sha
               openedFileRef.current = { text: content, sha }
               // Edits kept across sign-in: restore them only if the file is still the one they started from.
@@ -580,7 +581,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         } catch (error) {
           console.error('Error loading GitHub file:', error)
         }
-        if (requestedFileRef.current !== requested) return
+        if (loadRunRef.current !== run) return
         // The document that was open stays, and so does its address.
         if (teiDoc && currentGitHubFile) {
           setOpening(null)
