@@ -664,3 +664,20 @@ Not checked yet: a full day of production analytics after the cutover (only tail
 - Correction: the return to page 1 after "Continue", fixed in #169, was only ever seen on the dev server. The likely
   cause is React's StrictMode, which runs effects twice in development only. It was not seen on a production build.
 - Pitfall: so `double-load.spec.ts` can pass only on the dev server, like `fast-paging.spec.ts`.
+
+## 2027-01-01 deploy (#171)
+
+- Deployed 2027-01-01 05:48 UTC (14:48 JST) from origin/main a476d25 in a clean worktree: version
+  4db2f076-c3e0-4b4e-b102-08bdbf53af54; previous version 6c786aef-8d73-4e0f-b5b2-94ce06d2780d (rollback target).
+  New for users: a page left open over a release reloads itself once when a file is gone. With unsaved edits it is not
+  reloaded, and a notice with a button is shown instead. This takes effect from the next release: pages opened before
+  this one do not have the code.
+- Before merging: 953 unit tests; 76 e2e tests on the production build under `wrangler dev`; the related 11 on the dev
+  server. A release was also simulated with two builds whose file names differ, swapped under an open page. Without
+  edits the page reloaded once and opened the new version, and did so again at the next release. Declined leaving,
+  an inserted line and a line still being typed were all kept, with no reload.
+- The limit is one reload per version, not per tab. If the file is missing in the new version too, the page reloads
+  twice (once from the old version, once from the new) and then shows the message.
+- Checked on production: all 23 JS and CSS files are identical to the build, and 29 e2e tests pass signed out with a
+  mocked GitHub. `index.html` differs only by the script Cloudflare adds. Not checked: a real release over an open page
+  (possible only at the next deploy), and signing in.
