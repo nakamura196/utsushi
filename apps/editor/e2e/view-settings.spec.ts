@@ -63,23 +63,18 @@ test('the hidden left menu goes away after a choice, but not from under the keyb
   await expect.poll(left).toBe(0)
 })
 
-test('in a narrow window the bar has two rows, with the regions at the right', async ({ page }) => {
-  await page.setViewportSize({ width: 560, height: 700 })
+test('in a very narrow window the bar still has two rows, with the regions at the right', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 700 })
   await page.goto('/ja/editor?sample=english&page=1')
-  const top = async (id: string) => (await page.getByTestId(id).boundingBox())!
-  const [undo, next, remove, add, bar] = [await top('undo-button'), await top('next-page-button'), await top('delete-region-button'), await top('add-region-button'), await top('editor-bar')]
-  const middle = (b: { y: number; height: number }) => b.y + b.height / 2
-  expect(Math.abs(middle(next) - middle(add))).toBeLessThan(4)
-  expect(Math.abs(middle(remove) - middle(add))).toBeLessThan(1)
-  expect(middle(undo)).toBeLessThan(next.y)
-  expect(bar.height).toBeLessThan(80)
-  expect(bar.x + bar.width - (add.x + add.width)).toBeLessThan(16)
-  // The file name follows the buttons; the page turning is next to the regions.
+  const box = async (id: string) => (await page.getByTestId(id).boundingBox())!
+  const [undo, prev, next, remove, add, bar] = [await box('undo-button'), await box('prev-page-button'), await box('next-page-button'), await box('delete-region-button'), await box('add-region-button'), await box('editor-bar')]
   const name = (await page.getByTestId('editor-bar').getByRole('heading').boundingBox())!
-  const last = (await page.getByRole('button', { name: '最後に追加' }).boundingBox())!
-  expect(Math.abs(middle(name) - middle(last))).toBeLessThan(4)
-  expect(name.x - (last.x + last.width)).toBeLessThan(16)
-  expect(remove.x - (next.x + next.width)).toBeLessThan(24)
+  expect(bar.height).toBeLessThan(80)
+  expect(name.y + name.height).toBeLessThanOrEqual(next.y)
+  expect(undo.x + undo.width).toBeLessThan(prev.x)
+  expect(next.x + next.width).toBeLessThan(add.x)
+  expect(remove.y + remove.height).toBeLessThan(add.y)
+  expect(bar.x + bar.width - (add.x + add.width)).toBeLessThan(16)
   await expect(page.getByTestId('add-region-button')).toHaveText('領域追加', { useInnerText: true })
 })
 

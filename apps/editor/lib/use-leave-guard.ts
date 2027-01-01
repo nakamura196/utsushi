@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useBlocker, type BlockerFunction } from 'react-router'
 
 /** The document in the URL. `page` and the language change without closing it. */
@@ -20,6 +20,14 @@ export function useLeaveGuard(losesWork: boolean, question: string) {
   losesWorkRef.current = losesWork
   const leaving = useRef(false)
   const quiet = useRef(false)
+  // The blocker outlives the editor for a moment, with nobody left to ask: a quick Back would just be undone.
+  const gone = useRef(false)
+  useLayoutEffect(() => {
+    gone.current = false
+    return () => {
+      gone.current = true
+    }
+  }, [])
 
   useEffect(() => {
     const ask = (e: BeforeUnloadEvent) => {
@@ -32,7 +40,7 @@ export function useLeaveGuard(losesWork: boolean, question: string) {
   const blocker = useBlocker(
     useCallback<BlockerFunction>(
       ({ currentLocation, nextLocation }) =>
-        !quiet.current && (losesWorkRef.current || isTyping()) && documentOf(currentLocation) !== documentOf(nextLocation),
+        !quiet.current && !gone.current && (losesWorkRef.current || isTyping()) && documentOf(currentLocation) !== documentOf(nextLocation),
       [],
     ),
   )

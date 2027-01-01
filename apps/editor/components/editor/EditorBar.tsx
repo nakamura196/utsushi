@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CornerDownLeft, Redo2, Undo2 } from 'lucide-react'
+import { Redo2, Undo2 } from 'lucide-react'
 import { useTranslations } from 'use-intl'
 
 interface EditorBarProps {
@@ -9,9 +9,10 @@ interface EditorBarProps {
   onRedo: () => void
   canUndo: boolean
   canRedo: boolean
-  onAddLine: () => void
   /** What is open, and where in it. */
   file: ReactNode
+  /** The status of the book, between the file and the page turning. */
+  status?: ReactNode
   pageNav?: ReactNode
   isDrawing: boolean
   onToggleDrawing: () => void
@@ -20,22 +21,23 @@ interface EditorBarProps {
 }
 
 const iconButton =
-  'p-1 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer'
+  'px-1.5 py-1 text-[var(--ds-fg-muted)] hover:text-[var(--ds-fg)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors rounded-md hover:bg-[var(--ds-surface-2)] cursor-pointer'
 
 // White on blue marks what is selected, as in the left menu, so the buttons here are outlined.
 const outlined = 'border-[var(--ds-primary)] text-[var(--ds-primary)] hover:bg-blue-50 dark:hover:bg-blue-950'
 
-/** One bar over the text and the image. It does not depend on their widths. In a narrow window it is two rows,
- *  the file over the page turning in the middle; without room for that, the file and the regions at the right.
- *  In a very narrow one it wraps rather than hiding anything. */
+/** One bar over the text and the image. It does not depend on their widths. As the window gets narrower these give
+ *  way in turn: the space around the status, the numbers of the other books, the folder and ".xml" of the file with
+ *  the word "page", the assignee, the status. In a narrow window it is two rows, the file over the page turning in the
+ *  middle and the regions one over the other at the right. In a very narrow one it wraps rather than hiding anything. */
 export function EditorBar({
   untranscribed,
   onUndo,
   onRedo,
   canUndo,
   canRedo,
-  onAddLine,
   file,
+  status,
   pageNav,
   isDrawing,
   onToggleDrawing,
@@ -45,21 +47,13 @@ export function EditorBar({
   const t = useTranslations('Editor')
   return (
     <div data-testid="editor-bar" className="@container flex-none border-b border-[var(--ds-border)] bg-[var(--ds-bg)] shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 py-2 @min-[23rem]:@max-[46rem]:grid @min-[23rem]:@max-[34rem]:grid-cols-[auto_minmax(0,1fr)_auto] @min-[34rem]:@max-[46rem]:grid-cols-[1fr_minmax(0,auto)_1fr]">
-        <div className="flex @max-[46rem]:flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap @min-[46rem]:flex-nowrap items-center justify-between gap-x-4 @max-[25rem]:gap-x-2 gap-y-1.5 px-3 py-2 @min-[21.5rem]:@max-[46rem]:grid @min-[21.5rem]:@max-[25rem]:grid-cols-[min-content_minmax(0,1fr)_auto] @min-[25rem]:@max-[46rem]:grid-cols-[1fr_minmax(0,auto)_1fr]">
+        <div className="flex @max-[46rem]:flex-wrap items-center gap-1.5 min-w-18">
           <button type="button" onClick={onUndo} disabled={!canUndo} title={t('undo')} aria-label={t('undo')} data-testid="undo-button" className={iconButton}>
-            <Undo2 className="w-4 h-4" />
+            <Undo2 className="w-5 h-5" />
           </button>
           <button type="button" onClick={onRedo} disabled={!canRedo} title={t('redo')} aria-label={t('redo')} data-testid="redo-button" className={iconButton}>
-            <Redo2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onAddLine}
-            className={`px-2 py-1 text-xs rounded border ${outlined} transition-colors flex items-center gap-1 whitespace-nowrap touch-manipulation cursor-pointer`}
-          >
-            <CornerDownLeft aria-hidden className="w-3.5 h-3.5" />
-            {t('addLine')}
+            <Redo2 className="w-5 h-5" />
           </button>
           {untranscribed > 0 && (
             <span
@@ -70,18 +64,22 @@ export function EditorBar({
             </span>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 min-w-0 @min-[23rem]:@max-[34rem]:contents @min-[34rem]:@max-[46rem]:flex-col @min-[34rem]:@max-[46rem]:flex-nowrap">
-          <h2 className="min-w-0 flex items-center gap-1.5 text-sm font-medium text-[var(--ds-fg)] @min-[23rem]:@max-[46rem]:max-w-full @min-[23rem]:@max-[34rem]:col-span-2 @min-[23rem]:@max-[34rem]:-ml-2">{file}</h2>
-          <div className="@min-[23rem]:@max-[34rem]:col-span-2 @min-[23rem]:@max-[34rem]:justify-self-end">{pageNav}</div>
+        <div className="flex flex-wrap @min-[46rem]:flex-nowrap items-center justify-center gap-x-8 @max-[66rem]:gap-x-3 gap-y-2 min-w-0 @min-[21.5rem]:@max-[46rem]:flex-col @min-[21.5rem]:@max-[46rem]:flex-nowrap">
+          <div className="flex items-center justify-center gap-x-8 @max-[66rem]:gap-x-3 min-w-0 max-w-full">
+            <h2 className="min-w-0 flex items-center gap-1.5 text-sm font-medium text-[var(--ds-fg)]">{file}</h2>
+            {status}
+          </div>
+          {pageNav}
         </div>
-        <div className="flex items-center justify-end gap-2 @max-[23rem]:ml-auto">
+        <div className="flex items-center @min-[21.5rem]:@max-[46rem]:flex-col @min-[21.5rem]:@max-[46rem]:items-end justify-end gap-2 @max-[21.5rem]:ml-auto">
+          {/* Only while a region is selected; its place stays free, so that nothing moves. */}
           <button
             type="button"
             onClick={onDeleteZone}
             disabled={!canDeleteZone}
             title={t('deleteRegion')}
             data-testid="delete-region-button"
-            className="text-xs px-2 py-1 rounded border transition-colors whitespace-nowrap cursor-pointer border-red-600 text-red-600 hover:bg-red-50 dark:hover:bg-red-950 disabled:border-[var(--ds-border)] disabled:text-[var(--ds-fg-muted)] disabled:cursor-not-allowed disabled:hover:bg-transparent"
+            className="text-xs px-2 py-1 rounded border transition-colors whitespace-nowrap cursor-pointer border-red-600 text-red-600 hover:bg-red-50 dark:hover:bg-red-950 disabled:invisible"
           >
             {t('deleteRegionShort')}
           </button>
@@ -96,7 +94,7 @@ export function EditorBar({
                 : outlined
             }`}
           >
-            {isDrawing ? t('stopDrawing') : t('addRegionShort')}
+            {isDrawing ? t('stopDrawingShort') : t('addRegionShort')}
           </button>
         </div>
       </div>

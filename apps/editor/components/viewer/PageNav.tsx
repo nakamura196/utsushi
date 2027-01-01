@@ -62,7 +62,10 @@ export function PageNav({ currentPageIndex, totalPages, onPageChange, reversed =
           data-testid="page-number"
           className="text-[var(--ds-fg-muted)] text-xs whitespace-nowrap px-1 py-1 rounded cursor-text hover:bg-[var(--ds-surface-2)]"
         >
-          {t('pageOf', { current: currentPageIndex + 1, total: totalPages })}
+          <span className="@max-[55rem]:sr-only">{t('pageOf', { current: currentPageIndex + 1, total: totalPages })}</span>
+          <span aria-hidden className="hidden @max-[55rem]:inline">
+            {currentPageIndex + 1} / {totalPages}
+          </span>
         </button>
       ) : (
         <span className="inline-flex items-center gap-1 text-xs text-[var(--ds-fg-muted)] whitespace-nowrap px-1">

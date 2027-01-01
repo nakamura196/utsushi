@@ -21,7 +21,7 @@ The icons at the left edge choose what is shown beside the image. The image stay
 - **OCR**: "This page" reads the page you have open; "Many pages" reads several, one after another. Choose the OCR engine here; OCR of a single line uses the same one.
 - **Status**: change the status and the assignee of the book.
 - **File**: open another document, download the XML, save to another place on GitHub, or replace the XML of this book.
-- **Settings**: text size, line spacing, layout, direction of page turning, the left menu, colors and language.
+- **Settings**: text size, line spacing, layout, direction of the page and book buttons, the left menu, colors and language.
 
 Drag the border between the text and the image to change the widths; double-click it for the usual ones. Double-click the page number to type a page to go to.
 
@@ -55,7 +55,7 @@ The bookmark lives in this browser only. It is not saved to GitHub, so other peo
 
 ## Lines
 
-Add lines with "Insert line" between lines or "Add to End". Drag to reorder. Press the expand icon to edit a line's attributes.
+Add lines with "Insert line", between lines or after the last one. Drag to reorder. Press the expand icon to edit a line's attributes.
 
 ## Regions
 

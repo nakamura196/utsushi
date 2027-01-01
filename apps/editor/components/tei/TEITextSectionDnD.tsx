@@ -108,11 +108,28 @@ export function TEITextSectionDnD({
 
   // Auto-scroll to the newly expanded line. This effect runs after React has
   // committed the DOM, so the element already exists — no delay needed.
+  const seenRef = useRef<{ page: number; lines: number } | null>(null)
   useEffect(() => {
+    const seen = seenRef.current
+    const lines = currentPage?.lines ?? []
     if (!expandedLineId) return
+    // A line added at the end: go right to the bottom and at once, so that the button after it stays under the
+    // pointer and can be pressed again.
+    const added = seen?.page === currentPageIndex && lines.length > seen.lines
+    if (added && lines[lines.length - 1]?.id === expandedLineId) {
+      const list = scrollContainerRef.current
+      list?.scrollTo({ top: list.scrollHeight })
+      return
+    }
     const el = textContainerRef.current?.querySelector(`[data-line-key="${expandedLineId}"]`)
     el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    // Only opening a line scrolls; editing the page must not move the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expandedLineId])
+  // After the effect above, so that it still sees the list as it was before.
+  useEffect(() => {
+    seenRef.current = { page: currentPageIndex, lines: currentPage?.lines.length ?? 0 }
+  }, [currentPage, currentPageIndex])
 
   // Bring the selected line into view, e.g. after a rectangle is clicked on the
   // image. 'nearest' leaves the list still when the line is already visible
@@ -271,11 +288,12 @@ export function TEITextSectionDnD({
                       <ActiveDropIndicator />
                     )}
                     
-                    {showInsertButtons && currentPage.lines.length > 0 && (
+                    {showInsertButtons && (
                       <LineInsertButton
                         onClick={() => onAddNewLineAt(currentPage.lines.length)}
                         position="after"
-                        spacing={spacing}
+                        spacing={currentPage.lines.length ? spacing : 3}
+                        alone={!currentPage.lines.length}
                       />
                     )}
                   </div>

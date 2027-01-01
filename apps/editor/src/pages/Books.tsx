@@ -20,12 +20,13 @@ import { AssigneeChooser } from '@/components/books/AssigneeChooser'
 import { type Assignee } from '@/lib/assignment-change'
 import { listCollaborators } from '@/lib/collaborators'
 import { bookmarkKey, readBookmark, readBookmarks } from '@/lib/bookmarks'
+import { clickSelect } from '@/lib/workflow/selection'
 import { aggregateAssignee, type AssigneeAggregate } from '@/lib/workflow/aggregate'
 import { geneticAdapter, ocrAdapter } from '@/lib/workflow/adapters'
 import { geneticBookmarkIndex, geneticBookmarkKey, pageNameOfPath } from '@/lib/workflow/bookmark-target'
 import { compareBookNames, type BooksIndex, type BooksIndexEntry } from '@/lib/ocr-books'
 import { bookAssigneeView, bookStatusView, type CanvasRow } from '@/lib/canvas-workflow'
-import { downloadCsv, csvFileName, canvasListCsv, geneticPagesCsv, ocrBooksCsv, type CanvasCsvRow, type GeneticPageRow } from '@/lib/books-csv'
+import { downloadBlob, downloadCsv, csvFileName, canvasListCsv, geneticPagesCsv, ocrBooksCsv, type CanvasCsvRow, type GeneticPageRow } from '@/lib/books-csv'
 import { CanvasTable, type CanvasListRow } from '@/components/books/CanvasTable'
 import { assigneeText } from '@/lib/assignment-change'
 import type { CanvasEditValues } from '@/lib/workflow/adapter'
@@ -442,6 +443,7 @@ function BookListView({
   showCredit,
   onAssign,
   onCsv,
+  onDownload,
   csvDisabled = false,
   csvTitle,
   actions,
@@ -462,6 +464,8 @@ function BookListView({
   onAssign: (names: string[], assignee: Assignee | null, login: string) => Promise<string[]>
   /** The CSV of the rows on screen (their names, in order). */
   onCsv: (names: string[]) => void
+  /** Save the files of these books; without it there is no such button. */
+  onDownload?: (names: string[], onProgress: (done: number, total: number) => void) => Promise<void>
   csvDisabled?: boolean
   csvTitle?: string
   actions?: ReactNode
@@ -478,6 +482,9 @@ function BookListView({
   const [assignNote, setAssignNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const [collaborators, setCollaborators] = useState<string[]>([])
   const canAssign = assignment && !!login && !readOnly
+  const canSelect = canAssign || !!onDownload
+  const [downloading, setDownloading] = useState<{ done: number; total: number } | null>(null)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
   useEffect(() => {
     let cancelled = false
     if (canAssign) void listCollaborators(owner, repo).then((c) => !cancelled && setCollaborators(c))
@@ -614,7 +621,28 @@ function BookListView({
       setAssigning(false)
     }
   }
+  // The chosen books that are on screen, as for the assignment.
+  const downloadSelected = async () => {
+    if (!onDownload) return
+    const names = visible.filter((r) => selected.has(r.name)).map((r) => r.name)
+    setDownloadError(null)
+    setDownloading({ done: 0, total: names.length })
+    try {
+      await onDownload(names, (done, total) => setDownloading({ done, total }))
+    } catch (error) {
+      setDownloadError(t('downloadXmlFailed', { detail: errorText(error, te2) }))
+    } finally {
+      setDownloading(null)
+    }
+  }
   const visibleNames = visible.map((r) => r.name)
+  const [anchor, setAnchor] = useState<string | null>(null)
+  // Shift takes in the books between the last box and this one, as in the page list.
+  const tick = (name: string, checked: boolean, shift: boolean) => {
+    const r = clickSelect(selected, anchor, visibleNames, name, checked, shift)
+    setSelected(r.selected)
+    setAnchor(r.anchor)
+  }
   const allShownSelected = visibleNames.length > 0 && visibleNames.every((n) => selected.has(n))
   const selectedShown = visibleNames.filter((n) => selected.has(n)).length
 
@@ -715,10 +743,28 @@ function BookListView({
           </label>
         )}
         <span className="ml-auto flex flex-wrap items-center gap-2">
+          {onDownload && (
+            <button
+              type="button"
+              className={`${subtleButton} inline-flex items-center gap-1.5 disabled:cursor-not-allowed`}
+              onClick={downloadSelected}
+              disabled={selectedShown === 0 || downloading !== null}
+              title={selectedShown === 0 ? t('downloadXmlHint') : undefined}
+              data-testid="books-download-xml"
+            >
+              <Download aria-hidden className="w-4 h-4" />
+              {downloading ? t('downloadXmlBusy', downloading) : t('downloadXml', { count: selectedShown })}
+            </button>
+          )}
           <CsvButton onClick={() => onCsv(visibleNames)} disabled={visible.length === 0 || csvDisabled} title={csvTitle} />
           {actions}
         </span>
       </div>
+      {downloadError && (
+        <p className="text-sm text-red-600" role="alert" data-testid="books-download-error">
+          {downloadError}
+        </p>
+      )}
       {canAssign && (
         <div className="flex flex-wrap items-center gap-3 rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 py-2" data-testid="file-books-assign-bar">
           <span className="text-sm" data-testid="file-books-selected-count">{t('selectedCount', { count: selectedShown })}</span>
@@ -731,6 +777,7 @@ function BookListView({
           {assignNote.text}
         </p>
       )}
+      {canSelect && <p className="text-xs text-[var(--ds-fg-muted)]">{t('selectRangeHint')}</p>}
       {visible.length === 0 ? (
         <p className="text-sm text-[var(--ds-fg-muted)]">{t('noMatchingBooks')}</p>
       ) : (
@@ -738,7 +785,7 @@ function BookListView({
           <table className="w-full text-sm" data-testid="file-books-table">
             <thead className="bg-[var(--ds-surface)] text-xs text-[var(--ds-fg-muted)] text-left">
               <tr>
-                {canAssign && (
+                {canSelect && (
                   <th className="px-3 py-2 w-8">
                     <input
                       type="checkbox"
@@ -763,13 +810,14 @@ function BookListView({
             <tbody ref={tbodyRef}>
               {visible.map((r) => (
                 <tr key={r.name} data-commit-path={r.commitPath} className="border-t border-[var(--ds-border)] hover:bg-[var(--ds-surface)]">
-                  {canAssign && (
+                  {canSelect && (
                     <td className="px-3 py-2">
                       <input
                         type="checkbox"
                         aria-label={t('selectBook', { name: r.name })}
                         checked={selected.has(r.name)}
-                        onChange={(ev) => setSelected((prev) => { const next = new Set(prev); if (ev.target.checked) next.add(r.name); else next.delete(r.name); return next })}
+                        onChange={() => undefined}
+                        onClick={(e) => tick(r.name, !selected.has(r.name), e.shiftKey)}
                         data-testid="file-books-select"
                       />
                     </td>
@@ -1212,6 +1260,12 @@ function FileBookList({
       csvFileName(repo, new Date()),
     )
   }
+  const downloadBooks = async (names: string[], onProgress: (done: number, total: number) => void) => {
+    if (!index) return
+    const { readBooksForDownload } = await import('@/lib/books-download')
+    const { blob, fileName } = await readBooksForDownload(owner, repo, config.dir, names.map((n) => index.books[n].file), { branch, onProgress })
+    downloadBlob(blob, fileName)
+  }
   // Assign whole books in ONE commit (every changed book file and the index).
   const assign = async (names: string[], assignee: Assignee | null, login: string) => {
     if (!index) return []
@@ -1262,6 +1316,7 @@ function FileBookList({
           showCredit
           onAssign={assign}
           onCsv={downloadBooksCsv}
+          onDownload={downloadBooks}
         />
       )}
     </>

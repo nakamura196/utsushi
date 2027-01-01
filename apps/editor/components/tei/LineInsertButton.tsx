@@ -9,9 +9,11 @@ interface LineInsertButtonProps {
   position: 'before' | 'after'
   /** Below the widest line spacing: take no room between lines; show only on hover. */
   spacing?: LineSpacing
+  /** The page has no lines: nothing else is there, so it is not faint. */
+  alone?: boolean
 }
 
-export function LineInsertButton({ onClick, position, spacing = 3 }: LineInsertButtonProps) {
+export function LineInsertButton({ onClick, position, spacing = 3, alone = false }: LineInsertButtonProps) {
   const compact = spacing < 3
   const t = useTranslations('Editor')
   return (
@@ -19,7 +21,7 @@ export function LineInsertButton({ onClick, position, spacing = 3 }: LineInsertB
       {/* Faintly visible by default so it is discoverable on touch devices,
           which have no hover state. In compact mode it overlaps the line
           border as a small faint "+", so it adds no height. */}
-      <div className={`flex items-center gap-2 hover:opacity-100 transition-opacity duration-200 ${compact ? 'absolute inset-x-0 -translate-y-1/2 opacity-40 pointer-events-none' : 'opacity-30'}`}>
+      <div className={`flex items-center gap-2 hover:opacity-100 transition-opacity duration-200 ${compact ? 'absolute inset-x-0 -translate-y-1/2 opacity-40 pointer-events-none' : alone ? '' : 'opacity-30'}`}>
         <div className="flex-1 h-px bg-[var(--ds-surface-2)] dark:bg-[var(--ds-surface-2)]"></div>
         <button
           onClick={(e) => {

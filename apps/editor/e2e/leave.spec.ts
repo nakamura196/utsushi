@@ -4,7 +4,7 @@ async function openWithEdit(page: Page) {
   await page.goto('/ja')
   await page.goto('/ja/editor?sample=english&page=1')
   await expect(page.locator('[data-line-key]')).toHaveCount(8)
-  await page.getByRole('button', { name: '最後に追加' }).click()
+  await page.getByTestId('text-panel').getByRole('button', { name: '行を挿入' }).last().click()
   await expect(page.locator('[data-line-key]')).toHaveCount(9)
 }
 
@@ -34,7 +34,7 @@ test('the browser Back asks, and another page of the document does not', async (
   await page.goto('/ja')
   await page.locator('a[href*="sample=english"]').first().click()
   await expect(page.locator('[data-line-key]')).toHaveCount(8)
-  await page.getByRole('button', { name: '最後に追加' }).click()
+  await page.getByTestId('text-panel').getByRole('button', { name: '行を挿入' }).last().click()
   await expect(page.locator('[data-line-key]')).toHaveCount(9)
 
   const asked: string[] = []

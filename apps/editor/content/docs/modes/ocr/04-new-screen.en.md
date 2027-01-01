@@ -33,7 +33,7 @@ The pictures on this page show the Japanese screen.
 | Layout, colours, language, help | "More" menu | "Settings" at the left edge |
 | Sign in, sign out | Top right | Bottom of the column at the left edge |
 
-Undo, redo, adding a line at the end, "Add region" and the OCR button of each line are where they were.
+Undo, redo, "Add region" and the OCR button of each line are where they were. "Add to End" is gone: use "Insert line" under the last line, which can be pressed again and again.
 
 ## Unsaved work
 

@@ -11,7 +11,7 @@ import { useStatusLabels } from '@/lib/use-status-labels'
 import type { StatusChange } from '@/lib/status-change'
 import type { WorkflowStatus } from '@/lib/workflow-statuses'
 
-export function StatusHistoryButton({ changes, statuses }: { changes: readonly StatusChange[]; statuses: readonly WorkflowStatus[] }) {
+export function StatusHistoryButton({ changes, statuses, align = 'right' }: { changes: readonly StatusChange[]; statuses: readonly WorkflowStatus[]; align?: 'left' | 'right' }) {
   const t = useTranslations('Books')
   const locale = useLocale()
   const labels = useStatusLabels(statuses)
@@ -59,7 +59,7 @@ export function StatusHistoryButton({ changes, statuses }: { changes: readonly S
           id={id}
           role="dialog"
           aria-label={t('statusHistoryTitle')}
-          className="absolute right-0 top-full mt-1 z-50 w-72 max-h-80 overflow-auto rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] text-[var(--ds-fg)] shadow-lg p-2 text-xs"
+          className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} top-full mt-1 z-50 w-72 max-h-80 overflow-auto rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] text-[var(--ds-fg)] shadow-lg p-2 text-xs`}
           data-testid="status-history"
         >
           <p className="font-medium mb-1">{t('statusHistoryTitle')}</p>
