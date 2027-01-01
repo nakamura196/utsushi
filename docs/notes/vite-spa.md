@@ -651,3 +651,16 @@ Not checked yet: a full day of production analytics after the cutover (only tail
   tests pass in headless Chromium, the two for this change included. Not checked: signing in and saving on production.
 - Pitfall: the pre-push hook runs `pnpm run build` and overwrites `dist/` without the production model URL. Run
   `pnpm build:cf` again after a push, before testing the build.
+
+## 2027-01-01 deploy (#169)
+
+- Deployed 2027-01-01 02:52 UTC (11:52 JST) from origin/main 1d9bf6b in a clean worktree: version
+  6c786aef-8d73-4e0f-b5b2-94ce06d2780d; previous version e231f5ed-c7cb-4c59-aee1-8c65ee2f6738 (rollback target).
+  New for users: the books before and after in the bar, a question before edits are lost (save and go, go without
+  saving, stay), download of several books at once, a rearranged bar, and "insert line" in place of "add at the end".
+- Checked on production: all 23 JS and CSS files are identical to the build; 27 of 28 e2e tests pass signed out with a
+  mocked GitHub; signed in, a real book opens and "next book" goes to the next one. Not checked: saving on production.
+- The failing test is `double-load.spec.ts`. It expects the file to be read twice, and production reads it once.
+- Correction: the return to page 1 after "Continue", fixed in #169, was only ever seen on the dev server. The likely
+  cause is React's StrictMode, which runs effects twice in development only. It was not seen on a production build.
+- Pitfall: so `double-load.spec.ts` can pass only on the dev server, like `fast-paging.spec.ts`.
