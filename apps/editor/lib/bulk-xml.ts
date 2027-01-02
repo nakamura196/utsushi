@@ -226,9 +226,9 @@ export function selectBooksForDownload(
   return { targets, rejected, missing }
 }
 
-/** Suggested ZIP archive filename for a bulk XML download, e.g. `toyo_urenja_tei-xml-20261229.zip`. */
+/** Suggested ZIP archive filename for a bulk XML download, e.g. `toyo_urenja_tei-xml-20261229_140717.zip`. */
 export function bulkDownloadZipName(repo: string, now: Date = new Date()): string {
   const safeRepo = repo.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'books'
   const p = (n: number) => String(n).padStart(2, '0')
-  return `${safeRepo}-xml-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}.zip`
+  return `${safeRepo}-xml-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}.zip`
 }

@@ -207,10 +207,11 @@ test('status and assignee stand under each other, and their windows open inside 
   await page.keyboard.press('Escape')
   await page.getByTestId('book-assignee-toggle').click()
   expect((await page.getByTestId('book-assignee').getByRole('dialog').boundingBox())!.x).toBeGreaterThanOrEqual(panel.x)
-  // With the image above, the panel is low: a line for each.
+  // A line for each, beside the image and below it.
   await page.keyboard.press('Escape')
   const height = async (id: string) => (await page.getByTestId(id).boundingBox())!.height
-  expect(await height('book-status')).toBeGreaterThan(80)
+  await page.setViewportSize({ width: 1600, height: 850 })
+  expect(await height('book-status')).toBeLessThan(45)
   await page.setViewportSize({ width: 900, height: 850 })
   expect(await height('book-status')).toBeLessThan(45)
   expect(await height('book-assignee')).toBeLessThan(45)
@@ -218,6 +219,19 @@ test('status and assignee stand under each other, and their windows open inside 
   expect(second.y - (first.y + first.height)).toBeLessThan(12)
   const y = async (id: string) => (await page.getByTestId(id).boundingBox())!.y
   expect(await y('book-assignee')).toBeGreaterThan(await y('book-status'))
+})
+
+test('drawing ends with the page it was started on', async ({ page }) => {
+  await start(page, editor('001-01'))
+  const button = page.getByTestId('add-region-button')
+  await expect(page.locator('.openseadragon-canvas').first()).toBeVisible()
+  await expect(async () => {
+    await button.click()
+    await expect(button).toHaveText('描画停止', { timeout: 500 })
+  }).toPass()
+  await page.getByTestId('next-page-button').click()
+  await expect(page.getByTestId('page-number')).toHaveText(/2 \/ /)
+  await expect(button).toHaveText('領域追加')
 })
 
 test('chosen books are downloaded as they are on GitHub', async ({ page }) => {
@@ -230,14 +244,14 @@ test('chosen books are downloaded as they are on GitHub', async ({ page }) => {
   await row('001-01').getByTestId('file-books-select').check()
   const one = page.waitForEvent('download')
   await button.click()
-  expect((await one).suggestedFilename()).toBe('001-01.xml')
+  expect((await one).suggestedFilename()).toMatch(/^001-01_\d{8}_\d{6}\.xml$/)
   expect(readFileSync(await (await one).path(), 'utf8')).toBe(files['docs/001-01.xml'])
 
   await row('003-01').getByTestId('file-books-select').check()
   await expect(button).toHaveText(/2 冊/)
   const two = page.waitForEvent('download')
   await button.click()
-  expect((await two).suggestedFilename()).toMatch(/^books-tei-xml-\d{8}\.zip$/)
+  expect((await two).suggestedFilename()).toMatch(/^books-tei-xml-\d{8}_\d{6}\.zip$/)
   const zip = await JSZip.loadAsync(readFileSync(await (await two).path()))
   expect(Object.keys(zip.files).sort()).toEqual(['001-01.xml', '003-01.xml'])
   expect(await zip.file('003-01.xml')!.async('string')).toBe(files['docs/003-01.xml'])

@@ -161,8 +161,8 @@ describe('selectBooksForDownload & bulkDownloadZipName', () => {
   })
 
   it('formats and sanitizes ZIP archive names', () => {
-    const date = new Date(2026, 11, 29) // 2026-12-29 local
-    expect(bulkDownloadZipName('toyo_urenja_tei', date)).toBe('toyo_urenja_tei-xml-20261229.zip')
-    expect(bulkDownloadZipName('../weird repo/', date)).toBe('weird-repo-xml-20261229.zip')
+    const date = new Date(2026, 11, 29, 14, 7, 17) // local time
+    expect(bulkDownloadZipName('toyo_urenja_tei', date)).toBe('toyo_urenja_tei-xml-20261229_140717.zip')
+    expect(bulkDownloadZipName('../weird repo/', date)).toBe('weird-repo-xml-20261229_140717.zip')
   })
 })

@@ -79,7 +79,7 @@ export function BookNeighbours({
         title={label}
         aria-label={label}
         data-testid={`${which}-book`}
-        className={`flex-none inline-flex items-center gap-0.5 rounded px-1 py-1 text-xs font-normal text-[var(--ds-primary)] hover:bg-[var(--ds-surface-2)] ${side === 'right' ? 'flex-row-reverse' : ''}`}
+        className={`flex-none inline-flex items-center gap-0.5 rounded border border-[var(--ds-border)] px-1.5 py-1 text-xs font-normal text-[var(--ds-fg)] transition-colors hover:bg-[var(--ds-surface-2)] ${side === 'right' ? 'flex-row-reverse' : ''}`}
       >
         <Icon aria-hidden className="w-4 h-4" />
         <span className="@max-[61rem]:hidden">{name}</span>

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslations } from 'use-intl'
-import { HelpCircle, ScanText, Trash2 } from 'lucide-react'
+import { ChevronDown, HelpCircle, ScanText, Trash2 } from 'lucide-react'
 import { Link } from '@/src/i18n/navigation'
 import { useTheme } from '@/components/providers/ThemeProvider'
 import { LayoutToggle, type Layout } from '@/components/ui/LayoutToggle'
@@ -68,15 +68,17 @@ export function SettingsPanel({ layout, onLayoutChange, textView, view }: Settin
   const ts = useTranslations('Editor.settings')
   const { resolvedTheme, setTheme } = useTheme()
   const { currentLocale, switchTo } = useSwitchLanguage()
+  // In a narrow panel the sample is opened by a button.
+  const [sampleOpen, setSampleOpen] = useState(false)
   const sizes = [ts('sizeSmall'), ts('sizeNormal'), ts('sizeLarge'), ts('sizeLargest')]
 
   return (
     <div className="h-full overflow-y-auto p-4 flex flex-col gap-6 bg-[var(--ds-bg)]" data-testid="settings-panel">
       <h2 className="text-lg font-medium text-[var(--ds-fg)]">{t('leftPanel.settings')}</h2>
 
-      {/* The sample is beside the two choices it shows, or below them in a narrow panel. */}
+      {/* The sample is beside the two choices it shows as long as its widest form fits (the largest text in the closest lines). */}
       <div className="@container">
-        <div className="flex flex-col gap-x-5 gap-y-6 @min-[28rem]:grid @min-[28rem]:grid-cols-[auto_minmax(13.25rem,1fr)]">
+        <div className="flex flex-col gap-x-5 gap-y-6 @min-[25.5rem]:grid @min-[25.5rem]:grid-cols-[auto_minmax(11.75rem,1fr)]">
           <div className="flex flex-col gap-6">
             <Group label={ts('textSize')}>
               {sizes.map((label, i) => (
@@ -96,7 +98,20 @@ export function SettingsPanel({ layout, onLayoutChange, textView, view }: Settin
               {textView.spacing === 0 && <p className="w-0 min-w-full text-xs text-[var(--ds-fg-muted)]">{ts('spacingSmallHint')}</p>}
             </Group>
           </div>
-          <LinesPreview size={textView.size} spacing={textView.spacing} />
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              aria-expanded={sampleOpen}
+              onClick={() => setSampleOpen(!sampleOpen)}
+              className="inline-flex cursor-pointer items-center gap-1 self-start text-sm text-[var(--ds-primary)] hover:underline @min-[25.5rem]:hidden"
+            >
+              <ChevronDown aria-hidden className={`h-4 w-4 transition-transform ${sampleOpen ? 'rotate-180' : ''}`} />
+              {ts('showSample')}
+            </button>
+            <div className={`${sampleOpen ? '' : 'hidden'} @min-[25.5rem]:block`}>
+              <LinesPreview size={textView.size} spacing={textView.spacing} />
+            </div>
+          </div>
         </div>
       </div>
 

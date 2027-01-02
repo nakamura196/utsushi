@@ -22,8 +22,9 @@ export function latestStatusChange(changes: Iterable<StatusChangeInfo | null | u
   return best
 }
 
-/** `kind`: what the date is of, for the tooltip — a status change (default) or a save of the page. */
-export function StatusChangeLabel({ by, at, className = '', kind = 'status' }: StatusChangeInfo & { className?: string; kind?: 'status' | 'save' }) {
+/** `stacked`: the date under the name, for the column of a table.
+ *  `kind`: what the date is of, for the tooltip — a status change (default) or a save of the page. */
+export function StatusChangeLabel({ by, at, className = '', stacked = false, kind = 'status' }: StatusChangeInfo & { className?: string; stacked?: boolean; kind?: 'status' | 'save' }) {
   const t = useTranslations('Books')
   const locale = useLocale()
   const now = useNow()
@@ -38,9 +39,9 @@ export function StatusChangeLabel({ by, at, className = '', kind = 'status' }: S
         ? t('statusChangedByAt', { by, at: full })
         : t('statusChangedAt', { at: full })
   return (
-    <span className={`inline-flex items-center gap-1 min-w-0 text-[11px] text-[var(--ds-fg-muted)] ${className}`} title={title} data-testid="status-change">
-      {by && <span className="truncate font-medium">{by}</span>}
-      {by && <span aria-hidden>·</span>}
+    <span className={`inline-flex ${stacked ? 'flex-col items-start max-w-full' : 'items-center gap-1'} min-w-0 text-[11px] text-[var(--ds-fg-muted)] ${className}`} title={title} data-testid="status-change">
+      {by && <span className="max-w-full truncate font-medium">{by}</span>}
+      {by && !stacked && <span aria-hidden>·</span>}
       <time dateTime={at} className="whitespace-nowrap tabular-nums">
         {short}
       </time>

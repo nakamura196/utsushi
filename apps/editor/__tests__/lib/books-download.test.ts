@@ -19,10 +19,10 @@ describe('readBooksForDownload', () => {
     const progress: string[] = []
     const { blob, fileName } = await readBooksForDownload('o', 'r', 'docs', Object.keys(text), {
       read,
-      now: new Date(2026, 11, 31),
+      now: new Date(2026, 11, 31, 9, 5, 7),
       onProgress: (d, n) => progress.push(`${d}/${n}`),
     })
-    expect(fileName).toBe('r-xml-20261231.zip')
+    expect(fileName).toBe('r-xml-20261231_090507.zip')
     const zip = await JSZip.loadAsync(await bytes(blob))
     for (const path of Object.keys(text)) {
       expect(Buffer.from(await zip.file(path.slice(5))!.async('uint8array')).equals(Buffer.from(text[path], 'utf8'))).toBe(true)
@@ -31,8 +31,8 @@ describe('readBooksForDownload', () => {
   })
 
   it('gives one book as its own file', async () => {
-    const { blob, fileName } = await readBooksForDownload('o', 'r', 'docs', ['docs/001-10.xml'], { read })
-    expect(fileName).toBe('001-10.xml')
+    const { blob, fileName } = await readBooksForDownload('o', 'r', 'docs', ['docs/001-10.xml'], { read, now: new Date(2026, 11, 31, 9, 5, 7) })
+    expect(fileName).toBe('001-10_20261231_090507.xml')
     expect(Buffer.from(await bytes(blob)).equals(Buffer.from(text['docs/001-10.xml'], 'utf8'))).toBe(true)
   })
 

@@ -62,7 +62,7 @@ export function BookAssigneeSelect({
   }, [open])
   const name = several ? t('assigneeSeveral') : current || t('assigneeNone')
   return (
-    <div className={`relative flex-shrink-0 ${heading ? 'flex flex-wrap [flex-direction:var(--line,column)] [align-items:var(--line-align,flex-start)] gap-x-4 gap-y-3' : ''}`} ref={boxRef} data-testid="book-assignee">
+    <div className={`relative flex-shrink-0 ${heading ? 'flex flex-wrap items-center gap-x-3 gap-y-2' : ''}`} ref={boxRef} data-testid="book-assignee">
       {heading && <h2 className="text-lg font-medium text-[var(--ds-fg)]">{heading}</h2>}
       <button
         type="button"
