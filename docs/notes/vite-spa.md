@@ -681,3 +681,22 @@ Not checked yet: a full day of production analytics after the cutover (only tail
 - Checked on production: all 23 JS and CSS files are identical to the build, and 29 e2e tests pass signed out with a
   mocked GitHub. `index.html` differs only by the script Cloudflare adds. Not checked: a real release over an open page
   (possible only at the next deploy), and signing in.
+
+## 2027-01-02 deploy (#173)
+
+- Deployed 2027-01-02 03:33 UTC (12:33 JST) from origin/main 660f2be in a clean worktree: version
+  ca7e92e8-59ce-4390-8d93-8e103ffa03f3; previous version 4db2f076-c3e0-4b4e-b102-08bdbf53af54 (rollback target).
+  New for users: a save stops when the text was changed elsewhere after the book was opened, and the edits can be
+  downloaded as XML; a teiHeader changed elsewhere is kept; edits are kept over a dead sign-in; regions left without
+  text are named on saving; OCR that reads nothing leaves the text alone; files over 1 MB open.
+- Before merging: 960 unit tests; 83 e2e tests on the production build, and the two that need the dev server on it;
+  `pnpm smoke:browser` 2/2. On the real GitHub (a test repository), 3 more tests: two screens of one account, a
+  teiHeader changed meanwhile (also with squash-save), and a 1.1 MB file saved twice. For 54 real books the XML written
+  is the same as with the version before, and reading them took about 1.6 s in place of 45 s in total.
+- Checked on production: all 23 JS and CSS files are identical to the build, and 35 e2e tests pass signed out with a
+  mocked GitHub. Not checked: signing in and saving on production.
+- The reload from #171 was seen over this real release: a top page opened before it was asked for the documentation
+  after it. The old `Docs-*.js` came back as `text/html` with status 200, the page reloaded once, and the new version
+  opened with no message. Unsaved edits over a real release were not tried.
+- Known limit: when a save reaches GitHub but its answer is lost, the next save stops as if another screen had saved.
+  No text is lost.
