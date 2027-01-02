@@ -400,66 +400,105 @@ function pagesDiffer(xml: string, status: OcrBookStatus | null, parser: DOMParse
   return canvasRowsOfDoc(doc).some((r) => (r.status ?? null) !== status)
 }
 
-export async function setFileBookStatus(
+export async function setFileBookStatus(owner: string, repo: string, path: string, status: OcrBookStatus | null, options: StatusOptions): Promise<StatusChange | null> {
+  return (await writeStatuses(owner, repo, [path], status, options)).changes[path] ?? null
+}
+
+/**
+ * The same for several books, in ONE commit. A book whose pages differ is left as it is, since the whole-book status
+ * would take the place of theirs; `mixed` has those.
+ */
+export function setFileBookStatuses(
   owner: string,
   repo: string,
-  path: string,
+  paths: readonly string[],
   status: OcrBookStatus | null,
-  {
-    dir,
-    index,
-    now = new Date(),
-    octokit = browserOctokit(),
-    branch,
-    parser = new DOMParser(),
-    login,
-  }: { dir: string; index: string; now?: Date; octokit?: Octokit; branch?: string; parser?: DOMParser; login: string },
-): Promise<StatusChange | null> {
-  const name = bookOfPath(dir, path)
-  if (!name) throw new BookStoreError('failed', `${path} is not a book file in ${dir || 'the repository root'}`, { key: 'notBookFile', values: { path } })
-  let recorded: StatusChange | null = null
+  options: StatusOptions,
+): Promise<{ changes: Record<string, StatusChange>; mixed: string[] }> {
+  return writeStatuses(owner, repo, paths, status, options, true)
+}
+
+interface StatusOptions {
+  dir: string
+  index: string
+  now?: Date
+  octokit?: Octokit
+  branch?: string
+  parser?: DOMParser
+  login: string
+}
+
+/** True when the pages of the book do not all have the same status. */
+function pagesMixed(xml: string, parser: DOMParser): boolean {
+  return new Set(canvasRowsOfDoc(parser.parseFromString(xml, 'application/xml')).map((r) => r.status ?? null)).size > 1
+}
+
+async function writeStatuses(
+  owner: string,
+  repo: string,
+  paths: readonly string[],
+  status: OcrBookStatus | null,
+  { dir, index, now = new Date(), octokit = browserOctokit(), branch, parser = new DOMParser(), login }: StatusOptions,
+  leaveMixed = false,
+): Promise<{ changes: Record<string, StatusChange>; mixed: string[] }> {
+  const names = paths.map((path) => {
+    const name = bookOfPath(dir, path)
+    if (!name) throw new BookStoreError('failed', `${path} is not a book file in ${dir || 'the repository root'}`, { key: 'notBookFile', values: { path } })
+    return name
+  })
+  let changes: Record<string, StatusChange> = {}
+  let mixed: string[] = []
+  if (paths.length === 0) return { changes, mixed }
   try {
     await commitFiles(octokit, {
       owner,
       repo,
       branch,
-      message: `Set status of ${path} to ${status ?? 'not set'}`,
+      message: `Set status of ${paths.length === 1 ? paths[0] : `${paths.length} books`} to ${status ?? 'not set'}`,
       prepare: async (head) => {
-        const [xml, indexText] = await Promise.all([head.readText(path), head.readText(index)])
-        if (xml === null) throw new BookStoreError('not-found', `${path} was not found`, { key: 'notFound', values: { path } })
+        changes = {}
+        mixed = []
+        const indexText = await head.readText(index)
         if (indexText === null) throw new BookStoreError('not-found', `${index} was not found`, { key: 'notFound', values: { path: index } })
-        let books: BooksIndex
-        let edited: string
-        try {
-          books = parseBooksIndex(indexText)
-          edited = setRevisionDescStatus(xml, status, parser)
-          // Who and when, only when the status really changes: one line is added to the history
-          // (docs/plans/status-by.md, docs/plans/workflow-status.md (b)).
-          recorded = null
-          // Also when `@status` is already so but some pages were given another status one by one (Stage 5b): the
-          // new whole-book line is then the latest for every page.
-          if (edited !== xml || pagesDiffer(xml, status, parser)) {
-            recorded = newStatusChange(status, login, now)
-            edited = setStatusChangeText(edited, recorded, parser)
-            assertOnlyStatusEdit(xml, edited, recorded)
-          }
-        } catch (error) {
-          if (error instanceof BooksIndexError || error instanceof StatusChangeError) {
-            throw new BookStoreError('failed', `${path}: ${error.message}`, { key: 'statusNotSet', values: { path, detail: error.message } })
-          }
-          throw error
-        }
         const files: CommitFile[] = []
-        const old = books.books[name]
-        const entry = bookIndexEntry(path, edited, parser)
-        if (edited !== xml) {
-          files.push({ path, content: edited })
-          entry.updated = revisionTime(now)
-        } else if (old?.updated) {
-          entry.updated = old.updated
+        let books: BooksIndex | undefined
+        for (const [i, path] of paths.entries()) {
+          const xml = await head.readText(path)
+          if (xml === null) throw new BookStoreError('not-found', `${path} was not found`, { key: 'notFound', values: { path } })
+          try {
+            books ??= parseBooksIndex(indexText)
+            if (leaveMixed && pagesMixed(xml, parser)) {
+              mixed.push(path)
+              continue
+            }
+            let edited = setRevisionDescStatus(xml, status, parser)
+            // Who and when, only when the status really changes: one line is added to the history
+            // (docs/plans/status-by.md, docs/plans/workflow-status.md (b)).
+            // Also when `@status` is already so but some pages were given another status one by one (Stage 5b): the
+            // new whole-book line is then the latest for every page.
+            if (edited !== xml || pagesDiffer(xml, status, parser)) {
+              const change = newStatusChange(status, login, now)
+              edited = setStatusChangeText(edited, change, parser)
+              assertOnlyStatusEdit(xml, edited, change)
+              changes[path] = change
+            }
+            const old = books.books[names[i]]
+            const entry = bookIndexEntry(path, edited, parser)
+            if (edited !== xml) {
+              files.push({ path, content: edited })
+              entry.updated = revisionTime(now)
+            } else if (old?.updated) {
+              entry.updated = old.updated
+            }
+            books.books[names[i]] = entry
+          } catch (error) {
+            if (error instanceof BooksIndexError || error instanceof StatusChangeError) {
+              throw new BookStoreError('failed', `${path}: ${error.message}`, { key: 'statusNotSet', values: { path, detail: error.message } })
+            }
+            throw error
+          }
         }
-        books.books[name] = entry
-        const nextIndex = serializeBooksIndex(books)
+        const nextIndex = serializeBooksIndex(books!)
         if (nextIndex !== indexText) files.push({ path: index, content: nextIndex })
         return files
       },
@@ -467,7 +506,7 @@ export async function setFileBookStatus(
   } catch (error) {
     throw asStoreError(error)
   }
-  return recorded
+  return { changes, mixed }
 }
 
 /**

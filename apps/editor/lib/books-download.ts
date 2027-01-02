@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import { bulkDownloadZipName, selectBooksForDownload } from '@/lib/bulk-xml'
+import { timestamped } from '@/lib/document-store'
 import { BookStoreError, mapLimit, readFileBase64 } from '@/lib/book-store'
 
 /** What the browser is to save. */
@@ -10,6 +11,7 @@ export interface BooksDownload {
 
 /**
  * The files of the chosen books, exactly as they are on GitHub: one book as its own XML file, several in a ZIP.
+ * The name of what is saved ends with the date and time; the files inside a ZIP keep the names of the books.
  * If any of them cannot be read there is no download at all, so that a ZIP never misses a book without saying so.
  */
 export async function readBooksForDownload(
@@ -41,7 +43,7 @@ export async function readBooksForDownload(
   })
   if (targets.length === 1) {
     const bytes = Uint8Array.from(atob(contents[0]), (c) => c.charCodeAt(0))
-    return { blob: new Blob([bytes], { type: 'application/xml' }), fileName: targets[0].archiveName }
+    return { blob: new Blob([bytes], { type: 'application/xml' }), fileName: timestamped(targets[0].archiveName, options.now) }
   }
   const zip = new JSZip()
   targets.forEach((t, i) => zip.file(t.archiveName, contents[i], { base64: true }))

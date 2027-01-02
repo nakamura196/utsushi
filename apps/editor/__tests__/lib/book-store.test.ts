@@ -1,7 +1,7 @@
 import type { Octokit } from '@octokit/rest'
 import { utf8ToBase64 } from '@/lib/base64'
 import { commitFiles, CommitConflictError } from '@/lib/github-commit'
-import { addPages, BookStoreError, createBook, getBook, listBooks, savePage, setFileBookAssignments, setFileBookStatus } from '@/lib/book-store'
+import { addPages, BookStoreError, createBook, getBook, listBooks, savePage, setFileBookAssignments, setFileBookStatus, setFileBookStatuses } from '@/lib/book-store'
 import { parseBooksIndex, serializeBooksIndex, type BooksIndex } from '@/lib/ocr-books'
 import { openGePage, serializeGePage, type GePage } from '@/lib/ge-profile'
 import { parseBook } from '@/lib/books'
@@ -469,6 +469,37 @@ describe('setFileBookAssignments (several books, one commit)', () => {
     'books-index.json': serializeBooksIndex(index),
   })
   const opts = (octokit: Octokit) => ({ dir: 'docs', index: 'books-index.json', octokit, branch: 'b', now: new Date('2026-12-09T00:00:00Z'), login: 'lead' })
+
+  it('sets the status of several books in ONE commit, and leaves those whose pages differ', async () => {
+    const mixed = tei('C').replace('<listChange>', '<listChange><change type="status" status="done" when="2026-12-01T00:00:00Z" who="https://github.com/x" target="#s1"/>').replace('<text>', '<facsimile><surface xml:id="s1"/><surface xml:id="s2"/></facsimile><text>')
+    const { octokit, trees, asOctokit } = fakeRepo({ ...files(), 'docs/001-03.xml': mixed })
+    const paths = ['docs/001-01.xml', 'docs/001-02.xml', 'docs/001-03.xml']
+    const { changes, mixed: left } = await setFileBookStatuses('o', 'r', paths, 'done', opts(asOctokit))
+    expect(octokit.git.createCommit).toHaveBeenCalledTimes(1)
+    expect(octokit.git.createCommit).toHaveBeenCalledWith(expect.objectContaining({ message: 'Set status of 3 books to done' }))
+    // 001-01 is done already, so nothing is written for it.
+    expect(Object.keys(changes)).toEqual(['docs/001-02.xml'])
+    expect(left).toEqual(['docs/001-03.xml'])
+    expect(trees[0].map((e) => (e as TreeEntry).path).sort()).toEqual(['books-index.json', 'docs/001-02.xml'])
+    expect(contentOf(trees[0], 'docs/001-02.xml')?.content).toContain('<revisionDesc status="done">')
+  })
+
+  it('changes the status of none when one of the books cannot be read or changed', async () => {
+    const all: Record<string, string> = files()
+    const paths = ['docs/001-02.xml', 'docs/001-03.xml']
+    const without = (path: string, xml?: string) => {
+      const f = { ...all }
+      if (xml === undefined) delete f[path]
+      else f[path] = xml
+      return f
+    }
+    for (const broken of [without('docs/001-03.xml'), without('docs/001-03.xml', '<TEI')]) {
+      const { octokit, asOctokit } = fakeRepo(broken)
+      await expect(setFileBookStatuses('o', 'r', paths, 'done', opts(asOctokit))).rejects.toThrow()
+      expect(octokit.git.createTree).not.toHaveBeenCalled()
+      expect(octokit.git.updateRef).not.toHaveBeenCalled()
+    }
+  })
 
   it('writes every chosen book and the index in ONE commit, and nothing else', async () => {
     const { octokit, trees, asOctokit } = fakeRepo(files())

@@ -110,3 +110,23 @@ test('the sample in the settings is as high as the lines in the list, and beside
   const choices = (await page.getByRole('group', { name: '行間' }).boundingBox())!
   expect((await preview.boundingBox())!.x).toBeGreaterThan(choices.x + choices.width)
 })
+
+test('in a narrow settings panel the sample is opened with a button', async ({ page }) => {
+  await page.setViewportSize({ width: 1060, height: 900 })
+  await page.goto('/ja/editor?sample=english&page=1')
+  await page.getByTestId('left-tab-settings').click()
+  const preview = page.getByTestId('text-preview')
+  const open = page.getByRole('button', { name: '見本を見る' })
+  await expect(preview).toBeHidden()
+  await open.click()
+  await expect(preview).toBeVisible()
+  const choices = (await page.getByRole('group', { name: '行間' }).boundingBox())!
+  expect((await preview.boundingBox())!.y).toBeGreaterThan(choices.y + choices.height)
+  await open.click()
+  await expect(preview).toBeHidden()
+  // With room it is always there, and the button is not.
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await expect(preview).toBeVisible()
+  await expect(open).toBeHidden()
+  await expect(page.getByRole('button', { name: 'つねに表示' })).toBeVisible()
+})

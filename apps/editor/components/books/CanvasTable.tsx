@@ -11,6 +11,7 @@ import { Link, useRouter } from '@/src/i18n/navigation'
 import { AssigneeChooser } from '@/components/books/AssigneeChooser'
 import { StatusBadge } from '@/components/books/StatusBadge'
 import { StatusChangeLabel } from '@/components/books/StatusChangeLabel'
+import { STICKY_HEAD, StickyHeadTable } from '@/components/books/StickyHeadTable'
 import { useStatusLabels } from '@/lib/use-status-labels'
 import { clickSelect, selectedInOrder, setAllShown } from '@/lib/workflow/selection'
 import { middleRankOf, statusIndexOf, statusStageOf, type WorkflowStatus } from '@/lib/workflow-statuses'
@@ -245,9 +246,9 @@ export function CanvasTable({
       {visible.length === 0 ? (
         <p className="text-sm text-[var(--ds-fg-muted)] py-4">{t('noMatchingPages')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-[var(--ds-border)]">
+        <StickyHeadTable>
           <table className="w-full text-sm" data-testid="canvas-table">
-            <thead className="bg-[var(--ds-surface)] text-xs text-[var(--ds-fg-muted)] text-left">
+            <thead className={`${STICKY_HEAD} text-xs text-[var(--ds-fg-muted)] text-left`}>
               <tr>
                 {canWrite && (
                   <th className="px-3 py-2 w-8">
@@ -322,18 +323,18 @@ export function CanvasTable({
                     </td>
                   )}
                   <td className="px-3 py-2 max-w-48">
-                    {r.last ? <StatusChangeLabel by={r.last.by} at={r.last.at} className="flex-wrap" /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
+                    {r.last ? <StatusChangeLabel by={r.last.by} at={r.last.at} stacked /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
                   </td>
                   {lastSave && (
                     <td className="px-3 py-2 max-w-48" data-testid="canvas-last-save">
-                      {r.saved ? <StatusChangeLabel by={r.saved.by} at={r.saved.at} className="flex-wrap" kind="save" /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
+                      {r.saved ? <StatusChangeLabel by={r.saved.by} at={r.saved.at} stacked kind="save" /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
                     </td>
                   )}
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </StickyHeadTable>
       )}
     </div>
   )

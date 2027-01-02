@@ -7,6 +7,8 @@ import {
   FileChangedError,
   GitHubDocumentStore,
   createStoreFromBundle,
+  timestamped,
+  withoutTimestamp,
 } from '@/lib/document-store'
 import { fetchGitHubAPI } from '@/lib/github-fetch'
 import type { Bundle, FSDirHandle } from '@/lib/bundle'
@@ -91,6 +93,22 @@ describe('MemoryStore', () => {
 
   it('dispose does not throw', () => {
     expect(() => new MemoryStore().dispose()).not.toThrow()
+  })
+})
+
+// --- names with a date and time ---
+
+describe('withoutTimestamp', () => {
+  it('gives the name of the book back, whatever the downloads have added', () => {
+    for (const name of ['020-01_20270102_110305.xml', '020-01_20270102_110305 (1).xml', '020-01_20270102_110305(2).xml', '020-01_20270101_090000_20270102_110305.xml', '020-01.xml']) expect(withoutTimestamp(name)).toBe('020-01.xml')
+  })
+  it('leaves what belongs to the name', () => {
+    for (const name of ['054-05_1_.xml', '248-07(1).xml', 'a_20270102.xml', 'a_20270102_110305_b.xml', '20270102_110305.xml']) expect(withoutTimestamp(name)).toBe(name)
+    expect(withoutTimestamp('248-07(1)_20270102_110305.xml')).toBe('248-07(1).xml')
+  })
+  it('has one time in the name of a file that is downloaded, opened and downloaded again', () => {
+    const at = new Date(2027, 0, 2, 11, 3, 5)
+    expect(timestamped('020-01_20270101_090000.xml', at)).toBe('020-01_20270102_110305.xml')
   })
 })
 

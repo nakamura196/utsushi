@@ -19,11 +19,11 @@ test.beforeEach(async ({ context, baseURL }) => {
   await context.addCookies([{ name: SESSION_COOKIE, value, url: new URL('/api', baseURL).href, httpOnly: true, secure: true, sameSite: 'Lax' }])
 })
 
-async function lastCommitSha(owner: string, repo: string, path: string, branch?: string): Promise<string | undefined> {
+async function lastCommitAt(owner: string, repo: string, path: string, branch?: string): Promise<string | undefined> {
   const q = new URLSearchParams({ path, per_page: '1', ...(branch ? { sha: branch } : {}) })
   const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/commits?${q}`, { headers: { authorization: `Bearer ${GH_TOKEN}` } })
-  const [c] = (await res.json()) as { sha: string }[]
-  return c?.sha
+  const [c] = (await res.json()) as { commit: { committer: { date: string } } }[]
+  return c?.commit.committer.date
 }
 
 for (const spec of REPOS) {
@@ -40,16 +40,15 @@ for (const spec of REPOS) {
     await expect(page.getByTestId('file-books-last-commit-head')).toBeVisible({ timeout: 60_000 })
     const rows = page.locator('tr[data-commit-path]')
     const total = await rows.count()
-    // The first row on screen gets a linked commit.
+    // The first row on screen gets its commit.
     const first = rows.first()
-    const link = first.getByTestId('last-commit')
-    await expect(link).toBeVisible({ timeout: 30_000 })
+    const cell = first.getByTestId('last-commit')
+    await expect(cell).toBeVisible({ timeout: 30_000 })
     const path = (await first.getAttribute('data-commit-path'))!
-    const href = (await link.getAttribute('href'))!
-    expect(href).toBe(`https://github.com/${owner}/${repo}/commit/${await lastCommitSha(owner, repo, path, branch)}`)
+    expect(await cell.locator('time').getAttribute('datetime')).toBe(await lastCommitAt(owner, repo, path, branch))
     await page.waitForTimeout(2_000)
     const shown = await page.getByTestId('last-commit').count()
-    console.log(`${spec}: ${total} books, ${asked.length} commit lookups, ${shown} shown; first ${path} -> ${await link.innerText()}`)
+    console.log(`${spec}: ${total} books, ${asked.length} commit lookups, ${shown} shown; first ${path} -> ${await cell.innerText()}`)
     // Only the rows on screen (plus a margin) are asked, not the whole list.
     if (total > 60) expect(asked.length).toBeLessThan(total / 2)
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/last-commit-${repo}.png` })

@@ -10,7 +10,7 @@ import { readListMemory, writeListMemory } from '@/lib/list-memory'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'use-intl'
 import { errorText } from '@/lib/error-text'
-import { ChevronRight, Download, ExternalLink, FileText, ImagePlus, Library, Plus, Search } from 'lucide-react'
+import { ChevronRight, Download, ExternalLink, ImagePlus, Library, Plus, Search } from 'lucide-react'
 import { useSession } from '@/lib/session'
 import { useSearchParams } from '@/src/navigation'
 import { Link, useRouter } from '@/src/i18n/navigation'
@@ -20,6 +20,8 @@ import { AssigneeChooser } from '@/components/books/AssigneeChooser'
 import { type Assignee } from '@/lib/assignment-change'
 import { listCollaborators } from '@/lib/collaborators'
 import { bookmarkKey, readBookmark, readBookmarks } from '@/lib/bookmarks'
+import { base64ToUtf8 } from '@/lib/base64'
+import { readStatusChanges, type StatusChange } from '@/lib/status-change'
 import { clickSelect } from '@/lib/workflow/selection'
 import { aggregateAssignee, type AssigneeAggregate } from '@/lib/workflow/aggregate'
 import { geneticAdapter, ocrAdapter } from '@/lib/workflow/adapters'
@@ -59,6 +61,9 @@ import {
   mapLimit,
   readBookCanvases,
   readBooksIndex,
+  readFileBase64,
+  setFileBookStatus,
+  setFileBookStatuses,
   type BookCanvases,
   type BookDetail,
   type BookListing,
@@ -71,6 +76,10 @@ import { TrialBanner } from '@/components/TrialBanner'
 import { latestStatusChange, StatusChangeLabel } from '@/components/books/StatusChangeLabel'
 import { middleTone } from '@/components/books/status-tones'
 import { StatusBadge } from '@/components/books/StatusBadge'
+import { StatusHistoryButton } from '@/components/books/StatusHistoryButton'
+import { BulkStatus } from '@/components/books/BulkStatus'
+import { StatusPicker } from '@/components/books/StatusPicker'
+import { STICKY_HEAD, StickyHeadTable } from '@/components/books/StickyHeadTable'
 import { useLastCommits, type LastCommitState } from '@/lib/last-commits'
 import { formatWhen, useNow } from '@/lib/relative-time'
 
@@ -403,8 +412,8 @@ const assigneeNamesOf = (v: ReturnType<typeof bookAssigneeView>) => (v.kind === 
 type FileBookFilter = string
 const UNKNOWN_FILTER = '__unknown'
 
-/** "nakamura196 · 2026/12/02 10:37", linked to the commit on GitHub; "…" until asked, "—" when there is none. */
-function LastCommitCell({ owner, repo, state, paused }: { owner: string; repo: string; state: LastCommitState | undefined; paused?: boolean }) {
+/** Who saved the file last, and when under it; "…" until asked, "—" when there is none. */
+function LastCommitCell({ state, paused }: { state: LastCommitState | undefined; paused?: boolean }) {
   const t = useTranslations('Books')
   const locale = useLocale()
   const now = useNow()
@@ -415,20 +424,16 @@ function LastCommitCell({ owner, repo, state, paused }: { owner: string; repo: s
   if (state === 'error') return <span className={muted} title={t('lastCommitError')}>—</span>
   const { short, full } = formatWhen(state.at, locale, now)
   return (
-    <a
-      href={`https://github.com/${owner}/${repo}/commit/${state.sha}`}
-      target="_blank"
-      rel="noreferrer"
-      className={`inline-flex flex-wrap items-center gap-1 min-w-0 ${muted} hover:underline`}
+    <span
+      className={`inline-flex flex-col items-start min-w-0 max-w-full ${muted}`}
       title={state.by ? t('lastCommitByAt', { by: state.by, at: full }) : full}
       data-testid="last-commit"
     >
-      {state.by && <span className="truncate font-medium">{state.by}</span>}
-      {state.by && <span aria-hidden>·</span>}
+      {state.by && <span className="max-w-full truncate font-medium">{state.by}</span>}
       <time dateTime={state.at} className="whitespace-nowrap tabular-nums">
         {short}
       </time>
-    </a>
+    </span>
   )
 }
 
@@ -444,6 +449,9 @@ function BookListView({
   onAssign,
   onCsv,
   onDownload,
+  onStatus,
+  onStatuses,
+  onHistory,
   csvDisabled = false,
   csvTitle,
   actions,
@@ -466,6 +474,12 @@ function BookListView({
   onCsv: (names: string[]) => void
   /** Save the files of these books; without it there is no such button. */
   onDownload?: (names: string[], onProgress: (done: number, total: number) => void) => Promise<void>
+  /** Set the status of a whole book; without it the list only shows it. */
+  onStatus?: (name: string, status: string | null, login: string) => Promise<void>
+  /** The same for several books at once: how many were changed, and how many left because their pages differ. */
+  onStatuses?: (names: string[], status: string | null, login: string) => Promise<{ changed: number; mixed: number }>
+  /** The status changes of a book, newest first, read when asked for. */
+  onHistory?: (name: string) => Promise<StatusChange[]>
   csvDisabled?: boolean
   csvTitle?: string
   actions?: ReactNode
@@ -621,6 +635,33 @@ function BookListView({
       setAssigning(false)
     }
   }
+  const pickStatus = async (name: string, status: string | null) => {
+    if (!onStatus || !login) return
+    setAssignNote(null)
+    try {
+      await onStatus(name, status, login)
+      setAssignNote({ kind: 'ok', text: t('bookStatusSaved', { name, status: statusLabel(status) }) })
+    } catch (error) {
+      setAssignNote({ kind: 'error', text: t('bookStatusFailed', { name, detail: errorText(error, te2) }) })
+    }
+  }
+  const changeSelected = async (status: string | null) => {
+    if (!onStatuses || !login) return
+    const names = visible.filter((r) => selected.has(r.name)).map((r) => r.name)
+    const values = { count: names.length, status: statusLabel(status) }
+    if (names.length === 0 || !confirm(t('confirmStatuses', values))) return
+    setAssigning(true)
+    setAssignNote(null)
+    try {
+      const { changed, mixed } = await onStatuses(names, status, login)
+      setSelected(new Set())
+      setAssignNote({ kind: 'ok', text: [t('statusesSaved', { ...values, count: changed }), mixed && t('statusesMixed', { count: mixed })].filter(Boolean).join(' ') })
+    } catch (error) {
+      setAssignNote({ kind: 'error', text: t('statusesFailed', { detail: errorText(error, te2) }) })
+    } finally {
+      setAssigning(false)
+    }
+  }
   // The chosen books that are on screen, as for the assignment.
   const downloadSelected = async () => {
     if (!onDownload) return
@@ -645,6 +686,22 @@ function BookListView({
   }
   const allShownSelected = visibleNames.length > 0 && visibleNames.every((n) => selected.has(n))
   const selectedShown = visibleNames.filter((n) => selected.has(n)).length
+  // Also those chosen before the list was narrowed down and no longer on screen.
+  const clearButton = (
+    <button
+      type="button"
+      className={`${subtleButton} ml-auto disabled:cursor-not-allowed`}
+      onClick={() => {
+        setSelected(new Set())
+        setAnchor(null)
+      }}
+      disabled={selected.size === 0}
+      title={t('clearAllTicksHint')}
+      data-testid="file-books-clear"
+    >
+      {t('clearAllTicks')}
+    </button>
+  )
 
   return (
     <>
@@ -769,7 +826,10 @@ function BookListView({
         <div className="flex flex-wrap items-center gap-3 rounded border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 py-2" data-testid="file-books-assign-bar">
           <span className="text-sm" data-testid="file-books-selected-count">{t('selectedCount', { count: selectedShown })}</span>
           <AssigneeChooser collaborators={collaborators} busy={assigning} applyLabel={t('assignSelected', { count: selectedShown })} onApply={assignSelected} />
-          {selectedShown === 0 && <span className="text-xs text-[var(--ds-fg-muted)]">{t('selectBooksFirst')}</span>}
+          {onStatuses && (
+            <BulkStatus statuses={statuses} count={selectedShown} busy={assigning} onApply={changeSelected} />
+          )}
+          {clearButton}
         </div>
       )}
       {assignNote && (
@@ -777,13 +837,18 @@ function BookListView({
           {assignNote.text}
         </p>
       )}
-      {canSelect && <p className="text-xs text-[var(--ds-fg-muted)]">{t('selectRangeHint')}</p>}
+      {canSelect && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-xs text-[var(--ds-fg-muted)]">{canAssign && t('selectBooksFirst')} {t('selectRangeHint')}</p>
+          {!canAssign && clearButton}
+        </div>
+      )}
       {visible.length === 0 ? (
         <p className="text-sm text-[var(--ds-fg-muted)]">{t('noMatchingBooks')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-[var(--ds-border)]">
+        <StickyHeadTable>
           <table className="w-full text-sm" data-testid="file-books-table">
-            <thead className="bg-[var(--ds-surface)] text-xs text-[var(--ds-fg-muted)] text-left">
+            <thead className={`${STICKY_HEAD} text-xs text-[var(--ds-fg-muted)] text-left`}>
               <tr>
                 {canSelect && (
                   <th className="px-3 py-2 w-8">
@@ -796,15 +861,15 @@ function BookListView({
                     />
                   </th>
                 )}
-                <th className="px-3 py-2 font-medium whitespace-nowrap">{t('shelfNumber')}</th>
+                <th className="px-3 py-2 font-medium whitespace-nowrap" title={t('columnHints.shelfNumber')}>{t('shelfNumber')}</th>
                 {hasCover && <th className="px-3 py-2 w-14"><span className="sr-only">{t('cover')}</span></th>}
-                <th className="px-3 py-2 font-medium">{t('bookTitle')}</th>
-                <th className="px-3 py-2 font-medium text-right whitespace-nowrap">{t('pages')}</th>
-                <th className="px-3 py-2 font-medium whitespace-nowrap">{t('status')}</th>
-                <th className="px-3 py-2 font-medium whitespace-nowrap">{t('statusChanged')}</th>
-                <th className="px-3 py-2 font-medium whitespace-nowrap" title={t('lastCommitTitle')} data-testid="file-books-last-commit-head">{t('lastCommit')}</th>
-                {assignment && <th className="px-3 py-2 font-medium whitespace-nowrap" data-testid="file-books-assignee-head">{t('assignee')}</th>}
-                {creditStatus && <th className="px-3 py-2 font-medium whitespace-nowrap" data-testid="file-books-credit-head">{statusLabel(creditStatus.id)}</th>}
+                <th className="px-3 py-2 font-medium" title={t('columnHints.bookTitle')}>{t('bookTitle')}</th>
+                <th className="px-3 py-2 font-medium text-right whitespace-nowrap" title={t('columnHints.pages')}>{t('pages')}</th>
+                <th className="px-3 py-2 font-medium whitespace-nowrap" title={t(onStatus && login && !readOnly ? 'columnHints.statusEdit' : 'columnHints.status')}>{t('status')}</th>
+                <th className="px-3 py-2 font-medium whitespace-nowrap" title={t('columnHints.statusChanged')}>{t('statusChanged')}</th>
+                <th className="px-3 py-2 font-medium whitespace-nowrap" title={t('columnHints.lastCommit')} data-testid="file-books-last-commit-head">{t('lastCommit')}</th>
+                {assignment && <th className="px-3 py-2 font-medium whitespace-nowrap" title={t('columnHints.assignee')} data-testid="file-books-assignee-head">{t('assignee')}</th>}
+                {creditStatus && <th className="px-3 py-2 font-medium whitespace-nowrap" title={t('columnHints.credit', { status: statusLabel(creditStatus.id) })} data-testid="file-books-credit-head">{statusLabel(creditStatus.id)}</th>}
               </tr>
             </thead>
             <tbody ref={tbodyRef}>
@@ -824,13 +889,11 @@ function BookListView({
                   )}
                   <td className="px-3 py-2 font-mono whitespace-nowrap">
                     {r.nameOpens === 'editor' ? (
-                      <Link href={r.editorHref} className="inline-flex items-center gap-1.5 text-[var(--ds-primary)] hover:underline" data-testid="file-books-name">
-                        <FileText aria-hidden className="w-3.5 h-3.5" />
+                      <Link href={r.editorHref} className="text-[var(--ds-primary)] hover:underline" data-testid="file-books-name">
                         {r.name}
                       </Link>
                     ) : (
-                      <Link href={r.openHref} className="inline-flex items-center gap-1.5 text-[var(--ds-primary)] hover:underline" title={t('openCanvasList')} data-testid="file-books-open">
-                        <FileText aria-hidden className="w-3.5 h-3.5" />
+                      <Link href={r.openHref} className="text-[var(--ds-primary)] hover:underline" title={t('openCanvasList')} data-testid="file-books-open">
                         {r.name}
                       </Link>
                     )}
@@ -853,21 +916,26 @@ function BookListView({
                   <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
                     {r.pages > 0 ? r.pages : <span className="text-xs text-[var(--ds-fg-muted)]">{t('noTextYet')}</span>}
                     {r.nameOpens === 'editor' ? (
-                      <Link href={r.openHref} className="block mt-0.5 text-xs text-[var(--ds-fg-muted)] hover:underline" title={t('openCanvasList')} data-testid="file-books-open">
+                      <Link href={r.openHref} className="block mt-0.5 text-[11px] text-[var(--ds-primary)] hover:underline" title={t('openCanvasList')} data-testid="file-books-open">
                         {t('openCanvasListShort')}
                       </Link>
                     ) : (
-                      <Link href={r.editorHref} className="block mt-0.5 text-xs text-[var(--ds-fg-muted)] hover:underline" data-testid="file-books-editor">
+                      <Link href={r.editorHref} className="block mt-0.5 text-[11px] text-[var(--ds-primary)] hover:underline" data-testid="file-books-editor">
                         {t('openEditorShort')}
                       </Link>
                     )}
                   </td>
                   <td className="px-3 py-2" data-testid="file-books-status">
+                    <div className="inline-flex flex-col items-center">
                     {(() => {
                       const v = r.status
                       if (!v) return <span className="text-[11px] text-[var(--ds-fg-muted)]">{t('progressLoading')}</span>
                       if (v.kind === 'one') {
-                        return <StatusBadge status={v.status ?? null} stage={statusStageOf(statuses, v.status)} middleRank={middleRankOf(statuses, v.status)} label={statusLabel(v.status)} />
+                        return onStatus && login && !readOnly ? (
+                          <StatusPicker name={r.name} status={v.status ?? null} statuses={statuses} onPick={(next) => pickStatus(r.name, next)} />
+                        ) : (
+                          <StatusBadge status={v.status ?? null} stage={statusStageOf(statuses, v.status)} middleRank={middleRankOf(statuses, v.status)} label={statusLabel(v.status)} />
+                        )
                       }
                       // The canvases differ: a small bar and the counts per status.
                       const values = [...Object.entries(v.counts).flatMap(([id, n]) => Array<string | null>(n).fill(id)), ...Array<string | null>(v.unset).fill(null)]
@@ -881,12 +949,18 @@ function BookListView({
                         </div>
                       )
                     })()}
+                    {onHistory && r.statusAt && (
+                      <div className="mt-0.5 leading-4">
+                        <StatusHistoryButton load={() => onHistory(r.name)} statuses={statuses} align="left" asLink />
+                      </div>
+                    )}
+                    </div>
                   </td>
                   <td className="px-3 py-2 max-w-48">
-                    {r.statusAt ? <StatusChangeLabel by={r.statusBy} at={r.statusAt} className="flex-wrap" /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
+                    {r.statusAt ? <StatusChangeLabel by={r.statusBy} at={r.statusAt} stacked /> : <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>}
                   </td>
                   <td className="px-3 py-2 max-w-48" data-testid="file-books-last-commit">
-                    <LastCommitCell owner={owner} repo={repo} state={r.commitPath ? commits[r.commitPath] : null} paused={commitsPaused} />
+                    <LastCommitCell state={r.commitPath ? commits[r.commitPath] : null} paused={commitsPaused} />
                   </td>
                   {assignment && (
                     <td className="px-3 py-2 whitespace-nowrap" data-testid="file-books-assignee">
@@ -902,7 +976,7 @@ function BookListView({
                   {creditStatus && (
                     <td className="px-3 py-2 max-w-48" data-testid="file-books-credit">
                       {r.stages?.[creditStatus.id] ? (
-                        <StatusChangeLabel by={r.stages[creditStatus.id].by || undefined} at={r.stages[creditStatus.id].at} className="flex-wrap" />
+                        <StatusChangeLabel by={r.stages[creditStatus.id].by || undefined} at={r.stages[creditStatus.id].at} stacked />
                       ) : (
                         <span className="text-[11px] text-[var(--ds-fg-muted)]">—</span>
                       )}
@@ -912,7 +986,7 @@ function BookListView({
               ))}
             </tbody>
           </table>
-        </div>
+        </StickyHeadTable>
       )}
       {footer}
     </>
@@ -1288,6 +1362,44 @@ function FileBookList({
     })
     return done
   }
+  // Every canvas of the book now has this status, so no counts.
+  const withStatus = (prev: BooksIndex, name: string, status: string | null, change: StatusChange | null, login: string): BooksIndexEntry => {
+    const { status: _old, statusCounts: _counts, statusUnset: _unset, ...rest } = prev.books[name]
+    void _old
+    void _counts
+    void _unset
+    const by = change?.by ?? login
+    return {
+      ...rest,
+      ...(status ? { status } : {}),
+      ...(change ? { statusBy: by, statusAt: change.when } : {}),
+      ...(change && status ? { stages: { ...rest.stages, [status]: { by, at: change.when } } } : {}),
+    }
+  }
+  const statusAt = { dir: config.dir, index: config.index, branch }
+  // The status of a whole book, committed at once like the one in the editor.
+  const changeStatus = async (name: string, status: string | null, login: string) => {
+    if (!index) return
+    const change = await setFileBookStatus(owner, repo, index.books[name].file, status, { ...statusAt, login })
+    setIndex((prev) => prev && { ...prev, books: { ...prev.books, [name]: withStatus(prev, name, status, change, login) } })
+  }
+  // Of several, in ONE commit.
+  const changeStatuses = async (names: string[], status: string | null, login: string) => {
+    if (!index) return { changed: 0, mixed: 0 }
+    const { changes, mixed } = await setFileBookStatuses(owner, repo, names.map((n) => index.books[n].file), status, { ...statusAt, login })
+    const done = names.filter((n) => changes[index.books[n].file])
+    setIndex((prev) => {
+      if (!prev) return prev
+      const books = { ...prev.books }
+      for (const n of done) books[n] = withStatus(prev, n, status, changes[prev.books[n].file], login)
+      return { ...prev, books }
+    })
+    return { changed: done.length, mixed: mixed.length }
+  }
+  const readHistory = async (name: string) => {
+    const xml = base64ToUtf8(await readFileBase64(owner, repo, index!.books[name].file, branch))
+    return readStatusChanges(new DOMParser().parseFromString(xml, 'application/xml').getElementsByTagNameNS('http://www.tei-c.org/ns/1.0', 'revisionDesc')[0])
+  }
 
   return (
     <>
@@ -1317,6 +1429,9 @@ function FileBookList({
           onAssign={assign}
           onCsv={downloadBooksCsv}
           onDownload={downloadBooks}
+          onStatus={changeStatus}
+          onStatuses={changeStatuses}
+          onHistory={readHistory}
         />
       )}
     </>

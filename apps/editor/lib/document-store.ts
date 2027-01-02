@@ -31,9 +31,12 @@ export interface DocumentStore {
   dispose(): void
 }
 
+/** The name without the date and time that a download ends with, nor the number a browser adds after them. */
+export const withoutTimestamp = (fileName: string): string => fileName.replace(/(?:_\d{8}_\d{6}(?: ?\(\d+\))?)+(?=\.[^.]*$|$)/, '')
+
 // Timestamp suffix so downloads never silently clobber each other.
-function timestamped(fileName: string): string {
-  const now = new Date()
+export function timestamped(name: string, now: Date = new Date()): string {
+  const fileName = withoutTimestamp(name) // a file that was downloaded before gets the new time instead of a second one
   const p = (n: number) => String(n).padStart(2, '0')
   const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`
   const dot = fileName.lastIndexOf('.')

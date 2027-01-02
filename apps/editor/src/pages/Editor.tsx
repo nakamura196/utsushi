@@ -49,6 +49,7 @@ import {
   MemoryStore,
   createStoreFromBundle,
   downloadXML,
+  withoutTimestamp,
   type DocumentStore,
 } from '@/lib/document-store'
 import { useOcr } from '@/lib/ocr/useOcr'
@@ -82,11 +83,10 @@ import { insertZoneAndLinkedLine, untranscribedPages, type LineAnchor } from '@/
 import { editsApart, useHistory } from '@/lib/useHistory'
 
 // Above and below, the text needs a height of its own: without one it takes that of its content, and nothing in it scrolls.
-// There the status panel is wide and low, so its two parts are a line each, close together (--line, --line-align, --line-gap).
 const LAYOUT_CLASSES = {
-  auto: { main: 'flex-col lg:flex-row', text: 'w-full h-[var(--text-height)] lg:w-[var(--text-width)] lg:h-auto order-3 lg:order-1 [--line:row] [--line-align:center] lg:[--line:column] lg:[--line-align:flex-start] lg:[--line-gap:2.5rem]', columns: 'hidden lg:flex lg:order-1', rows: 'flex order-2 lg:hidden', image: 'order-1 lg:order-2' },
-  side: { main: 'flex-row', text: 'w-[var(--text-width)] order-1 [--line-gap:2.5rem]', columns: 'flex order-1', rows: 'hidden', image: 'order-2' },
-  stacked: { main: 'flex-col', text: 'w-full h-[var(--text-height)] order-3 [--line:row] [--line-align:center]', columns: 'hidden', rows: 'flex order-2', image: 'order-1' },
+  auto: { main: 'flex-col lg:flex-row', text: 'w-full h-[var(--text-height)] lg:w-[var(--text-width)] lg:h-auto order-3 lg:order-1', columns: 'hidden lg:flex lg:order-1', rows: 'flex order-2 lg:hidden', image: 'order-1 lg:order-2' },
+  side: { main: 'flex-row', text: 'w-[var(--text-width)] order-1', columns: 'flex order-1', rows: 'hidden', image: 'order-2' },
+  stacked: { main: 'flex-col', text: 'w-full h-[var(--text-height)] order-3', columns: 'hidden', rows: 'flex order-2', image: 'order-1' },
 }
 const LAYOUT_KEY = 'tei-editor-layout'
 
@@ -684,7 +684,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   // The file panel's "replace this book's XML": the place to save to stays, so no question about that.
   const handleReplaceXML = (file: Dropped) => {
     const open = currentGitHubFile?.path.split('/').pop()
-    if (file.kind === 'xml' && open && file.fileName !== 'document.xml' && file.fileName !== open) {
+    if (file.kind === 'xml' && open && file.fileName !== 'document.xml' && withoutTimestamp(file.fileName) !== withoutTimestamp(open)) {
       if (!confirm(t('confirmReplaceOtherName', { open, chosen: file.fileName }))) return
     }
     if (!losesWork || confirm(t('confirmReplaceDocument'))) openDrop(file)
@@ -865,6 +865,8 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         annotatorRef.current.destroy()
         annotatorRef.current = null
       }
+      // The annotator of the next page starts with drawing off; the button must say the same.
+      setIsDrawingEnabled(false)
       if (viewerRef.current) {
         viewerRef.current.destroy()
         viewerRef.current = null
@@ -1831,7 +1833,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
   const bookControls =
     statusTarget && currentGitHubFile ? (
-      <div className="flex flex-col items-start gap-[var(--line-gap,0.5rem)]">
+      <div className="flex flex-col items-start gap-2">
         {teiDoc && (
           <BookStatusSelect
             value={bookStatusShown}
@@ -2084,7 +2086,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
                   <BookOcrPanel
                     key={documentSerial}
                     ocr={ocr}
-                    bookKey={currentGitHubFile ? bookmarkKey(currentGitHubFile) : `file:${localFileName || 'document.xml'}`}
+                    bookKey={currentGitHubFile ? bookmarkKey(currentGitHubFile) : `file:${withoutTimestamp(localFileName || 'document.xml')}`}
                     pages={teiDoc.pages}
                     currentPageIndex={currentPageIndex}
                     onPageChange={handlePageChange}
