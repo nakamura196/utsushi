@@ -200,7 +200,14 @@ async function getFiles(octokit: Octokit, params: URLSearchParams): Promise<Resp
   try {
     try {
       const { data } = await octokit.repos.getContent({ owner, repo, path, ...(ref ? { ref } : {}) })
-      if (!Array.isArray(data)) return json({ type: 'file', content: data })
+      if (!Array.isArray(data)) {
+        // Past 1 MB the contents API leaves the content out (encoding "none"); it is in the blob.
+        if (data.type === 'file' && !data.content && data.size > 0) {
+          const { data: blob } = await octokit.git.getBlob({ owner, repo, file_sha: data.sha })
+          return json({ type: 'file', content: { ...data, content: blob.content, encoding: 'base64' } })
+        }
+        return json({ type: 'file', content: data })
+      }
 
       // The contents API caps a listing at CONTENTS_API_MAX_FILES without saying
       // so; a listing that lands on the cap is re-read through the tree API.

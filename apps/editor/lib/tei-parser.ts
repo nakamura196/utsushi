@@ -182,6 +182,9 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
             // Find all lb tags and extract their attributes manually
             const lbRegex = /<lb\s+([^>]+)\/>/g
             const lbMatches = Array.from(xmlContent.matchAll(lbRegex))
+            // Found once and not for every line: a book may have 20,000 of them.
+            const pageMatches = Array.from(xmlContent.matchAll(pageRegex))
+            let paragraphEnd = -1
             
             lbMatches.forEach((match) => {
               const lbTag = match[0]
@@ -203,8 +206,6 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
               
               // Find which page this line belongs to
               let pageIdx = -1
-              const pageMatches = Array.from(xmlContent.matchAll(pageRegex))
-              
               for (let i = pageMatches.length - 1; i >= 0; i--) {
                 if (pageMatches[i].index! < lbPos) {
                   const pageNum = pageMatches[i][1]
@@ -228,8 +229,11 @@ export async function parseTEIXML(xmlContent: string): Promise<TEIDocument> {
                 const lineStartIdx = lbPos + lbTag.length
                 
                 // Find the end position (next lb tag or next pb tag, whichever comes first)
-                let lineEndIdx = xmlContent.indexOf('</p>', lineStartIdx)
-                if (lineEndIdx === -1) lineEndIdx = xmlContent.length
+                if (paragraphEnd < lineStartIdx) {
+                  paragraphEnd = xmlContent.indexOf('</p>', lineStartIdx)
+                  if (paragraphEnd === -1) paragraphEnd = xmlContent.length
+                }
+                let lineEndIdx = paragraphEnd
                 
                 // Check for next line break
                 const nextLbMatch = xmlContent.substring(lineStartIdx).match(/<lb\s+[^>]*\/>/)

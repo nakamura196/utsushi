@@ -44,3 +44,16 @@ export function insertZoneAndLinkedLine(
     }),
   }
 }
+
+/** The regions of the document that have no text yet: how many, and on which pages (from 1). */
+export function untranscribedPages(doc: TEIDocument): { count: number; pages: number[] } {
+  let count = 0
+  const pages: number[] = []
+  doc.pages.forEach((page, i) => {
+    const filled = new Set(page.lines.filter((l) => l.text.trim()).map((l) => l.corresp))
+    const left = page.zones.filter((z) => !filled.has(`#${z.id}`)).length
+    count += left
+    if (left) pages.push(i + 1)
+  })
+  return { count, pages }
+}

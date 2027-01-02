@@ -37,12 +37,14 @@ import { TEXT_SIZE_CLASSES, useTextView } from '@/lib/use-text-view'
 import { DropError, openDropped, type Dropped } from '@/lib/open-dropped'
 import { useFileDrop } from '@/lib/use-file-drop'
 import { useLeaveGuard } from '@/lib/use-leave-guard'
+import { KeepEditsDialog, type KeepEditsReason } from '@/components/dialogs/KeepEditsDialog'
 import { LoadOptionsDialog } from '@/components/dialogs/LoadOptionsDialog'
-import { fetchGitHubAPI } from '@/lib/github-fetch'
+import { fetchGitHubAPI, onSignInAgain, signInAgain } from '@/lib/github-fetch'
 import { base64ToUtf8 } from '@/lib/base64'
 import { buildTileSource, resolveImageUrl, type Bundle } from '@/lib/bundle'
 import { tileFallbackSource } from '@/lib/tile-fallback'
 import {
+  FileChangedError,
   GitHubDocumentStore,
   MemoryStore,
   createStoreFromBundle,
@@ -76,7 +78,7 @@ import { lineTypesOf } from '@/lib/line-types'
 import { useEditorView } from '@/lib/use-editor-view'
 import { wheelPan } from '@/lib/wheel-pan'
 import { panIntoView } from '@/lib/viewer-pan'
-import { insertZoneAndLinkedLine, type LineAnchor } from '@/lib/tei-edit'
+import { insertZoneAndLinkedLine, untranscribedPages, type LineAnchor } from '@/lib/tei-edit'
 import { editsApart, useHistory } from '@/lib/useHistory'
 
 // Above and below, the text needs a height of its own: without one it takes that of its content, and nothing in it scrolls.
@@ -204,6 +206,11 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   const [showSaveToGitHubDialog, setShowSaveToGitHubDialog] = useState(false)
   // Trial mode: Save opens a dialog instead of committing (components/TrialSaveDialog.tsx).
   const [showTrialSaveDialog, setShowTrialSaveDialog] = useState(false)
+  /** A save found that the sign-in has run out. */
+  const [signInGone, setSignInGone] = useState(false)
+  /** The edits are on this screen only, and have to be downloaded. */
+  const [keepByHand, setKeepByHand] = useState<KeepEditsReason | null>(null)
+  const notKeptRef = useRef(false)
   // The GitHub file as opened (text, blob sha), to match a draft kept across sign-in (lib/save-draft.ts).
   const openedFileRef = useRef<{ text: string; sha?: string } | null>(null)
   const draftLookupRef = useRef<{ key: string; taken: DraftLookup; announced?: boolean } | null>(null)
@@ -548,6 +555,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
               setStore(new GitHubDocumentStore(
                 { owner: ghOwner, repo: ghRepo, path: ghPath, ...(ghBranch ? { branch: ghBranch } : {}) },
                 t('updateFileCommitMessage', { path: ghPath }),
+                content,
               ))
               openDocument(doc, !restored)
               setSelectedZoneId(null)
@@ -608,6 +616,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       const fresh = asNew || store.kind !== 'github'
       if (fresh) setStore(new MemoryStore(fileName ?? 'document.xml'))
       openDocument(doc, fresh)
+      if (!fresh) (store as GitHubDocumentStore).ownHeader = true
       // Keep current page if within bounds, otherwise reset to 0
       if (currentPageIndex >= doc.pages.length) {
         setCurrentPageIndex(0)
@@ -663,7 +672,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
   }
   const dragging = useFileDrop(async (data) => {
     // Another dialog is in the middle of something with the present document.
-    if (showSaveToGitHubDialog || showTrialSaveDialog || isSaving) return
+    if (showSaveToGitHubDialog || showTrialSaveDialog || keepByHand || isSaving) return
     try {
       const dropped = await openDropped(data)
       offerFile(dropped)
@@ -1465,6 +1474,11 @@ function HomeContent({ books }: { books?: EditorBooks }) {
         showSnackbar(t('ocr.zoneGone'), 'warning')
         return
       }
+      // Nothing read must not take the place of the text that is there.
+      if (!result.text.trim()) {
+        showSnackbar(t('ocr.zoneNothing'), 'warning')
+        return
+      }
       handleUpsertLineForZone(zoneId, result.text.trim())
       showSnackbar(t('ocr.zoneDone'), 'success')
     } catch (e) {
@@ -1547,19 +1561,31 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       return false
     }
     setIsSaving(true)
+    notKeptRef.current = false
     try {
       await store.save(generateTEIXML(docForSave(teiDoc)))
       setSavedDoc(teiDoc)
       setSavedEdits(edits)
       if (store.savesInPlace) {
-        showSnackbar(
-          store.kind === 'github' ? t('successfullySavedToGitHub') : t('savedToFolder'),
-          'success',
-        )
+        const done = store.kind === 'github' ? t('successfullySavedToGitHub') : t('savedToFolder')
+        // The bar counts the regions of its own page only, so one left empty on another page would be forgotten.
+        const left = untranscribedPages(teiDoc)
+        if (left.count) showSnackbar(`${done} ${t('savedWithUntranscribed', { count: left.count, pages: formatPages(left.pages) })}`, 'warning', 10000)
+        else showSnackbar(done, 'success')
       }
       return true
     } catch (error) {
-      if ((error as Error)?.message === 'UNAUTHORIZED') return false // re-auth in progress
+      // With a dead token the sign-in is under way; without a session it is offered, and the edits are kept across it.
+      if ((error as Error)?.message === 'UNAUTHORIZED') {
+        setSignInGone(true)
+        // When they could not be kept, that dialog is open already.
+        if (!notKeptRef.current) setShowTrialSaveDialog(true)
+        return false
+      }
+      if (error instanceof FileChangedError) {
+        setKeepByHand('changed')
+        return false
+      }
       console.error('Error saving document:', error)
       if (store.savesInPlace) {
         showSnackbar(
@@ -1602,19 +1628,36 @@ function HomeContent({ books }: { books?: EditorBooks }) {
     }
   }
 
-  // Keep the edits of a GitHub file across the sign-in round trip, then go to GitHub's sign-in.
-  const handleTrialSignIn = () => {
-    const opened = openedFileRef.current
-    if (teiDoc && currentGitHubFile && opened) {
-      const stored = storeDraft(
+  // Keep the edits of a GitHub file across the sign-in round trip. False when they could not be kept:
+  // the user is told, and is not to be taken away.
+  const keepEdits = (): boolean => {
+    const base = store.kind === 'github' ? (store as GitHubDocumentStore).base : undefined
+    const opened = base !== undefined && base !== openedFileRef.current?.text ? { text: base } : openedFileRef.current
+    const stored =
+      !!teiDoc &&
+      !!currentGitHubFile &&
+      !!opened &&
+      storeDraft(
         { owner: currentGitHubFile.owner, repo: currentGitHubFile.repo, branch: currentGitHubFile.branch, path: currentGitHubFile.path },
-        { xml: generateTEIXML(docForSave(teiDoc)), baseText: opened.text, baseSha: opened.sha, editor: 'ocr' },
+        { xml: generateTEIXML(docForSave(teiDoc)), baseText: opened.text, baseSha: 'sha' in opened ? opened.sha : undefined, editor: 'ocr' },
       )
-      // Anything not kept (a full storage, readings) is asked about as usual.
-      if (stored && !hasReadings) letGo()
+    if (!stored && unsaved) {
+      notKeptRef.current = true
+      setShowTrialSaveDialog(false)
+      setKeepByHand('signIn')
+      return false
     }
+    // Readings not yet taken into the text are not kept; they are asked about as usual.
+    if (stored && !hasReadings) letGo()
+    return true
+  }
+  const handleTrialSignIn = () => {
+    if (!keepEdits()) return
     signIn('github')
   }
+  const keepEditsRef = useRef<() => boolean>(() => true)
+  keepEditsRef.current = () => !unsaved || keepEdits()
+  useEffect(() => onSignInAgain(() => keepEditsRef.current()), [])
 
   // Publish the current document to a GitHub repository (choose repo + path).
   const handleGitHubSave = () => {
@@ -1627,6 +1670,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
 
     // Stay on the open branch when saving into the same repository.
     const branch = branchFor(currentBranchTarget, owner, repo)
+    const xml = generateTEIXML(docForSave(teiDoc))
 
     try {
       const response = await fetchGitHubAPI('/api/github/files', {
@@ -1638,7 +1682,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           owner,
           repo,
           path,
-          content: generateTEIXML(docForSave(teiDoc)),
+          content: xml,
           message,
           ...(branch ? { branch } : {}),
         }),
@@ -1655,6 +1699,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
       const next = new GitHubDocumentStore(
         { owner, repo, path, ...(branch ? { branch } : {}) },
         t('updateFileCommitMessage', { path }),
+        xml,
       )
       setStore(next)
       setSavedDoc(teiDoc)
@@ -1890,6 +1935,12 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           }}
         />
       )}
+      <KeepEditsDialog
+        reason={keepByHand}
+        onClose={() => setKeepByHand(null)}
+        onDownload={handleDownloadXML}
+        onSignIn={() => void signInAgain()}
+      />
       {currentGitHubFile && (
         <TrialSaveDialog
           open={showTrialSaveDialog}
@@ -1897,7 +1948,7 @@ function HomeContent({ books }: { books?: EditorBooks }) {
           owner={currentGitHubFile.owner}
           repo={currentGitHubFile.repo}
           access={repoAccess}
-          signedIn={!!session}
+          signedIn={!!session && !signInGone}
           onSignIn={handleTrialSignIn}
           onDownload={handleDownloadXML}
         />
